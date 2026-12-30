@@ -13,7 +13,7 @@
 -- https://registry.khronos.org/SPIR-V/specs/unified1/SPIRV.html, sections 2.3
 -- and 3
 local interface = require("gpu.interface")
-local endless = require("gpu.loops")
+local endless = require("gpu.shader_termination")
 
 -- Instructions
 local CAPABILITY, EXTENSION, ENTRY, MODE, INT, FLOAT, VECTOR, IMAGE, STRUCT, POINTER, VARIABLE, DECORATE, DECORATE_MEMBER = 17, 10, 15, 16, 21, 22, 23, 25, 30, 32,

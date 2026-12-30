@@ -16,7 +16,7 @@ local charsets = require("pages.charsets")
 local encodings = require("unicode.encodings")
 local rough = require("pages.html_rough")
 local tokens = require("pages.html_tokens")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 local M = {}
@@ -27,10 +27,10 @@ function M.read(source)
 	return build.page(source)
 end
 
-function M.piece(source, context)
+function M.parse_fragment(source, context)
 	--: is(source, String); is(context, tree.Element)
 	--: returns(tree.Element, Map(tree.Element, tree.Element))
-	return build.piece(source, context)
+	return build.parse_fragment(source, context)
 end
 
 -- Charsets: https://encoding.spec.whatwg.org/
@@ -199,7 +199,7 @@ local function escaped(text)
 	return (text:gsub("[&<>]", ESCAPES):gsub("\194\160", "&nbsp;"))
 end
 
-function M.written(element)
+function M.serialize(element)
 	--: is(element, tree.Element)
 	--: returns(String)
 	local out = {}
@@ -210,7 +210,7 @@ function M.written(element)
 	while #todo > 0 do
 		local node, is_end = table.remove(todo), table.remove(ends)
 		if not node then break end
-		if node.is == "text" then
+		if node.discriminator == "text" then
 			local parent = node.parent
 			out[#out + 1] = parent and parent.kind == "html" and RAW[parent.name] and node.text or escaped(node.text)
 		elseif is_end then out[#out + 1] = "</" .. node.name .. ">"
@@ -223,7 +223,7 @@ function M.written(element)
 			for _, name in ipairs(names) do out[#out + 1] = " " .. name .. '="' .. escaped(node.attributes[name] or ""):gsub('"', "&quot;") .. '"' end
 			out[#out + 1] = ">"
 			local first = node.nodes[1]
-			if node.kind == "html" and (node.name == "pre" or node.name == "listing" or node.name == "textarea") and first and first.is == "text" and first.text:sub(1, 1) == "\n" then out[#out + 1] = "\n" end
+			if node.kind == "html" and (node.name == "pre" or node.name == "listing" or node.name == "textarea") and first and first.discriminator == "text" and first.text:sub(1, 1) == "\n" then out[#out + 1] = "\n" end
 			if node.kind ~= "html" or not EMPTY[node.name] then
 				todo[#todo + 1], ends[#ends + 1] = node, true
 				for i = #node.nodes, 1, -1 do
@@ -287,7 +287,7 @@ local function quieted_style(element)
 	--: is(element, tree.Element)
 	--: returns()
 	for _, node in ipairs(element.nodes) do
-		if node.is == "text" then node.text = node.text:gsub("<([%a/!?])", "\\3c %1") else continue end
+		if node.discriminator == "text" then node.text = node.text:gsub("<([%a/!?])", "\\3c %1") else continue end
 	end
 end
 
@@ -317,7 +317,7 @@ function M.quieted(page)
 			local node = table.remove(waiting)
 			if not node then break end
 			node.parent, node.index = nil, 0
-			if node.is == "text" then kept[#kept + 1] = node
+			if node.discriminator == "text" then kept[#kept + 1] = node
 			elseif node.name:lower() == "noscript" then
 				-- With scripts, a browser doesn't take what is in it for elements, so that something else would be in it than what was looked at.
 				wait(node.nodes)
@@ -335,6 +335,6 @@ function M.quieted(page)
 	return page
 end
 
-M.reader, M.text, M.each = rough.reader, rough.text, rough.each
+M.reader, M.text, M.visit_elements = rough.reader, rough.text, rough.visit_elements
 
 return M

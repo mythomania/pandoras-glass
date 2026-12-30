@@ -6,22 +6,22 @@
 --     continues: a \ at the end of a line goes on in the next. is_indented: a line further in than the name goes on with its value
 --
 -- All values are texts, as the files don't say more. A name can be there several times, as in systemd's ExecStart.
-local cuts = require("data.cuts")
+local cuts = require("data.safe_split_points")
 local edits = require("text.edit")
 local language = require("data.language")
-local parts = require("data.parts")
-local split = require("data.split")
-local tree = require("data.tree")
+local parts = require("data.edit_parts")
+local split = require("data.incremental_tree")
+local tree = require("data.syntax_tree")
 
 --: local Entry = language.Entry
 --: local New = language.New
 --: local Node = tree.Node
---: local Part = edits.Part
+--: local Part = edits.TextReplacement
 --: local Span = tree.Span
 --: Options = { comments = String, sections = Boolean, equals = String, separators = String, is_shell = Boolean, continues = Boolean, is_indented = Boolean }
 
 local find, max, sub = string.find, math.max, string.sub
-local part, FAILED = parts.part, parts.FAILED
+local part, FAILED = parts.create_part, parts.FAILED
 -- What a section is as the source of a value: this, and then its lines.
 local SECTION = "\n[ ]\n"
 
@@ -135,8 +135,8 @@ return function(o)
 				if closed and closed <= ends then
 					entry.name, entry.name_from, entry.name_to = sub(text, p + 1, closed - 1), p, closed - 1
 					entry.value_from = closed - 1
-				else entry.name, entry.name_from, entry.name_to, entry.why = sub(text, p + 1, ends), p, ends, "Missing closing ]." end
-				node.style, entry.from, entry.first, entry.to, entry.last = "header", p - 1, first, ends, ends
+				else entry.name, entry.name_from, entry.name_to, entry.error_message = sub(text, p + 1, ends), p, ends, "Missing closing ]." end
+				node.style, entry.start_byte, entry.first, entry.end_byte, entry.full_end_byte = "header", p - 1, first, ends, ends
 				node.over = top
 				top.items[#top.items + 1] = node
 				now, said_to, at = node, ends, last + 2
@@ -169,10 +169,10 @@ return function(o)
 			end
 			last = line_end(text, max(stop, p))
 			node.value, node.style = value, style
-			entry.name, entry.name_from, entry.name_to, entry.from, entry.first = sub(text, name_from, name_to), name_from - 1, name_to, p - 1, first
+			entry.name, entry.name_from, entry.name_to, entry.start_byte, entry.first = sub(text, name_from, name_to), name_from - 1, name_to, p - 1, first
 			entry.value_to = max(value_from - 1, stop)
-			entry.to = max(entry.value_to, name_to)
-			entry.last = entry.to
+			entry.end_byte = max(entry.value_to, name_to)
+			entry.full_end_byte = entry.end_byte
 			if name_to < name_from then why = "Missing key." elseif not equals and o.is_shell and p == name_from then why = "Missing = and value." end
 			local rest = find(text, "[^ \t\r]", stop + 1)
 			if o.is_shell and rest and rest <= last then
@@ -181,7 +181,7 @@ return function(o)
 					comments[#comments + 1], now.comments[#now.comments + 1] = comment, comment
 				else why = why or "Only one value is allowed here." end
 			end
-			entry.why = why
+			entry.error_message = why
 			node.over = now
 			now.items[#now.items + 1] = node
 			said_to, at = trimmed_end(text, p, last), last + 2
@@ -234,7 +234,7 @@ return function(o)
 		local top = holder.style == "root" and holder or holder.over or holder
 		for _, over in ipairs({ holder, top, unpack(top.items) }) do
 			for _, one in ipairs(over.items) do
-				local gap = one.kind == "text" and one.value ~= "" and sub(text, one.entry.name_to + 1, one.entry.value_from)
+				local gap = one.node_type == "text" and one.value ~= "" and sub(text, one.entry.name_to + 1, one.entry.value_from)
 				if gap and not find(gap, "\n", 1, true) then return gap end
 			end
 		end
@@ -244,23 +244,23 @@ return function(o)
 	local spec = { read = read, value = value, set = function(text, node, source)
 		--: is(text, String); is(node, Node); is(source, String)
 		local entry = node.entry
-		if node.kind == "record" then return nil, FAILED end
+		if node.node_type == "record" then return nil, FAILED end
 		if node.style == "lines" then return nil, "Multiline value. Edit the file as text." end
 		local why = trouble(source)
 		if why then return nil, why end
 		local own = o.is_shell and shell_source(source, node.style == "" and "plain" or node.style) or source
-		if node.kind == "nothing" then return { part(text, entry.name_to, entry.name_to, gap_in(text, node.over or node) .. own) }, nil end
+		if node.node_type == "nothing" then return { part(text, entry.name_to, entry.name_to, gap_in(text, node.over or node) .. own) }, nil end
 		return { part(text, entry.value_from, entry.value_to, own) }, nil
 	end, rename = function(text, node, name)
 		--: is(text, String); is(node, Node); is(name, String)
 		local is_wrong = name == "" or find(name, "[\r\n]") or find(name, "^%s") or find(name, "%s$")
-		if node.kind == "record" then is_wrong = is_wrong or find(name, "]", 1, true)
+		if node.node_type == "record" then is_wrong = is_wrong or find(name, "]", 1, true)
 		else is_wrong = is_wrong or find(name, "^[%[" .. o.comments .. "]") or find(name, "[" .. o.separators .. "]") or o.is_shell and not find(name, "^[%w_.%-]+$") end
 		if is_wrong then return nil, "“" .. name .. "” isn't a valid key in this format." end
 		return { part(text, node.entry.name_from, node.entry.name_to, name) }, nil
 	end, move = function(text, a, b)
 		--: is(text, String); is(a, Node); is(b, Node)
-		if (a.kind == "record") ~= (b.kind == "record") then return nil, "Keys without a section must come before the first section." end
+		if (a.node_type == "record") ~= (b.node_type == "record") then return nil, "Keys without a section must come before the first section." end
 		local x, y = a.spans[1], b.spans[1]
 		if not x or not y or x.to > y.from then return nil, FAILED end
 		return { part(text, x.from, x.to, sub(text, y.from + 1, y.to)), part(text, y.from, y.to, sub(text, x.from + 1, x.to)) }, nil
@@ -273,22 +273,22 @@ return function(o)
 			local span = one.spans[1]
 			if not gone[one.entry.key] or not span then continue end
 			local cut = parts.gone_from(text, span.from, span.to)
-			local after = one.kind == "record" and text:match("^%s*\n()", cut.pos + #cut.removed + 1)
+			local after = one.node_type == "record" and text:match("^%s*\n()", cut.pos + #cut.removed + 1)
 			if after then cut = part(text, cut.pos, after - 1, "") end
 			out[#out + 1] = cut
 		end
 		return out, nil
 	end, add = function(text, holder, after, new)
 		--: is(text, String); is(holder, Node); is(after, Number); is(new, List(New))
-		if holder.kind ~= "record" then return nil, after, FAILED end
+		if holder.node_type ~= "record" then return nil, after, FAILED end
 		local only_sections, gap = #holder.items > 0 and holder.style == "root", gap_in(text, holder)
-		for _, one in ipairs(holder.items) do only_sections = only_sections and one.kind == "record" end
+		for _, one in ipairs(holder.items) do only_sections = only_sections and one.node_type == "record" end
 		local lines, sections = {}, {}
 		--: is(lines, List(String)); is(sections, List(String))
 		local near, margin = nil, "" --: is(near, Optional(Node))
-		for i, one in ipairs(holder.items) do if one.kind ~= "record" and (i <= after or not near and after > 0) then near = one end end
+		for i, one in ipairs(holder.items) do if one.node_type ~= "record" and (i <= after or not near and after > 0) then near = one end end
 		local like = near or holder.items[1]
-		if like and like.kind ~= "record" then margin = parts.margin(text, like.entry.from) end
+		if like and like.node_type ~= "record" then margin = parts.margin(text, like.entry.start_byte) end
 		for _, one in ipairs(new) do
 			local name = one.name or ""
 			if one.source:sub(1, #SECTION) == SECTION or only_sections then
@@ -304,7 +304,7 @@ return function(o)
 		if #lines > 0 and #sections > 0 then return nil, after, "Paste keys and sections separately here." end
 		if #sections > 0 then
 			local all, next_ = table.concat(sections, "\n"):gsub("\n+$", ""), holder.items[after + 1]
-			local span = next_ and next_.kind == "record" and next_.spans[1]
+			local span = next_ and next_.node_type == "record" and next_.spans[1]
 			if span then return { part(text, span.from, span.from, all .. "\n\n") }, after, nil end
 			local last = trimmed_end(text, 1, #text)
 			return { part(text, last, last, (last > 0 and "\n\n" or "") .. all .. (last == #text and "\n" or "")) }, #holder.items, nil
@@ -312,12 +312,12 @@ return function(o)
 		local all = table.concat(lines, "\n")
 		if near then
 			local span = near.spans[1]
-			local last = span and span.to or near.entry.last
+			local last = span and span.to or near.entry.full_end_byte
 			return { part(text, last, last, "\n" .. all) }, near.entry.index, nil
 		end
 		local first = holder.items[1]
 		local span = first and first.spans[1]
-		if first and span and first.kind ~= "record" then
+		if first and span and first.node_type ~= "record" then
 			local from = span.from - #margin
 			return { part(text, from, from, all .. "\n") }, 0, nil
 		elseif holder.style == "header" then
@@ -334,25 +334,25 @@ return function(o)
 	end, typed_of = function(text, entry)
 		--: is(text, String); is(entry, Entry)
 		local source = sub(text, entry.value_from + 1, entry.value_to)
-		if entry.kind ~= "text" or not o.is_shell then return source, false, nil end
+		if entry.node_type ~= "text" or not o.is_shell then return source, false, nil end
 		local _, said, _, why = shell_value(source, 1, #source)
 		if why then return source, false, nil end
 		return said, false, nil
 	end, copied = function(text, nodes)
 		--: is(text, String); is(nodes, List(Node))
 		local out = {} --: is(out, List(String))
-		for i, one in ipairs(nodes) do out[i] = sub(text, one.entry.from + 1, one.kind == "record" and one.entry.value_to or one.entry.to) end
+		for i, one in ipairs(nodes) do out[i] = sub(text, one.entry.start_byte + 1, one.node_type == "record" and one.entry.value_to or one.entry.end_byte) end
 		return table.concat(out, "\n") .. "\n"
 	end, pieces = function(given, _)
 		--: is(given, String)
 		local pasted = given:gsub("\r\n", "\n")
 		local now = read(pasted)
 		local top, out = now.root.items[1], {} --: is(out, List(New))
-		if #now.mistakes > 0 then return nil, "Can't paste: " .. (now.mistakes[1] and now.mistakes[1].why or "") end
+		if #now.mistakes > 0 then return nil, "Can't paste: " .. (now.mistakes[1] and now.mistakes[1].error_message or "") end
 		for i, one in ipairs(top and top.items or {}) do
 			local entry = one.entry
-			if one.kind == "nothing" then return nil, "Can't paste here: items need a key and a value." end
-			if one.kind == "record" then
+			if one.node_type == "nothing" then return nil, "Can't paste here: items need a key and a value." end
+			if one.node_type == "record" then
 				local first = line_end(pasted, entry.name_to + 1)
 				out[i] = { name = entry.name, source = SECTION .. sub(pasted, first + 2, entry.value_to) .. "\n" }
 			else out[i] = { name = entry.name, source = one.value } end

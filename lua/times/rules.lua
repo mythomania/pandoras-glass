@@ -6,7 +6,7 @@ local repeats = require("times.repeats")
 
 local M = {}
 
---: Words = Map(String, String)
+--: RecurrenceRuleParts = Map(String, String)
 
 local UNITS = { SECONDLY = "second", MINUTELY = "minute", HOURLY = "hour", DAILY = "day", WEEKLY = "week", MONTHLY = "month", YEARLY = "year" }
 --: is(UNITS, Map(String, repeats.Unit))
@@ -34,7 +34,7 @@ local function numbers(text, least, most, is_signed)
 end
 
 function M.read(words, clock_of)
-	--: is(words, Words)
+	--: is(words, RecurrenceRuleParts)
 	--: is(clock_of, Function({ String }, { Optional(Number) }))
 	--: returns(Optional(repeats.Repeats), Optional(String))
 	local worked, value_or_why = pcall(function()
@@ -53,7 +53,7 @@ function M.read(words, clock_of)
 			if not nth or not weekday then error("not a day of the week: " .. one, 0) end
 			weekdays[#weekdays + 1] = { weekday = weekday, nth = tonumber(nth) }
 		end
-		local own = { unit = unit, every = every, times = count, last_clock = last, months = numbers(words.BYMONTH, 1, 12, false), weeks_of_year = numbers(words.BYWEEKNO, 1, 53, true),
+		local own = { unit = unit, every = every, occurrence_count = count, last_clock = last, months = numbers(words.BYMONTH, 1, 12, false), weeks_of_year = numbers(words.BYWEEKNO, 1, 53, true),
 			days_of_year = numbers(words.BYYEARDAY, 1, 366, true), days_of_month = numbers(words.BYMONTHDAY, 1, 31, true), weekdays = weekdays, hours = numbers(words.BYHOUR, 0, 23, false),
 			minutes = numbers(words.BYMINUTE, 0, 59, false), seconds = numbers(words.BYSECOND, 0, 60, false), positions = numbers(words.BYSETPOS, 1, 366, true), week_starts_on = NUMBERS[words.WKST or "MO"] or 1 }
 		--: is(own, repeats.Repeats)
@@ -66,12 +66,12 @@ end
 function M.write(rule, until_)
 	--: is(rule, repeats.Repeats)
 	--: is(until_, Function({ Number }, { String }))
-	--: returns(Words)
+	--: returns(RecurrenceRuleParts)
 	local words = {}
-	--: is(words, Words)
+	--: is(words, RecurrenceRuleParts)
 	for name, unit in pairs(UNITS) do if unit == rule.unit then words.FREQ = name end end
 	if rule.every ~= 1 then words.INTERVAL = ("%d"):format(rule.every) end
-	local times, last = rule.times, rule.last_clock
+	local times, last = rule.occurrence_count, rule.last_clock
 	if times then words.COUNT = ("%d"):format(times) elseif last then words.UNTIL = until_(last) end
 	local function add(name, list)
 		--: is(name, String)

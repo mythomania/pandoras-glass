@@ -1,14 +1,14 @@
 -- Downloads a file that the person asked for, with the name that it gets.
 --
 --   downloads(options) -> download(address, told) -> a Running: told({ name, content, properties }), or told(nil, why); not called after stop(). options: as of net.downloading
-local addresses = require("net.addresses")
+local addresses = require("net.urls")
 local downloading = require("net.downloading")
-local naming = require("loose.naming")
-local origins = require("pdog.origins")
-local pasting = require("pdog.pasting")
+local naming = require("data_transfer.suggested_file_names")
+local origins = require("pdog.download_origin")
+local pasting = require("pdog.clipboard_actions")
 
 return function(o)
-	--: is(o, downloading.Options)
+	--: is(o, downloading.DownloaderOptions)
 	local fetch = downloading.new(o)
 	return function(address, told)
 		--: is(address, String); is(told, Function({ Optional(pasting.Downloaded), Optional(String) }, {}))

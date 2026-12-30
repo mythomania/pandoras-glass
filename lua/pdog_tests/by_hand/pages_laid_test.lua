@@ -1,20 +1,20 @@
--- Where lua/pages/laid.lua puts everything, against where Chromium does with the same font: fixed pages, and random ones.
+-- Where lua/pages/page_layout.lua puts everything, against where Chromium does with the same font: fixed pages, and random ones.
 --
 -- PAGES: how many random ones (150); SEED: the first of them (1). NEAR: how far something may be off, in pixels (1). SHRINK: how many of
 -- the random ones that differ are made as small as they can be (0).
 --: Directory = { path = String, write = Function({ String, String }, {}), read = Function({ String }, { String }), remove = Function({}, {}) }
 local support = ...
-local boxes = require("pages.boxes")
+local boxes = require("pages.box_tree")
 local fonts = require("pages.fonts")
 local formulas = require("pages.formulas")
 local html = require("pages.html")
-local inline = require("pages.inline")
+local inline = require("pages.inline_formatting")
 local json = require("web.json")
-local laid = require("pages.laid")
-local outside = require("pages.outside")
+local laid = require("pages.page_layout")
+local outside = require("pages.unsupported_features")
 local styles = require("pages.styles")
 local system_fonts = require("text.system_fonts")
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 
 local T = {}
 -- All of it in the one font that is here.
@@ -46,10 +46,10 @@ local function laid_out(source, width, all, own_fonts)
 	local zero = function(families, size) return own_fonts.of(families, 400, false).metrics(size or 1000).zero / (size or 1000) end
 	local setting = { w = width, h = 600, screen_w = 1920, screen_h = 1080, density = 1, is_dark = false, text_px = 16, zero = zero }
 	local sheets = styles.open(page, {})
-	local styling = styles.at(sheets, setting)
+	local styling = styles.create_styling(sheets, setting)
 	local marks = {}
-	for _, item in ipairs(outside.of(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
-	local boxed = boxes.of(page, styling, {})
+	for _, item in ipairs(outside.find(page, sheets, { setting = setting, is_any_width = false, is_any_look = false }).items) do marks[#marks + 1] = item.what .. (item.why == "" and "" or " (" .. item.why .. ")") end
+	local boxed = boxes.create(page, styling, {})
 	local function formula(element, style)
 		return formulas.laid(element, { fonts = function(weight, is_italic) return own_fonts.of({ "M PLUS 1p" }, weight, is_italic).list end, size = style.font_size })
 	end
@@ -73,7 +73,7 @@ local function places_of(whole)
 		x, y = x + one.x, y + one.y
 		if one.element then put(one.element, x, y, one.w, one.h) end
 		local content = one.content
-		if content and content.is == "lines" then
+		if content and content.discriminator == "lines" then
 			local cx, cy = x + one.content_x, y + one.content_y
 			if content.number > 0 then texts[#texts + 1] = { number = content.number, laid = content.laid, x = cx, y = cy } end
 			for _, line in ipairs(content.laid.lines) do
@@ -179,7 +179,7 @@ local function compared(source, width, theirs, all, own_fonts)
 			elseif own then differ(("%q in <%s> is there"):format(text, element.name)) end
 		end
 	end
-	local every = tree.all(page.root)
+	local every = tree.list_elements_by_name(page.root)
 	table.insert(every, 1, page.root)
 	for i, element in ipairs(every) do
 		local want, own = theirs.elements[i], elements[element]
@@ -196,7 +196,7 @@ local function compared(source, width, theirs, all, own_fonts)
 		end
 	end
 	local function walk(node)
-		if node.is == "text" then
+		if node.discriminator == "text" then
 			if not is_hidden(node.parent) then next_word(node.text, node.parent) end
 			return
 		end
@@ -208,7 +208,7 @@ end
 
 local function plain(value)
 	if type(value) ~= "table" then return value end
-	local out = { is_missing = value.is == "null" or nil }
+	local out = { is_missing = value.discriminator == "null" or nil }
 	for key, one in pairs(value.items or value.fields or {}) do out[key] = plain(one) end
 	return out
 end
@@ -241,13 +241,13 @@ local function smaller(source)
 	local out, doctype = {}, source:match("^<![^>]*>") or ""
 	local function try(change)
 		local page = html.read(source)
-		local every = tree.all(page.root)
+		local every = tree.list_elements_by_name(page.root)
 		if change(every) then
-			local text = doctype .. html.written(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
+			local text = doctype .. html.serialize(page.root):gsub("^<html><head></head>", ""):gsub("</body></html>$", "")
 			if #text < #source then out[#out + 1] = text end
 		end
 	end
-	local count = #tree.all(html.read(source).root)
+	local count = #tree.list_elements_by_name(html.read(source).root)
 	for i = 3, count do
 		try(function(every) tree.remove(every[i]) return true end)
 		try(function(every)
@@ -256,7 +256,7 @@ local function smaller(source)
 			tree.remove(one)
 			return true
 		end)
-		local style = tree.all(html.read(source).root)[i].attributes.style
+		local style = tree.list_elements_by_name(html.read(source).root)[i].attributes.style
 		if style then
 			local parts = {}
 			for part in style:gmatch("[^;]+") do parts[#parts + 1] = part end
@@ -271,12 +271,12 @@ local function smaller(source)
 		end
 	end
 	for i = 2, count do
-		local nodes = #tree.all(html.read(source).root)[i].nodes
+		local nodes = #tree.list_elements_by_name(html.read(source).root)[i].nodes
 		for k = 1, nodes do
 			for half = 1, 2 do
 				try(function(every)
 					local node = every[i].nodes[k]
-					if node.is ~= "text" then return false end
+					if node.discriminator ~= "text" then return false end
 					local words = {}
 					for word in node.text:gmatch("%s*[^%s]+%s*") do words[#words + 1] = word end
 					if #words < 2 then

@@ -2,11 +2,11 @@
 --
 --   type_ahead.new() -> ahead
 --   ahead:add(text, time) -> the prefix to search for, which is everything typed without a pause; and whether the active item
---     should be tried last, since typing the same letter repeatedly cycles through matches. Both are for `next` of ui.asking.
+--     should be tried last, since typing the same letter repeatedly cycles through matches. Both are for `next` of ui.item_queries.
 --   ahead:going(time) -> whether the user is typing a name, so that a space is part of it
 --   time: when the key was pressed, as in events
 local controls = require("ui.control")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -32,13 +32,13 @@ function Ahead:add(text, time)
 	local typed = before .. letters
 	self.typed, self.at = typed, time
 	if before == "" then return typed, true end
-	if texts.repeats(typed, letters) then return letters, true end
+	if texts.is_repetition_of(typed, letters) then return letters, true end
 	-- With a longer prefix, the active item may still match.
 	return typed, false
 end
 
 -- The text that a key types, or nil.
-function M.typed(e)
+function M.typed_text_from_key_event(e)
 	--: is(e, controls.Key)
 	--: returns(Optional(String))
 	local text = e.text

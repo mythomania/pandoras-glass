@@ -1,9 +1,9 @@
--- org.freedesktop.Avahi.Server, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.Avahi.Server.xml. Changes belong there.
+-- org.freedesktop.Avahi.Server, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.Avahi.Server.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.Avahi.Server"
 
@@ -39,17 +39,17 @@ local reading = {}
 function reading.aay(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.ay)
+	local list = wire.items(from, 4, calls.readers.ay)
 	--: is(list, List(String))
 	return list
 end
 
 function call.GetVersionString(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetVersionStringAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetVersionString", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetVersionString", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { version = from:s() }
@@ -59,11 +59,11 @@ function call.GetVersionString(object, options, done)
 end
 
 function call.GetAPIVersion(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetAPIVersionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetAPIVersion", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetAPIVersion", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
 		local all = { version = from:u() }
@@ -73,11 +73,11 @@ function call.GetAPIVersion(object, options, done)
 end
 
 function call.GetHostName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetHostNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetHostName", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetHostName", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s() }
@@ -87,24 +87,24 @@ function call.GetHostName(object, options, done)
 end
 
 function call.SetHostName(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetHostName", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetHostName", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetHostNameFqdn(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetHostNameFqdnAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetHostNameFqdn", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetHostNameFqdn", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s() }
@@ -114,11 +114,11 @@ function call.GetHostNameFqdn(object, options, done)
 end
 
 function call.GetDomainName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetDomainNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetDomainName", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetDomainName", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s() }
@@ -128,11 +128,11 @@ function call.GetDomainName(object, options, done)
 end
 
 function call.IsNSSSupportAvailable(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(IsNSSSupportAvailableAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "IsNSSSupportAvailable", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "IsNSSSupportAvailable", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "b", function(from)
 		--: is(from, wire.Reader)
 		local all = { yes = from:b() }
@@ -142,11 +142,11 @@ function call.IsNSSSupportAvailable(object, options, done)
 end
 
 function call.GetState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetStateAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetState", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetState", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "i", function(from)
 		--: is(from, wire.Reader)
 		local all = { state = from:i() }
@@ -156,11 +156,11 @@ function call.GetState(object, options, done)
 end
 
 function call.GetLocalServiceCookie(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetLocalServiceCookieAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetLocalServiceCookie", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetLocalServiceCookie", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "u", function(from)
 		--: is(from, wire.Reader)
 		local all = { cookie = from:u() }
@@ -170,12 +170,12 @@ function call.GetLocalServiceCookie(object, options, done)
 end
 
 function call.GetAlternativeHostName(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetAlternativeHostNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetAlternativeHostName", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetAlternativeHostName", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -188,12 +188,12 @@ function call.GetAlternativeHostName(object, name, options, done)
 end
 
 function call.GetAlternativeServiceName(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetAlternativeServiceNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetAlternativeServiceName", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetAlternativeServiceName", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -206,12 +206,12 @@ function call.GetAlternativeServiceName(object, name, options, done)
 end
 
 function call.GetNetworkInterfaceNameByIndex(object, index, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(index, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetNetworkInterfaceNameByIndexAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetNetworkInterfaceNameByIndex", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetNetworkInterfaceNameByIndex", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(index)
@@ -224,12 +224,12 @@ function call.GetNetworkInterfaceNameByIndex(object, index, options, done)
 end
 
 function call.GetNetworkInterfaceIndexByName(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetNetworkInterfaceIndexByNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetNetworkInterfaceIndexByName", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetNetworkInterfaceIndexByName", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -242,16 +242,16 @@ function call.GetNetworkInterfaceIndexByName(object, name, options, done)
 end
 
 function call.ResolveHostName(object, interface, protocol, name, aprotocol, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(name, String)
 	--: is(aprotocol, Number)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ResolveHostNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResolveHostName", signature = "iisiu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ResolveHostName", signature = "iisiu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -268,15 +268,15 @@ function call.ResolveHostName(object, interface, protocol, name, aprotocol, flag
 end
 
 function call.ResolveAddress(object, interface, protocol, address, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(address, String)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ResolveAddressAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResolveAddress", signature = "iisu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ResolveAddress", signature = "iisu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -292,7 +292,7 @@ function call.ResolveAddress(object, interface, protocol, address, flags, option
 end
 
 function call.ResolveService(object, interface, protocol, name, type_, domain, aprotocol, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(name, String)
@@ -300,10 +300,10 @@ function call.ResolveService(object, interface, protocol, name, type_, domain, a
 	--: is(domain, String)
 	--: is(aprotocol, Number)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ResolveServiceAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResolveService", signature = "iisssiu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ResolveService", signature = "iisssiu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -322,11 +322,11 @@ function call.ResolveService(object, interface, protocol, name, type_, domain, a
 end
 
 function call.EntryGroupNew(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EntryGroupNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EntryGroupNew", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EntryGroupNew", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { path = from:o() }
@@ -336,16 +336,16 @@ function call.EntryGroupNew(object, options, done)
 end
 
 function call.DomainBrowserNew(object, interface, protocol, domain, btype, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(domain, String)
 	--: is(btype, Number)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DomainBrowserNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DomainBrowserNew", signature = "iisiu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DomainBrowserNew", signature = "iisiu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -362,15 +362,15 @@ function call.DomainBrowserNew(object, interface, protocol, domain, btype, flags
 end
 
 function call.ServiceTypeBrowserNew(object, interface, protocol, domain, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(domain, String)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ServiceTypeBrowserNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ServiceTypeBrowserNew", signature = "iisu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ServiceTypeBrowserNew", signature = "iisu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -386,16 +386,16 @@ function call.ServiceTypeBrowserNew(object, interface, protocol, domain, flags, 
 end
 
 function call.ServiceBrowserNew(object, interface, protocol, type_, domain, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(type_, String)
 	--: is(domain, String)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ServiceBrowserNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ServiceBrowserNew", signature = "iissu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ServiceBrowserNew", signature = "iissu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -412,7 +412,7 @@ function call.ServiceBrowserNew(object, interface, protocol, type_, domain, flag
 end
 
 function call.ServiceResolverNew(object, interface, protocol, name, type_, domain, aprotocol, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(name, String)
@@ -420,10 +420,10 @@ function call.ServiceResolverNew(object, interface, protocol, name, type_, domai
 	--: is(domain, String)
 	--: is(aprotocol, Number)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ServiceResolverNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ServiceResolverNew", signature = "iisssiu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ServiceResolverNew", signature = "iisssiu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -442,16 +442,16 @@ function call.ServiceResolverNew(object, interface, protocol, name, type_, domai
 end
 
 function call.HostNameResolverNew(object, interface, protocol, name, aprotocol, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(name, String)
 	--: is(aprotocol, Number)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(HostNameResolverNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "HostNameResolverNew", signature = "iisiu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "HostNameResolverNew", signature = "iisiu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -468,15 +468,15 @@ function call.HostNameResolverNew(object, interface, protocol, name, aprotocol, 
 end
 
 function call.AddressResolverNew(object, interface, protocol, address, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(address, String)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AddressResolverNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AddressResolverNew", signature = "iisu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AddressResolverNew", signature = "iisu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -492,17 +492,17 @@ function call.AddressResolverNew(object, interface, protocol, address, flags, op
 end
 
 function call.RecordBrowserNew(object, interface, protocol, name, clazz, type_, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(interface, Number)
 	--: is(protocol, Number)
 	--: is(name, String)
 	--: is(clazz, Number)
 	--: is(type_, Number)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RecordBrowserNewAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RecordBrowserNew", signature = "iisqqu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RecordBrowserNew", signature = "iisqqu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(interface)
@@ -520,10 +520,10 @@ function call.RecordBrowserNew(object, interface, protocol, name, clazz, type_, 
 end
 
 function hear.StateChanged(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(StateChangedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "StateChanged", "is", function(from)
+	return calls.subscribe_to_signal(object, NAME, "StateChanged", "is", function(from)
 		--: is(from, wire.Reader)
 		local all = { state = from:i(), error = from:s() }
 		--: is(all, StateChangedSignal)

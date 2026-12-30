@@ -8,53 +8,53 @@
 --     on: the day that counts. amount: negative: it went out. with: who got it or whom it's from, or "". text: what it says besides
 --     is_pending: the bank can still take it back. categories: what somebody said it's for, such as "expenses:tea"
 --
---   accounts.source(tools, account) -> a finding.sources Source of the same, for finding.indexed
+--   accounts.source(tools, account) -> a search.index_source Source of the same, for search.indexed_source
 --   accounts.properties_of(booking), accounts.findable(account) -> for finding: "amount EUR" is a number, "booked_at" a time
 local amounts = require("money.amount")
 local days = require("times.days")
-local finding = require("finding.finding")
-local property = require("finding.property")
-local keys = require("finding.keys")
+local finding = require("search.searchable")
+local property = require("search.property")
+local keys = require("search.item_keys")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: local Amount = amounts.Amount
 --: Said = { on = days.Day, amount = Amount, with = String, text = String, is_pending = Boolean, categories = List(String) }
 --: Booking = { key = results.Key(String), on = days.Day, amount = Amount, with = String, text = String, is_pending = Boolean, categories = List(String) }
 --: extends(Booking, Said)
 --: Balance = { amount = Amount, on = Optional(days.Day) }
---: Account = { name = results.Key(String), read_balances = results.ReadOnly(Function({ results.Told(List(Balance)) }, { Running })), list_bookings = results.ReadOnly(Function({ results.Told(results.Part(Booking)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Booking)) }, { Running })) }
---: Accounts = { list_accounts = results.ReadOnly(Function({ results.Told(results.WithLosses(List(Account))) }, { Running })) }
+--: Account = { name = results.Key(String), read_balances = results.ReadOnly(Function({ results.ResultCallback(List(Balance)) }, { Running })), list_bookings = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Booking)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Booking)) }, { Running })) }
+--: Accounts = { list_accounts = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Account))) }, { Running })) }
 
 function M.properties_of(booking)
 	--: is(booking, Booking)
 	--: returns(List(property.Property))
 	local amount = booking.amount
-	local all = { { is = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { is = "time", name = "booked_at", unix_seconds = days.number(booking.on) * 86400 }, { is = "yes or no", name = "is_pending", is_so = booking.is_pending } }
+	local all = { { discriminator = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { discriminator = "time", name = "booked_at", unix_seconds = days.number(booking.on) * 86400 }, { discriminator = "yes or no", name = "is_pending", is_true = booking.is_pending } }
 	--: is(all, List(property.Property))
 	if booking.with ~= "" then all[#all + 1] = property.person(booking.with) end
-	if booking.text ~= "" then all[#all + 1] = property.note(booking.text) end
+	if booking.text ~= "" then all[#all + 1] = property.create_note_property(booking.text) end
 	for _, one in ipairs(booking.categories) do all[#all + 1] = property.tag(one) end
 	return all
 end
 
 function M.findable(account)
 	--: is(account, Account)
-	--: returns(finding.Findable(Booking))
+	--: returns(finding.SearchableSource(Booking))
 	return finding.by_looking(account.list_bookings, M.properties_of)
 end
 
 function M.source(tools, account)
-	--: is(tools, results.Tools); is(account, Account)
+	--: is(tools, results.EventLoop); is(account, Account)
 	--: returns(sources.Source(Booking))
-	return sources.listed({ tools = tools, list = account.list_bookings, key_of = function(booking) return booking.key end, find_one = account.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+	return sources.create_source_from_list({ event_loop = tools, list = account.list_bookings, get_key = function(booking) return booking.key end, find_one = account.find_one, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
 
 -- For impls: what is the same for the same booking, wherever it's read from.
-function M.key_of(said)
+function M.key_from_transaction(said)
 	--: is(said, Said)
 	--: returns(String)
 	return keys.of_content({ ("%d"):format(days.number(said.on)), amounts.write(said.amount), said.with, said.text })
@@ -62,10 +62,10 @@ end
 
 -- For impls: said: in the order of the source.
 function M.account(tools, name, said, read_balances)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(name, String)
 	--: is(said, List(Said))
-	--: is(read_balances, Function({ results.Told(List(Balance)) }, { Running }))
+	--: is(read_balances, Function({ results.ResultCallback(List(Balance)) }, { Running }))
 	--: returns(Account)
 	local all, by_key = nil, {}
 	--: is(all, Optional(List(Booking))); is(by_key, Map(String, Booking))
@@ -76,16 +76,16 @@ function M.account(tools, name, said, read_balances)
 		local now, distinct = {}, keys.new()
 		--: is(now, List(Booking))
 		for i, one in ipairs(said) do
-			local own = { key = distinct(M.key_of(one)), on = one.on, amount = one.amount, with = one.with, text = one.text, is_pending = one.is_pending, categories = one.categories }
+			local own = { key = distinct(M.key_from_transaction(one)), on = one.on, amount = one.amount, with = one.with, text = one.text, is_pending = one.is_pending, categories = one.categories }
 			--: is(own, Booking)
 			now[i], by_key[own.key] = own, own
 		end
 		all = M.newest_first(now)
 		return all or now
 	end
-	return { name = name, read_balances = read_balances, list_bookings = function(told) return results.later(tools, told, results.part(bookings(), nil)) end, find_one = function(key, told)
+	return { name = name, read_balances = read_balances, list_bookings = function(told) return results.deliver_later(tools, told, results.list_page_result(bookings(), nil)) end, find_one = function(key, told)
 		bookings()
-		return results.later(tools, told, results.done(by_key[key]))
+		return results.deliver_later(tools, told, results.success(by_key[key]))
 	end }
 end
 

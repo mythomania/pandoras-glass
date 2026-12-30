@@ -14,12 +14,12 @@ local results = require("results")
 local schema = require("net.schema")
 
 --: local Json = json.Json
---: local Running = results.Running
---: local Nothing = results.Nothing
---: Options = { tools = results.Tools, ask = json_rpc.Ask, secret = String, folder = folders.Folder, directory = String, poll_ms = Number }
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
+--: Options = { tools = results.EventLoop, ask = json_rpc.CallMethod, secret = String, folder = folders.Folder, directory = String, poll_ms = Number }
 --: Known = { id = String, state = downloads.State, next_id = Optional(String), is_only_about = Boolean, is_over = Boolean }
---: Fail = Function({ results.Trouble }, {})
---: extends(results.Told(T), Fail)
+--: Fail = Function({ results.ErrorResult }, {})
+--: extends(results.ResultCallback(T), Fail)
 
 local STATES = { active = "loading", waiting = "waiting", paused = "paused", error = "failed", complete = "complete", removed = "failed" }
 --: is(STATES, Map(String, OneOf("waiting", "loading", "paused", "complete", "failed")))
@@ -35,11 +35,11 @@ local function field(value, name)
 end
 -- For what has an answer in which nothing is of interest.
 local function done(told)
-	--: is(told, results.Told(Nothing))
-	--: returns(results.Told(Json))
+	--: is(told, results.ResultCallback(Nothing))
+	--: returns(results.ResultCallback(Json))
 	return function(result)
 		--: is(result, results.Result(Json))
-		if result.is == "done" then told(results.nothing) else told(result) end
+		if result.discriminator == "done" then told(results.success_without_value) else told(result) end
 	end
 end
 
@@ -50,12 +50,12 @@ return function(options)
 		--: is(method, String)
 		--: is(arguments, List(Json))
 		--: is(is_change, Boolean)
-		--: is(told, results.Told(Json))
+		--: is(told, results.ResultCallback(Json))
 		--: returns(Running)
 		local all = { "token:" .. options.secret }
 		--: is(all, List(Json))
 		for _, one in ipairs(arguments) do all[#all + 1] = one end
-		return options.ask("aria2." .. method, { is = "list", items = all }, is_change, told)
+		return options.ask("aria2." .. method, { discriminator = "list", items = all }, is_change, told)
 	end
 	local function count(value)
 		--: is(value, Optional(Json))
@@ -89,35 +89,35 @@ return function(options)
 		-- It stays "active" while it gives it to others.
 		if is_shared or is == "paused" and total > 0 and done == total then is = "complete" end
 		local followers = schema.items(own.followedBy)
-		return { id = schema.text(own.gid) or "", next_id = followers and schema.text(followers[1]), is_only_about = is_only_about, is_over = own.status == "complete" or own.status == "error" or own.status == "removed", state = { is = is, why = schema.text(own.errorMessage) or "",
+		return { id = schema.text(own.gid) or "", next_id = followers and schema.text(followers[1]), is_only_about = is_only_about, is_over = own.status == "complete" or own.status == "error" or own.status == "removed", state = { stage = is, why = schema.text(own.errorMessage) or "",
 			name = info and schema.text(info.name) or one and one.path:match("[^/]*$") or first or "", done_bytes = is_only_about and 0 or done, total_bytes = total > 0 and not is_only_about and total or nil, is_shared = is_shared, files = files } }
 	end
 	-- The one that counts now: what follows a torrent's description.
 	local function look(id, told)
 		--: is(id, String)
-		--: is(told, results.Told(Known))
+		--: is(told, results.ResultCallback(Known))
 		--: returns(Running)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		local function go(at)
 			--: is(at, String)
 			--: returns()
-			steps.now(ask("tellStatus", { at }, false, function(result)
-				if result.is ~= "done" then return told(result) end
+			steps.set_current_operation(ask("tellStatus", { at }, false, function(result)
+				if result.discriminator ~= "done" then return told(result) end
 				local known = known_of(result.value)
 				local next_id = known.next_id
 				if next_id then return go(next_id) end
-				if known.is_only_about and known.state.is == "complete" then known.state.is = "waiting" end
-				told(results.done(known))
+				if known.is_only_about and known.state.stage == "complete" then known.state.stage = "waiting" end
+				told(results.success(known))
 			end))
 		end
 		go(id)
-		return steps.running
+		return steps.operation
 	end
 
 	local function simple(method, id, told)
 		--: is(method, String)
 		--: is(id, String)
-		--: is(told, results.Told(Nothing))
+		--: is(told, results.ResultCallback(Nothing))
 		--: returns(Running)
 		return ask(method, { id }, true, done(told))
 	end
@@ -129,56 +129,56 @@ return function(options)
 		--: is(saved, Optional(String))
 		--: returns(downloads.Download)
 		local function read_state(told)
-			--: is(told, results.Told(downloads.State))
+			--: is(told, results.ResultCallback(downloads.State))
 			--: returns(Running)
 			return look(first_id, function(result)
-				if result.is == "done" then told(results.done(result.value.state)) else told(result) end
+				if result.discriminator == "done" then told(results.success(result.value.state)) else told(result) end
 			end)
 		end
 		local function changing(told, change)
-			--: is(told, results.Told(Nothing))
-			--: is(change, Function({ results.Steps, Known }, {}))
+			--: is(told, results.ResultCallback(Nothing))
+			--: is(change, Function({ results.OperationSequence, Known }, {}))
 			--: returns(Running)
-			local steps = results.steps()
-			steps.now(look(first_id, function(result)
-				if result.is ~= "done" then return told(result) end
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+			local steps = results.create_operation_sequence()
+			steps.set_current_operation(look(first_id, function(result)
+				if result.discriminator ~= "done" then return told(result) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				change(steps, result.value)
 			end))
-			return steps.running
+			return steps.operation
 		end
 		return { read_state = read_state, follow = function(follower) return downloads.following(tools, read_state, options.poll_ms, follower) end, pause = function(told)
 			return changing(told, function(steps, known)
 				local state = known.state
-				if state.is == "paused" or state.is == "failed" or state.is == "complete" and not state.is_shared then return told(results.nothing) end
-				steps.now(simple("forcePause", known.id, told))
+				if state.stage == "paused" or state.stage == "failed" or state.stage == "complete" and not state.is_shared then return told(results.success_without_value) end
+				steps.set_current_operation(simple("forcePause", known.id, told))
 			end)
 		end, go_on = function(told)
 			return changing(told, function(steps, known)
-				if known.state.is == "paused" or known.state.is == "complete" then
+				if known.state.stage == "paused" or known.state.stage == "complete" then
 					-- "complete" and not paused has nothing to go on with, which it calls an error.
-					return steps.now(simple("unpause", known.id, function(result) told(known.state.is == "complete" and result.is == "failed" and results.nothing or result) end))
+					return steps.set_current_operation(simple("unpause", known.id, function(result) told(known.state.stage == "complete" and result.discriminator == "failed" and results.success_without_value or result) end))
 				end
-				if known.state.is ~= "failed" then return told(results.nothing) end
+				if known.state.stage ~= "failed" then return told(results.success_without_value) end
 				-- What failed can't go on there, but what it has is found again by a new one that takes its place.
 				if not address then return told(results.failed("aria2 doesn't know any more where it's from")) end
-				steps.now(ask("addUri", { { is = "list", items = { address } }, { is = "object", fields = { dir = options.directory, continue = "true" } } }, true, function(added)
-					if added.is ~= "done" then return told(added) end
+				steps.set_current_operation(ask("addUri", { { discriminator = "list", items = { address } }, { discriminator = "object", fields = { dir = options.directory, continue = "true" } } }, true, function(added)
+					if added.discriminator ~= "done" then return told(added) end
 					local old = known.id
 					first_id = schema.text(added.value) or first_id
-					steps.now(simple("removeDownloadResult", old, told))
+					steps.set_current_operation(simple("removeDownloadResult", old, told))
 				end))
 			end)
 		end, remove = function(told)
-			local steps, left = results.steps(), { saved }
+			local steps, left = results.create_operation_sequence(), { saved }
 			--: is(left, List(String))
 			local function clean(result)
 				--: is(result, results.Result(Nothing))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local path = table.remove(left)
-				if path then steps.now(downloads.remove_file(options.folder, path, clean)) else told(results.nothing) end
+				if path then steps.set_current_operation(downloads.remove_file(options.folder, path, clean)) else told(results.success_without_value) end
 			end
-			--: is(clean, results.Told(Nothing))
+			--: is(clean, results.ResultCallback(Nothing))
 			-- It lets go of one only after a moment, in which it can be nowhere.
 			local function go(tries, why)
 				--: is(tries, Number)
@@ -187,31 +187,31 @@ return function(options)
 				if tries == 0 then return told(results.failed(why)) end
 				local function again(result)
 					--: is(result, results.Result(Nothing))
-					if result.is ~= "done" and result.is ~= "failed" then return told(result) end
-					local next_why = result.is == "failed" and result.why or "it doesn't let go of it"
-					tools.wake(function() go(tries - 1, next_why) end, tools.now_ms() + 50)
+					if result.discriminator ~= "done" and result.discriminator ~= "failed" then return told(result) end
+					local next_why = result.discriminator == "failed" and result.error_message or "it doesn't let go of it"
+					tools.schedule(function() go(tries - 1, next_why) end, tools.now_ms() + 50)
 				end
-				--: is(again, results.Told(Nothing))
-				steps.now(look(first_id, function(result)
-					if result.is == "failed" and tries < TRIES then return clean(results.nothing) end
-					if result.is ~= "done" then return told(result) end
+				--: is(again, results.ResultCallback(Nothing))
+				steps.set_current_operation(look(first_id, function(result)
+					if result.discriminator == "failed" and tries < TRIES then return clean(results.success_without_value) end
+					if result.discriminator ~= "done" then return told(result) end
 					local known = result.value
-					if known.state.is ~= "complete" and #left < 2 then
+					if known.state.stage ~= "complete" and #left < 2 then
 						for _, one in ipairs(known.state.files) do left[#left + 1] = one.path end
 						local one = known.state.files[1]
 						-- What it knows of an unfinished one lies beside it, named like the torrent if there's one.
 						if one then left[#left + 1] = (one.path:match("^([^/]*)/") or one.path) .. ".aria2" end
 					end
-					if not known.is_over then return steps.now(simple("forceRemove", known.id, again)) end
-					steps.now(simple("removeDownloadResult", known.id, function(removed)
-						if removed.is ~= "done" then return again(removed) end
-						if known.id ~= first_id then return steps.now(simple("removeDownloadResult", first_id, function() clean(results.nothing) end)) end
-						clean(results.nothing)
+					if not known.is_over then return steps.set_current_operation(simple("forceRemove", known.id, again)) end
+					steps.set_current_operation(simple("removeDownloadResult", known.id, function(removed)
+						if removed.discriminator ~= "done" then return again(removed) end
+						if known.id ~= first_id then return steps.set_current_operation(simple("removeDownloadResult", first_id, function() clean(results.success_without_value) end)) end
+						clean(results.success_without_value)
 					end))
 				end))
 			end
 			go(TRIES, "")
-			return steps.running
+			return steps.operation
 		end }
 	end
 	local function add(method, arguments, address, saved, told)
@@ -219,19 +219,19 @@ return function(options)
 		--: is(arguments, List(Json))
 		--: is(address, Optional(String))
 		--: is(saved, Optional(String))
-		--: is(told, results.Told(downloads.Download))
+		--: is(told, results.ResultCallback(downloads.Download))
 		--: returns(Running)
 		return ask(method, arguments, true, function(result)
-			if result.is ~= "done" then return told(result) end
-			told(results.done(download_of(schema.text(result.value) or "", address, saved)))
+			if result.discriminator ~= "done" then return told(result) end
+			told(results.success(download_of(schema.text(result.value) or "", address, saved)))
 		end)
 	end
 	-- That a file with this name is there already isn't a reason to write into it.
-	local SETTINGS = { is = "object", fields = { dir = options.directory, ["auto-file-renaming"] = "true", ["allow-overwrite"] = "false" } } --: is(SETTINGS, Json)
-	return { start = function(address, told) return add("addUri", { { is = "list", items = { address } }, SETTINGS }, address, nil, told) end,
-		start_torrent = function(content, told) return add("addTorrent", { hash.base64(content), { is = "list", items = {} }, SETTINGS }, nil, hash.hex(hash.sha1(content)) .. ".torrent", told) end,
+	local SETTINGS = { discriminator = "object", fields = { dir = options.directory, ["auto-file-renaming"] = "true", ["allow-overwrite"] = "false" } } --: is(SETTINGS, Json)
+	return { start = function(address, told) return add("addUri", { { discriminator = "list", items = { address } }, SETTINGS }, address, nil, told) end,
+		start_torrent = function(content, told) return add("addTorrent", { hash.base64(content), { discriminator = "list", items = {} }, SETTINGS }, nil, hash.hex(hash.sha1(content)) .. ".torrent", told) end,
 		list = function(told)
-			local steps, all, skipped = results.steps(), {}, {}
+			local steps, all, skipped = results.create_operation_sequence(), {}, {}
 			--: is(all, List(downloads.Download)); is(skipped, Set(String))
 			local kinds = { { "tellActive" }, { "tellWaiting", 0, 1000 }, { "tellStopped", 0, 1000 } }
 			--: is(kinds, List(List(Json)))
@@ -247,18 +247,18 @@ return function(options)
 						local id = schema.text(field(one, "gid")) or ""
 						if not skipped[id] then all[#all + 1] = download_of(id, nil, nil) end
 					end
-					return told(results.done(all))
+					return told(results.success(all))
 				end
-				steps.now(ask(schema.text(kind[1]) or "", { unpack(kind, 2) }, false, function(result)
-					if result.is ~= "done" then return told(result) end
+				steps.set_current_operation(ask(schema.text(kind[1]) or "", { unpack(kind, 2) }, false, function(result)
+					if result.discriminator ~= "done" then return told(result) end
 					for _, one in ipairs(schema.items(result.value) or {}) do rows[#rows + 1] = one end
 					go(i + 1)
 				end))
 			end
 			go(1)
-			return steps.running
+			return steps.operation
 		end,
 		limit_speed = function(bytes_per_second, told)
-			return ask("changeGlobalOption", { { is = "object", fields = { ["max-overall-download-limit"] = ("%d"):format(bytes_per_second or 0) } } }, true, done(told))
+			return ask("changeGlobalOption", { { discriminator = "object", fields = { ["max-overall-download-limit"] = ("%d"):format(bytes_per_second or 0) } } }, true, done(told))
 		end }
 end

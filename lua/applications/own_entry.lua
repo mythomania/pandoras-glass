@@ -11,7 +11,7 @@
 local M = {}
 
 --: OwnEntry = { entry_state = Function({}, { OneOf("absent", "added", "foreign") }), set_added = Function({ Boolean }, { Optional(String) }), follow_program = Function({}, { Optional(String) }) }
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local entries = require("programs.desktop_entry")
 
 -- By this key an entry is known as one that this program added.
@@ -51,7 +51,7 @@ function M.new(files, folder, id, title, program, icon)
 		return not ok and (why or "it can't be written") or nil
 	end
 	return { entry_state = function()
-		if not files.is_link(path) and not files.kind(path) then return "absent" end
+		if not files.is_link(path) and not files.find_file_type(path) then return "absent" end
 		return added() and "added" or "foreign"
 	end, set_added = function(is_added)
 		if not is_added then
@@ -59,13 +59,13 @@ function M.new(files, folder, id, title, program, icon)
 			local ok, why = files.remove(path)
 			return not ok and (why or "it can't be removed") or nil
 		end
-		if files.is_link(path) or files.kind(path) and not added() then return path .. " is there already" end
+		if files.is_link(path) or files.find_file_type(path) and not added() then return path .. " is there already" end
 		return write()
 	end, follow_program = function()
 		local keys = added()
 		if not keys then return nil end
 		local named_program, named_icon = keys.TryExec, keys.Icon
-		if named_program and named_icon and files.kind(named_program) and files.kind(named_icon) then return nil end
+		if named_program and named_icon and files.find_file_type(named_program) and files.find_file_type(named_icon) then return nil end
 		return write()
 	end }
 end

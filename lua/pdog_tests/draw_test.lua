@@ -1,6 +1,6 @@
 -- Drawing onto a surface (draw.raster) and display lists (draw.list).
 local bit = require("bit")
-local faded = require("ui.faded")
+local faded = require("ui.window_fade")
 local layout = require("text.layout")
 local list = require("draw.list")
 local raster = require("draw.raster")
@@ -119,9 +119,9 @@ function T.replay_skips_text_outside_the_clip()
 	local style = support.style(16)
 	local text = layout.new(("word "):rep(40) .. ("\nanother line"):rep(500), style)
 	local real, asked = support.glyphs(), 0
-	local glyphs = { get = function(...)
+	local glyphs = { get_glyph_image = function(...)
 		asked = asked + 1
-		return real.get(...)
+		return real.get_glyph_image(...)
 	end }
 	local l = list.new()
 	l:text(text, 10, 10, WHITE)

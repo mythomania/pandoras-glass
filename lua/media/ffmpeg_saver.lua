@@ -1,25 +1,25 @@
 -- Saves films and sounds with FFmpeg.
 --
---   ffmpeg_saver({ workshop, memory, painter, mixer, finder }) -> a FilmSaver (media.saving). workshop: media.workshop's, with the program `ffmpeg`. painter, mixer: what makes the pictures and samples.
+--   ffmpeg_saver({ workshop, memory, painter, mixer, finder }) -> a FilmSaver (media.saving). workshop: media.media_tool_sandbox's, with the program `ffmpeg`. painter, mixer: what makes the pictures and samples.
 --     finder: a PictureFinder, which says how alike the pictures are that were saved
 --   Sounds are mixed first, then pictures are painted, one at a time, while FFmpeg takes them. To keep to a size, all is encoded twice, and again if that wasn't enough; until then the
 --   pictures are in a file that loses nothing, which needs its room. For a likeness it's found out with a few seconds of it how good they have to be, and then all is encoded once, mostly
 local ffmpeg = require("commands.made.ffmpeg")
-local films = require("media.films")
-local finding = require("media.finding")
+local films = require("media.videos")
+local finding = require("media.media_analysis")
 local files = require("files.file")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
-local pieces = require("media.pieces")
+local mixing = require("media.audio_mixing")
+local painting = require("media.rendering")
+local pictures = require("media.images")
+local pieces = require("media.chunked_files")
 local results = require("results")
 local saving = require("media.saving")
 local sounds = require("media.sounds")
 local srt = require("media.srt")
-local words = require("commands.words")
-local workshops = require("media.workshop")
+local words = require("commands.argument_list")
+local workshops = require("media.media_tool_sandbox")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
@@ -152,33 +152,33 @@ return function(options)
 
 	local function save(how, told)
 		--: is(how, saving.FilmToSave)
-		--: is(told, results.Told(results.WithLosses(files.File)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.WithDataLosses(files.File)))
+		--: returns(results.Operation)
 		local film, found, rate = how.film, nil, how.samples_per_second or 48000
 		--: is(found, Optional(Kind))
 		for _, one in ipairs(KINDS) do if one.format.name == how.format.name then found = one end end
 		local problem = problem_of(how, found, rate)
-		if problem or not found then return results.later(tools, told, results.failed(problem or "")) end
+		if problem or not found then return results.deliver_later(tools, told, results.failed(problem or "")) end
 		local kind = found
 		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.steps_with_progress()
 		local is_rounded = false
-		local is_exact = quality.is == "exact" or quality.is == "alike" and not format.can_be_smaller
+		local is_exact = quality.discriminator == "exact" or quality.discriminator == "alike" and not format.can_be_smaller
 		local picture = kind.pictures and film.picture or nil
 		local count_of_sounds = min(#film.sounds, format.most_sounds)
 		if kind.muxer == "mp4" then
 			local is_titled = false
 			for _, track in ipairs(film.sounds) do if track.title then is_titled = true end end
 			for _, texts in ipairs(film.subtitles) do if texts.title then is_titled = true end end
-			if is_titled then losses[#losses + 1] = { what = "the titles of its sounds and subtitles", why = "FFmpeg doesn't write them into MP4" } end
+			if is_titled then losses[#losses + 1] = { lost_item_description = "the titles of its sounds and subtitles", reason = "FFmpeg doesn't write them into MP4" } end
 		end
 		if format.has_chapters then
-			for _, chapter in ipairs(film.chapters) do if chapter.title:sub(-1) == "\\" then losses[#losses + 1] = { what = "the \\ at the end of the chapter " .. chapter.title, why = "FFmpeg can't read that" } end end
+			for _, chapter in ipairs(film.chapters) do if chapter.title:sub(-1) == "\\" then losses[#losses + 1] = { lost_item_description = "the \\ at the end of the chapter " .. chapter.title, reason = "FFmpeg can't read that" } end end
 		end
 		local picture_rate = how.pictures_per_second or film.pictures_per_second or 1
-		if kind.pictures == "gif" and 100 % picture_rate ~= 0 then losses[#losses + 1] = { what = "when exactly each picture is seen", why = "GIF counts hundredths of a second" } end
+		if kind.pictures == "gif" and 100 % picture_rate ~= 0 then losses[#losses + 1] = { lost_item_description = "when exactly each picture is seen", reason = "GIF counts hundredths of a second" } end
 		local total_pictures = max(1, ceil(film.seconds * picture_rate - 1e-6))
 
-		progress.now(workshops.work(workshops.for_longer(workshop, film.seconds * SLOWEST), {}, function(bench)
+		progress.set_current_operation(workshops.work(workshops.for_longer(workshop, film.seconds * SLOWEST), {}, function(bench)
 			--: is(bench, workshops.Bench(files.File))
 			local track_files, text_files, cover_file, about_file = {}, {}, nil, bench.name("txt")
 			--: is(track_files, List(String))
@@ -191,9 +191,9 @@ return function(options)
 				-- What is really in it says what was lost.
 				bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.i(name), command.raw("-map_metadata"), command.raw(kind.muxer == "ogg" and "0:s:0" or "0"), command.f("ffmetadata"), command.raw("pipe:1") }), nil, function(output)
 					local kept = read_described(output)
-					for one, value in pairs(film.about) do if kept[one:lower()] ~= value then losses[#losses + 1] = { what = one, why = "it can't be written into " .. format.name .. (kept[one:lower()] and " as it is" or "") } end end
+					for one, value in pairs(film.about) do if kept[one:lower()] ~= value then losses[#losses + 1] = { lost_item_description = one, reason = "it can't be written into " .. format.name .. (kept[one:lower()] and " as it is" or "") } end end
 					bench.find(name, function(file)
-						bench.steps.now(pieces.copy(file, how.to, bench.tell))
+						bench.steps.set_current_operation(pieces.copy(file, how.to, bench.tell))
 					end)
 				end)
 			end
@@ -312,8 +312,8 @@ return function(options)
 				local source = nil --: is(source, Optional(Arguments))
 				if master then source = { command.i(master) } end
 				local picture_bits, sound_bits, tries = 0, 0, 0
-				if quality.is == "bits per second" then picture_bits, sound_bits = floor(quality.pictures), sound_within(quality.each_sound)
-				elseif quality.is == "at most" then
+				if quality.discriminator == "bits per second" then picture_bits, sound_bits = floor(quality.pictures), sound_within(quality.each_sound)
+				elseif quality.discriminator == "at most" then
 					local all = quality.bytes * 8 / film.seconds * AIM
 					sound_bits = sound_within(source and min(GOOD_SOUND, all * SOUND_SHARE / max(1, count_of_sounds)) or all / max(1, count_of_sounds))
 					picture_bits = floor(all - sound_bits * count_of_sounds)
@@ -325,7 +325,7 @@ return function(options)
 					local name = bench.name(format.ending)
 					local function look()
 						--: returns()
-						if quality.is ~= "at most" then return finish(name) end
+						if quality.discriminator ~= "at most" then return finish(name) end
 						local most = quality.bytes
 						bench.find(name, function(file)
 							local size = file.size_bytes or 0
@@ -403,15 +403,15 @@ return function(options)
 								--: returns()
 								local one = compared[i]
 								if not one then return next_(true) end
-								bench.steps.now(file.read_part({ from_byte = (i - 1) * size, count_bytes = size }, function(part)
-									if part.is ~= "done" then return bench.tell(part) end
-									bench.find(one.name, function(painted) bench.steps.now(painted.read(function(before)
-										if before.is ~= "done" then return bench.tell(before) end
+								bench.steps.set_current_operation(file.read_part({ from_byte = (i - 1) * size, count_bytes = size }, function(part)
+									if part.discriminator ~= "done" then return bench.tell(part) end
+									bench.find(one.name, function(painted) bench.steps.set_current_operation(painted.read(function(before)
+										if before.discriminator ~= "done" then return bench.tell(before) end
 										local frame = { left_px = 0, top_px = 0, width_px = width, height_px = height } --: is(frame, images.Frame)
 										local first, second = images.of_text(memory, frame, before.value), images.of_text(memory, frame, part.value)
 										if not first or not second then return bench.tell(results.failed("FFmpeg saved another film")) end
-										bench.steps.now(options.finder.measure_similarity({ one = first, other = second }, function(similarity)
-											if similarity.is ~= "done" then return bench.tell(similarity) end
+										bench.steps.set_current_operation(options.finder.measure_similarity({ one = first, other = second }, function(similarity)
+											if similarity.discriminator ~= "done" then return bench.tell(similarity) end
 											if similarity.value < wanted then return next_(false) end
 											go_on(i + 1)
 										end))
@@ -470,7 +470,7 @@ return function(options)
 				local compared, by_number, half = {}, {}, floor(picture_rate * AROUND / 2)
 				--: is(compared, List(Compared))
 				--: is(by_number, Map(Number, Compared))
-				local is_alike = quality.is == "alike" and not is_exact
+				local is_alike = quality.discriminator == "alike" and not is_exact
 				if is_alike then
 					local before, count = 0, min(COMPARED, total_pictures)
 					for i = 1, count do
@@ -488,7 +488,7 @@ return function(options)
 					name = bench.name("mkv")
 					-- Two pixels share their color here, so there have to be two.
 					local wide, high = width + width % 2, height + height % 2
-					if kind.pictures == "libx264" and (wide > width or high > height) then losses[#losses + 1] = { what = ("its size: it has %d x %d pixels now, the last of them black"):format(wide, high), why = format.name .. " only has even sizes" }
+					if kind.pictures == "libx264" and (wide > width or high > height) then losses[#losses + 1] = { lost_item_description = ("its size: it has %d x %d pixels now, the last of them black"):format(wide, high), reason = format.name .. " only has even sizes" }
 					else wide, high = width, height end
 					local list = { command.hide_banner(), command.loglevel("error") } --: is(list, Arguments)
 					for _, one in ipairs(source) do list[#list + 1] = one end
@@ -499,8 +499,8 @@ return function(options)
 				if not call then return end
 				bench.feed(call, function(give)
 					if number >= total_pictures then return give(nil) end
-					bench.steps.now(own.read(min((number + 0.5) / picture_rate, film.seconds), function(result)
-						if result.is ~= "done" then return bench.tell(result) end
+					bench.steps.set_current_operation(own.read(min((number + 0.5) / picture_rate, film.seconds), function(result)
+						if result.discriminator ~= "done" then return bench.tell(result) end
 						local image = result.value
 						if not format.has_opacity then
 							local black = images.on_black(memory, image)
@@ -511,17 +511,17 @@ return function(options)
 						end
 						local content, kept = is_coarse and images.text_of_8_bits(memory, image) or images.text(image), by_number[number]
 						number = number + 1
-						progress.tell_progress({ done = number, total = total_pictures, unit = "pictures" })
+						progress.report_progress({ completed_count = number, total = total_pictures, unit = "pictures" })
 						if kept then return bench.add(kept.name, images.text(image), function() give(content) end) end
 						give(content)
 					end))
 				end, function()
-					if is_clear then losses[#losses + 1] = { what = "what could be seen through its pictures", why = format.name .. " has no opacity here. There's black behind them now" } end
-					if is_fine then losses[#losses + 1] = { what = "steps of its colors that are finer than 8 bits", why = format.name .. " has no more" } end
+					if is_clear then losses[#losses + 1] = { lost_item_description = "what could be seen through its pictures", reason = format.name .. " has no opacity here. There's black behind them now" } end
+					if is_fine then losses[#losses + 1] = { lost_item_description = "steps of its colors that are finer than 8 bits", reason = format.name .. " has no more" } end
 					if is_exact then finish(name)
-					elseif PLAIN[kind.pictures or ""] and quality.is == "at most" then encode_within(name, quality.bytes)
-					elseif PLAIN[kind.pictures or ""] and quality.is == "bits per second" then encode_within(name, quality.pictures * film.seconds / 8)
-					elseif quality.is == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
+					elseif PLAIN[kind.pictures or ""] and quality.discriminator == "at most" then encode_within(name, quality.bytes)
+					elseif PLAIN[kind.pictures or ""] and quality.discriminator == "bits per second" then encode_within(name, quality.pictures * film.seconds / 8)
+					elseif quality.discriminator == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
 				end)
 			end
 
@@ -544,8 +544,8 @@ return function(options)
 				if not cover or not format.has_cover then return describe() end
 				local own = painting.source({ tools = tools, memory = memory, painter = options.painter }, cover, 1, nil)
 				if not own then return bench.tell(results.failed("the cover has no edges")) end
-				bench.steps.now(own.read(0, function(result)
-					if result.is ~= "done" then return bench.tell(result) end
+				bench.steps.set_current_operation(own.read(0, function(result)
+					if result.discriminator ~= "done" then return bench.tell(result) end
 					local name = bench.name("png")
 					bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.f("rawvideo"), command.pix_fmt("rgba", nil), command.s(("%dx%d"):format(own.width_px, own.height_px), nil), command.i("pipe:0"), command.c("png", "v"), command.f("image2"), command.raw("-update"), command.raw("1"),
 						command.raw(name) }), images.text_of_8_bits(memory, result.value), function()
@@ -559,8 +559,8 @@ return function(options)
 				--: returns()
 				local texts = film.subtitles[#text_files + 1]
 				if not texts or not format.has_subtitles then return add_cover() end
-				bench.steps.now(films.lines_between(tools, texts.texts, 0, film.seconds, function(lines)
-					if lines.is ~= "done" then return bench.tell(lines) end
+				bench.steps.set_current_operation(films.lines_between(tools, texts.texts, 0, film.seconds, function(lines)
+					if lines.discriminator ~= "done" then return bench.tell(lines) end
 					local name, inside = bench.name("srt"), {}
 					--: is(inside, List(films.Line))
 					-- A line that goes on after the film would make it longer.
@@ -583,11 +583,11 @@ return function(options)
 				if not track then return add_texts() end
 				local channels, total, at, name = how.channels or sounds.channels_of(track.sound), floor(film.seconds * rate + 0.5), 0, bench.name("raw")
 				local before = #track_files * film.seconds
-				bench.steps.now(pieces.write(pieces.in_folder({ folder = bench.folder, name = name }), { size_bytes = total * channels * 4 }, function(give)
+				bench.steps.set_current_operation(pieces.write(pieces.in_folder({ folder = bench.folder, name = name }), { size_bytes = total * channels * 4 }, function(give)
 					if at >= total then return give(nil, nil) end
 					local count = min(total - at, PIECE * rate)
-					bench.steps.now(mixing.mix({ tools = tools, memory = memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
-						if result.is ~= "done" then return give(nil, result) end
+					bench.steps.set_current_operation(mixing.mix({ tools = tools, memory = memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
+						if result.discriminator ~= "done" then return give(nil, result) end
 						at = at + count
 						if format.sample_bits == 24 and not is_rounded then
 							local values = result.value.values
@@ -595,13 +595,13 @@ return function(options)
 								local value = values:get(i) * 2 ^ 23
 								if value % 1 ~= 0 or value < -2 ^ 23 or value >= 2 ^ 23 then is_rounded = true end
 							end
-							if is_rounded then losses[#losses + 1] = { what = "what is finer than 24 bits, or louder than 1", why = format.name .. " only has that" } end
+							if is_rounded then losses[#losses + 1] = { lost_item_description = "what is finer than 24 bits, or louder than 1", reason = format.name .. " only has that" } end
 						end
-						if not picture then progress.tell_progress({ done = before + at / rate, total = film.seconds * count_of_sounds, unit = "seconds" }) end
+						if not picture then progress.report_progress({ completed_count = before + at / rate, total = film.seconds * count_of_sounds, unit = "seconds" }) end
 						give(result.value.values:bytes():text(0, count * channels * 4), nil)
 					end))
 				end, function(written)
-					if written.is ~= "done" then return bench.tell(written) end
+					if written.discriminator ~= "done" then return bench.tell(written) end
 					track_files[#track_files + 1] = name
 					add_sounds()
 				end))
@@ -609,10 +609,10 @@ return function(options)
 			add_sounds()
 		end, function(result)
 			--: is(result, results.Result(files.File))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end))
-		return progress.running
+		return progress.operation
 	end
 
 	return { name = "FFmpeg", formats = formats, save = save }

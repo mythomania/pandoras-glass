@@ -1,4 +1,4 @@
--- What is left of a store (things.store) after a power cut at any moment: lua/pdog_tests/store/run.lua writes and cuts, data/tests/store/recorder.c
+-- What is left of a store (object_store.store) after a power cut at any moment: lua/pdog_tests/store/run.lua writes and cuts, data/tests/store/recorder.c
 -- notes what was written and what the disk was waited for. CUTS: how many, SEED where.
 local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)

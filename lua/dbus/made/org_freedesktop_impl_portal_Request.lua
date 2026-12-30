@@ -1,21 +1,21 @@
--- org.freedesktop.impl.portal.Request, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.impl.portal.Request.xml. Changes belong there.
+-- org.freedesktop.impl.portal.Request, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.impl.portal.Request.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.impl.portal.Request"
 
 local call = {}
 
 function call.Close(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Close", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Close", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 return { call = call, NAME = NAME }

@@ -6,44 +6,44 @@
 --     palette: the colors that are offered
 --     ask(label, text, typing, got): asks for a text. typing(text): after each change; typing(nil): canceled. got(text): it's done
 --     dialog(now, trying, got): the color dialog of the system, instead of ask. trying(color): what it shows at the moment, nil: canceled. nil: there is none
---     pick_color(got): as in pdog.way; nil: not supported
+--     pick_color(got): as in pdog.viewer; nil: not supported
 --     tries(color): shows a color that isn't chosen yet; nil: what is set is shown again. nil: that isn't possible
 --     say(text): tells the user something
 local choosers = require("ui.chooser")
-local looks = require("ui.looks")
+local looks = require("ui.style_sheets")
 
 local M = {}
 
---: Named = { label = String, color = Number }
---: Trying = Function({ Optional(Number) }, {})
---: Dialog = Function({ Number, Trying, Function({ Number }, {}) }, {})
---: Pick = Function({ Function({ Number }, {}) }, {})
---: Options = { id = String, label = String, get = Function({}, { Optional(Number) }), set = Function({ Number }, {}), others = Function({}, { List(choosers.Choice) }), pick = Function({ String }, {}), palette = List(Named),
---:   ask = Function({ String, String, Function({ Optional(String) }, {}), Function({ String }, {}) }, {}), dialog = Optional(Dialog), pick_color = Optional(Pick), tries = Optional(Trying), say = Function({ String }, {}) }
+--: NamedColor = { label = String, color = Number }
+--: ColorPreviewCallback = Function({ Optional(Number) }, {})
+--: Dialog = Function({ Number, ColorPreviewCallback, Function({ Number }, {}) }, {})
+--: ScreenColorPicker = Function({ Function({ Number }, {}) }, {})
+--: Options = { id = String, label = String, get_color = Function({}, { Optional(Number) }), set = Function({ Number }, {}), list_other_choices = Function({}, { List(choosers.Choice) }), pick = Function({ String }, {}), palette = List(NamedColor),
+--:   ask = Function({ String, String, Function({ Optional(String) }, {}), Function({ String }, {}) }, {}), dialog = Optional(Dialog), pick_color = Optional(ScreenColorPicker), preview_color = Optional(ColorPreviewCallback), show_message = Function({ String }, {}) }
 
 function M.new(o)
 	--: is(o, Options)
 	--: returns(choosers.Chooser)
 	local function trying(color)
 		--: is(color, Optional(Number))
-		local tries = o.tries
+		local tries = o.preview_color
 		if tries then tries(color) end
 	end
-	--: is(trying, Trying)
-	return { id = o.id, label = o.label, color = function() return o.get() or 0 end, says = function() return nil end, is_kept = function() return false end, groups = function()
-		local all, now = o.others(), o.get()
+	--: is(trying, ColorPreviewCallback)
+	return { id = o.id, label = o.label, color = function() return o.get_color() or 0 end, get_value_text = function() return nil end, is_kept = function() return false end, groups = function()
+		local all, now = o.list_other_choices(), o.get_color()
 		local is_known = now == nil or now == 0
 		for _, one in ipairs(o.palette) do
-			all[#all + 1] = { id = looks.hex(one.color), label = one.label, color = one.color, is_on = one.color == now }
+			all[#all + 1] = { id = looks.hex(one.color), label = one.label, color = one.color, is_checked = one.color == now }
 			is_known = is_known or one.color == now
 		end
-		if now and not is_known then all[#all + 1] = { id = looks.hex(now), label = looks.hex(now), color = now, is_on = true } end
-		local more = { { id = "other", label = "Other…", is_on = false } } --: is(more, List(choosers.Choice))
-		if o.pick_color then more[2] = { id = "pick", label = "Pick from screen", is_on = false } end
-		return { { label = "", is = "one", choices = all }, { label = "", is = "do", choices = more } }
+		if now and not is_known then all[#all + 1] = { id = looks.hex(now), label = looks.hex(now), color = now, is_checked = true } end
+		local more = { { id = "other", label = "Other…", is_checked = false } } --: is(more, List(choosers.Choice))
+		if o.pick_color then more[2] = { id = "pick", label = "Pick from screen", is_checked = false } end
+		return { { label = "", discriminator = "one", choices = all }, { label = "", discriminator = "do", choices = more } }
 	end, pick = function(picked)
 		for _, one in ipairs(o.palette) do if looks.hex(one.color) == picked then return o.set(one.color) end end
-		local pick_color, dialog, now = o.pick_color, o.dialog, o.get()
+		local pick_color, dialog, now = o.pick_color, o.dialog, o.get_color()
 		if picked == "pick" and pick_color then return pick_color(o.set) end
 		if picked ~= "other" then
 			-- The one that is set already, which is listed if it isn't one of the palette.
@@ -56,7 +56,7 @@ function M.new(o)
 			local color = looks.any_hex(text)
 			if color then return o.set(color) end
 			trying(nil)
-			o.say("“" .. text .. "” isn't a color.")
+			o.show_message("“" .. text .. "” isn't a color.")
 		end)
 	end }
 end

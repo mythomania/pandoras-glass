@@ -1,11 +1,11 @@
--- org.freedesktop.machine1.Image, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.machine1.Image.xml. Changes belong there.
+-- org.freedesktop.machine1.Image, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.machine1.Image.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Name Path Type ReadOnly CreationTimestamp ModificationTimestamp Usage Limit UsageExclusive LimitExclusive
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.machine1.Image"
 
@@ -18,12 +18,12 @@ local NAME = "org.freedesktop.machine1.Image"
 --:     Path = Optional(String),
 --:     Type = Optional(String),
 --:     ReadOnly = Optional(Boolean),
---:     CreationTimestamp = Optional(wire.Whole),
---:     ModificationTimestamp = Optional(wire.Whole),
---:     Usage = Optional(wire.Whole),
---:     Limit = Optional(wire.Whole),
---:     UsageExclusive = Optional(wire.Whole),
---:     LimitExclusive = Optional(wire.Whole) }
+--:     CreationTimestamp = Optional(wire.Integer64),
+--:     ModificationTimestamp = Optional(wire.Integer64),
+--:     Usage = Optional(wire.Integer64),
+--:     Limit = Optional(wire.Integer64),
+--:     UsageExclusive = Optional(wire.Integer64),
+--:     LimitExclusive = Optional(wire.Integer64) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
 local call = {}
@@ -33,80 +33,80 @@ local reading = {}
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, String))
-	local map = wire.map(from, calls.reading.s, calls.reading.s)
+	local map = wire.map(from, calls.readers.s, calls.readers.s)
 	--: is(map, Map(String, String))
 	return map
 end
 
 function call.Remove(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Remove", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Remove", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Rename(object, item1, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Rename", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Rename", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(item1)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Clone(object, item1, item2, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, String)
 	--: is(item2, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Clone", signature = "sb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Clone", signature = "sb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(item1)
 		to:b(item2)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MarkReadOnly(object, item1, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MarkReadOnly", signature = "b", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MarkReadOnly", signature = "b", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:b(item1)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLimit(object, item1, options, done)
-	--: is(object, services.Object)
-	--: is(item1, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(item1, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLimit", signature = "t", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLimit", signature = "t", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(item1)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetHostname(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetHostnameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetHostname", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetHostname", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:s() }
@@ -116,11 +116,11 @@ function call.GetHostname(object, options, done)
 end
 
 function call.GetMachineID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineIDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineID", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineID", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ay", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = from:ay() }
@@ -130,11 +130,11 @@ function call.GetMachineID(object, options, done)
 end
 
 function call.GetMachineInfo(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMachineInfoAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMachineInfo", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMachineInfo", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{ss}", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.aDssE(from) }
@@ -144,11 +144,11 @@ function call.GetMachineInfo(object, options, done)
 end
 
 function call.GetOSRelease(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetOSReleaseAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetOSRelease", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetOSRelease", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{ss}", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.aDssE(from) }
@@ -158,83 +158,83 @@ function call.GetOSRelease(object, options, done)
 end
 
 function read.Name(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Name", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Name", "s", calls.readers.s, options, done)
 end
 
 function read.Path(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Path", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Path", "s", calls.readers.s, options, done)
 end
 
 function read.Type(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Type", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Type", "s", calls.readers.s, options, done)
 end
 
 function read.ReadOnly(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ReadOnly", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ReadOnly", "b", calls.readers.b, options, done)
 end
 
 function read.CreationTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CreationTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CreationTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.ModificationTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ModificationTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ModificationTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.Usage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Usage", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "Usage", "t", calls.readers.t, options, done)
 end
 
 function read.Limit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Limit", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "Limit", "t", calls.readers.t, options, done)
 end
 
 function read.UsageExclusive(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UsageExclusive", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UsageExclusive", "t", calls.readers.t, options, done)
 end
 
 function read.LimitExclusive(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitExclusive", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitExclusive", "t", calls.readers.t, options, done)
 end
 
 local ROWS = {
@@ -317,15 +317,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

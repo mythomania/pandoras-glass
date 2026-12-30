@@ -28,10 +28,10 @@ function M.find(sessions, path, lines, told)
 	--: is(sessions, List(session.Session))
 	--: is(path, String)
 	--: is(lines, List(repositories.Line))
-	--: is(told, results.Told(results.WithLosses(List(LineOfWriters))))
-	--: returns(results.Running)
-	local steps, found, wanted, losses, left = results.steps(), {}, {}, {}, {}
-	--: is(found, List(LineOfWriters)); is(wanted, Map(String, List(LineOfWriters))); is(losses, List(results.Loss)); is(left, List(session.Session))
+	--: is(told, results.ResultCallback(results.WithDataLosses(List(LineOfWriters))))
+	--: returns(results.Operation)
+	local steps, found, wanted, losses, left = results.create_operation_sequence(), {}, {}, {}, {}
+	--: is(found, List(LineOfWriters)); is(wanted, Map(String, List(LineOfWriters))); is(losses, List(results.DataLoss)); is(left, List(session.Session))
 	for i, line in ipairs(lines) do
 		local one = { line = line, writers = {} } --: is(one, LineOfWriters)
 		found[i] = one
@@ -75,34 +75,34 @@ function M.find(sessions, path, lines, told)
 		local own = table.remove(left)
 		if not own then return finish() end
 		local function hear(result)
-			--: is(result, results.Result(results.Part(session.Entry)))
-			if result.is == "stopped" then return told(result) end
-			if result.is ~= "done" then
-				losses[#losses + 1] = { what = "a session of " .. own.about.program_name, content = own.about.title, why = results.why(result) }
+			--: is(result, results.Result(results.ListPage(session.Entry)))
+			if result.discriminator == "stopped" then return told(result) end
+			if result.discriminator ~= "done" then
+				losses[#losses + 1] = { lost_item_description = "a session of " .. own.about.program_name, content = own.about.title, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
 			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
 			for _, entry in ipairs(result.value.items) do
-				local action = entry.is == "action" and entry
+				local action = entry.discriminator == "action" and entry
 				local does = action and action.does
-				local delegated, changes = does and does.is == "delegates" and does.session, does and does.is == "changes" and does
+				local delegated, changes = does and does.discriminator == "delegates" and does.session, does and does.discriminator == "changes" and does
 				if delegated then left[#left + 1] = delegated end
 				if action and changes and (action.how == "done" or action.how == "unknown") then
 					for _, change in ipairs(changes.files) do
-						local written, edited = change.is == "written" and change, change.is == "edited" and change
+						local written, edited = change.discriminator == "written" and change, change.discriminator == "edited" and change
 						if written and is_in(path, written.path) then look(own, entry, written.content) end
 						if edited and is_in(path, edited.path) then for _, part in ipairs(edited.parts) do look(own, entry, part.new_text) end end
 					end
 				end
 			end
 			local more = result.value.list_more
-			if more then steps.now(more(hear)) else next_one() end
+			if more then steps.set_current_operation(more(hear)) else next_one() end
 		end
-		--: is(hear, results.Told(results.Part(session.Entry)))
-		steps.now(own.list_entries(hear))
+		--: is(hear, results.ResultCallback(results.ListPage(session.Entry)))
+		steps.set_current_operation(own.list_entries(hear))
 	end
 	next_one()
-	return steps.running
+	return steps.operation
 end
 
 return M

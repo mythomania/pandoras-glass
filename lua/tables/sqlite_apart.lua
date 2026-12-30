@@ -1,19 +1,19 @@
--- One database file, by the SQLite that comes with the program (lua/apart/database.lua), in processes that reach nothing but that file: whoever made it can't do more with it than give wrong answers.
+-- One database file, by the SQLite that comes with the program (lua/library_process/database.lua), in processes that reach nothing but that file: whoever made it can't do more with it than give wrong answers.
 --
---   sqlite_apart.new({ tools, start, library, files, path }) -> a sqlite.Asking, for tables.sqlite. start: of apart.libraries. library: the path of libsqlite.so. files: kind, realpath: of linux.files. path: of the database, which is made if it isn't there and something is changed
+--   sqlite_apart.new({ tools, start, library, files, path }) -> a sqlite.Asking, for tables.sqlite. start: of library_process.libraries. library: the path of libsqlite.so. files: kind, realpath: of linux.files. path: of the database, which is made if it isn't there and something is changed
 --
 -- Each lane has a process of its own. Stopping what is asked ends the process, as SQLite can't be told anything while it works; the next question starts another.
 -- Those that only read can't write at all. One that changes something gets the directory of the file, as SQLite makes another file beside it meanwhile, and is there for that one change.
-local libraries = require("apart.libraries")
+local libraries = require("library_process.libraries")
 local results = require("results")
 local sqlite = require("tables.sqlite")
 local tables = require("tables.table")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 
 local M = {}
 
---: Files = { kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }) }
---: Options = { tools = results.Tools, start = Function({ libraries.What }, { Optional(libraries.Library), Optional(String) }), library = String, files = Files, path = String }
+--: Files = { find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String) }) }
+--: Options = { event_loop = results.EventLoop, start = Function({ libraries.LibraryDescription }, { Optional(libraries.Library), Optional(String) }), library = String, files = Files, path = String }
 -- used: goes up with each question, to see that there was none for a while
 --: Process = { library = libraries.Library, used = Number }
 --: Lane = { process = Optional(Process) }
@@ -43,7 +43,7 @@ local function integer(low, high)
 	-- In two parts, as a Number can't hold it.
 	local rest = high % 1e6 * 2 ^ 32 + low
 	local first = math.floor(high / 1e6) * 2 ^ 32 + math.floor(rest / 1e6)
-	return { is = "integer", digits = (is_below and "-" or "") .. ("%.0f%06.0f"):format(first, rest % 1e6) }
+	return { discriminator = "integer", digits = (is_below and "-" or "") .. ("%.0f%06.0f"):format(first, rest % 1e6) }
 end
 -- IEEE 754, binary64.
 local function double(low, high)
@@ -57,7 +57,7 @@ local function double(low, high)
 	return sign * (fraction + 2 ^ 52) * 2 ^ (exponent - 1075)
 end
 
--- The rows in bytes as lua/apart/database.lua describes them, one after the other.
+-- The rows in bytes as lua/library_process/database.lua describes them, one after the other.
 local function answer_of(columns, bytes)
 	--: is(columns, Number); is(bytes, String)
 	--: returns(sqlite.Answer)
@@ -75,7 +75,7 @@ local function answer_of(columns, bytes)
 			elseif kind == 3 or kind == 4 then
 				local size = whole(bytes, at + 1)
 				local inside = bytes:sub(at + 5, at + 4 + size)
-				if kind == 3 then row[i] = inside else row[i] = { is = "bytes", bytes = inside } end
+				if kind == 3 then row[i] = inside else row[i] = { discriminator = "bytes", bytes = inside } end
 				at = at + 5 + size
 			else
 				row[i] = tables.NOTHING
@@ -88,8 +88,8 @@ end
 
 function M.new(o)
 	--: is(o, Options)
-	--: returns(sqlite.Asking)
-	local tools, files = o.tools, o.files
+	--: returns(sqlite.DatabaseClient)
+	local tools, files = o.event_loop, o.files
 	local quick, long, change = { process = nil }, { process = nil }, { process = nil }
 	--: is(quick, Lane); is(long, Lane); is(change, Lane)
 	local function lane_of(name)
@@ -112,15 +112,15 @@ function M.new(o)
 		local known = own.process
 		if known and known.library:state() ~= "gone" then return known, nil end
 		local path = files.realpath(o.path) or o.path
-		local may = libraries.nothing()
+		local may = libraries.no_permissions()
 		if is_change then
 			local directory = path:match("^(.*)/[^/]*$") or ""
 			may.write = { directory ~= "" and directory or "/" }
 		else
-			for _, ending in ipairs({ "", "-wal", "-shm", "-journal" }) do if files.kind(path .. ending) then may.read[#may.read + 1] = path .. ending end end
+			for _, ending in ipairs({ "", "-wal", "-shm", "-journal" }) do if files.find_file_type(path .. ending) then may.read[#may.read + 1] = path .. ending end end
 			if #may.read == 0 then return nil, "the file doesn't exist" end
 		end
-		local library, why = o.start({ how = "database", name = "SQLite", version = "", path = o.library, directories = {}, library = o.library, may = may, more = { path = { path } } })
+		local library, why = o.start({ adapter_name = "database", name = "SQLite", version = "", path = o.library, directories = {}, library = o.library, permissions = may, adapter_options = { path = { path } } })
 		if not library then return nil, why end
 		local process = { library = library, used = 0 } --: is(process, Process)
 		own.process = process
@@ -128,7 +128,7 @@ function M.new(o)
 	end
 
 	local function ask(name, statements, steps, fail, next_)
-		--: is(name, sqlite.LaneName); is(statements, List(String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(sqlite.Answer) }, {}))
+		--: is(name, sqlite.LaneName); is(statements, List(String)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(sqlite.Answer) }, {}))
 		--: returns()
 		local own, is_change = lane_of(name), name == "change"
 		local given = {}
@@ -139,39 +139,39 @@ function M.new(o)
 			--: returns()
 			local process, why = process_of(own, is_change)
 			if not process then
-				tools.wake(function() fail(results.failed(why or "")) end, tools.now_ms())
+				tools.schedule(function() fail(results.failed(why or "")) end, tools.now_ms())
 				return
 			end
 			process.used = process.used + 1
 			local used, is_stopped, is_over = process.used, false, false
-			process.library:call("run", { is_change and "change" or "read", { kind = "items", items = given } }, function(told, trouble)
+			process.library:call("run", { is_change and "change" or "read", { discriminator = "items", items = given } }, function(told, trouble)
 				is_over = true
 				if is_change then finish(own, process) end
-				if is_stopped then return fail({ is = "stopped" }) end
+				if is_stopped then return fail({ discriminator = "stopped" }) end
 				if trouble then
-					if is_change and trouble.kind == "gone" then return fail({ is = "unclear", why = "the process that changed it ended: " .. trouble.text }) end
-					if not is_change and not is_again and (trouble.kind == "again" or trouble.kind == "gone") then
+					if is_change and trouble.discriminator == "gone" then return fail({ discriminator = "unclear", error_message = "the process that changed it ended: " .. trouble.text }) end
+					if not is_change and not is_again and (trouble.discriminator == "again" or trouble.discriminator == "gone") then
 						finish(own, process)
 						return try(true)
 					end
-					if trouble.kind == "again" or trouble.text:find("database is locked", 1, true) then return fail({ is = "not now", why = trouble.text, again_in_ms = nil }) end
+					if trouble.discriminator == "again" or trouble.text:find("database is locked", 1, true) then return fail({ discriminator = "not now", error_message = trouble.text, again_in_ms = nil }) end
 					return fail(results.failed(trouble.text))
 				end
 				local answers = {}
 				--: is(answers, List(sqlite.Answer))
 				for i, one in ipairs(told or {}) do
 					if type(one) == "table" then
-						if one.kind == "items" then
+						if one.discriminator == "items" then
 							local columns, bytes = one.items[1], one.items[2]
 							if type(columns) == "number" and type(bytes) == "string" then answers[i] = answer_of(columns, bytes) end
 						else continue end
 					end
 				end
 				if #answers ~= #statements then return fail(results.failed("the SQLite process returned an invalid answer")) end
-				if not is_change then tools.wake(function() if process.used == used then finish(own, process) end end, tools.now_ms() + IDLE_MS) end
+				if not is_change then tools.schedule(function() if process.used == used then finish(own, process) end end, tools.now_ms() + IDLE_MS) end
 				next_(answers)
 			end)
-			steps.now({ stop = function()
+			steps.set_current_operation({ cancel = function()
 				-- A change is one transaction, which is over soon: whether it was made is known then, and not if it was stopped.
 				if is_change or is_over then return end
 				is_stopped = true

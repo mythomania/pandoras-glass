@@ -1,36 +1,36 @@
--- Which folder a ZIP begins with, from its first bytes alone. For files that aren't known to be of interest: listing one with 20,000 entries takes a second.
+-- Finds the first folder of a ZIP from its first bytes, without reading the central directory: listing an archive with 20,000 entries takes a second.
 --
---   zip_beginning.first_folder(begins) -> the name of the first folder at its top, or nil: these bytes don't tell. Files at the top are passed over as long as they lie in these bytes
+--   zip_beginning.find_first_folder(first_bytes) -> name of the first top-level folder, or nil if these bytes don't contain one. Files before it are skipped as long as they are within these bytes
 --
--- Local file headers as in APPNOTE.TXT 6.3.10 of PKWARE, 4.3.7. The names are only a hint: what counts is the directory at the end of the ZIP.
+-- Local file headers: PKWARE APPNOTE.TXT 6.3.10, section 4.3.7. The result is only a hint, as the central directory at the end of the ZIP is authoritative.
 local parts = require("files.formats.zip_parts")
 
 local M = {}
 
--- Before the name.
-local HEAD_BYTES = 30
+-- The fixed part of a local file header, before the file name.
+local LOCAL_HEADER_BYTES = 30
 
-function M.first_folder(begins)
-	--: is(begins, String)
+function M.find_first_folder(first_bytes)
+	--: is(first_bytes, String)
 	--: returns(Optional(String))
-	local function number(at, count)
-		--: is(at, Number); is(count, Number)
+	local function read_integer(position, byte_count)
+		--: is(position, Number); is(byte_count, Number)
 		--: returns(Number)
-		local out = 0
-		for i = count - 1, 0, -1 do out = out * 256 + (begins:byte(at + i) or 0) end
-		return out
+		local value = 0
+		for byte_offset = byte_count - 1, 0, -1 do value = value * 256 + (first_bytes:byte(position + byte_offset) or 0) end
+		return value
 	end
-	local at = 1
-	while begins:sub(at, at + 3) == parts.ENTRY do
-		local name_bytes = number(at + 26, 2)
-		local path = begins:sub(at + HEAD_BYTES, at + HEAD_BYTES + name_bytes - 1)
+	local header_position = 1
+	while first_bytes:sub(header_position, header_position + 3) == parts.ENTRY do
+		local name_bytes = read_integer(header_position + 26, 2)
+		local path = first_bytes:sub(header_position + LOCAL_HEADER_BYTES, header_position + LOCAL_HEADER_BYTES + name_bytes - 1)
 		if #path < name_bytes then return nil end
 		local folder = path:match("^([^/]+)/")
-		-- macOS adds this one.
+		-- Added by macOS.
 		if folder and folder ~= "__MACOSX" then return folder end
-		-- Then its size comes after it.
-		if math.floor(number(at + 6, 2) / parts.HAS_SIZES_AFTER) % 2 == 1 then return nil end
-		at = at + HEAD_BYTES + name_bytes + number(at + 28, 2) + number(at + 18, 4)
+		-- The size is in a data descriptor after the content, so the position of the next header isn't known.
+		if math.floor(read_integer(header_position + 6, 2) / parts.HAS_SIZES_AFTER) % 2 == 1 then return nil end
+		header_position = header_position + LOCAL_HEADER_BYTES + name_bytes + read_integer(header_position + 28, 2) + read_integer(header_position + 18, 4)
 	end
 	return nil
 end

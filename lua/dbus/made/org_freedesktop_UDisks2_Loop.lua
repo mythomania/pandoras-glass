@@ -1,11 +1,11 @@
--- org.freedesktop.UDisks2.Loop, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.UDisks2.Loop.xml. Changes belong there.
+-- org.freedesktop.UDisks2.Loop, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.UDisks2.Loop.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.UDisks2.Loop"
 
@@ -27,68 +27,68 @@ function writing.aDsvE(to, value)
 end
 
 function call.Delete(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Delete", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Delete", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetAutoclear(object, value, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(value, Boolean)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetAutoclear", signature = "ba{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetAutoclear", signature = "ba{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:b(value)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetCapacity(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetCapacity", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetCapacity", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.BackingFile(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BackingFile", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "BackingFile", "ay", calls.readers.ay, options, done)
 end
 
 function read.Autoclear(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Autoclear", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Autoclear", "b", calls.readers.b, options, done)
 end
 
 function read.SetupByUID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SetupByUID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "SetupByUID", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -129,15 +129,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

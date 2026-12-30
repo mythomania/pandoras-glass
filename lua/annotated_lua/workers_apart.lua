@@ -1,10 +1,10 @@
 -- The processes that help a program of this folder, for workers.lua. Only on Linux.
 --
---   start(programs, count, kept_in, program, arguments) -> { send, receive, stop }, or nil where it can't. programs: lua/programs.lua. kept_in: the folder where results are kept, or ""
+--   start(programs, count, kept_in, program, arguments) -> { send, receive, stop }, or nil where it can't. programs: lua/script_host.lua. kept_in: the folder where results are kept, or ""
 --     Each runs that program with these arguments and two more: "-" and its number.
 --     send(index, line): what one reads next. receive() -> index, text: the next line that one wrote as "<its number> <text>"; text is "" once it has ended; nil when all have.
 --     stop(): ends them. What they print is dropped
---   lines(sys) -> line, write: in such a process. sys: an Inside of companions.lua. line(): the next line, or nil once there are no more. write(text): a line
+--   lines(sys) -> line, write: in such a process. sys: an Inside of worker_process.lua. line(): the next line, or nil once there are no more. write(text): a line
 local streams = require("net.streams")
 
 local M = {}
@@ -41,7 +41,7 @@ function M.start(programs, count, kept_in, program, arguments)
 	local c, memory = programs.c, programs.memory
 	local socket = require("linux.sockets")(c, memory, function(why) error(why, 0) end)
 	local now_ms = require("linux.processes")(c).now_ms
-	local companions = require("linux.companions").new({ c = c, memory = memory, architecture = programs.arch == "arm64" and "aarch64" or "x86_64", root = programs.root, socket = socket, now_ms = now_ms })
+	local companions = require("linux.worker_process").new({ c = c, memory = memory, architecture = programs.arch == "arm64" and "aarch64" or "x86_64", root = programs.root, socket = socket, now_ms = now_ms })
 	local links, open, put, take = {}, 0, new_queue()
 	local function hear(index, text) put({ index, text }) end
 	for index = 1, count do
@@ -51,7 +51,7 @@ function M.start(programs, count, kept_in, program, arguments)
 		local stream = companions.start("start=annotated_lua.worker", words)
 		if stream then
 			open = open + 1
-			links[index] = streams.link(stream, { got = in_lines(function(line) hear(index, line:match("^%d+ ?(.*)$")) end), ended = function()
+			links[index] = streams.link(stream, { on_data = in_lines(function(line) hear(index, line:match("^%d+ ?(.*)$")) end), on_ended = function()
 				open = open - 1
 				hear(index, "")
 			end })
@@ -73,7 +73,7 @@ end
 
 function M.lines(sys)
 	local is_over, put, take = false, new_queue()
-	local link = streams.link(sys.parent, { got = in_lines(put), ended = function() is_over = true end })
+	local link = streams.link(sys.parent, { on_data = in_lines(put), on_ended = function() is_over = true end })
 	return function()
 		while true do
 			local line = take()

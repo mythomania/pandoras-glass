@@ -1,4 +1,4 @@
--- Films by film.film: each picture and each sample exactly, whichever way one came to it. FFmpeg runs in locked processes, as for a program.
+-- Films by video.video: each picture and each sample exactly, whichever way one came to it. FFmpeg runs in locked processes, as for a program.
 --
 -- The films in data/tests/film/ were made with FFmpeg from nothing that is somebody's. Unless said otherwise, picture n has the
 -- brightness 16 + 4n, has 64x48 pixels and is seen at n / 24 seconds. Most have pictures that need later ones (B-frames).
@@ -15,8 +15,8 @@
 --   drawn.mkv: 20 seconds of gray, 720x400, whose black edges were cut off, as its subtitles are for 720x576: number n of 0 to 3 has 40 + n by 20 pixels,
 --   red with an edge of half transparent white, at 100 + 10n, 476; the last one has a second picture at 300, 50. The first subtitles are Blu-ray's, from 2n for
 --   1.5 seconds, the others DVD's, from 2n + 1 for 2 seconds; that has one picture for both of the last. when.ivf: its second picture has a time of 2^60 and more, which no Number holds exactly.
-local films = require("film.film")
-local styled = require("film.styled")
+local films = require("video.video")
+local styled = require("video.styled")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 
@@ -131,7 +131,7 @@ T.what_is_in_a_film = function()
 	eq(film.pictures.width, 64)
 	eq(film.pictures.height, 48)
 	eq(film.pictures.codec, "h264")
-	eq(film.pictures.turned, 0)
+	eq(film.pictures.rotation_degrees_clockwise, 0)
 	assert(near(film.pictures.rate, 24000 / 1001, 1e-9))
 	eq(film.length, 2.002)
 	eq(#film.sounds, 1)
@@ -141,10 +141,10 @@ T.what_is_in_a_film = function()
 	eq(film.texts[1].codec, "subrip")
 	eq(assert(wait(function(done) film:lines(1, 1, 1.5, done) end))[1].text, "Second")
 	eq(film.chapters[2].title, "Down")
-	eq(film.chapters[2].at, 1)
-	eq(film.about.title, "A small film")
+	eq(film.chapters[2].start_seconds, 1)
+	eq(film.metadata_tags.title, "A small film")
 	-- With both signs that FFmpeg writes a backslash before.
-	eq(film.about.artist, "nobody; really=")
+	eq(film.metadata_tags.artist, "nobody; really=")
 	eq(film.has_cover, false)
 	eq(film.problem_count, 0)
 	assert(not pcall(function() film:cover(fail) end))
@@ -155,7 +155,7 @@ T.its_size_and_what_it_covers = function()
 	local film = open("turned.mp4")
 	eq(film.pictures.width, 64)
 	eq(film.pictures.height, 32)
-	eq(film.pictures.turned, 270)
+	eq(film.pictures.rotation_degrees_clockwise, 270)
 	local small = picture(film, 0, { width = 10, height = 7 })
 	eq(small.w, 10)
 	eq(small.px:size(), 70)
@@ -196,7 +196,7 @@ end
 T.the_picture_that_belongs_to_a_sound = function()
 	local film = open("cover.flac")
 	eq(film.pictures, nil)
-	eq(film.about.title, "Sweep")
+	eq(film.metadata_tags.title, "Sweep")
 	eq(film.has_cover, true)
 	local cover = wait(function(done) film:cover(done) end)
 	eq(cover.w, 16)
@@ -242,7 +242,7 @@ T.lines_of_subtitles = function()
 	local all = assert(lines(film, 1, -5, 1e9))
 	eq(#all, 40)
 	for i, line in ipairs(all) do
-		assert(near(line.at, (i - 1) * 5 + 1, 1e-9) and near(line.length, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
+		assert(near(line.start_seconds, (i - 1) * 5 + 1, 1e-9) and near(line.length, (i - 1) % 10 == 0 and 8 or 2, 1e-9))
 		eq(#line.parts, 2) eq(line.parts[2].italic, true) eq(line.parts[2].text, tostring(i - 1)) eq(line.place, 2)
 	end
 	-- The second ones, asked for at the same time as pictures.
@@ -276,7 +276,7 @@ T.subtitles_in_a_file_of_their_own = function()
 	end))
 	eq(film.pictures, nil) eq(#film.sounds, 0)
 	local found = assert(lines(film, 1, 0, 100))
-	eq(#found, 2) eq(found[1].at, 5.5) eq(found[1].length, 1.5)
+	eq(#found, 2) eq(found[1].start_seconds, 5.5) eq(found[1].length, 1.5)
 	eq(found[1].text, "A } \195\164") eq(found[2].text, "two\nlines")
 	eq(found[2].parts[1].bold, true) eq(found[2].parts[2].bold, false)
 	film:close()
@@ -346,7 +346,7 @@ T.subtitles_that_are_pictures = function()
 		eq(#found, 4)
 		for i, line in ipairs(found) do
 			local n = i - 1
-			assert(near(line.at, 2 * n + track - 1, 0.0011))
+			assert(near(line.start_seconds, 2 * n + track - 1, 0.0011))
 			eq(line.text, "") eq(#line.parts, 0)
 			local one = line.pictures[1]
 			if n < 3 or track == 1 then
@@ -385,7 +385,7 @@ T.subtitles_that_are_pictures = function()
 		local found, why = lines(film, 1, 0, 100)
 		eq(found, nil) eq(why, "the subtitles are too large")
 		local some = assert(lines(film, 1, 10, 13))
-		eq(#some, 2) eq(some[1].at, 10) eq(some[2].at, 12) eq(some[1].pictures[1].w, 4000) eq(some[1].length, 2)
+		eq(#some, 2) eq(some[1].start_seconds, 10) eq(some[2].start_seconds, 12) eq(some[1].pictures[1].w, 4000) eq(some[1].length, 2)
 	end
 	film:close()
 	-- Its data are damaged: what can be read is there, and the film goes on.
@@ -414,7 +414,7 @@ T.subtitles_that_cant_be_read = function()
 	eq(count, 1)
 	film = assert(wait(function(done) open_film({ bytes = broken }, done) end))
 	eq(which_lines(film, 30, 50), "6 8 9")
-	eq(film.problem_count, 1) assert(near(film.problems[1].at, 36, 1e-9)) assert(film.problems[1].why:find("a subtitle can't be read", 1, true))
+	eq(film.problem_count, 1) assert(near(film.problems[1].position_seconds, 36, 1e-9)) assert(film.problems[1].error_message:find("a subtitle can't be read", 1, true))
 	film:close()
 	-- Cut off.
 	film = assert(wait(function(done) open_film({ bytes = bytes:sub(1, math.floor(#bytes / 2)) }, done) end))
@@ -505,7 +505,7 @@ T.nothing_waits = function()
 	film:picture(0.5, function(...) second_shown = ... end)
 	local function turn()
 		turns = turns + 1
-		if turns < 20 then sockets.wake(turn, support.now_ms() + 1) end
+		if turns < 20 then sockets.schedule(turn, support.now_ms() + 1) end
 	end
 	turn()
 	local give_up = support.now_ms() + 30000

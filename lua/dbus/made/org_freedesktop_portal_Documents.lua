@@ -1,12 +1,12 @@
--- org.freedesktop.portal.Documents, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.portal.Documents.xml. Changes belong there.
+-- org.freedesktop.portal.Documents, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.portal.Documents.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.portal.Documents"
 
@@ -31,7 +31,7 @@ local writing = {}
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -39,7 +39,7 @@ end
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -47,7 +47,7 @@ end
 function reading.aDsasE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, List(String)))
-	local map = wire.map(from, calls.reading.s, reading.as)
+	local map = wire.map(from, calls.readers.s, reading.as)
 	--: is(map, Map(String, List(String)))
 	return map
 end
@@ -55,7 +55,7 @@ end
 function reading.aDsayE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, String))
-	local map = wire.map(from, calls.reading.s, calls.reading.ay)
+	local map = wire.map(from, calls.readers.s, calls.readers.ay)
 	--: is(map, Map(String, String))
 	return map
 end
@@ -75,11 +75,11 @@ function writing.as(to, value)
 end
 
 function call.GetMountPoint(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetMountPointAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetMountPoint", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetMountPoint", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ay", function(from)
 		--: is(from, wire.Reader)
 		local all = { path = from:ay() }
@@ -89,14 +89,14 @@ function call.GetMountPoint(object, options, done)
 end
 
 function call.Add(object, o_path_fd, reuse_existing, persistent, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(o_path_fd, libc.Descriptor)
 	--: is(reuse_existing, Boolean)
 	--: is(persistent, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AddAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Add", signature = "hbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Add", signature = "hbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(o_path_fd)
@@ -111,15 +111,15 @@ function call.Add(object, o_path_fd, reuse_existing, persistent, options, done)
 end
 
 function call.AddNamed(object, o_path_parent_fd, filename, reuse_existing, persistent, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(o_path_parent_fd, libc.Descriptor)
 	--: is(filename, String)
 	--: is(reuse_existing, Boolean)
 	--: is(persistent, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AddNamedAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AddNamed", signature = "haybb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AddNamed", signature = "haybb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(o_path_parent_fd)
@@ -135,15 +135,15 @@ function call.AddNamed(object, o_path_parent_fd, filename, reuse_existing, persi
 end
 
 function call.AddFull(object, o_path_fds, flags, app_id, permissions, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(o_path_fds, List(libc.Descriptor))
 	--: is(flags, Number)
 	--: is(app_id, String)
 	--: is(permissions, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AddFullAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AddFull", signature = "ahusas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AddFull", signature = "ahusas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.ah(to, o_path_fds)
@@ -159,16 +159,16 @@ function call.AddFull(object, o_path_fds, flags, app_id, permissions, options, d
 end
 
 function call.AddNamedFull(object, o_path_fd, filename, flags, app_id, permissions, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(o_path_fd, libc.Descriptor)
 	--: is(filename, String)
 	--: is(flags, Number)
 	--: is(app_id, String)
 	--: is(permissions, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AddNamedFullAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AddNamedFull", signature = "hayusas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AddNamedFull", signature = "hayusas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(o_path_fd)
@@ -185,59 +185,59 @@ function call.AddNamedFull(object, o_path_fd, filename, flags, app_id, permissio
 end
 
 function call.GrantPermissions(object, doc_id, app_id, permissions, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(doc_id, String)
 	--: is(app_id, String)
 	--: is(permissions, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GrantPermissions", signature = "ssas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GrantPermissions", signature = "ssas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(doc_id)
 		to:s(app_id)
 		writing.as(to, permissions)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RevokePermissions(object, doc_id, app_id, permissions, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(doc_id, String)
 	--: is(app_id, String)
 	--: is(permissions, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RevokePermissions", signature = "ssas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RevokePermissions", signature = "ssas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(doc_id)
 		to:s(app_id)
 		writing.as(to, permissions)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Delete(object, doc_id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(doc_id, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Delete", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Delete", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(doc_id)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Lookup(object, filename, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(filename, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(LookupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Lookup", signature = "ay", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Lookup", signature = "ay", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:ay(filename)
@@ -250,12 +250,12 @@ function call.Lookup(object, filename, options, done)
 end
 
 function call.Info(object, doc_id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(doc_id, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(InfoAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Info", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Info", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(doc_id)
@@ -268,12 +268,12 @@ function call.Info(object, doc_id, options, done)
 end
 
 function call.List(object, app_id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(app_id, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "List", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "List", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(app_id)
@@ -286,12 +286,12 @@ function call.List(object, app_id, options, done)
 end
 
 function call.GetHostPaths(object, doc_ids, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(doc_ids, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetHostPathsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetHostPaths", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetHostPaths", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, doc_ids)
@@ -304,11 +304,11 @@ function call.GetHostPaths(object, doc_ids, options, done)
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -337,15 +337,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -1,4 +1,4 @@
--- What harfbuzz says, read by lua/bind/from_headers/write.lua from https://github.com/harfbuzz/harfbuzz
+-- What harfbuzz says, read by lua/bind/from_headers/write_claims.lua from https://github.com/harfbuzz/harfbuzz
 -- Changes go into looked-up.claims, as this file is written again.
 
 --: function c.hb_blob_create(data, length, mode, user_data, destroy)

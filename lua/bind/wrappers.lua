@@ -1,4 +1,4 @@
--- Generates the Lua that calls C from the plans of derive.lua: one text for each function and each struct. The output
+-- Generates the Lua that calls C from the plans of call_plan_builder.lua: one text for each function and each struct. The output
 -- should be readable for people: data/c/kept/ contains the shipped wrappers. They only access the FFI through core.lua, as
 -- `core`, and `library` contains the library's C functions, structs, and kinds of handles.
 --
@@ -6,7 +6,7 @@
 --
 -- Each wrapper does this in order, and changes nothing before all checks have passed:
 --   check the arguments; keep what C keeps; call; record what C ended; convert the results; raise errors of callbacks
-local make = require("bind.plan")
+local make = require("bind.call_plan")
 
 --: local Param = make.Param
 --: local Result = make.Result
@@ -1113,7 +1113,7 @@ local function write_call(call, library)
 		end
 	end
 
-	-- What C keeps in a place. It's checked here, and put there right before the call: see Held in cells.lua.
+	-- What C keeps in a place. It's checked here, and put there right before the call: see Held in lifetimes.lua.
 	for index, param in ipairs(call.params) do
 		if param.keep == "place" then
 			body:add("local " .. (names[index] or "") .. "_slot = core.held(" .. quoted(call.name .. ", " .. param.label) .. ", " .. cell_of(param.slot.of)
@@ -1325,7 +1325,7 @@ local function write_call(call, library)
 			end
 		end
 	end
-	-- derive.lua makes sure that there is one new object, or a failure.
+	-- call_plan_builder.lua makes sure that there is one new object, or a failure.
 	for _, own in ipairs(staying) do
 		body:add("core.keep_lent(" .. quoted(call.name) .. ", " .. own .. ", o1.cell)")
 	end

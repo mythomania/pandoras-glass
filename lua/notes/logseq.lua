@@ -14,16 +14,16 @@ local documents = require("documents.document")
 local folders = require("folders.folder")
 local hash = require("web.hash")
 local html = require("documents.html")
-local in_folder = require("notes.in_folder")
-local keepings = require("notes.keeping")
-local kept = require("notes.kept")
+local in_folder = require("notes.note_folder")
+local keepings = require("notes.notebook_backend")
+local kept = require("notes.notebook_implementation")
 local markdown = require("documents.markdown")
 local notebooks = require("notes.notebook")
 local noted = require("notes.markdown")
 local paths = require("notes.paths")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 local tasks = require("tasks.task")
 
 local M = {}
@@ -32,7 +32,7 @@ local M = {}
 --: local Index = keepings.Index
 --: local Placed = keepings.Placed
 --: Settings = { title_format = String, file_format = String, pages = String, journals = String, has_low_bars = Boolean, is_now = Boolean }
---: Options = { tools = results.Tools, clock = day_names.Clock, settings = String }
+--: Options = { event_loop = results.EventLoop, clock = day_names.Clock, settings = String }
 -- A line "name:: value". from_source, to_source: with its end. value_from: where the value begins
 --: Line = { name = String, value = String, from_source = Number, to_source = Number, value_from = Number }
 -- A block of the outline. from_source: of its line. text_to: where the line with its text ends. to_source: after that and all that is hidden below it, without the last line's end. indent: of the lines below
@@ -140,10 +140,10 @@ local function property_of(line)
 	--: returns(List(property.Property))
 	local all, name = {}, TOLD[line.name] or line.name
 	--: is(all, List(property.Property))
-	if SEVERAL[line.name] then for _, one in ipairs(values_of(line.value)) do all[#all + 1] = { is = "text", name = name, text = one.value } end
-	elseif line.value == "true" or line.value == "false" then all[1] = { is = "yes or no", name = name, is_so = line.value == "true" }
-	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { is = "number", name = name, number = tonumber(line.value) or 0 }
-	else all[1] = { is = "text", name = name, text = line.value } end
+	if SEVERAL[line.name] then for _, one in ipairs(values_of(line.value)) do all[#all + 1] = { discriminator = "text", name = name, text = one.value } end
+	elseif line.value == "true" or line.value == "false" then all[1] = { discriminator = "yes or no", name = name, is_true = line.value == "true" }
+	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { discriminator = "number", name = name, number = tonumber(line.value) or 0 }
+	else all[1] = { discriminator = "text", name = name, text = line.value } end
 	return all
 end
 local function properties_of(lines)
@@ -159,9 +159,9 @@ end
 local function value_written(one)
 	--: is(one, property.Property)
 	--: returns(Optional(String), Optional(String))
-	if one.is == "number" then return ("%.14g"):format(one.number), nil
-	elseif one.is == "yes or no" then return one.is_so and "true" or "false", nil
-	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
+	if one.discriminator == "number" then return ("%.14g"):format(one.number), nil
+	elseif one.discriminator == "yes or no" then return one.is_true and "true" or "false", nil
+	elseif one.discriminator == "time" then return nil, "dates and times there are texts without a time zone" end
 	local text, name = one.text, WRITTEN[one.name] or one.name
 	if text:find("[\r\n]") or text:find("^%s") or text:find("%s$") or text == "" then return nil, "values in Logseq have to be a single line of text" end
 	if SEVERAL[name] then
@@ -169,15 +169,15 @@ local function value_written(one)
 		return text:find("[,#]") and "[[" .. text .. "]]" or text, nil
 	end
 	local again = property_of({ name = name, value = text, from_source = 0, to_source = 0, value_from = 0 })[1]
-	if not again or again.is ~= "text" then return nil, ("Logseq would read %q as a number or a boolean, not as text"):format(text) end
+	if not again or again.discriminator ~= "text" then return nil, ("Logseq would read %q as a number or a boolean, not as text"):format(text) end
 	return text, nil
 end
 
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
 	--: returns(Boolean)
-	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
-	elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_so == b.is_so else return false end
+	if a.discriminator == "text" and b.discriminator == "text" then return a.text == b.text elseif a.discriminator == "number" and b.discriminator == "number" then return a.number == b.number
+	elseif a.discriminator == "yes or no" and b.discriminator == "yes or no" then return a.is_true == b.is_true else return false end
 end
 
 -- These lines with other properties: each without what is before it and without its end. A line that stays says exactly what it said.
@@ -249,12 +249,12 @@ local function marker_of(text)
 	return word and (OPEN[word] or OVER[word]) and word or nil
 end
 local function hide(run, from, to)
-	--: is(run, markdown.Run); is(from, Number); is(to, Number)
+	--: is(run, markdown.InlineParser); is(from, Number); is(to, Number)
 	--: returns(Number)
-	run.mark(function() return nil end, from, to, to, to)
+	run.add_mark(function() return nil end, from, to, to, to)
 	return to
 end
-local hidden = { first = LETTERS, read = function(text, at, run)
+local hidden = { trigger_characters = LETTERS, read = function(text, at, run)
 	local is_first = at == 1
 	if not is_first and text:sub(at, at) ~= "\n" then return nil end
 	local from, last = is_first and 1 or at + 1, nil
@@ -273,32 +273,32 @@ end } --: is(hidden, markdown.SpanRule)
 
 local function link_mark(address, is_embedded)
 	--: is(address, String); is(is_embedded, Boolean)
-	--: returns(markdown.Make)
+	--: returns(markdown.MarkFactory)
 	return function(from_byte, to_byte)
-		if is_embedded then return { is = "embedded", from_byte = from_byte, to_byte = to_byte, address = address } end
-		return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
+		if is_embedded then return { discriminator = "embedded", from_byte = from_byte, to_byte = to_byte, address = address } end
+		return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
 	end
 end
-local references = { first = "[({", read = function(text, at, run)
+local references = { trigger_characters = "[({", read = function(text, at, run)
 	-- [text]([[Page]]) and [text](((id)))
 	local inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%[%[[^%[%]\n]+%]%])%s*%)()", at)
 	if not target then inner, to, target, after = text:match("^%[([^%[%]\n]*)()%]%(%s*(%(%([%x%-]+%)%))%s*%)()", at) end
 	if inner and to and target and after then
-		run.mark(link_mark(target, false), at, at + 1, to, after)
-		run.say(inner, at + 1, to, true, "wiki")
+		run.add_mark(link_mark(target, false), at, at + 1, to, after)
+		run.add_text(inner, at + 1, to, true, "wiki")
 		return after
 	end
 	target, after = text:match("^%(%(([%x%-]+)%)%)()", at)
 	if target and after and #target == 36 then
-		run.mark(link_mark("((" .. target:lower() .. "))", false), at, at + 2, after - 2, after)
-		run.say(target, at + 2, after - 2, true, "wiki")
+		run.add_mark(link_mark("((" .. target:lower() .. "))", false), at, at + 2, after - 2, after)
+		run.add_text(target, at + 2, after - 2, true, "wiki")
 		return after
 	end
 	target, after = text:match("^{{%s*embed%s+(%[%[[^%[%]\n]+%]%])%s*}}()", at)
 	if not target then target, after = text:match("^{{%s*embed%s+(%(%([%x%-]+%)%))%s*}}()", at) end
 	if not target or not after then return nil end
-	run.mark(link_mark(target, true), at, at, after, after)
-	run.say(target:sub(3, -3), at, after, false, "wiki")
+	run.add_mark(link_mark(target, true), at, at, after, after)
+	run.add_text(target:sub(3, -3), at, after, false, "wiki")
 	return after
 end } --: is(references, markdown.SpanRule)
 
@@ -316,7 +316,7 @@ end
 -- The first lines of the page say something about it.
 local first_lines = { read = function(lines, number)
 	local line = lines[number]
-	if number ~= 1 or not line or line.from ~= 0 then return nil end
+	if number ~= 1 or not line or line.text_start_byte ~= 0 then return nil end
 	while line and line.text:find("^[%w_][%w_./%-]*::") do
 		number = number + 1
 		line = lines[number]
@@ -324,30 +324,30 @@ local first_lines = { read = function(lines, number)
 	return number > 1 and number or nil
 end, ends_paragraph = function() return false end } --: is(first_lines, markdown.BlockRule)
 
-local OWN = { around = function(mark, under, text, lose)
-	if mark.is == "tag" then return { opening = "", closing = "", instead = under } end
+local OWN = { serialize_mark = function(mark, under, text, lose)
+	if mark.discriminator == "tag" then return { opening = "", closing = "", instead = under } end
 	local target = nil
 	--: is(target, Optional(String))
-	if mark.is == "link" then target = mark.address elseif mark.is == "embedded" then target = mark.address else target = nil end
+	if mark.discriminator == "link" then target = mark.address elseif mark.discriminator == "embedded" then target = mark.address else target = nil end
 	if target then
 		if target:find("^%[%[.*%]%]$") or target:find("^%(%(.*%)%)$") then
-			if mark.is == "embedded" then return { opening = "{{embed " .. target .. "}}", closing = "", instead = "" } end
+			if mark.discriminator == "embedded" then return { opening = "{{embed " .. target .. "}}", closing = "", instead = "" } end
 			if under == target:sub(3, -3) then return { opening = target, closing = "", instead = "" } end
 			return { opening = "[", closing = "](" .. target .. ")", instead = nil }
 		end
 	end
-	return noted.around(mark, under, text, lose)
+	return noted.delimiters_from_mark(mark, under, text, lose)
 end, guard = function(text)
 	-- "\[ … \]" would be a formula, so only the opening one is guarded.
 	local said = text:gsub("\\%]", "]"):gsub("%f[^%s%z(]#(%S)", "\\#%1"):gsub("%(%(", "\\(("):gsub("{{", "\\{{"):gsub("==", "\\=\\="):gsub("%^%^", "\\^^")
 	said = ("\n" .. said):gsub("(\n[%w_][%w_./%-]*)::", "%1\\::")
 	return (said:sub(2))
-end } --: is(OWN, markdown.Own)
-local PARTS = noted.parts({ first_lines }, { hidden, references, noted.wikilink, noted.highlight("=="), noted.highlight("^^"), noted.tag(take_tag) }, OWN, false)
+end } --: is(OWN, markdown.MarkdownSerializerExtension)
+local PARTS = noted.create_syntax_rules({ first_lines }, { hidden, references, noted.wikilink, noted.highlight("=="), noted.highlight("^^"), noted.tag(take_tag) }, OWN, false)
 
 -- All blocks of the outline, from the first to the last. A block that is no item of a list is none.
 local function outline_of(document, reading, content)
-	--: is(document, documents.Document); is(reading, source.Reading); is(content, String)
+	--: is(document, documents.Document); is(reading, source.ParsedDocument); is(content, String)
 	--: returns(List(Outlined))
 	local all = {}
 	--: is(all, List(Outlined))
@@ -355,12 +355,12 @@ local function outline_of(document, reading, content)
 		--: is(blocks, List(documents.Block))
 		--: returns()
 		for _, block in ipairs(blocks) do
-			if block.is == "list" then
+			if block.discriminator == "list" then
 				for _, item in ipairs(block.items) do
 					local first = item.blocks[1]
 					local at = first and reading.blocks_at[first]
 					if first and at then
-						local from, text_to = noted.line(content, at.from_source)
+						local from, text_to = noted.line(content, at.source_start_byte)
 						local line = content:sub(from + 1, text_to)
 						local before = line:match("^([ \t]*)[-*+]")
 						if before then
@@ -409,7 +409,7 @@ local WEEKDAYS = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local PRIORITIES = { A = "high", B = "normal", C = "low" } --: is(PRIORITIES, Map(String, tasks.Priority))
 
 local function outlined(blocks, lose)
-	--: is(blocks, List(documents.Block)); is(lose, html.Lose)
+	--: is(blocks, List(documents.Block)); is(lose, html.DataLossCallback)
 	--: returns(String)
 	local out = {}
 	--: is(out, List(String))
@@ -417,7 +417,7 @@ local function outlined(blocks, lose)
 		--: is(block, documents.Block); is(marker, String); is(depth, Number); is(more, String)
 		--: returns()
 		local tabs, is_first = ("\t"):rep(depth), true
-		for line in (markdown.written({ block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
+		for line in (markdown.serialize({ block }, lose, 1, OWN):gsub("\n+$", "") .. "\n"):gmatch("([^\n]*)\n") do
 			-- What would be a task without being meant as one.
 			if is_first and marker == "" and marker_of(line) then line = line:gsub("^(%S+) ", "%1\194\160") end
 			out[#out + 1] = tabs .. (is_first and "- " .. marker or "  ") .. line
@@ -432,7 +432,7 @@ local function outlined(blocks, lose)
 			local marker = item.is_checked == true and "DONE " or item.is_checked == false and "TODO " or ""
 			local is_first = true
 			for _, block in ipairs(item.blocks) do
-				if block.is == "list" then
+				if block.discriminator == "list" then
 					if is_first then out[#out + 1] = ("\t"):rep(depth) .. "- " .. marker end
 					local go = items
 					go(block, depth + 1)
@@ -445,7 +445,7 @@ local function outlined(blocks, lose)
 			if is_first then out[#out + 1] = ("\t"):rep(depth) .. "- " .. marker end
 		end
 	end
-	for _, block in ipairs(blocks) do if block.is == "list" then items(block, 0) else put(block, "", 0, "") end end
+	for _, block in ipairs(blocks) do if block.discriminator == "list" then items(block, 0) else put(block, "", 0, "") end end
 	return #out > 0 and table.concat(out, "\n") or "-"
 end
 
@@ -465,7 +465,7 @@ end
 function M.notation(options)
 	--: is(options, Options)
 	--: returns(keepings.Notation)
-	local tools, clock, settings = options.tools, options.clock, M.settings(options.settings)
+	local tools, clock, settings = options.event_loop, options.clock, M.settings(options.settings)
 	local titles, no_titles = day_names.java(settings.title_format)
 	local files, no_files = day_names.java(settings.file_format)
 	local has_days = titles ~= nil and files ~= nil
@@ -491,10 +491,10 @@ function M.notation(options)
 		--: is(sayings, List(notebooks.Saying)); is(all, List(keepings.RawTask))
 		for _, block in ipairs(documents.texts(document.blocks)) do
 			for _, mark in ipairs(block.marks) do
-				if mark.is ~= "tag" then continue end
+				if mark.discriminator ~= "tag" then continue end
 				local at = reading.marks[mark]
 				if at then
-					links[#links + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = false, address = "#" .. mark.name, from_source = at.from_source, to_source = at.to_source }
+					links[#links + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = false, address = "#" .. mark.name, from_source = at.source_start_byte, to_source = at.source_end_byte }
 				end
 			end
 		end
@@ -538,11 +538,11 @@ function M.notation(options)
 				end
 				local day_due, time, repeats = timestamp(all_of_it, "DEADLINE")
 				local due = nil
-				--: is(due, Optional(tasks.Due))
-				if day_due and time then due = { is = "time", unix_seconds = clock.from(day_due, time.hour, time.minute), zone_name = nil } elseif day_due then due = { is = "day", day = day_due } end
+				--: is(due, Optional(tasks.DueDateOrTime))
+				if day_due and time then due = { discriminator = "time", unix_seconds = clock.unix_seconds_from_local_time(day_due, time.hour, time.minute), zone_name = nil } elseif day_due then due = { discriminator = "day", day = day_due } end
 				local _, _, more = timestamp(all_of_it, "SCHEDULED")
 				local again = ((repeats or "") .. (more or "")):find("%+%d") ~= nil
-				all[#all + 1] = { block = own.block, title = noted.said(table.concat(kept_text):gsub("%s+", " "):match("^ ?(.-) ?$") or "", PARTS), due = due, priority = letter and PRIORITIES[letter] or nil, labels = labels, is_done = OVER[word] == true,
+				all[#all + 1] = { block = own.block, title = noted.plain_text_from_line(table.concat(kept_text):gsub("%s+", " "):match("^ ?(.-) ?$") or "", PARTS), due = due, priority = letter and PRIORITIES[letter] or nil, labels = labels, is_done = OVER[word] == true,
 					done_at_unix_seconds = nil, comes_back = again, can_finish = not again, from_source = own.from_source, to_source = own.to_source }
 			end
 		end
@@ -553,10 +553,10 @@ function M.notation(options)
 		--: is(index, Index); is(key, String); is(title, String)
 		--: returns(keepings.Meaning)
 		local name = folded(title:match("^%s*(.-)%s*$") or "")
-		for _, head in ipairs(index.called[name] or {}) do if folded(head.read.title) == name then return { is = "note", key = head.key, part = nil } end end
+		for _, head in ipairs(index.called[name] or {}) do if folded(head.read.title) == name then return { discriminator = "note", key = head.key, part = nil } end end
 		local other = (index.called[name] or {})[1]
-		if other then return { is = "note", key = other.key, part = nil } end
-		return { is = "nothing yet", title = title }
+		if other then return { discriminator = "note", key = other.key, part = nil } end
+		return { discriminator = "nothing yet", title = title }
 	end
 	local function meaning(index, key, address)
 		--: is(index, Index); is(key, String); is(address, String)
@@ -566,24 +566,24 @@ function M.notation(options)
 		local id = address:match("^%(%((.*)%)%)$")
 		if id then
 			local head = (index.called["((" .. id:lower() .. "))"] or {})[1]
-			if not head then return { is = "unknown", why = "no block has this ID" } end
-			return { is = "note", key = head.key, part = id:lower() }
+			if not head then return { discriminator = "unknown", why = "no block has this ID" } end
+			return { discriminator = "note", key = head.key, part = id:lower() }
 		end
-		if address:find("^%a[%w+.%-]*:") or address:find("^//") then return { is = "address", address = address } end
+		if address:find("^%a[%w+.%-]*:") or address:find("^//") then return { discriminator = "address", address = address } end
 		local path = paths.resolve(paths.folder(key), noted.decoded(address))
-		if path and index.by_key[path] then return { is = "note", key = path, part = nil } end
-		if path and index.files[path] then return { is = "file", key = path } end
-		return { is = "unknown", why = "there is no such file" }
+		if path and index.by_key[path] then return { discriminator = "note", key = path, part = nil } end
+		if path and index.files[path] then return { discriminator = "file", key = path } end
+		return { discriminator = "unknown", why = "there is no such file" }
 	end
 
 	local function target_of(index, meant)
 		--: is(index, Index); is(meant, keepings.Meaning)
 		--: returns(Optional(String))
-		if meant.is == "note" then
+		if meant.discriminator == "note" then
 			if meant.part then return "((" .. meant.part .. "))" end
 			local head = index.by_key[meant.key]
 			return head and "[[" .. head.read.title .. "]]"
-		elseif meant.is == "nothing yet" then return "[[" .. meant.title .. "]]"
+		elseif meant.discriminator == "nothing yet" then return "[[" .. meant.title .. "]]"
 		else return nil end
 	end
 	local function problem_of_title(title)
@@ -600,11 +600,11 @@ function M.notation(options)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(text, String); is(is_embedded, Boolean)
 		--: returns(Optional(String), Optional(String))
 		if text:find("[%[%]\n]") then return nil, "this text can't be in a link in Logseq" end
-		if meant.is == "file" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", nil end
-		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.outside(meant.address) .. ")", nil end
+		if meant.discriminator == "file" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", nil end
+		if meant.discriminator == "address" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.percent_encode_external_url(meant.address) .. ")", nil end
 		local problem = nil
 		--: is(problem, Optional(String))
-		if meant.is == "nothing yet" then problem = problem_of_title(meant.title) else problem = nil end
+		if meant.discriminator == "nothing yet" then problem = problem_of_title(meant.title) else problem = nil end
 		local target = target_of(index, meant)
 		if problem or not target then return nil, problem or "links can't point there" end
 		if is_embedded then return "{{embed " .. target .. "}}", nil end
@@ -615,7 +615,7 @@ function M.notation(options)
 	local function relink(index, key, written, meant)
 		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
 		--: returns(Optional(String), Optional(String))
-		if meant.is == "file" then
+		if meant.discriminator == "file" then
 			local before = written:match("^(!?%[.*%]%()")
 			return before and before .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", "a link to a file can't be changed here"
 		end
@@ -634,7 +634,7 @@ function M.notation(options)
 	local function id_of(properties)
 		--: is(properties, List(property.Property))
 		--: returns(Optional(String))
-		for _, one in ipairs(properties) do if one.name == "id" and one.is == "text" then return one.text:lower() end end
+		for _, one in ipairs(properties) do if one.name == "id" and one.discriminator == "text" then return one.text:lower() end end
 		return nil
 	end
 	-- The block of the outline that this is in.
@@ -645,7 +645,7 @@ function M.notation(options)
 		local found = nil
 		--: is(found, Optional(Outlined))
 		for _, own in ipairs(outline_of(read_.document, read_.reading, content)) do
-			if own.block == block or not found and at and own.from_source <= at.from_source and at.to_source <= own.text_to then found = own end
+			if own.block == block or not found and at and own.from_source <= at.source_start_byte and at.source_end_byte <= own.text_to then found = own end
 		end
 		return found
 	end
@@ -742,9 +742,9 @@ function M.notation(options)
 			local id = one.block == own.block and id_of(one.properties)
 			if id then return id, content, nil end
 		end
-		local digits = hash.hex(hash.sha1(content .. own.from_source .. clock.now()))
+		local digits = hash.hex(hash.sha1(content .. own.from_source .. clock.now_unix_seconds()))
 		local id = digits:sub(1, 8) .. "-" .. digits:sub(9, 12) .. "-4" .. digits:sub(14, 16) .. "-8" .. digits:sub(18, 20) .. "-" .. digits:sub(21, 32)
-		local said, why = say(content, read_, own.block, {}, { { is = "text", name = "id", text = id } })
+		local said, why = say(content, read_, own.block, {}, { { discriminator = "text", name = "id", text = id } })
 		if not said then return nil, nil, why end
 		return id, said, nil
 	end, link = link, relink = relink, retitle = function(index, head, title)
@@ -764,7 +764,7 @@ function M.notation(options)
 	end, add = add, write_blocks = outlined, jot = function(index, text)
 		local written = typed(text)
 		if not has_days then return add(index, { title = nil, day = nil, text = written, properties = {} }) end
-		local today = (clock.at(clock.now()))
+		local today = (clock.local_time_from_unix_seconds(clock.now_unix_seconds()))
 		for _, head in ipairs(index.heads) do
 			local day = head.read.day
 			if day and days.number(day) == days.number(today) then return { key = head.key, content = appended(head.content, written) }, nil end
@@ -778,7 +778,7 @@ function M.notation(options)
 		if not text or not below or not bullet or not word or not rest then return nil, "this isn't a task" end
 		rest = rest:gsub("^%s+", "")
 		local indent = (bullet:match("^[ \t]*") or "") .. "  "
-		if doing.is == "remove" then
+		if doing.discriminator == "remove" then
 			-- With what is below it.
 			local at, last = task.to_source, task.to_source
 			while true do
@@ -792,9 +792,9 @@ function M.notation(options)
 			end
 			local after = content:match("^\r?\n()", last + 1)
 			return content:sub(1, task.from_source) .. content:sub(after or last + 1), nil
-		elseif doing.is == "finish" then
+		elseif doing.discriminator == "finish" then
 			if not task.is_done then word = "DONE" end
-		elseif doing.is == "reopen" then
+		elseif doing.discriminator == "reopen" then
 			if task.is_done then word = settings.is_now and "LATER" or "TODO" end
 		else
 			local changes = doing.changes
@@ -805,7 +805,7 @@ function M.notation(options)
 			if priority then letter = priority == "high" and "[#A]" or priority == "normal" and "[#B]" or "[#C]" elseif changes.is_without_priority then letter = nil end
 			if title or labels then
 				if title and (title:find("[\r\n]") or not title:find("%S")) then return nil, "a task has to be a single line of text" end
-				rest = noted.typed(title or task.title, OWN)
+				rest = noted.markdown_from_plain_text(title or task.title, OWN)
 				for _, one in ipairs(labels or task.labels) do
 					if one:find("[%[%]\r\n]") or one == "" then return nil, ("%q can't be a tag in Logseq"):format(one) end
 					rest = rest .. " #" .. (take_tag(one, 1) == one and one or "[[" .. one .. "]]")
@@ -817,7 +817,7 @@ function M.notation(options)
 				if due then
 					local day, hour, minute = nil, nil, nil
 					--: is(day, Optional(days.Day)); is(hour, Optional(Number)); is(minute, Optional(Number))
-					if due.is == "day" then day = due.day else day, hour, minute = clock.at(due.unix_seconds) end
+					if due.discriminator == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
 					if day then
 						below = below .. break_ .. indent .. ("DEADLINE: <%04d-%02d-%02d %s%s>"):format(day.year, day.month, day.day, WEEKDAYS[days.weekday(days.number(day))] or "", hour and minute and (" %02d:%02d"):format(hour, minute) or "")
 					end
@@ -829,21 +829,21 @@ function M.notation(options)
 	return own
 end
 
--- unfinished: as in notes.kept
---: Graph = { tools = results.Tools, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
+-- unfinished: as in notes.notebook_implementation
+--: Graph = { tools = results.EventLoop, clock = day_names.Clock, name = String, folder = folders.Folder, unfinished = Optional(kept.Unfinished) }
 function M.open(graph, told)
-	--: is(graph, Graph); is(told, results.Told(notebooks.Notebook))
-	--: returns(results.Running)
+	--: is(graph, Graph); is(told, results.ResultCallback(notebooks.Notebook))
+	--: returns(results.Operation)
 	local tools = graph.tools
 	return in_folder.read(tools, graph.folder, { CONFIG }, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local text = found.value[CONFIG] or ""
 		local settings = M.settings(text)
-		local keeping = in_folder.keeping({ tools = tools, unix_time = graph.clock.now, folder = graph.folder, is_note = function(path)
+		local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = graph.clock.now_unix_seconds, folder = graph.folder, is_note = function(path)
 			local folder = paths.folder(path)
 			return (folder == settings.pages or folder == settings.journals) and path:find("%.md$") ~= nil
 		end, is_hidden = function(path) return ("/" .. path):find("/%.") ~= nil or path == "logseq" or path:sub(1, 7) == "logseq/" end, trash = "logseq/.recycle", files_in = "assets" })
-		told(results.done(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ tools = tools, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
+		told(results.success(kept({ tools = tools, name = graph.name, keeping = keeping, notation = M.notation({ event_loop = tools, clock = graph.clock, settings = text }), unfinished = graph.unfinished })))
 	end)
 end
 

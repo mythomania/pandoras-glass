@@ -7,7 +7,7 @@
 --     load_picture({ file, format, address, is_once }, told): a picture that the document has on the web, or in itself. is_once: the person wants it now, whatever the rules say (pdog.web_access)
 --     allow_pictures(file, told): from now on, all pictures of this file may be loaded. nil: this device can't decide that
 --   Rendered: html: one <div class="body">, without anything that runs or loads something. Links lead where the text says, but only to http:, https:, mailto: or addresses without a scheme. Pictures have their address in data-src.
---       Where one on the web may not be loaded, there's a link as pdog.links has it (`offer`)
+--       Where one on the web may not be loaded, there's a link as pdog.link_targets has it (`offer`)
 --     next: it was only a piece, and the following one is read from there; nil: that was all. Only a sillytavern_chat comes in pieces
 --     css: for a shadow tree with this in it. Its colors are --ink, --pale, --line, --accent and --raised
 -- pdog.rendering_texts has it.
@@ -15,13 +15,13 @@ local files = require("files.file")
 local results = require("results")
 
 --: local File = files.File
---: local Running = results.Running
+--: local Running = results.Operation
 --: What = { format = String, text = results.Content(String), file = Optional(File), is_once = Boolean, from = Optional(String) }
 --: Beginning = { format = String, file = File }
 --: Rendered = { html = results.Content(String), css = String, next = Optional(String) }
 --: Block = { format = String, text = results.Content(String), number = Number }
 --: Picture = { format = String, file = Optional(File), address = results.Content(String), is_once = Boolean }
---: RenderedTexts = { read = results.ReadOnly(Function({ What, results.Told(Rendered) }, { Running })), read_beginning = results.ReadOnly(Function({ Beginning, results.Told(Rendered) }, { Running })), find_block = results.ReadOnly(Function({ Block, results.Told(Optional(Number)) }, { Running })),
---:   load_picture = results.Lasting(Function({ Picture, results.Told(File) }, { Running })), allow_pictures = Optional(results.Idempotent(Function({ File, results.Told(results.Nothing) }, { Running }))) }
+--: RenderedTexts = { read = results.ReadOnly(Function({ What, results.ResultCallback(Rendered) }, { Running })), read_beginning = results.ReadOnly(Function({ Beginning, results.ResultCallback(Rendered) }, { Running })), find_block = results.ReadOnly(Function({ Block, results.ResultCallback(Optional(Number)) }, { Running })),
+--:   load_picture = results.ImmutableResult(Function({ Picture, results.ResultCallback(File) }, { Running })), allow_pictures = Optional(results.Idempotent(Function({ File, results.ResultCallback(results.NoValue) }, { Running }))) }
 
 return {}

@@ -1,11 +1,11 @@
--- org.freedesktop.network1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.network1.Manager.xml. Changes belong there.
+-- org.freedesktop.network1.Manager, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.network1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: NamespaceNSID
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.network1.Manager"
 
@@ -25,7 +25,7 @@ local NAME = "org.freedesktop.network1.Manager"
 --:     IPv4AddressState = Optional(String),
 --:     IPv6AddressState = Optional(String),
 --:     OnlineState = Optional(String),
---:     NamespaceId = Optional(wire.Whole),
+--:     NamespaceId = Optional(wire.Integer64),
 --:     NamespaceNSID = Optional(Number) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
@@ -109,11 +109,11 @@ function writing.aSsbE(to, value)
 end
 
 function call.ListLinks(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListLinksAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListLinks", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListLinks", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(iso)", function(from)
 		--: is(from, wire.Reader)
 		local all = { links = reading.aSisoE(from) }
@@ -123,12 +123,12 @@ function call.ListLinks(object, options, done)
 end
 
 function call.GetLinkByName(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetLinkByNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetLinkByName", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetLinkByName", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -141,12 +141,12 @@ function call.GetLinkByName(object, name, options, done)
 end
 
 function call.GetLinkByIndex(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetLinkByIndexAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetLinkByIndex", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetLinkByIndex", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
@@ -159,236 +159,236 @@ function call.GetLinkByIndex(object, ifindex, options, done)
 end
 
 function call.SetLinkNTP(object, ifindex, servers, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(servers, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkNTP", signature = "ias", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkNTP", signature = "ias", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		writing.as(to, servers)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDNS(object, ifindex, addresses, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(addresses, List(Struct_iay))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDNS", signature = "ia(iay)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDNS", signature = "ia(iay)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		writing.aSiayE(to, addresses)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDNSEx(object, ifindex, addresses, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(addresses, List(Struct_iayqs))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDNSEx", signature = "ia(iayqs)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDNSEx", signature = "ia(iayqs)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		writing.aSiayqsE(to, addresses)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDomains(object, ifindex, domains, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(domains, List(Struct_sb))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDomains", signature = "ia(sb)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDomains", signature = "ia(sb)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		writing.aSsbE(to, domains)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDefaultRoute(object, ifindex, enable, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(enable, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDefaultRoute", signature = "ib", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDefaultRoute", signature = "ib", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		to:b(enable)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkLLMNR(object, ifindex, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(mode, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkLLMNR", signature = "is", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkLLMNR", signature = "is", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		to:s(mode)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkMulticastDNS(object, ifindex, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(mode, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkMulticastDNS", signature = "is", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkMulticastDNS", signature = "is", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		to:s(mode)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDNSOverTLS(object, ifindex, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(mode, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDNSOverTLS", signature = "is", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDNSOverTLS", signature = "is", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		to:s(mode)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDNSSEC(object, ifindex, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(mode, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDNSSEC", signature = "is", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDNSSEC", signature = "is", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		to:s(mode)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetLinkDNSSECNegativeTrustAnchors(object, ifindex, names, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
 	--: is(names, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetLinkDNSSECNegativeTrustAnchors", signature = "ias", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetLinkDNSSECNegativeTrustAnchors", signature = "ias", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
 		writing.as(to, names)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RevertLinkNTP(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RevertLinkNTP", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RevertLinkNTP", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RevertLinkDNS(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RevertLinkDNS", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RevertLinkDNS", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RenewLink(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RenewLink", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RenewLink", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ForceRenewLink(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ForceRenewLink", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ForceRenewLink", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ReconfigureLink(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReconfigureLink", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReconfigureLink", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.Reload(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Reload", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Reload", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.DescribeLink(object, ifindex, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(ifindex, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DescribeLinkAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DescribeLink", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DescribeLink", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(ifindex)
@@ -401,11 +401,11 @@ function call.DescribeLink(object, ifindex, options, done)
 end
 
 function call.Describe(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DescribeAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Describe", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Describe", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { json = from:s() }
@@ -415,67 +415,67 @@ function call.Describe(object, options, done)
 end
 
 function read.OperationalState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OperationalState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "OperationalState", "s", calls.readers.s, options, done)
 end
 
 function read.CarrierState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CarrierState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "CarrierState", "s", calls.readers.s, options, done)
 end
 
 function read.AddressState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AddressState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "AddressState", "s", calls.readers.s, options, done)
 end
 
 function read.IPv4AddressState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPv4AddressState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IPv4AddressState", "s", calls.readers.s, options, done)
 end
 
 function read.IPv6AddressState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPv6AddressState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IPv6AddressState", "s", calls.readers.s, options, done)
 end
 
 function read.OnlineState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OnlineState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "OnlineState", "s", calls.readers.s, options, done)
 end
 
 function read.NamespaceId(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NamespaceId", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "NamespaceId", "t", calls.readers.t, options, done)
 end
 
 function read.NamespaceNSID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NamespaceNSID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NamespaceNSID", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -546,15 +546,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -5,11 +5,11 @@
 -- So an editor can apply each edit where it is, and keep what is selected.
 --
 -- Nothing comes out that isn't the same program: what would is read again, its tree, annotations and comments are compared, and so is the bytecode, and formatting it once more has to change nothing.
-local comparing = require("formatting.comparing")
+local comparing = require("formatting.same_program")
 local edits = require("text.source_edits")
 local layout = require("formatting.layout")
-local places = require("formatting.places")
-local programs = require("formatting.program")
+local places = require("formatting.grammar_positions")
+local programs = require("formatting.flat_syntax_tree")
 local spelling = require("formatting.spelling")
 local styles = require("formatting.style")
 
@@ -29,7 +29,7 @@ function M.new(tools, style)
 	local faults = styles.faults(style, places.questions(grammar, spelling.CHOICES))
 	if #faults > 0 then return nil, faults end
 	local tokens = programs.numbers(grammar)
-	local lay_out, respell = layout.compile(style, grammar, places.listed(), spelling.looks(style)), spelling.compile(style, grammar)
+	local lay_out, respell = layout.compile(style, grammar, places.get_allowed_gaps(), spelling.layout_options_from_style(style)), spelling.compile(style, grammar)
 
 	-- The edits in as many steps as it takes, the text that they make, or why there is none. first: what `source` is read as
 	local function format(source, first)

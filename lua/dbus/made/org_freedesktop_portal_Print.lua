@@ -1,12 +1,12 @@
--- org.freedesktop.portal.Print, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.portal.Print.xml. Changes belong there.
+-- org.freedesktop.portal.Print, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.portal.Print.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.portal.Print"
 
@@ -28,16 +28,16 @@ function writing.aDsvE(to, value)
 end
 
 function call.PreparePrint(object, parent_window, title, settings, page_setup, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(parent_window, String)
 	--: is(title, String)
 	--: is(settings, Map(String, values.Variant))
 	--: is(page_setup, Map(String, values.Variant))
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PreparePrintAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PreparePrint", signature = "ssa{sv}a{sv}a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PreparePrint", signature = "ssa{sv}a{sv}a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(parent_window)
@@ -54,15 +54,15 @@ function call.PreparePrint(object, parent_window, title, settings, page_setup, o
 end
 
 function call.Print(object, parent_window, title, fd, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(parent_window, String)
 	--: is(title, String)
 	--: is(fd, libc.Descriptor)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PrintAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Print", signature = "ssha{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Print", signature = "ssha{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(parent_window)
@@ -78,11 +78,11 @@ function call.Print(object, parent_window, title, fd, options_, options, done)
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -111,15 +111,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

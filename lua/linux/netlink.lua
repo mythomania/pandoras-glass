@@ -16,7 +16,7 @@ local libc = require("c.libc")
 local memories = require("bind.memory")
 local codec = require("kernel.netlink")
 local sockets = require("linux.sockets")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 
 --: local Descriptor = libc.Descriptor
 --: local Value = values.Value
@@ -107,7 +107,7 @@ return function(opts)
 		local count, reason = c.read(fd, room)
 		if not count then
 			if reason == c.ENOBUFS then
-				local nothing = { kind = "fields", fields = {} }
+				local nothing = { discriminator = "fields", fields = {} }
 				--: is(nothing, Fields)
 				for _, heard in ipairs(self.heard) do heard("lost", nothing) end
 				-- An answer could have been among them.
@@ -120,16 +120,16 @@ return function(opts)
 		end
 		for _, message in ipairs(codec.split(room:text(0, count))) do
 			local own = self.waiting[message.number]
-			if message.type == ERROR then
+			if message.message_type == ERROR then
 				local code = 0
 				for index = 4, 1, -1 do code = code * 256 + (message.body:byte(index) or 0) end
 				-- 0 is that it worked.
 				code = code == 0 and 0 or 2 ^ 32 - code
 				finish(self, message.number, code ~= 0 and of_errno(code) or nil)
-			elseif message.type == DONE then
+			elseif message.message_type == DONE then
 				finish(self, message.number, nil)
-			elseif message.type >= MESSAGES then
-				local name, fields = self.family:answer(message.type, message.body, own == nil)
+			elseif message.message_type >= MESSAGES then
+				local name, fields = self.family:decode_message(message.message_type, message.body, own == nil)
 				if name and type(fields) == "table" then
 					if own and message.number ~= 0 then own.answers[#own.answers + 1] = fields
 					else

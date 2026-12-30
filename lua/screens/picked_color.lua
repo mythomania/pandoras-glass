@@ -3,15 +3,15 @@
 --
 --   picked_color(service, told): service: "org.freedesktop.portal.Desktop" on the session's bus. told(color): 0xffRRGGBB, as mixed on the screen; or told(nil, why). told(nil, nil): the user canceled it
 local bus_outcomes = require("services.bus_outcomes")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local request_made = require("dbus.made.org_freedesktop_portal_Request")
 local results = require("results")
 local screenshot_made = require("dbus.made.org_freedesktop_portal_Screenshot")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 return function(service, told)
 	--: is(service, services.Service)
@@ -19,18 +19,18 @@ return function(service, told)
 	local object = service.object(PATH)
 	screenshot_made.call.PickColor(object, "", {}, OPTIONS, function(answer, problem)
 		--: is(answer, Optional(screenshot_made.PickColorAnswer)); is(problem, Optional(problems.Problem))
-		if not answer then return told(nil, "The desktop can't pick colors: " .. results.why(bus_outcomes.trouble(problem, false))) end
+		if not answer then return told(nil, "The desktop can't pick colors: " .. results.error_message_from_result(bus_outcomes.error_result_from_problem(problem, false))) end
 		local stop = nil --: is(stop, Optional(Function({}, {})))
-		stop = request_made.hear.Response(object.at(answer.handle), function(got)
+		stop = request_made.hear.Response(object.get_object(answer.handle), function(got)
 			if stop then stop() end
 			if not got or got.response > 1 then return told(nil, "The desktop couldn't pick a color") end
-			local found = got.response == 0 and values.get(got.results, "color") or nil
+			local found = got.response == 0 and values.find_value(got.results, "color") or nil
 			local parts = found and values.as_items(found)
 			if not parts then return told(nil, nil) end
 			local color = 255
 			for i = 1, 3 do
 				local one = parts[i]
-				local part = one and one.type == "number" and one.number or 0
+				local part = one and one.discriminator == "number" and one.number or 0
 				color = color * 256 + math.max(0, math.min(255, math.floor(part * 255 + 0.5)))
 			end
 			told(color, nil)

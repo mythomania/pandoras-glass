@@ -1,6 +1,6 @@
 -- Announces what plays to the desktop over MPRIS (D-Bus, org.mpris.MediaPlayer2.pdog), so that its media keys and its "now playing" display reach the app while
 -- none of its windows has the keyboard. It serves the interfaces org.mpris.MediaPlayer2 and org.mpris.MediaPlayer2.Player for the one thing that
--- pdog.one_playing's remote() gives. data/dbus/org.mpris.MediaPlayer2*.xml have the specification's interfaces.
+-- pdog.exclusive_playback's remote() gives. data/dbus/org.mpris.MediaPlayer2*.xml have the specification's interfaces.
 --
 --   mpris_service.announce({ stage, bus, url_of, instance, soon })
 --     bus(): a connection to the session bus of its own (dbus.service's Bus), asked for when something first plays, and again with a later file if it was lost.
@@ -9,10 +9,10 @@
 --     url_of(at): the file's URL, or nil. instance(): what makes the name different from another running app's, if the name is taken ("Bus Name Policy")
 --
 -- The name is held only while something can be controlled, so a desktop shows no empty player.
-local one_playing = require("pdog.one_playing")
+local one_playing = require("pdog.exclusive_playback")
 local connections = require("dbus.connection")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local M = {}
 
@@ -208,19 +208,19 @@ function M.announce(o)
 		local value = call.body:d()
 		-- "Rate": a value that isn't allowed is ignored.
 		if name == "Volume" and remote and value == value then remote.set_volume(max(0, math.min(1, value))) end
-		call.answer("", function() end)
+		call.reply("", function() end)
 	end
 	local function serve(call)
 		local head = call.message
 		local interface, member, path, remote = head.interface, head.member, head.path or "", stage.remote()
-		local function done() call.answer("", function() end) end
+		local function done() call.reply("", function() end) end
 		if interface == "org.freedesktop.DBus.Peer" and member == "Ping" then return done() end
 		if member == "Introspect" and (interface == nil or interface == "org.freedesktop.DBus.Introspectable") then
 			local below = ABOVE[path]
 			local xml = path == PATH and described_node() or below and HEAD .. '<node><node name="' .. below .. '"/></node>' or nil
 			if not xml then return call.refuse(ERROR .. "UnknownObject", "no such object") end
 			local found = xml
-			return call.answer("s", function(to) to:s(found) end)
+			return call.reply("s", function(to) to:s(found) end)
 		end
 		if path ~= PATH then return call.refuse(ERROR .. "UnknownObject", "no such object") end
 		if interface == PROPERTIES and member == "Set" then return set(call, remote) end
@@ -229,11 +229,11 @@ function M.announce(o)
 			local all = which == ROOT and root() or which == PLAYER and player() or nil
 			if not all then return call.refuse(ERROR .. "UnknownInterface", "no such interface") end
 			local known = all
-			if member == "GetAll" then return call.answer("a{sv}", function(to) write_all(to, known) end) end
+			if member == "GetAll" then return call.reply("a{sv}", function(to) write_all(to, known) end) end
 			local name = call.body:s()
 			for _, one in ipairs(known) do
 				if one.name == name then
-					return call.answer("v", function(to)
+					return call.reply("v", function(to)
 						to:g(one.value.signature)
 						one.value.write(to)
 					end)
@@ -286,7 +286,7 @@ function M.announce(o)
 		--: returns()
 		release = on.offer(NAME, serve, function(problem)
 			-- Whatever else went wrong, there is nothing to do about it.
-			if not problem or problem.kind ~= "not_now" or bus ~= on or not release then return end
+			if not problem or problem.discriminator ~= "not_now" or bus ~= on or not release then return end
 			release = on.offer(NAME .. ".instance" .. o.instance(), serve, function() end)
 		end)
 		changes()

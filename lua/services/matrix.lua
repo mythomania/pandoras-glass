@@ -1,4 +1,4 @@
--- From matrix.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From matrix.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -84,7 +84,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -126,7 +126,7 @@ function M.write_Map_of_any(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
@@ -157,7 +157,7 @@ function M.write_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(value)
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -192,7 +192,7 @@ function M.write_GetRelatingEventsWithRelType_gives_chunk_item(value)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_GetRelatingEventsWithRelType_gives_chunk_item_unsigned(v7) end
 	fields.room_id = M.write_text(value.room_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRelatingEventsWithRelType_gives_chunk_item(value)
 	--: is(value, Optional(Json))
@@ -224,7 +224,7 @@ function M.write_List_of_GetRelatingEventsWithRelType_gives_chunk_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_GetRelatingEventsWithRelType_gives_chunk_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_GetRelatingEventsWithRelType_gives_chunk_item(value)
 	--: is(value, Optional(Json))
@@ -252,7 +252,7 @@ function M.write_GetRelatingEventsWithRelType_gives(value)
 	local v3 = value.recursion_depth
 	if v3 ~= nil then fields.recursion_depth = M.write_number(v3) end
 	fields.chunk = M.write_List_of_GetRelatingEventsWithRelType_gives_chunk_item(value.chunk)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRelatingEventsWithRelType_gives(value)
 	--: is(value, Optional(Json))
@@ -279,7 +279,7 @@ function M.write_CreateRoom_body_initial_state_item(value)
 	local v2 = value.state_key
 	if v2 ~= nil then fields.state_key = M.write_text(v2) end
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CreateRoom_body_initial_state_item(value)
 	--: is(value, Optional(Json))
@@ -301,7 +301,7 @@ function M.write_List_of_CreateRoom_body_initial_state_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_CreateRoom_body_initial_state_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_CreateRoom_body_initial_state_item(value)
 	--: is(value, Optional(Json))
@@ -323,7 +323,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -348,7 +348,7 @@ function M.write_CreateRoom_body_invite_3pid_item(value)
 	fields.id_access_token = M.write_text(value.id_access_token)
 	fields.id_server = M.write_text(value.id_server)
 	fields.medium = M.write_text(value.medium)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CreateRoom_body_invite_3pid_item(value)
 	--: is(value, Optional(Json))
@@ -372,7 +372,7 @@ function M.write_List_of_CreateRoom_body_invite_3pid_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_CreateRoom_body_invite_3pid_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_CreateRoom_body_invite_3pid_item(value)
 	--: is(value, Optional(Json))
@@ -417,7 +417,7 @@ function M.write_CreateRoom_body(value)
 	if v11 ~= nil then fields.topic = M.write_text(v11) end
 	local v12 = value.visibility
 	if v12 ~= nil then fields.visibility = M.write_text(v12) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CreateRoom_body(value)
 	--: is(value, Optional(Json))
@@ -457,7 +457,7 @@ function M.write_CreateRoom_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.room_id = M.write_text(value.room_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CreateRoom_gives(value)
 	--: is(value, Optional(Json))
@@ -475,7 +475,7 @@ function M.write_Map_of_text(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_text(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_text(value)
 	--: is(value, Optional(Json))
@@ -497,7 +497,7 @@ function M.write_Map_of_Map_of_text(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Map_of_text(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Map_of_text(value)
 	--: is(value, Optional(Json))
@@ -522,7 +522,7 @@ function M.write_JoinRoom_body_third_party_signed(value)
 	fields.sender = M.write_text(value.sender)
 	fields.signatures = M.write_Map_of_Map_of_text(value.signatures)
 	fields.token = M.write_text(value.token)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_JoinRoom_body_third_party_signed(value)
 	--: is(value, Optional(Json))
@@ -549,7 +549,7 @@ function M.write_JoinRoom_body(value)
 	if v1 ~= nil then fields.reason = M.write_text(v1) end
 	local v2 = value.third_party_signed
 	if v2 ~= nil then fields.third_party_signed = M.write_JoinRoom_body_third_party_signed(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_JoinRoom_body(value)
 	--: is(value, Optional(Json))
@@ -569,7 +569,7 @@ function M.write_JoinRoom_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.room_id = M.write_text(value.room_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_JoinRoom_gives(value)
 	--: is(value, Optional(Json))
@@ -590,7 +590,7 @@ function M.write_Register_body_auth(value)
 	if v1 ~= nil then fields.session = M.write_text(v1) end
 	local v2 = value.type
 	if v2 ~= nil then fields.type = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Register_body_auth(value)
 	--: is(value, Optional(Json))
@@ -623,7 +623,7 @@ function M.write_Register_body(value)
 	if v6 ~= nil then fields.refresh_token = M.write_boolean(v6) end
 	local v7 = value.username
 	if v7 ~= nil then fields.username = M.write_text(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Register_body(value)
 	--: is(value, Optional(Json))
@@ -663,7 +663,7 @@ function M.write_Register_gives(value)
 	local v5 = value.refresh_token
 	if v5 ~= nil then fields.refresh_token = M.write_text(v5) end
 	fields.user_id = M.write_text(value.user_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Register_gives(value)
 	--: is(value, Optional(Json))
@@ -700,7 +700,7 @@ function M.write_GetOneRoomEvent_gives_unsigned(value)
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetOneRoomEvent_gives_unsigned(value)
 	--: is(value, Optional(Json))
@@ -735,7 +735,7 @@ function M.write_GetOneRoomEvent_gives(value)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_GetOneRoomEvent_gives_unsigned(v7) end
 	fields.room_id = M.write_text(value.room_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetOneRoomEvent_gives(value)
 	--: is(value, Optional(Json))
@@ -770,7 +770,7 @@ function M.write_GetJoinedMembersByRoom_gives_joined_value(value)
 	if v1 ~= nil then fields.avatar_url = M.write_text(v1) end
 	local v2 = value.display_name
 	if v2 ~= nil then fields.display_name = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetJoinedMembersByRoom_gives_joined_value(value)
 	--: is(value, Optional(Json))
@@ -790,7 +790,7 @@ function M.write_Map_of_GetJoinedMembersByRoom_gives_joined_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_GetJoinedMembersByRoom_gives_joined_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_GetJoinedMembersByRoom_gives_joined_value(value)
 	--: is(value, Optional(Json))
@@ -813,7 +813,7 @@ function M.write_GetJoinedMembersByRoom_gives(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.joined
 	if v1 ~= nil then fields.joined = M.write_Map_of_GetJoinedMembersByRoom_gives_joined_value(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetJoinedMembersByRoom_gives(value)
 	--: is(value, Optional(Json))
@@ -840,7 +840,7 @@ function M.write_GetRoomEvents_gives_chunk_item_unsigned(value)
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRoomEvents_gives_chunk_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -875,7 +875,7 @@ function M.write_GetRoomEvents_gives_chunk_item(value)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_GetRoomEvents_gives_chunk_item_unsigned(v7) end
 	fields.room_id = M.write_text(value.room_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRoomEvents_gives_chunk_item(value)
 	--: is(value, Optional(Json))
@@ -907,7 +907,7 @@ function M.write_List_of_GetRoomEvents_gives_chunk_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_GetRoomEvents_gives_chunk_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_GetRoomEvents_gives_chunk_item(value)
 	--: is(value, Optional(Json))
@@ -938,7 +938,7 @@ function M.write_GetRoomEvents_gives_state_item_unsigned(value)
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRoomEvents_gives_state_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -973,7 +973,7 @@ function M.write_GetRoomEvents_gives_state_item(value)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_GetRoomEvents_gives_state_item_unsigned(v7) end
 	fields.room_id = M.write_text(value.room_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRoomEvents_gives_state_item(value)
 	--: is(value, Optional(Json))
@@ -1005,7 +1005,7 @@ function M.write_List_of_GetRoomEvents_gives_state_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_GetRoomEvents_gives_state_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_GetRoomEvents_gives_state_item(value)
 	--: is(value, Optional(Json))
@@ -1032,7 +1032,7 @@ function M.write_GetRoomEvents_gives(value)
 	fields.start = M.write_text(value.start)
 	local v4 = value.state
 	if v4 ~= nil then fields.state = M.write_List_of_GetRoomEvents_gives_state_item(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetRoomEvents_gives(value)
 	--: is(value, Optional(Json))
@@ -1057,7 +1057,7 @@ function M.write_RedactEvent_body(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.reason
 	if v1 ~= nil then fields.reason = M.write_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_RedactEvent_body(value)
 	--: is(value, Optional(Json))
@@ -1076,7 +1076,7 @@ function M.write_RedactEvent_gives(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.event_id
 	if v1 ~= nil then fields.event_id = M.write_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_RedactEvent_gives(value)
 	--: is(value, Optional(Json))
@@ -1094,7 +1094,7 @@ function M.write_SendMessage_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.event_id = M.write_text(value.event_id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_SendMessage_gives(value)
 	--: is(value, Optional(Json))
@@ -1113,7 +1113,7 @@ function M.write_Sync_gives_account_data_events_item(value)
 	--: is(fields, schema.Fields)
 	fields.content = M.write_Map_of_any(value.content)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_account_data_events_item(value)
 	--: is(value, Optional(Json))
@@ -1133,7 +1133,7 @@ function M.write_List_of_Sync_gives_account_data_events_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_account_data_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_account_data_events_item(value)
 	--: is(value, Optional(Json))
@@ -1156,7 +1156,7 @@ function M.write_Sync_gives_account_data(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_account_data_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_account_data(value)
 	--: is(value, Optional(Json))
@@ -1174,7 +1174,7 @@ function M.write_Map_of_number(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_number(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_number(value)
 	--: is(value, Optional(Json))
@@ -1197,7 +1197,7 @@ function M.write_Sync_gives_presence_events_item(value)
 	--: is(fields, schema.Fields)
 	fields.content = M.write_Map_of_any(value.content)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_presence_events_item(value)
 	--: is(value, Optional(Json))
@@ -1217,7 +1217,7 @@ function M.write_List_of_Sync_gives_presence_events_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_presence_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_presence_events_item(value)
 	--: is(value, Optional(Json))
@@ -1240,7 +1240,7 @@ function M.write_Sync_gives_presence(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_presence_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_presence(value)
 	--: is(value, Optional(Json))
@@ -1261,7 +1261,7 @@ function M.write_Sync_gives_rooms_invite_value_invite_state_events_item(value)
 	fields.sender = M.write_text(value.sender)
 	fields.state_key = M.write_text(value.state_key)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_invite_value_invite_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -1285,7 +1285,7 @@ function M.write_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_invite_value_invite_state_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -1308,7 +1308,7 @@ function M.write_Sync_gives_rooms_invite_value_invite_state(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_invite_value_invite_state_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_invite_value_invite_state(value)
 	--: is(value, Optional(Json))
@@ -1327,7 +1327,7 @@ function M.write_Sync_gives_rooms_invite_value(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.invite_state
 	if v1 ~= nil then fields.invite_state = M.write_Sync_gives_rooms_invite_value_invite_state(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_invite_value(value)
 	--: is(value, Optional(Json))
@@ -1345,7 +1345,7 @@ function M.write_Map_of_Sync_gives_rooms_invite_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_invite_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Sync_gives_rooms_invite_value(value)
 	--: is(value, Optional(Json))
@@ -1368,7 +1368,7 @@ function M.write_Sync_gives_rooms_join_value_account_data_events_item(value)
 	--: is(fields, schema.Fields)
 	fields.content = M.write_Map_of_any(value.content)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_account_data_events_item(value)
 	--: is(value, Optional(Json))
@@ -1388,7 +1388,7 @@ function M.write_List_of_Sync_gives_rooms_join_value_account_data_events_item(va
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_account_data_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_join_value_account_data_events_item(value)
 	--: is(value, Optional(Json))
@@ -1411,7 +1411,7 @@ function M.write_Sync_gives_rooms_join_value_account_data(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_join_value_account_data_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_account_data(value)
 	--: is(value, Optional(Json))
@@ -1430,7 +1430,7 @@ function M.write_Sync_gives_rooms_join_value_ephemeral_events_item(value)
 	--: is(fields, schema.Fields)
 	fields.content = M.write_Map_of_any(value.content)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_ephemeral_events_item(value)
 	--: is(value, Optional(Json))
@@ -1450,7 +1450,7 @@ function M.write_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(value
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_ephemeral_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(value)
 	--: is(value, Optional(Json))
@@ -1473,7 +1473,7 @@ function M.write_Sync_gives_rooms_join_value_ephemeral(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_join_value_ephemeral_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_ephemeral(value)
 	--: is(value, Optional(Json))
@@ -1500,7 +1500,7 @@ function M.write_Sync_gives_rooms_join_value_state_events_item_unsigned(value)
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_state_events_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -1534,7 +1534,7 @@ function M.write_Sync_gives_rooms_join_value_state_events_item(value)
 	fields.type = M.write_text(value.type)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_join_value_state_events_item_unsigned(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -1564,7 +1564,7 @@ function M.write_List_of_Sync_gives_rooms_join_value_state_events_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_state_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_join_value_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -1587,7 +1587,7 @@ function M.write_Sync_gives_rooms_join_value_state(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_join_value_state_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_state(value)
 	--: is(value, Optional(Json))
@@ -1610,7 +1610,7 @@ function M.write_Sync_gives_rooms_join_value_summary(value)
 	if v2 ~= nil then fields["m.invited_member_count"] = M.write_number(v2) end
 	local v3 = value["m.joined_member_count"]
 	if v3 ~= nil then fields["m.joined_member_count"] = M.write_number(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_summary(value)
 	--: is(value, Optional(Json))
@@ -1641,7 +1641,7 @@ function M.write_Sync_gives_rooms_join_value_timeline_events_item_unsigned(value
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_timeline_events_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -1675,7 +1675,7 @@ function M.write_Sync_gives_rooms_join_value_timeline_events_item(value)
 	fields.type = M.write_text(value.type)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_join_value_timeline_events_item_unsigned(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_timeline_events_item(value)
 	--: is(value, Optional(Json))
@@ -1705,7 +1705,7 @@ function M.write_List_of_Sync_gives_rooms_join_value_timeline_events_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_join_value_timeline_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_join_value_timeline_events_item(value)
 	--: is(value, Optional(Json))
@@ -1731,7 +1731,7 @@ function M.write_Sync_gives_rooms_join_value_timeline(value)
 	if v2 ~= nil then fields.limited = M.write_boolean(v2) end
 	local v3 = value.prev_batch
 	if v3 ~= nil then fields.prev_batch = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_timeline(value)
 	--: is(value, Optional(Json))
@@ -1756,7 +1756,7 @@ function M.write_Sync_gives_rooms_join_value_unread_notifications(value)
 	if v1 ~= nil then fields.highlight_count = M.write_number(v1) end
 	local v2 = value.notification_count
 	if v2 ~= nil then fields.notification_count = M.write_number(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_unread_notifications(value)
 	--: is(value, Optional(Json))
@@ -1779,7 +1779,7 @@ function M.write_Sync_gives_rooms_join_value_unread_thread_notifications_value(v
 	if v1 ~= nil then fields.highlight_count = M.write_number(v1) end
 	local v2 = value.notification_count
 	if v2 ~= nil then fields.notification_count = M.write_number(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value_unread_thread_notifications_value(value)
 	--: is(value, Optional(Json))
@@ -1799,7 +1799,7 @@ function M.write_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_join_value_unread_thread_notifications_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value(value)
 	--: is(value, Optional(Json))
@@ -1834,7 +1834,7 @@ function M.write_Sync_gives_rooms_join_value(value)
 	if v6 ~= nil then fields.unread_notifications = M.write_Sync_gives_rooms_join_value_unread_notifications(v6) end
 	local v7 = value.unread_thread_notifications
 	if v7 ~= nil then fields.unread_thread_notifications = M.write_Map_of_Sync_gives_rooms_join_value_unread_thread_notifications_value(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_join_value(value)
 	--: is(value, Optional(Json))
@@ -1864,7 +1864,7 @@ function M.write_Map_of_Sync_gives_rooms_join_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_join_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Sync_gives_rooms_join_value(value)
 	--: is(value, Optional(Json))
@@ -1889,7 +1889,7 @@ function M.write_Sync_gives_rooms_knock_value_knock_state_events_item(value)
 	fields.sender = M.write_text(value.sender)
 	fields.state_key = M.write_text(value.state_key)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_knock_value_knock_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -1913,7 +1913,7 @@ function M.write_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(va
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_knock_value_knock_state_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -1936,7 +1936,7 @@ function M.write_Sync_gives_rooms_knock_value_knock_state(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_knock_value_knock_state_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_knock_value_knock_state(value)
 	--: is(value, Optional(Json))
@@ -1955,7 +1955,7 @@ function M.write_Sync_gives_rooms_knock_value(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.knock_state
 	if v1 ~= nil then fields.knock_state = M.write_Sync_gives_rooms_knock_value_knock_state(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_knock_value(value)
 	--: is(value, Optional(Json))
@@ -1973,7 +1973,7 @@ function M.write_Map_of_Sync_gives_rooms_knock_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_knock_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Sync_gives_rooms_knock_value(value)
 	--: is(value, Optional(Json))
@@ -1996,7 +1996,7 @@ function M.write_Sync_gives_rooms_leave_value_account_data_events_item(value)
 	--: is(fields, schema.Fields)
 	fields.content = M.write_Map_of_any(value.content)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_account_data_events_item(value)
 	--: is(value, Optional(Json))
@@ -2016,7 +2016,7 @@ function M.write_List_of_Sync_gives_rooms_leave_value_account_data_events_item(v
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_leave_value_account_data_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_leave_value_account_data_events_item(value)
 	--: is(value, Optional(Json))
@@ -2039,7 +2039,7 @@ function M.write_Sync_gives_rooms_leave_value_account_data(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_leave_value_account_data_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_account_data(value)
 	--: is(value, Optional(Json))
@@ -2066,7 +2066,7 @@ function M.write_Sync_gives_rooms_leave_value_state_events_item_unsigned(value)
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_state_events_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -2100,7 +2100,7 @@ function M.write_Sync_gives_rooms_leave_value_state_events_item(value)
 	fields.type = M.write_text(value.type)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_leave_value_state_events_item_unsigned(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -2130,7 +2130,7 @@ function M.write_List_of_Sync_gives_rooms_leave_value_state_events_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_leave_value_state_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_leave_value_state_events_item(value)
 	--: is(value, Optional(Json))
@@ -2153,7 +2153,7 @@ function M.write_Sync_gives_rooms_leave_value_state(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.events
 	if v1 ~= nil then fields.events = M.write_List_of_Sync_gives_rooms_leave_value_state_events_item(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_state(value)
 	--: is(value, Optional(Json))
@@ -2180,7 +2180,7 @@ function M.write_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(valu
 	if v4 ~= nil then fields.redacted_because = M.write_Map_of_any(v4) end
 	local v5 = value.transaction_id
 	if v5 ~= nil then fields.transaction_id = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(value)
 	--: is(value, Optional(Json))
@@ -2214,7 +2214,7 @@ function M.write_Sync_gives_rooms_leave_value_timeline_events_item(value)
 	fields.type = M.write_text(value.type)
 	local v7 = value.unsigned
 	if v7 ~= nil then fields.unsigned = M.write_Sync_gives_rooms_leave_value_timeline_events_item_unsigned(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_timeline_events_item(value)
 	--: is(value, Optional(Json))
@@ -2244,7 +2244,7 @@ function M.write_List_of_Sync_gives_rooms_leave_value_timeline_events_item(value
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Sync_gives_rooms_leave_value_timeline_events_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Sync_gives_rooms_leave_value_timeline_events_item(value)
 	--: is(value, Optional(Json))
@@ -2270,7 +2270,7 @@ function M.write_Sync_gives_rooms_leave_value_timeline(value)
 	if v2 ~= nil then fields.limited = M.write_boolean(v2) end
 	local v3 = value.prev_batch
 	if v3 ~= nil then fields.prev_batch = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value_timeline(value)
 	--: is(value, Optional(Json))
@@ -2297,7 +2297,7 @@ function M.write_Sync_gives_rooms_leave_value(value)
 	if v2 ~= nil then fields.state = M.write_Sync_gives_rooms_leave_value_state(v2) end
 	local v3 = value.timeline
 	if v3 ~= nil then fields.timeline = M.write_Sync_gives_rooms_leave_value_timeline(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms_leave_value(value)
 	--: is(value, Optional(Json))
@@ -2319,7 +2319,7 @@ function M.write_Map_of_Sync_gives_rooms_leave_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Sync_gives_rooms_leave_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Sync_gives_rooms_leave_value(value)
 	--: is(value, Optional(Json))
@@ -2348,7 +2348,7 @@ function M.write_Sync_gives_rooms(value)
 	if v3 ~= nil then fields.knock = M.write_Map_of_Sync_gives_rooms_knock_value(v3) end
 	local v4 = value.leave
 	if v4 ~= nil then fields.leave = M.write_Map_of_Sync_gives_rooms_leave_value(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives_rooms(value)
 	--: is(value, Optional(Json))
@@ -2384,7 +2384,7 @@ function M.write_Sync_gives(value)
 	if v6 ~= nil then fields.rooms = M.write_Sync_gives_rooms(v6) end
 	local v7 = value.to_device
 	if v7 ~= nil then fields.to_device = M.write_Map_of_any(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_gives(value)
 	--: is(value, Optional(Json))
@@ -2414,7 +2414,7 @@ function M.write_UploadContent_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.content_uri = M.write_text(value.content_uri)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_UploadContent_gives(value)
 	--: is(value, Optional(Json))
@@ -2429,7 +2429,7 @@ end
 function M.getContentAuthed(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetContentAuthed_takes)
-	--: is(done, Function({ Optional(String), services.Outcome }, {}))
+	--: is(done, Function({ Optional(String), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2438,15 +2438,15 @@ function M.getContentAuthed(connection, arguments, done, hearing)
 	own.mediaId = M.write_text(arguments.mediaId)
 	local v3 = arguments.timeout_ms
 	if v3 ~= nil then own.timeout_ms = M.write_number(v3) end
-	return connection.call("getContentAuthed", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getContentAuthed", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.getRelatingEventsWithRelType(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetRelatingEventsWithRelType_takes)
-	--: is(done, Function({ Optional(GetRelatingEventsWithRelType_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetRelatingEventsWithRelType_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2464,29 +2464,29 @@ function M.getRelatingEventsWithRelType(connection, arguments, done, hearing)
 	if v7 ~= nil then own.dir = M.write_text(v7) end
 	local v8 = arguments.recurse
 	if v8 ~= nil then own.recurse = M.write_boolean(v8) end
-	return connection.call("getRelatingEventsWithRelType", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetRelatingEventsWithRelType_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getRelatingEventsWithRelType", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetRelatingEventsWithRelType_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.createRoom(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, CreateRoom_takes)
-	--: is(done, Function({ Optional(CreateRoom_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(CreateRoom_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_CreateRoom_body(arguments.body)
-	return connection.call("createRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_CreateRoom_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("createRoom", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_CreateRoom_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.joinRoom(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, JoinRoom_takes)
-	--: is(done, Function({ Optional(JoinRoom_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(JoinRoom_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2495,15 +2495,15 @@ function M.joinRoom(connection, arguments, done, hearing)
 	local v2 = arguments.server_name
 	if v2 ~= nil then own.server_name = M.write_List_of_text(v2) end
 	own.body = M.write_JoinRoom_body(arguments.body)
-	return connection.call("joinRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_JoinRoom_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("joinRoom", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_JoinRoom_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.register(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Register_takes)
-	--: is(done, Function({ Optional(Register_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Register_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2511,44 +2511,44 @@ function M.register(connection, arguments, done, hearing)
 	local v1 = arguments.kind
 	if v1 ~= nil then own.kind = M.write_text(v1) end
 	own.body = M.write_Register_body(arguments.body)
-	return connection.call("register", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Register_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("register", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Register_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.getOneRoomEvent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetOneRoomEvent_takes)
-	--: is(done, Function({ Optional(GetOneRoomEvent_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetOneRoomEvent_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.roomId = M.write_text(arguments.roomId)
 	own.eventId = M.write_text(arguments.eventId)
-	return connection.call("getOneRoomEvent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetOneRoomEvent_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getOneRoomEvent", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetOneRoomEvent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.getJoinedMembersByRoom(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetJoinedMembersByRoom_takes)
-	--: is(done, Function({ Optional(GetJoinedMembersByRoom_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetJoinedMembersByRoom_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.roomId = M.write_text(arguments.roomId)
-	return connection.call("getJoinedMembersByRoom", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetJoinedMembersByRoom_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getJoinedMembersByRoom", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetJoinedMembersByRoom_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.getRoomEvents(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetRoomEvents_takes)
-	--: is(done, Function({ Optional(GetRoomEvents_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetRoomEvents_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2563,15 +2563,15 @@ function M.getRoomEvents(connection, arguments, done, hearing)
 	if v5 ~= nil then own.limit = M.write_number(v5) end
 	local v6 = arguments.filter
 	if v6 ~= nil then own.filter = M.write_text(v6) end
-	return connection.call("getRoomEvents", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetRoomEvents_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getRoomEvents", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetRoomEvents_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.redactEvent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, RedactEvent_takes)
-	--: is(done, Function({ Optional(RedactEvent_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(RedactEvent_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2580,15 +2580,15 @@ function M.redactEvent(connection, arguments, done, hearing)
 	own.eventId = M.write_text(arguments.eventId)
 	own.txnId = M.write_text(arguments.txnId)
 	own.body = M.write_RedactEvent_body(arguments.body)
-	return connection.call("redactEvent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_RedactEvent_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("redactEvent", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_RedactEvent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.sendMessage(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SendMessage_takes)
-	--: is(done, Function({ Optional(SendMessage_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(SendMessage_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2597,15 +2597,15 @@ function M.sendMessage(connection, arguments, done, hearing)
 	own.eventType = M.write_text(arguments.eventType)
 	own.txnId = M.write_text(arguments.txnId)
 	own.body = M.write_Map_of_any(arguments.body)
-	return connection.call("sendMessage", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_SendMessage_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("sendMessage", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_SendMessage_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.sync(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Sync_takes)
-	--: is(done, Function({ Optional(Sync_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Sync_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2620,15 +2620,15 @@ function M.sync(connection, arguments, done, hearing)
 	if v4 ~= nil then own.set_presence = M.write_text(v4) end
 	local v5 = arguments.timeout
 	if v5 ~= nil then own.timeout = M.write_number(v5) end
-	return connection.call("sync", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Sync_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("sync", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Sync_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.uploadContent(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, UploadContent_takes)
-	--: is(done, Function({ Optional(UploadContent_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(UploadContent_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -2636,8 +2636,8 @@ function M.uploadContent(connection, arguments, done, hearing)
 	local v1 = arguments.filename
 	if v1 ~= nil then own.filename = M.write_text(v1) end
 	own.body = M.write_text(arguments.body)
-	return connection.call("uploadContent", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_UploadContent_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("uploadContent", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_UploadContent_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

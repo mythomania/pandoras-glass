@@ -439,7 +439,7 @@ function M.paragraph(cps, base)
 	return M.resolve(cls, base, cps)
 end
 
-function M.stretches(para, count)
+function M.get_level_runs(para, count)
 	--: is(para, Para)
 	if para.uniform then return count > 0 and { { first = 1, last = count, level = para.level } } or {} end
 	local out, current = {}, nil
@@ -497,7 +497,7 @@ function M.line_levels(para, first, last)
 	return out
 end
 
-function M.runs(para, first, last)
+function M.get_visual_runs(para, first, last)
 	local runs = logical_runs(para, first, last)
 	local highest, lowest_odd = 0, math.huge
 	for _, run in ipairs(runs) do
@@ -523,7 +523,7 @@ end
 
 function M.visual_order(para, first, last)
 	local out = {}
-	for _, run in ipairs(M.runs(para, first, last)) do
+	for _, run in ipairs(M.get_visual_runs(para, first, last)) do
 		if run.level % 2 == 1 then
 			for i = run.last, run.first, -1 do out[#out + 1] = i end
 		else

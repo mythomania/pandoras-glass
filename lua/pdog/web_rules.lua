@@ -1,4 +1,4 @@
--- Rules for what may be loaded from the web by itself (docs/web_access.md): conditions of the search (finding.property) on the properties of a request.
+-- Rules for what may be loaded from the web by itself (docs/web_access.md): conditions of the search (search.property) on the properties of a request.
 --
 --   web_rules.ALLOWED, web_rules.BLOCKED: a list of rules, for data.declared, read with read_rules or read_blocks
 --   A Rule maps names of the properties of a request to the text that one of them has to be; {} matches everything
@@ -6,7 +6,7 @@
 --   web_rules.read_blocks(value, wrong): the same for rules that forbid something: if there's a mistake in them, they forbid everything until it's corrected, as nobody knows what else was meant
 local declared = require("data.declared")
 local json = require("web.json")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
@@ -24,12 +24,12 @@ local function read_rules(value, wrong)
 	--: returns(List(Rule))
 	local out = {} --: is(out, List(Rule))
 	if value == nil then return out end
-	if type(value) ~= "table" or value.is ~= "list" then
+	if type(value) ~= "table" or value.discriminator ~= "list" then
 		wrong("it must be a list")
 		return out
 	end
 	for _, one in ipairs(value.items) do
-		if type(one) ~= "table" or one.is ~= "object" then
+		if type(one) ~= "table" or one.discriminator ~= "object" then
 			wrong("each entry must be an object, such as {} or { \"domain\": \"example.org\" }")
 			continue
 		end
@@ -63,32 +63,32 @@ function M.rules_json(rules)
 	for i, rule in ipairs(rules) do
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, text in pairs(rule) do fields[name] = text end
-		items[i] = { is = "object", fields = fields }
+		items[i] = { discriminator = "object", fields = fields }
 	end
-	local out = { is = "list", items = items } --: is(out, Json)
+	local out = { discriminator = "list", items = items } --: is(out, Json)
 	return out
 end
 
 local function condition(name, type_, about)
 	--: is(name, String); is(type_, types.Type); is(about, String)
 	--: returns(types.Field)
-	return { name = name, type = type_, is_required = false, about = about }
+	return { name = name, data_type = type_, is_required = false, description = about }
 end
-local TEXT = { is = "text" } --: is(TEXT, types.Type)
-local RULES = { is = "list", of = { is = "record", fields = {
-	condition("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
+local TEXT = { discriminator = "text" } --: is(TEXT, types.Type)
+local RULES = { discriminator = "list", element_type = { discriminator = "record", fields = {
+	condition("scheme", { discriminator = "text", choices = { "https", "http" } }, "https: only encrypted."),
 	condition("host", TEXT, "One host, such as img.example.org."),
 	condition("domain", TEXT, "A domain with all hosts below it, such as example.org."),
 	condition("path", TEXT, "A path prefix of whole segments, such as /badges."),
-	condition("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
+	condition("kind", { discriminator = "text", choices = { "picture", "schema" } }, "What is loaded."),
 } } } --: is(RULES, types.Type)
 local function told(wrong)
 	--: is(wrong, Function({ String }, {}))
 	--: returns(Function({ String }, {}))
 	return function(why) wrong("can't be used: " .. why) end
 end
-M.ALLOWED = { type = RULES, read = function(value, wrong) return read_rules(value, told(wrong)) end, write = M.rules_json } --: is(M.ALLOWED, declared.Kind(List(Rule)))
+M.ALLOWED = { data_type = RULES, read = function(value, wrong) return read_rules(value, told(wrong)) end, write = M.rules_json } --: is(M.ALLOWED, declared.ValueType(List(Rule)))
 local read_blocks = M.read_blocks
-M.BLOCKED = { type = RULES, read = function(value, wrong) return read_blocks(value, told(wrong)) end, write = M.rules_json } --: is(M.BLOCKED, declared.Kind(List(Rule)))
+M.BLOCKED = { data_type = RULES, read = function(value, wrong) return read_blocks(value, told(wrong)) end, write = M.rules_json } --: is(M.BLOCKED, declared.ValueType(List(Rule)))
 
 return M

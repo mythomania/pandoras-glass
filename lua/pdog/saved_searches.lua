@@ -1,19 +1,19 @@
--- Searches that a person saved, each as a place: a list (pdog.search_rows) of what the search finds now, shown by pdog.ways.trash as the things that they are:
+-- Searches that a person saved, each as a place: a list (pdog.search_rows) of what the search finds now, shown by pdog.viewers.trash as the things that they are:
 -- a file or folder where it is, anything else as what is at its address. docs/properties.md, "A search saved as a place"
 --
 --   saved_searches.new(options) -> SavedSearches. options:
---     store: a things.store Store, where the saved words are kept, with what they were before. tools: results.Tools
---     look: pdog.looking's, as the search window searches files. in_store(words, told, among): the things that the app's store keeps properties of and that fit
+--     store: a object_store.store Store, where the saved words are kept, with what they were before. tools: results.Tools
+--     look: pdog.open_folder_search's, as the search window searches files. in_store(words, told, among): the things that the app's store keeps properties of and that fit
 --       the words (pdog.set_properties' find_kept); nil: there are none
 --     path_of(at): the path of the file or folder at an address, or nil. folder(path): the folder there, for hearing of changes. roots(): the paths of the folders that `look` searches
---     begin(at, listing): makes the listing what is at this address (a line in web.reaching's `begins`)
+--     begin(at, listing): makes the listing what is at this address (a line in web.resource_server's `begins`)
 --   SavedSearches:
 --     all() -> the saved words, in the order in which they were saved. at_of(words) -> the address of the place for these words. words_at(at) -> the words of a place; nil: it isn't one
---     has(words). save(words, told), remove(words, told): told as pdog.doing's Done, with a step that Undo takes back
+--     has(words). save(words, told), remove(words, told): told as pdog.undoable_actions's Done, with a step that Undo takes back
 --     changed(keys): the things with these keys (pdog.set_properties' key_of) may be found or no longer found, such as after a property of theirs was set:
 --       the lists that are followed search these again. nil: anything may be, and they search everything again
 --     named(places) -> places, with each saved search by its address, and from then on with those that are saved later
---     source(id, label, scope, open) -> a Source of the search window (pdog.sources): the saved searches, by their words
+--     source(id, label, scope, open) -> a Source of the search window (pdog.palette_sources): the saved searches, by their words
 --   saved_searches.is_at(at) -> whether this is the address of such a place
 --
 -- A list searches when it's listed. While it's followed, a change is searched for by itself: after `changed` the things that it names, and after a change in one of
@@ -22,28 +22,28 @@
 -- what changed (a kind was declared, a folder may have missed changes), and when the list is listed after nobody followed it.
 -- What is new deeper in a searched folder, in a folder that has nothing found yet, is found at the next search of everything.
 -- A search of everything has the search window's limits; what changes afterwards is added beyond them.
-local looking = require("pdog.looking")
+local looking = require("pdog.open_folder_search")
 local folders = require("folders.folder")
-local doing = require("pdog.doing")
+local doing = require("pdog.undoable_actions")
 local palettes = require("ui.palette")
 local results = require("results")
 local search_rows = require("pdog.search_rows")
 local set_properties = require("pdog.set_properties")
-local sources = require("pdog.sources")
-local stores = require("things.store")
-local texts = require("unicode.texts")
-local thing = require("pdog.thing")
+local sources = require("pdog.palette_sources")
+local stores = require("object_store.store")
+local texts = require("unicode.text_operations")
+local thing = require("pdog.resource")
 
 --: local Row = search_rows.Row
 --: local Changes = search_rows.Changes
---: local Running = results.Running
+--: local Running = results.Operation
 --: Place = {
 --:   name = String,
 --:   empty = Optional(String),
 --: }
 --: Options = {
 --:   store = stores.Store,
---:   tools = results.Tools,
+--:   tools = results.EventLoop,
 --:   look = looking.Look,
 --:   in_store = Optional(Function({ String, Function({ List(set_properties.Kept) }, {}), Optional(List(String)) }, {})),
 --:   path_of = Function({ String }, { Optional(String) }),
@@ -122,7 +122,7 @@ local function path_in(row)
 	--: is(row, Row)
 	--: returns(String)
 	local one = row.properties[1]
-	return one and one.is == "text" and one.text or ""
+	return one and one.discriminator == "text" and one.text or ""
 end
 
 local function split(path)
@@ -192,23 +192,23 @@ function M.new(o)
 				for _, path in ipairs(o.roots()) do wanted[path] = true end
 				for _, row in ipairs(rows) do
 					local one = row.properties[1]
-					local folder = one and one.is == "text" and one.name == search_rows.PATH and split(one.text) or nil
+					local folder = one and one.discriminator == "text" and one.name == search_rows.PATH and split(one.text) or nil
 					if folder and not wanted[folder] and count < MOST_FOLLOWED then wanted[folder], count = true, count + 1 end
 				end
 			end
 			for path, one in pairs(followed) do
 				if not wanted[path] then
 					followed[path] = nil
-					one.stop()
+					one.cancel()
 				end
 			end
 			for path in pairs(wanted) do
 				if followed[path] then continue end
 				local follow = o.folder(path).follow_changes
 				-- What has this name now can be a folder that was moved here, with all that is in it.
-				followed[path] = follow and follow({ started = function(gap) if gap.can_have_missed_some then ask() end end, interrupted = function() end, heard = function(name)
+				followed[path] = follow and follow({ started = function(gap) if gap.can_have_missed_events then ask() end end, interrupted = function() end, on_event = function(name)
 					ask_about({ these = {}, with_inside = { (path == "/" and "" or path) .. "/" .. name }, keys = {} })
-				end }) or { stop = function() end }
+				end }) or { cancel = function() end }
 			end
 		end
 
@@ -218,12 +218,12 @@ function M.new(o)
 			--: returns(Optional(Row), Boolean)
 			local path = o.path_of(at)
 			local _, name = split(path or "")
-			local where = path and name and path or thing.place(at)
+			local where = path and name and path or thing.strip_version(at)
 			if where == "" then return nil, false end
 			local key = key_of(where)
 			local row = known[key]
 			if row then return row, false end
-			local new = { key = key, name = path and name or called, properties = { { is = "text", name = path and name and search_rows.PATH or search_rows.AT, text = where } } } --: is(new, Row)
+			local new = { key = key, name = path and name or called, properties = { { discriminator = "text", name = path and name and search_rows.PATH or search_rows.AT, text = where } } } --: is(new, Row)
 			return new, true
 		end
 		local function tell(changes)
@@ -232,14 +232,14 @@ function M.new(o)
 			for from = 1, math.max(#changes.rows, 1), PART do
 				local part = { rows = {}, gone = from == 1 and changes.gone or {} } --: is(part, Changes)
 				for i = from, math.min(from + PART - 1, #changes.rows) do part.rows[#part.rows + 1] = changes.rows[i] end
-				for _, follower in ipairs({ unpack(followers) }) do follower.heard(part) end
+				for _, follower in ipairs({ unpack(followers) }) do follower.on_event(part) end
 			end
 		end
 		local function ask_later()
 			--: returns()
 			if is_asked or is_looking then return end
 			is_asked = true
-			tools.wake(function()
+			tools.schedule(function()
 				is_asked = false
 				if #followers == 0 or is_looking then return end
 				if is_stale or not is_listed then return current(function() end) end
@@ -294,7 +294,7 @@ function M.new(o)
 				go_on()
 			end
 			local is_over = false
-			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, function()
+			o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.address, one.thing.name) end end, function()
 				if is_over then return end
 				is_over = true
 				ended()
@@ -320,7 +320,7 @@ function M.new(o)
 				--: returns(Boolean)
 				for _, one in ipairs(about.these) do if path == one then return true end end
 				-- What isn't on a disk is a row by its address.
-				for _, key in ipairs(about.keys) do if path == thing.place(key) then return true end end
+				for _, key in ipairs(about.keys) do if path == thing.strip_version(key) then return true end end
 				for _, one in ipairs(about.with_inside) do if path == one or path:sub(1, #one + 1) == one .. "/" then return true end end
 				return false
 			end
@@ -360,7 +360,7 @@ function M.new(o)
 				ended()
 			end
 			if #about.these + #about.with_inside > 0 then
-				o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.at, one.thing.name) end end, over, "indexed", { these = about.these, with_inside = about.with_inside })
+				o.look(words, function(some) for _, one in ipairs(some) do take(one.thing.address, one.thing.name) end end, over, "indexed", { these = about.these, with_inside = about.with_inside })
 			else over() end
 			local in_store = o.in_store
 			if not in_store or #about.keys == 0 then return ended() end
@@ -396,37 +396,37 @@ function M.new(o)
 				is_over = true
 				local function part(from)
 					--: is(from, Number)
-					--: returns(results.Done(results.Part(Row)))
+					--: returns(results.Success(results.ListPage(Row)))
 					local items = {} --: is(items, List(Row))
 					for i = from, math.min(from + PART - 1, #found) do items[#items + 1] = found[i] end
-					local more = nil --: is(more, Optional(Function({ results.Told(results.Part(Row)) }, { Running })))
-					if from + PART <= #found then more = function(hear) return results.later(tools, hear, part(from + PART)) end end
-					return results.part(items, more, {})
+					local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })))
+					if from + PART <= #found then more = function(hear) return results.deliver_later(tools, hear, part(from + PART)) end end
+					return results.list_page_result(items, more, {})
 				end
-				results.later(tools, told, part(1))
+				results.deliver_later(tools, told, part(1))
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end, find_one = function(key, told)
 			local is_over = false
 			current(function()
 				if is_over then return end
 				is_over = true
-				results.later(tools, told, results.done(known[key]))
+				results.deliver_later(tools, told, results.success(known[key]))
 			end)
-			return { stop = function()
+			return { cancel = function()
 				if is_over then return end
 				is_over = true
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end, follow_changes = function(follower)
 			followers[#followers + 1] = follower
-			follower.started({ can_have_missed_some = false })
+			follower.started({ can_have_missed_events = false })
 			follow_folders()
-			return { stop = function()
+			return { cancel = function()
 				for i, one in ipairs(followers) do
 					if one == follower then
 						table.remove(followers, i)
@@ -478,7 +478,7 @@ function M.new(o)
 			is_told = true
 			hear(why)
 		end
-		--: is(ended, stores.Ended)
+		--: is(ended, stores.CompletionCallback)
 		if store.change({ says }, function()
 			kept.set("kind", KIND)
 			kept.set(FIELD, #now > 0 and table.concat(now, "\n") or nil)
@@ -526,7 +526,7 @@ function M.new(o)
 		end
 		return into
 	end, source = function(id, label, scope, open)
-		local found = { id = id, label = label, scope = scope, asked = "always", is_at_once = true, open = function(_)
+		local found = { id = id, label = label, scope = scope, activation_condition = "always", is_at_once = true, open = function(_)
 			return { ask = function(typed, add, ended)
 				--: is(typed, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 				local folded, out = {}, {} --: is(folded, List(String)); is(out, List(sources.Entry))
@@ -536,7 +536,7 @@ function M.new(o)
 					-- Also by what it is, so that "saved" lists them.
 					if not fit and sources.fit(words .. " saved search", folded) then fit = 4 end
 					if fit then
-						local item = { key = at, label = words, note = "Saved search", run = function() open(at, words) end } --: is(item, palettes.Item)
+						local item = { key = at, label = words, secondary_text = "Saved search", run = function() open(at, words) end } --: is(item, palettes.Item)
 						out[#out + 1] = { item = item, fit = fit > 3 and fit or nil, opens = at }
 					end
 				end

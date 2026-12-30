@@ -1,9 +1,9 @@
 // JSON as lua/web/json.lua has it, by the browser's own reader and writer. In a page this stands for that module.
-/** @typedef {{ is: "null" }} Null */
-/** @typedef {{ is: "list", items: Json[] }} Items */
-/** @typedef {{ is: "object", fields: Map<string, Json>, order?: string[] }} Object */
+/** @typedef {{ discriminator: "null" }} Null */
+/** @typedef {{ discriminator: "list", items: Json[] }} Items */
+/** @typedef {{ discriminator: "object", fields: Map<string, Json>, order?: string[] }} Object */
 // Written out: in a JSDoc type, TypeScript reads `Null` and `Object` alone as its own.
-/** @typedef {{ is: "null" } | { is: "list", items: Json[] } | { is: "object", fields: Map<string, Json>, order?: string[] }} Table */
+/** @typedef {{ discriminator: "null" } | { discriminator: "list", items: Json[] } | { discriminator: "object", fields: Map<string, Json>, order?: string[] }} Table */
 /** @typedef {string | number | boolean | Table} Json */
 
 /** How deep a value may be, as in the Lua module. */
@@ -19,7 +19,7 @@ const DEEPEST = 32;
 function within(value, deepest = DEEPEST, pause = undefined) {
 	pause?.();
 	if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") return value;
-	if (typeof value !== "object" || value === null) return { is: "null" };
+	if (typeof value !== "object" || value === null) return { discriminator: "null" };
 	if (deepest <= 0) return undefined;
 	if (Array.isArray(value)) {
 		/** @type {Json[]} */
@@ -29,7 +29,7 @@ function within(value, deepest = DEEPEST, pause = undefined) {
 			if (item === undefined) return undefined;
 			items.push(item);
 		}
-		return { is: "list", items };
+		return { discriminator: "list", items };
 	}
 	/** @type {Map<string, Json>} */
 	const fields = new Map();
@@ -38,7 +38,7 @@ function within(value, deepest = DEEPEST, pause = undefined) {
 		if (field === undefined) return undefined;
 		fields.set(name, field);
 	}
-	return { is: "object", fields };
+	return { discriminator: "object", fields };
 }
 
 /**
@@ -47,7 +47,7 @@ function within(value, deepest = DEEPEST, pause = undefined) {
  * @returns {Json}
  */
 export function of(value) {
-	return within(value, Infinity) ?? { is: "null" };
+	return within(value, Infinity) ?? { discriminator: "null" };
 }
 
 /**
@@ -89,10 +89,10 @@ export function number(n) {
 export function write(value) {
 	if (typeof value === "number") return number(value);
 	if (typeof value !== "object") return JSON.stringify(value);
-	if (value.is === "null") return "null";
-	if (value.is === "list") return `[${value.items.map(write).join(",")}]`;
+	if (value.discriminator === "null") return "null";
+	if (value.discriminator === "list") return `[${value.items.map(write).join(",")}]`;
 	const names = [...value.fields.keys()].sort();
-	return `{${names.map((name) => `${any_text(name)}:${write(value.fields.get(name) ?? { is: "null" })}`).join(",")}}`;
+	return `{${names.map((name) => `${any_text(name)}:${write(value.fields.get(name) ?? { discriminator: "null" })}`).join(",")}}`;
 }
 export const write_any = write;
 

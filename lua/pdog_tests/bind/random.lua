@@ -5,7 +5,7 @@
 --   luajit lua/pdog_tests/bind/run.lua random run <seed> <directory> [show]    a program for the one.so and two.so in it. show: its calls
 --
 -- The claims are written next to the C code that makes them true, by what docs/c.md says that they mean, and without
--- regard to what derive.lua wants to have. Then some are left out, misspelled, or moved to another version of the library,
+-- regard to what call_plan_builder.lua wants to have. Then some are left out, misspelled, or moved to another version of the library,
 -- so that they aren't claims about this one. What is left is true, so whatever can be called has to be safe.
 --
 -- C looks at everything it can reach whenever it's called, so what is freed or changed too early is noticed at once.
@@ -1053,13 +1053,13 @@ function act()
 	elseif what == 16 then
 		local bytes = a_memory("Bytes")
 		if bytes then
-			try("put", bytes.put, bytes, random(12), "abc")
+			try("write_string", bytes.write_string, bytes, random(12), "abc")
 		end
 	elseif what == 17 then
 		local bytes = any(memories, "Bytes")
 		if bytes then
 			local from = random(20)
-			local results = try("part", bytes.part, bytes, from, random(20))
+			local results = try("subarray", bytes.subarray, bytes, from, random(20))
 			if results[1] then
 				put(memories, "Bytes", results[2])
 			end

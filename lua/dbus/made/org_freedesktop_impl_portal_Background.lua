@@ -1,10 +1,10 @@
--- org.freedesktop.impl.portal.Background, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.impl.portal.Background.xml. Changes belong there.
+-- org.freedesktop.impl.portal.Background, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.impl.portal.Background.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.impl.portal.Background"
 
@@ -20,7 +20,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -33,11 +33,11 @@ function writing.as(to, value)
 end
 
 function call.GetAppState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetAppStateAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetAppState", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetAppState", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { apps = reading.aDsvE(from) }
@@ -47,14 +47,14 @@ function call.GetAppState(object, options, done)
 end
 
 function call.NotifyBackground(object, handle, app_id, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(app_id, String)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(NotifyBackgroundAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyBackground", signature = "oss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyBackground", signature = "oss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -69,15 +69,15 @@ function call.NotifyBackground(object, handle, app_id, name, options, done)
 end
 
 function call.EnableAutostart(object, app_id, enable, commandline, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(app_id, String)
 	--: is(enable, Boolean)
 	--: is(commandline, List(String))
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnableAutostartAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnableAutostart", signature = "sbasu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnableAutostart", signature = "sbasu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(app_id)
@@ -93,10 +93,10 @@ function call.EnableAutostart(object, app_id, enable, commandline, flags, option
 end
 
 function hear.RunningApplicationsChanged(object, heard)
-	--: is(object, services.Object)
-	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(heard, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "RunningApplicationsChanged", "", calls.nothing, heard)
+	return calls.subscribe_to_signal(object, NAME, "RunningApplicationsChanged", "", calls.read_empty_reply, heard)
 end
 
 return { call = call, hear = hear, NAME = NAME }

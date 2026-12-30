@@ -1,15 +1,15 @@
--- The painters: the same tests for each impl of media.painting's Painter. What is meant is calculated here, or was calculated by hand; docs/making.md says why it is that.
-local images = require("media.images")
+-- The painters: the same tests for each impl of media.rendering's Painter. What is meant is calculated here, or was calculated by hand; docs/making.md says why it is that.
+local images = require("media.pixel_buffer")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
 local support = ...
 local memory = support.memory
 
 local IMPLS, CHECKS = {}, {}
 
-function IMPLS.of_our_own(world) return require("media.own_painter")(world.tools, memory, support.hb) end
+function IMPLS.of_our_own(world) return require("media.lua_renderer")(world.tools, memory, support.hb) end
 local function frame(left, top, width, height) return { left_px = left, top_px = top, width_px = width, height_px = height } end
 -- An Image whose pixels are at(x, y) -> red, green, blue, opacity, from 0 to 1. x and y count from the corner.
 local function image_of(own, at)
@@ -24,7 +24,7 @@ end
 
 local tools
 local function given(image)
-	return { is = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.later(tools, told, results.done(image)) end } }
+	return { discriminator = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.deliver_later(tools, told, results.success(image)) end } }
 end
 
 local function paint(world, painter, picture, options)
@@ -46,11 +46,11 @@ local function compare(world, painter, name, picture, wanted, options)
 		return painting.paint({ tools = world.tools, memory = memory, painter = asked }, { picture = picture, scale = options.scale or 1, at_seconds = options.at or 0, frame = options.frame }, told)
 	end)
 	if refused then
-		support.eq(result.is, "failed", name)
-		support.eq(result.why, refused, name)
+		support.eq(result.discriminator, "failed", name)
+		support.eq(result.error_message, refused, name)
 		return nil
 	end
-	if result.is ~= "done" then error(name .. ": " .. result.is .. ": " .. (result.why or ""), 2) end
+	if result.discriminator ~= "done" then error(name .. ": " .. result.discriminator .. ": " .. (result.error_message or ""), 2) end
 	local difference = images.difference(result.value, wanted)
 	-- What is given and calculated here has 16 bits, too.
 	local most = (options.most or painter.most_off) + 2 / 65535
@@ -136,7 +136,7 @@ function CHECKS.blurring(world, painter)
 	for _, deviation in ipairs({ 0.5, 1.3, 4, 9.5, 20 }) do
 		for _, mixing in ipairs({ "light", "sRGB" }) do
 			local weights = gaussian(deviation)
-			compare(world, painter, ("blur by %s px of %s"):format(deviation, mixing), { is = "blurred", picture = given(PATTERN), standard_deviation_px = deviation, mixing = mixing }, summed(PATTERN, PATTERN.frame, weights, weights, mixing))
+			compare(world, painter, ("blur by %s px of %s"):format(deviation, mixing), { discriminator = "blurred", picture = given(PATTERN), standard_deviation_px = deviation, mixing = mixing }, summed(PATTERN, PATTERN.frame, weights, weights, mixing))
 		end
 	end
 end
@@ -161,7 +161,7 @@ function CHECKS.resizing(world, painter)
 	for _, kernel in ipairs({ "triangle", "lanczos3" }) do
 		for _, mixing in ipairs({ "light", "sRGB" }) do
 			for _, size in ipairs({ { 20, 15 }, { 25, 19 }, { 16, 32 }, { 150, 113 }, { 100, 20 }, { 1, 1 } }) do
-				compare(world, painter, ("%s to %dx%d of %s"):format(kernel, size[1], size[2], mixing), { is = "resized", picture = given(PATTERN), width_px = size[1], height_px = size[2], kernel = kernel, mixing = mixing },
+				compare(world, painter, ("%s to %dx%d of %s"):format(kernel, size[1], size[2], mixing), { discriminator = "resized", picture = given(PATTERN), width_px = size[1], height_px = size[2], kernel = kernel, mixing = mixing },
 					summed(PATTERN, frame(0, 0, size[1], size[2]), resizing(kernel, 64, size[1]), resizing(kernel, 48, size[2]), mixing))
 			end
 		end
@@ -186,7 +186,7 @@ local function moving(image, own, from, mixing)
 end
 function CHECKS.moving_and_turning(world, painter)
 	for _, mixing in ipairs({ "light", "sRGB" }) do
-		compare(world, painter, "moved by 3.25, -1.5 of " .. mixing, { is = "framed", picture = { is = "moved", picture = given(PATTERN), right_px = 3.25, down_px = -1.5, mixing = mixing }, left_px = 0, top_px = -5, width_px = 70, height_px = 50 },
+		compare(world, painter, "moved by 3.25, -1.5 of " .. mixing, { discriminator = "framed", picture = { discriminator = "moved", picture = given(PATTERN), right_px = 3.25, down_px = -1.5, mixing = mixing }, left_px = 0, top_px = -5, width_px = 70, height_px = 50 },
 			moving(PATTERN, frame(0, -5, 70, 50), function(x, y) return x - 3.25, y + 1.5 end, mixing))
 		for _, degrees in ipairs({ 30, -100.5 }) do
 			local cos, sin = math.cos(math.rad(degrees)), math.sin(math.rad(degrees))
@@ -194,7 +194,7 @@ function CHECKS.moving_and_turning(world, painter)
 			local wide, high = 64 * math.abs(cos) + 48 * math.abs(sin), 64 * math.abs(sin) + 48 * math.abs(cos)
 			local left, top = math.floor(32 - wide / 2 + 0.5), math.floor(24 - high / 2 + 0.5)
 			local own = frame(left, top, math.floor(32 + wide / 2 + 0.5) - left, math.floor(24 + high / 2 + 0.5) - top)
-			compare(world, painter, ("turned by %s of %s"):format(degrees, mixing), { is = "turned", picture = given(PATTERN), degrees_clockwise = degrees, mixing = mixing },
+			compare(world, painter, ("turned by %s of %s"):format(degrees, mixing), { discriminator = "turned", picture = given(PATTERN), degrees_clockwise = degrees, mixing = mixing },
 				moving(PATTERN, own, function(x, y) return 32 + (x - 32) * cos + (y - 24) * sin, 24 + (y - 24) * cos - (x - 32) * sin end, mixing))
 		end
 	end
@@ -213,7 +213,7 @@ function CHECKS.laying_over(world, painter)
 	for _, blend in ipairs({ "normal", "multiply", "screen", "add" }) do
 		for _, mixing in ipairs({ "light", "sRGB" }) do
 			for name, below in pairs({ see_through = PATTERN, opaque = OPAQUE }) do
-				compare(world, painter, ("%s over %s of %s"):format(blend, name, mixing), { is = "laid", below = given(below), above = given(OTHER), blend = blend, mixing = mixing }, image_of(below.frame, function(x, y)
+				compare(world, painter, ("%s over %s of %s"):format(blend, name, mixing), { discriminator = "laid", below = given(below), above = given(OTHER), blend = blend, mixing = mixing }, image_of(below.frame, function(x, y)
 					local a, b, sum = get(OTHER, x, y, mixing), get(below, x, y, mixing), {}
 					for i = 1, 4 do sum[i] = formulas[blend](a[i], b[i], a[4], b[4], i == 4) end
 					return back(sum, mixing)
@@ -225,7 +225,7 @@ end
 function CHECKS.mixing(world, painter)
 	for _, mixing in ipairs({ "light", "sRGB" }) do
 		for name, mask in pairs({ none = false, a_mask = image_of(frame(0, 0, 64, 48), function(x, y) return x / 63, y / 47, 1, (x + y) % 5 / 4 end) }) do
-			compare(world, painter, ("mixed by 0.3, mask: %s, of %s"):format(name, mixing), { is = "mixed", from = given(PATTERN), to = given(OTHER), share = 0.3, mask = mask and given(mask) or nil, mixing = mixing }, image_of(PATTERN.frame, function(x, y)
+			compare(world, painter, ("mixed by 0.3, mask: %s, of %s"):format(name, mixing), { discriminator = "mixed", from = given(PATTERN), to = given(OTHER), share = 0.3, mask = mask and given(mask) or nil, mixing = mixing }, image_of(PATTERN.frame, function(x, y)
 				local a, b, share, sum = get(PATTERN, x, y, mixing), get(OTHER, x, y, mixing), 0.3, {}
 				if mask then
 					local m = get(mask, x, y, "sRGB")
@@ -238,16 +238,16 @@ function CHECKS.mixing(world, painter)
 	end
 end
 
-local function color_of(picture, channel) return { is = "color of", picture = picture, channel = channel } end
+local function color_of(picture, channel) return { discriminator = "color of", picture = picture, channel = channel } end
 function CHECKS.calculating(world, painter)
-	local x, y, r, g, b = { is = "x px" }, { is = "y px" }, color_of(1, "red"), color_of(1, "green"), color_of(2, "blue")
+	local x, y, r, g, b = { discriminator = "x px" }, { discriminator = "y px" }, color_of(1, "red"), color_of(1, "green"), color_of(2, "blue")
 	for _, mixing in ipairs({ "light", "sRGB" }) do
 		-- Every kind of formula, with what is negative or would be divided by 0.
-		compare(world, painter, "a formula of " .. mixing, { is = "calculated", pictures = { given(PATTERN), given(OTHER) }, mixing = mixing,
-			red = { is = "sum", of = { { is = "product", of = { r, 0.5 } }, { is = "quotient", a = x, b = 128 }, -0.05 } },
-			green = { is = "if less", a = { is = "difference", a = g, b = 0.4 }, b = 0, then_ = { is = "power", base = b, exponent = 0.5 }, otherwise = { is = "power", base = { is = "difference", a = 0.2, b = g }, exponent = 2 } },
-			blue = { is = "greatest", of = { { is = "least", of = { { is = "quotient", a = 1, b = { is = "difference", a = y, b = 10.5 } }, 0.8, 0.9 } }, 0.1 } },
-			opacity = { is = "sum", of = { 0.5, { is = "product", of = { 0.5, { is = "sine", of_radians = { is = "product", of = { x, 0.3 } } } } } } } },
+		compare(world, painter, "a formula of " .. mixing, { discriminator = "calculated", pictures = { given(PATTERN), given(OTHER) }, mixing = mixing,
+			red = { discriminator = "sum", of = { { discriminator = "product", of = { r, 0.5 } }, { discriminator = "quotient", a = x, b = 128 }, -0.05 } },
+			green = { discriminator = "if less", a = { discriminator = "difference", a = g, b = 0.4 }, b = 0, then_ = { discriminator = "power", base = b, exponent = 0.5 }, otherwise = { discriminator = "power", base = { discriminator = "difference", a = 0.2, b = g }, exponent = 2 } },
+			blue = { discriminator = "greatest", of = { { discriminator = "least", of = { { discriminator = "quotient", a = 1, b = { discriminator = "difference", a = y, b = 10.5 } }, 0.8, 0.9 } }, 0.1 } },
+			opacity = { discriminator = "sum", of = { 0.5, { discriminator = "product", of = { 0.5, { discriminator = "sine", of_radians = { discriminator = "product", of = { x, 0.3 } } } } } } } },
 			image_of(PATTERN.frame, function(px, py)
 				local function number(image, channel)
 					local value = image.values:get((py * 64 + px) * 4 + channel) / 65535
@@ -264,16 +264,16 @@ end
 
 function CHECKS.gradients_and_colors(world, painter)
 	local red, clear = { red = 1, green = 0, blue = 0, opacity = 1 }, { red = 0, green = 0, blue = 1, opacity = 0 }
-	compare(world, painter, "a gradient", { is = "framed", left_px = -5, top_px = 0, width_px = 50, height_px = 8, picture = { is = "gradient", shape = "linear", from_x_px = 0, from_y_px = 0, to_x_px = 40, to_y_px = 0, stops = { { at = 0, color = red }, { at = 1, color = clear } }, mixing = "sRGB" } },
+	compare(world, painter, "a gradient", { discriminator = "framed", left_px = -5, top_px = 0, width_px = 50, height_px = 8, picture = { discriminator = "gradient", shape = "linear", from_x_px = 0, from_y_px = 0, to_x_px = 40, to_y_px = 0, stops = { { at = 0, color = red }, { at = 1, color = clear } }, mixing = "sRGB" } },
 		-- Red times opacity from 1 to 0, blue is never seen as its opacity is 0.
 		image_of(frame(-5, 0, 50, 8), function(x) return 1, 0, 0, cut(1 - (x - 4.5) / 40) end))
-	compare(world, painter, "a round one", { is = "framed", left_px = -20, top_px = -20, width_px = 40, height_px = 40, picture = { is = "gradient", shape = "radial", from_x_px = 0, from_y_px = 0, to_x_px = 0, to_y_px = 16, stops = { { at = 0, color = { red = 1, green = 1, blue = 1, opacity = 1 } }, { at = 0.5, color = { red = 0, green = 0, blue = 0, opacity = 1 } } } } },
+	compare(world, painter, "a round one", { discriminator = "framed", left_px = -20, top_px = -20, width_px = 40, height_px = 40, picture = { discriminator = "gradient", shape = "radial", from_x_px = 0, from_y_px = 0, to_x_px = 0, to_y_px = 16, stops = { { at = 0, color = { red = 1, green = 1, blue = 1, opacity = 1 } }, { at = 0.5, color = { red = 0, green = 0, blue = 0, opacity = 1 } } } } },
 		image_of(frame(-20, -20, 40, 40), function(x, y)
 			local value = images.stored(cut(1 - math.sqrt((x - 19.5) ^ 2 + (y - 19.5) ^ 2) / 8))
 			return value, value, value, 1
 		end))
 	local s = 0.5
-	compare(world, painter, "less saturated and brighter", { is = "recolored", picture = given(OPAQUE), brightness = 1.2, contrast = 0.9, saturation = s, mixing = "sRGB" }, image_of(OPAQUE.frame, function(x, y)
+	compare(world, painter, "less saturated and brighter", { discriminator = "recolored", picture = given(OPAQUE), brightness = 1.2, contrast = 0.9, saturation = s, mixing = "sRGB" }, image_of(OPAQUE.frame, function(x, y)
 		local all = get(OPAQUE, x, y, "sRGB")
 		for i = 1, 3 do all[i] = (all[i] * 1.2 - 0.5) * 0.9 + 0.5 end
 		local gray = 0.213 * all[1] + 0.715 * all[2] + 0.072 * all[3]
@@ -282,14 +282,14 @@ function CHECKS.gradients_and_colors(world, painter)
 end
 
 function CHECKS.noise(world, painter)
-	local function noisy(seed) return { is = "framed", left_px = 1000, top_px = 0, width_px = 200, height_px = 150, picture = { is = "noise", seed = seed, mean = 0.4, standard_deviation = 0.1 } } end
-	if painter.why_not({ is = "noise", frame = frame(0, 0, 8, 8), seed = 1, mean = 0.4, standard_deviation = 0.1 }) then return end
+	local function noisy(seed) return { discriminator = "framed", left_px = 1000, top_px = 0, width_px = 200, height_px = 150, picture = { discriminator = "noise", seed = seed, mean = 0.4, standard_deviation = 0.1 } } end
+	if painter.why_not({ discriminator = "noise", frame = frame(0, 0, 8, 8), seed = 1, mean = 0.4, standard_deviation = 0.1 }) then return end
 	local one, again, other = paint(world, painter, noisy(1)), paint(world, painter, noisy(1)), paint(world, painter, noisy(2))
 	support.eq(images.difference(one, again).largest, 0)
 	assert(images.difference(one, other).mean > 0.05, "another seed gives the same")
 	-- A part of it is the same as that part.
 	local part = paint(world, painter, noisy(1), { frame = frame(1010, 10, 40, 40) })
-	support.eq(images.difference(part, images.cut(memory, one, part.frame)).largest, 0)
+	support.eq(images.difference(part, images.crop_image(memory, one, part.frame)).largest, 0)
 	local sum, squares, beside, below, wide, far, n = 0, 0, 0, 0, 200, 0, 200 * 150
 	local function at(x, y) return one.values:get((y * wide + x) * 4) / 65535 - 0.4 end
 	for y = 0, 149 do
@@ -314,13 +314,13 @@ end
 local FONT = { content = support.read(support.BUNDLED) }
 -- What is wanted is how much of each pixel letters cover: painted 16 times as large, and averaged. Everything may be 0.1 px from where it belongs, which changes what an edge covers by 0.1.
 function CHECKS.letters(world, painter)
-	local own = require("media.own_painter")(world.tools, memory, support.hb)
+	local own = require("media.lua_renderer")(world.tools, memory, support.hb)
 	local color = { red = 1, green = 0.5, blue = 0, opacity = 0.8 }
 	for _, size in ipairs({ 11, 40.5 }) do
-		local text = { is = "text", text = "Ab@%g\\1 AVATAR fi", font = FONT, size_px = size, color = color, left_px = 2.25, baseline_px = 0 }
+		local text = { discriminator = "text", text = "Ab@%g\\1 AVATAR fi", font = FONT, size_px = size, color = color, left_px = 2.25, baseline_px = 0 }
 		local place = frame(0, -math.ceil(size), math.ceil(size * 11), math.ceil(size * 1.4))
-		local large = paint(world, own, { is = "framed", picture = text, left_px = 0, top_px = place.top_px, width_px = place.width_px, height_px = place.height_px }, { scale = 16 })
-		compare(world, painter, ("letters of %s px"):format(size), { is = "framed", picture = text, left_px = place.left_px, top_px = place.top_px, width_px = place.width_px, height_px = place.height_px }, image_of(place, function(x, y)
+		local large = paint(world, own, { discriminator = "framed", picture = text, left_px = 0, top_px = place.top_px, width_px = place.width_px, height_px = place.height_px }, { scale = 16 })
+		compare(world, painter, ("letters of %s px"):format(size), { discriminator = "framed", picture = text, left_px = place.left_px, top_px = place.top_px, width_px = place.width_px, height_px = place.height_px }, image_of(place, function(x, y)
 			local sum = 0
 			for down = 0, 15 do
 				for right = 0, 15 do sum = sum + large.values:get(((y * 16 + down) * large.frame.width_px + x * 16 + right) * 4 + 3) end
@@ -334,7 +334,7 @@ local SQUARES = [[<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" wi
 function CHECKS.drawn_with_SVG(world, painter)
 	for _, by in ipairs({ { 1, 1 }, { 4, 4 }, { 2, 6 } }) do
 		local function part(from, to, at) return cut(at + 1 - from) - cut(at + 1 - to) end
-		compare(world, painter, ("SVG of %dx%d"):format(20 * by[1], 10 * by[2]), { is = "SVG", content = SQUARES, width_px = 20 * by[1], height_px = 10 * by[2] }, image_of(frame(0, 0, 20 * by[1], 10 * by[2]), function(x, y)
+		compare(world, painter, ("SVG of %dx%d"):format(20 * by[1], 10 * by[2]), { discriminator = "SVG", content = SQUARES, width_px = 20 * by[1], height_px = 10 * by[2] }, image_of(frame(0, 0, 20 * by[1], 10 * by[2]), function(x, y)
 			local blue = part(2.5 * by[1], 12.5 * by[1], x) * part(1 * by[2], 6.25 * by[2], y)
 			local green = 0.5 * part(15 * by[1], 20 * by[1], x)
 			return (1 - blue) * (1 - green), green, blue * (1 - green), 1
@@ -345,13 +345,13 @@ end
 function CHECKS.stopping(world, painter)
 	tools = world.tools
 	local running
-	local picture = { is = "blurred", picture = { is = "resized", picture = given(PATTERN), width_px = 700, height_px = 500, kernel = "nearest" }, standard_deviation_px = 9, mixing = "sRGB" }
+	local picture = { discriminator = "blurred", picture = { discriminator = "resized", picture = given(PATTERN), width_px = 700, height_px = 500, kernel = "nearest" }, standard_deviation_px = 9, mixing = "sRGB" }
 	local result = world.ask(function(told)
 		running = painting.paint({ tools = world.tools, memory = memory, painter = painter }, { picture = picture, scale = 1, at_seconds = 0 }, told)
-		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 20)
+		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 20)
 	end)
-	support.eq(result.is, "stopped")
-	running.stop()
+	support.eq(result.discriminator, "stopped")
+	running.cancel()
 end
 
 function CHECKS.what_needs_no_painter(world, painter)
@@ -360,38 +360,38 @@ function CHECKS.what_needs_no_painter(world, painter)
 	local function same(name, picture, own, at, options)
 		support.eq(images.difference(paint(world, never, picture, options), image_of(own, at)).largest, 0, name)
 	end
-	same("cropped", { is = "framed", picture = given(PATTERN), left_px = 3, top_px = 5, width_px = 10, height_px = 8 }, frame(3, 5, 10, 8), function(x, y) return pattern(x + 3, y + 5) end)
-	same("framed larger", { is = "framed", picture = given(OPAQUE), left_px = -2, top_px = 0, width_px = 70, height_px = 48 }, frame(-2, 0, 70, 48), function(x, y)
+	same("cropped", { discriminator = "framed", picture = given(PATTERN), left_px = 3, top_px = 5, width_px = 10, height_px = 8 }, frame(3, 5, 10, 8), function(x, y) return pattern(x + 3, y + 5) end)
+	same("framed larger", { discriminator = "framed", picture = given(OPAQUE), left_px = -2, top_px = 0, width_px = 70, height_px = 48 }, frame(-2, 0, 70, 48), function(x, y)
 		if x < 2 or x >= 66 then return 0, 0, 0, 0 end
 		return opaque_pattern(x - 2, y)
 	end)
-	same("moved by whole px", { is = "moved", picture = given(PATTERN), right_px = 2, down_px = -3 }, PATTERN.frame, pattern)
-	same("turned right", { is = "turned", picture = given(PATTERN), degrees_clockwise = 90 }, frame(8, -8, 48, 64), function(x, y) return pattern(y, 47 - x) end)
-	same("turned left", { is = "turned", picture = given(PATTERN), degrees_clockwise = -90 }, frame(8, -8, 48, 64), function(x, y) return pattern(63 - y, x) end)
-	same("on its head", { is = "turned", picture = given(PATTERN), degrees_clockwise = 540 }, PATTERN.frame, function(x, y) return pattern(63 - x, 47 - y) end)
-	same("as in a mirror, a part", { is = "flipped", picture = given(PATTERN), exchanged = "left and right" }, frame(10, 3, 20, 20), function(x, y) return pattern(53 - x, y + 3) end, { frame = frame(10, 3, 20, 20) })
-	same("upside down", { is = "flipped", picture = given(PATTERN), exchanged = "top and bottom" }, PATTERN.frame, function(x, y) return pattern(x, 47 - y) end)
-	same("a color", { is = "framed", picture = { is = "color", color = { red = 1, green = 0.5, blue = 0, opacity = 0.25 } }, left_px = 0, top_px = 0, width_px = 3, height_px = 2 }, frame(0, 0, 3, 2), function() return 1, 0.5, 0, 0.25 end)
-	same("each pixel four times", { is = "resized", picture = given(PATTERN), width_px = 128, height_px = 96, kernel = "nearest" }, frame(0, 0, 128, 96), function(x, y) return pattern(math.floor(x / 2), math.floor(y / 2)) end)
+	same("moved by whole px", { discriminator = "moved", picture = given(PATTERN), right_px = 2, down_px = -3 }, PATTERN.frame, pattern)
+	same("turned right", { discriminator = "turned", picture = given(PATTERN), degrees_clockwise = 90 }, frame(8, -8, 48, 64), function(x, y) return pattern(y, 47 - x) end)
+	same("turned left", { discriminator = "turned", picture = given(PATTERN), degrees_clockwise = -90 }, frame(8, -8, 48, 64), function(x, y) return pattern(63 - y, x) end)
+	same("on its head", { discriminator = "turned", picture = given(PATTERN), degrees_clockwise = 540 }, PATTERN.frame, function(x, y) return pattern(63 - x, 47 - y) end)
+	same("as in a mirror, a part", { discriminator = "flipped", picture = given(PATTERN), exchanged = "left and right" }, frame(10, 3, 20, 20), function(x, y) return pattern(53 - x, y + 3) end, { frame = frame(10, 3, 20, 20) })
+	same("upside down", { discriminator = "flipped", picture = given(PATTERN), exchanged = "top and bottom" }, PATTERN.frame, function(x, y) return pattern(x, 47 - y) end)
+	same("a color", { discriminator = "framed", picture = { discriminator = "color", color = { red = 1, green = 0.5, blue = 0, opacity = 0.25 } }, left_px = 0, top_px = 0, width_px = 3, height_px = 2 }, frame(0, 0, 3, 2), function() return 1, 0.5, 0, 0.25 end)
+	same("each pixel four times", { discriminator = "resized", picture = given(PATTERN), width_px = 128, height_px = 96, kernel = "nearest" }, frame(0, 0, 128, 96), function(x, y) return pattern(math.floor(x / 2), math.floor(y / 2)) end)
 	-- One after the other, a jump into one, and nothing after the end. What changes with time is what it is then.
-	local green, sequence = { is = "framed", picture = { is = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 64, height_px = 48 }, nil
-	sequence = { is = "sequence", parts = { { picture = given(PATTERN), seconds = 2 }, { picture = green, seconds = 1 } } }
+	local green, sequence = { discriminator = "framed", picture = { discriminator = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 64, height_px = 48 }, nil
+	sequence = { discriminator = "sequence", parts = { { picture = given(PATTERN), seconds = 2 }, { picture = green, seconds = 1 } } }
 	same("the first", sequence, PATTERN.frame, pattern, { at = 1.99 })
 	same("the second", sequence, PATTERN.frame, function() return 0, 1, 0, 1 end, { at = 2 })
 	same("after the end", sequence, PATTERN.frame, function() return 0, 0, 0, 0 end, { at = 3 })
-	same("backwards", { is = "in time", picture = sequence, from_seconds = 3, speed = -1 }, PATTERN.frame, pattern, { at = 2 })
-	local moving = { is = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = 10, value = 20, to_next = "straight" } } }
-	support.eq(paint(world, never, { is = "moved", picture = given(PATTERN), right_px = moving, down_px = 0 }, { at = 4 }).frame.left_px, 8)
+	same("backwards", { discriminator = "in time", picture = sequence, from_seconds = 3, speed = -1 }, PATTERN.frame, pattern, { at = 2 })
+	local moving = { discriminator = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = 10, value = 20, to_next = "straight" } } }
+	support.eq(paint(world, never, { discriminator = "moved", picture = given(PATTERN), right_px = moving, down_px = 0 }, { at = 4 }).frame.left_px, 8)
 	-- Only then, and not at all otherwise.
 	local only = pictures.changed_only(given(PATTERN), green, nil, 1, 2)
 	same("before", only, PATTERN.frame, pattern, { at = 0.5 })
 	same("then", only, PATTERN.frame, function() return 0, 1, 0, 1 end, { at = 1.5 })
 	same("after", only, PATTERN.frame, pattern, { at = 2 })
 	-- What has no edges can't be painted, and nor can what makes no sense.
-	for _, wrong in ipairs({ { is = "color", color = { red = 0, green = 0, blue = 0, opacity = 1 } }, { is = "resized", picture = given(PATTERN), width_px = 0, height_px = 5 }, { is = "sequence", parts = {} },
-		{ is = "calculated", pictures = { given(PATTERN) }, red = color_of(2, "red"), green = 0, blue = 0 }, { is = "blurred", picture = given(PATTERN), standard_deviation_px = 0 / 0 } }) do
-		support.eq(world.ask(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter }, { picture = wrong, scale = 1, at_seconds = 0 }, told) end).is, "failed")
+	for _, wrong in ipairs({ { discriminator = "color", color = { red = 0, green = 0, blue = 0, opacity = 1 } }, { discriminator = "resized", picture = given(PATTERN), width_px = 0, height_px = 5 }, { discriminator = "sequence", parts = {} },
+		{ discriminator = "calculated", pictures = { given(PATTERN) }, red = color_of(2, "red"), green = 0, blue = 0 }, { discriminator = "blurred", picture = given(PATTERN), standard_deviation_px = 0 / 0 } }) do
+		support.eq(world.ask(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter }, { picture = wrong, scale = 1, at_seconds = 0 }, told) end).discriminator, "failed")
 	end
 end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.painting_watched").Painter), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.rendering_observer").Painter), CHECKS)

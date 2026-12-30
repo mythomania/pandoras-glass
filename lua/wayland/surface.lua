@@ -8,7 +8,7 @@
 --       (wayland.connection), compositor, compositor_version, shm (bound globals),
 --       fractional, viewporter (bound globals, or nil if either is missing), outputs (by
 --       id), memory (bind.memory), shared_memory(size) (as for wayland.buffers),
---       glyphs (text.glyphs), card (linux.card, or nil), dmabuf (wayland.dmabuf, or nil) }
+--       glyphs (text.glyphs), card (linux.gpu_process, or nil), dmabuf (wayland.dmabuf, or nil) }
 --   surface.id: its wl_surface; w, h: device pixels; logical_w, logical_h; scale
 --   surface.shown_w, shown_h: the logical size of the last presented frame, or
 --     nil before the first
@@ -22,7 +22,7 @@
 --   surface:has_more(): whether go_on() has something to do. That does slow work for the CPU for a few ms,
 --     and shows the last list again once everything is finished
 local buffers = require("wayland.buffers")
-local cards = require("linux.card")
+local cards = require("linux.gpu_process")
 local connection = require("wayland.connection")
 local descriptors = require("linux.descriptors")
 local dmabufs = require("wayland.dmabuf")
@@ -30,7 +30,7 @@ local images = require("text.glyphs")
 local lists = require("draw.list")
 local memory = require("bind.memory")
 local region = require("draw.region")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local floor, ceil, max = math.floor, math.ceil, math.max
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32

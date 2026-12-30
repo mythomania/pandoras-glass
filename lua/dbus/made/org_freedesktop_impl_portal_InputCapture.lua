@@ -1,12 +1,12 @@
--- org.freedesktop.impl.portal.InputCapture, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.impl.portal.InputCapture.xml. Changes belong there.
+-- org.freedesktop.impl.portal.InputCapture, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.impl.portal.InputCapture.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.impl.portal.InputCapture"
 
@@ -37,7 +37,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -57,16 +57,16 @@ function writing.aaDsvE(to, value)
 end
 
 function call.CreateSession(object, handle, session_handle, app_id, parent_window, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(parent_window, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateSessionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateSession", signature = "oossa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateSession", signature = "oossa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -83,14 +83,14 @@ function call.CreateSession(object, handle, session_handle, app_id, parent_windo
 end
 
 function call.CreateSession2(object, session_handle, app_id, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateSession2Answer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateSession2", signature = "osa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateSession2", signature = "osa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -105,16 +105,16 @@ function call.CreateSession2(object, session_handle, app_id, options_, options, 
 end
 
 function call.Start(object, handle, session_handle, app_id, parent_window, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(parent_window, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StartAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Start", signature = "oossa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Start", signature = "oossa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -131,15 +131,15 @@ function call.Start(object, handle, session_handle, app_id, parent_window, optio
 end
 
 function call.GetZones(object, handle, session_handle, app_id, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetZonesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetZones", signature = "oosa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetZones", signature = "oosa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -155,17 +155,17 @@ function call.GetZones(object, handle, session_handle, app_id, options_, options
 end
 
 function call.SetPointerBarriers(object, handle, session_handle, app_id, options_, barriers, zone_set, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(barriers, List(Map(String, values.Variant)))
 	--: is(zone_set, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SetPointerBarriersAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetPointerBarriers", signature = "oosa{sv}aa{sv}u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetPointerBarriers", signature = "oosa{sv}aa{sv}u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -183,14 +183,14 @@ function call.SetPointerBarriers(object, handle, session_handle, app_id, options
 end
 
 function call.Enable(object, session_handle, app_id, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnableAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Enable", signature = "osa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Enable", signature = "osa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -205,14 +205,14 @@ function call.Enable(object, session_handle, app_id, options_, options, done)
 end
 
 function call.Disable(object, session_handle, app_id, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DisableAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Disable", signature = "osa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Disable", signature = "osa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -227,14 +227,14 @@ function call.Disable(object, session_handle, app_id, options_, options, done)
 end
 
 function call.Release(object, session_handle, app_id, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReleaseAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Release", signature = "osa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Release", signature = "osa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -249,14 +249,14 @@ function call.Release(object, session_handle, app_id, options_, options, done)
 end
 
 function call.ConnectToEIS(object, session_handle, app_id, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(app_id, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ConnectToEISAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ConnectToEIS", signature = "osa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ConnectToEIS", signature = "osa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -271,10 +271,10 @@ function call.ConnectToEIS(object, session_handle, app_id, options_, options, do
 end
 
 function hear.Disabled(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(DisabledSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Disabled", "oa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Disabled", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { session_handle = from:o(), options_ = reading.aDsvE(from) }
 		--: is(all, DisabledSignal)
@@ -283,10 +283,10 @@ function hear.Disabled(object, heard)
 end
 
 function hear.Activated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ActivatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Activated", "oa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Activated", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { session_handle = from:o(), options_ = reading.aDsvE(from) }
 		--: is(all, ActivatedSignal)
@@ -295,10 +295,10 @@ function hear.Activated(object, heard)
 end
 
 function hear.Deactivated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(DeactivatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Deactivated", "oa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Deactivated", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { session_handle = from:o(), options_ = reading.aDsvE(from) }
 		--: is(all, DeactivatedSignal)
@@ -307,10 +307,10 @@ function hear.Deactivated(object, heard)
 end
 
 function hear.ZonesChanged(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ZonesChangedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "ZonesChanged", "oa{sv}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "ZonesChanged", "oa{sv}", function(from)
 		--: is(from, wire.Reader)
 		local all = { session_handle = from:o(), options_ = reading.aDsvE(from) }
 		--: is(all, ZonesChangedSignal)
@@ -319,19 +319,19 @@ function hear.ZonesChanged(object, heard)
 end
 
 function read.SupportedCapabilities(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SupportedCapabilities", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "SupportedCapabilities", "u", calls.readers.u, options, done)
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -366,15 +366,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

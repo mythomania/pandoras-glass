@@ -2,36 +2,36 @@
 -- below counts: another own window in the same way, and else the screen, where only the mixed color can be read.
 --
 --   eyedropper.new(options) -> pick(got). got(color, inside): 0xAARRGGBB, not premultiplied; nil: canceled. inside: the window that has the keyboard and still exists during this call, for the clipboard, or nil. A second call cancels the first one. options:
---     stands(): window.stands' Stands, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
+--     stands(): window.desktop_window_positions' Stands, or nil. take_screens(told): the pictures of the screens by name, as of wayland.screen_pictures; nil: not supported
 --     pick_elsewhere(told): lets the desktop pick a mixed color with its own means: told(color), or told(nil, why); nil: not supported
---     picture_of: as in pdog.desktop_presentation. style(size): for text (text.layout). colors(): ui.marking's. write(color): as text
+--     picture_of: as in pdog.desktop_presentation. style(size): for text (text.layout). colors(): ui.marking_menu's. write(color): as text
 --
 -- Where the desktop says where windows are and lets a program cover the screen, it covers all screens with their picture until a color is picked. Elsewhere it only works within the program's windows, and a click on
 -- something fully transparent there starts pick_elsewhere.
 local display = require("draw.list")
 local elements = require("ui.elements")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
-local markings = require("ui.marking")
-local places = require("window.places")
+local markings = require("ui.marking_menu")
+local places = require("window.pinning")
 local raster = require("draw.raster")
 local regions = require("draw.region")
 local shows = require("ui.window")
-local standings = require("window.stands")
+local standings = require("window.desktop_window_positions")
 local windows = require("window.window")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local M = {}
 
---: local Stand = standings.Stand
---: local Standing = standings.Standing
+--: local Stand = standings.DesktopWindow
+--: local Standing = standings.DesktopSnapshot
 --: Pictures = Map(String, raster.Image)
 --: extends(layouts.Layout, display.Layout)
---: Got = Function({ Optional(Number), Optional(shows.Inside) }, {})
+--: Got = Function({ Optional(Number), Optional(shows.WindowContext) }, {})
 --: Told = Function({ Optional(Number), Optional(String) }, {})
---: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.Stands) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
---:   pick_elsewhere = Optional(Function({ Told }, {})), picture_of = Function({ display.DisplayList, Number, Number, Number }, { raster.Surface }), style = Function({ Number }, { layouts.Wanted }),
+--: Options = { windows = shows.Windows, person = elements.Person, stands = Function({}, { Optional(standings.DesktopWindowService) }), take_screens = Optional(Function({ Function({ Optional(Pictures), Optional(String) }, {}) }, {})),
+--:   pick_elsewhere = Optional(Function({ Told }, {})), picture_of = Function({ display.DisplayList, Number, Number, Number }, { raster.Surface }), style = Function({ Number }, { layouts.TextStyle }),
 --:   colors = Function({}, { markings.Colors }), write = Function({ Number }, { String }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}), say = Function({ String }, {}) }
 -- What a window of the program showed when the picking began, by its tag.
 --: Snapshot = { list = display.DisplayList, scale = Number }
@@ -88,7 +88,7 @@ local function draw_view(o, list, view)
 	--: is(o, Options); is(list, display.DisplayList); is(view, View)
 	--: returns()
 	local colors, read, left, top = o.colors(), view.read, box_of(view)
-	list:round_rect(left, top, BOTH, HIGH, colors.round, colors.fill, 1, colors.line)
+	list:round_rect(left, top, BOTH, HIGH, colors.corner_radius_px, colors.fill, 1, colors.line)
 	local x, y = left + PAD, top + PAD
 	checkers(list, x, y, SIDE, SIDE)
 	for j = -REACH, REACH do for i = -REACH, REACH do
@@ -111,8 +111,8 @@ local function draw_view(o, list, view)
 	local size = (read and #text <= 12) and LETTERS or SMALL
 	local laid, room = layouts.new(text, o.style(size)), left + PAD + SIDE - x
 	if laid.width > room then laid = layouts.new(text, o.style(size * room / laid.width)) end
-	list:text(laid, x, y + (note and -2 or 4), colors.ink, nil, colors.halo)
-	if note then list:text(layouts.new(note, o.style(SMALL)), x, y + SWATCH / 2, colors.pale, nil, colors.halo) end
+	list:text(laid, x, y + (note and -2 or 4), colors.ink, nil, colors.text_halo)
+	if note then list:text(layouts.new(note, o.style(SMALL)), x, y + SWATCH / 2, colors.secondary_text_color, nil, colors.text_halo) end
 end
 
 -- The premultiplied colors around a place of a list: x, y: in logical pixels.
@@ -121,7 +121,7 @@ local function around(o, own, x, y)
 	--: returns(Function({ Number, Number }, { Number }))
 	local side, s = 2 * REACH + 1, own.scale
 	local out = display.new()
-	out:group(own.list, { at = { (REACH - floor(x * s)) / s, (REACH - floor(y * s)) / s } })
+	out:group(own.list, { translation_xy = { (REACH - floor(x * s)) / s, (REACH - floor(y * s)) / s } })
 	local surface = o.picture_of(out, side, side, s)
 	return function(i, j)
 		--: is(i, Number); is(j, Number)
@@ -136,11 +136,11 @@ local function none(_, _)
 end
 local function empty()
 	--: returns(elements.Element)
-	return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+	return { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} }
 end
 
 local function snapshot_of(inside)
-	--: is(inside, shows.Inside)
+	--: is(inside, shows.WindowContext)
 	--: returns(Optional(Snapshot))
 	local list = inside.list()
 	return list and { list = list, scale = inside.win.scale } or nil
@@ -149,7 +149,7 @@ end
 -- What all ways to pick have in common on one surface: the point, and the keys. look(): reads what is at x, y. done(color, nil)
 --: Point = { x = Number, y = Number, is_here = Boolean, drawn = Optional(regions.Rect), is_stale = Boolean }
 local function overlay_of(inside, point, view_at, press, cancel, wrap)
-	--: is(inside, shows.Inside); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
+	--: is(inside, shows.WindowContext); is(point, Point); is(view_at, Function({ Number, Number }, { View })); is(press, Function({ Number, Number }, {})); is(cancel, Function({}, {}))
 	--: is(wrap, Function({ display.DisplayList, Optional(View) }, { display.DisplayList }))
 	--: returns(shows.Overlay)
 	local win, is_down = inside.win, false
@@ -158,23 +158,23 @@ local function overlay_of(inside, point, view_at, press, cancel, wrap)
 		--: returns()
 		point.x, point.y, point.is_here, point.is_stale = max(0, min(win.w - 1, x)), max(0, min(win.h - 1, y)), true, true
 	end
-	local overlay = { uses_pointer = true, cursor = function() return "crosshair" end, after = function() return false end, is_stale = function() return point.is_stale end, event = function(e)
+	local overlay = { uses_pointer = true, cursor = function() return "crosshair" end, on_unhandled_key = function() return false end, is_stale = function() return point.is_stale end, event = function(e)
 		--: is(e, windows.Event)
-		if e.type == "pointer_move" then move(e.x, e.y)
-		elseif e.type == "pointer_leave" then point.is_here, point.is_stale = false, true
-		elseif e.type == "pointer_button" then
+		if e.discriminator == "pointer_move" then move(e.x, e.y)
+		elseif e.discriminator == "pointer_leave" then point.is_here, point.is_stale = false, true
+		elseif e.discriminator == "pointer_button" then
 			move(e.x, e.y)
 			-- When it's released, so that no other window gets that.
-			if e.down then is_down = e.button == 1
+			if e.is_pressed then is_down = e.button == 1
 			elseif e.button ~= 1 then cancel()
 			elseif is_down then press(point.x, point.y) end
-		elseif e.type == "key" then
+		elseif e.discriminator == "key" then
 			local by = e.shift and 10 or 1
 			if e.key == "escape" then cancel()
 			elseif e.key == "enter" or e.key == "space" then if point.is_here then press(point.x, point.y) end
 			elseif e.key == "left" then move(point.x - by, point.y) elseif e.key == "right" then move(point.x + by, point.y)
 			elseif e.key == "up" then move(point.x, point.y - by) elseif e.key == "down" then move(point.x, point.y + by) end
-		elseif e.type == "scroll" or e.type == "touch_down" or e.type == "touch_move" or e.type == "touch_up" or e.type == "text" then return nil
+		elseif e.discriminator == "scroll" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "text" then return nil
 		else return e end
 		return nil
 	end, wrap = function(list, changed)
@@ -199,14 +199,14 @@ local function new_point()
 	return { x = 0, y = 0, is_here = false, drawn = nil, is_stale = false }
 end
 
-local PINNED = { is = "pinned", level = "above all", edges = { top = true, right = true, bottom = true, left = true }, room = { is = "ignores" }, keyboard = "all" } --: is(PINNED, places.Pinned)
+local PINNED = { discriminator = "pinned", level = "above all", edges = { top = true, right = true, bottom = true, left = true }, room = { discriminator = "ignores" }, keyboard = "all" } --: is(PINNED, places.Pinned)
 
 -- Over all screens. pictures: nil: only the program's own windows can be read. -> close, or nil and why
 local function over_screens(o, standing, pictures, done)
 	--: is(o, Options); is(standing, Standing); is(pictures, Optional(Pictures)); is(done, Got)
 	--: returns(Optional(Function({}, {})), Optional(String))
-	local opened, own, is_over = {}, {}, false --: is(opened, List(shows.Opened)); is(own, Map(String, Snapshot))
-	for _, inside in ipairs(o.windows:insides()) do
+	local opened, own, is_over = {}, {}, false --: is(opened, List(shows.WindowContentHandle)); is(own, Map(String, Snapshot))
+	for _, inside in ipairs(o.windows:list_window_contexts()) do
 		local tag, snapshot = inside.win.tag, snapshot_of(inside)
 		if tag and snapshot then own[tag] = snapshot end
 	end
@@ -215,7 +215,7 @@ local function over_screens(o, standing, pictures, done)
 		for _, one in ipairs(opened) do one.close() end
 	end
 	local function finish(color, inside)
-		--: is(color, Optional(Number)); is(inside, Optional(shows.Inside))
+		--: is(color, Optional(Number)); is(inside, Optional(shows.WindowContext))
 		--: returns()
 		if is_over then return end
 		is_over = true
@@ -240,10 +240,10 @@ local function over_screens(o, standing, pictures, done)
 
 	for _, screen in ipairs(standing.screens) do
 		local picture, point = pictures and pictures[screen.name] or nil, new_point()
-		local where = { is = "pinned", level = PINNED.level, edges = PINNED.edges, room = PINNED.room, screen = screen.name, keyboard = "all" } --: is(where, places.Pinned)
-		local window, why = o.windows:open({ title = "Pick a color", person = o.person, kept = keeping.new(nil), bare = true, size = function() return screen.w, screen.h end, min_w = 1, min_h = 1, frame = function(root) return root end,
-			paused = function() end, log = o.log, root = empty, closed = function() finish(nil, nil) end, with = function(inside)
-				--: is(inside, shows.Inside)
+		local where = { discriminator = "pinned", level = PINNED.level, edges = PINNED.edges, room = PINNED.room, screen = screen.name, keyboard = "all" } --: is(where, places.Pinned)
+		local window, why = o.windows:open({ title = "Pick a color", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return screen.w, screen.h end, min_w = 1, min_h = 1, frame = function(root) return root end,
+			paused = function() end, log = o.log, root = empty, on_closed = function() finish(nil, nil) end, create_extension = function(inside)
+				--: is(inside, shows.WindowContext)
 				local win = inside.win
 				local function read(x, y)
 					--: is(x, Number); is(y, Number)
@@ -263,7 +263,7 @@ local function over_screens(o, standing, pictures, done)
 					return seen, pixel
 				end
 				local shown = display.new()
-				inside.over(overlay_of(inside, point, function(x, y)
+				inside.set_overlay(overlay_of(inside, point, function(x, y)
 					local seen, pixel = read(x, y)
 					return { x = x / win.scale, y = y / win.scale, w = win.w / win.scale, h = win.h / win.scale, read = seen, pixel = pixel, hint = o.pick_elsewhere and "Click for other windows" or "Can't be read" }
 				end, function(x, y)
@@ -282,7 +282,7 @@ local function over_screens(o, standing, pictures, done)
 					if view then draw_view(o, shown, view) end
 					return shown
 				end))
-				return { event = function() return false end, after = function() end, show = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end,
+				return { event = function() return false end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end,
 					field = function() return nil, 0, 0, nil end }
 			end }, where)
 		if not window then
@@ -298,23 +298,23 @@ end
 local function in_windows(o, done)
 	--: is(o, Options); is(done, Got)
 	--: returns(Optional(Function({}, {})))
-	local covered, is_over = {}, false --: is(covered, List(shows.Inside))
+	local covered, is_over = {}, false --: is(covered, List(shows.WindowContext))
 	local function close()
 		is_over = true
-		for _, inside in ipairs(covered) do inside.over(nil) end
+		for _, inside in ipairs(covered) do inside.set_overlay(nil) end
 	end
 	local function finish(color, inside)
-		--: is(color, Optional(Number)); is(inside, Optional(shows.Inside))
+		--: is(color, Optional(Number)); is(inside, Optional(shows.WindowContext))
 		--: returns()
 		if is_over then return end
 		close()
 		done(color, inside)
 	end
-	for _, inside in ipairs(o.windows:insides()) do
+	for _, inside in ipairs(o.windows:list_window_contexts()) do
 		local own, win, point = snapshot_of(inside), inside.win, new_point()
 		if not own then continue end
 		covered[#covered + 1] = inside
-		inside.over(overlay_of(inside, point, function(x, y)
+		inside.set_overlay(overlay_of(inside, point, function(x, y)
 			local s = win.scale
 			local pixel = around(o, own, x / s, y / s)
 			local seen = nil --: is(seen, Optional(Read))
@@ -350,7 +350,7 @@ function M.new(o)
 		if before then return before() end
 		local is_over, close = false, nil --: is(close, Optional(Function({}, {})))
 		local function done(color, inside)
-			--: is(color, Optional(Number)); is(inside, Optional(shows.Inside))
+			--: is(color, Optional(Number)); is(inside, Optional(shows.WindowContext))
 			if is_over then return end
 			is_over, cancel = true, nil
 			got(color, inside)
@@ -395,7 +395,7 @@ function M.new(o)
 				waiting = 1
 				go_on()
 			end, o.now_ms() + ANSWER_MS)
-			desktop.look(function(now)
+			desktop.read_desktop_snapshot(function(now)
 				--: is(now, Optional(Standing))
 				standing = now
 				go_on()

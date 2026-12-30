@@ -98,7 +98,7 @@ function M.reader(names)
 			--: returns()
 			if content == "" then return end
 			local nodes = last().nodes
-			nodes[#nodes + 1] = { is = "text", text = content }
+			nodes[#nodes + 1] = { discriminator = "text", text = content }
 		end
 		local function close_until(count) for i = #open, count, -1 do open[i] = nil end end
 		local function end_one(names_of, walls)
@@ -129,7 +129,7 @@ function M.reader(names)
 				local small = (name or ""):lower()
 				if small == "br" then
 					local nodes = last().nodes
-					nodes[#nodes + 1] = { is = "element", element = xml.element("br", "") }
+					nodes[#nodes + 1] = { discriminator = "element", element = xml.element("br", "") }
 				end
 				for i = #open, 2, -1 do
 					local own = open[i]
@@ -185,14 +185,14 @@ function M.reader(names)
 					if is_there then continue end
 				end
 				local nodes = last().nodes
-				nodes[#nodes + 1] = { is = "element", element = own }
+				nodes[#nodes + 1] = { discriminator = "element", element = own }
 				if RAW[kind] or PLAIN[kind] then
 					-- Small letters are as long as large ones, as only these of ASCII change.
 					local small = folded or text:lower()
 					folded = small
 					local stop, tag_end = small:find("</" .. kind .. "[%s/>]", at)
 					local content = text:sub(at, (stop or #text + 1) - 1)
-					if content ~= "" then own.nodes[1] = { is = "text", text = RAW[kind] and content or plain((content:gsub("^\r?\n", "")), false) } end
+					if content ~= "" then own.nodes[1] = { discriminator = "text", text = RAW[kind] and content or plain((content:gsub("^\r?\n", "")), false) } end
 					at = tag_end and (text:find(">", tag_end, true) or #text) + 1 or #text + 1
 				elseif not EMPTY[kind] and #open < DEEPEST then open[#open + 1] = own end
 			else
@@ -205,13 +205,13 @@ function M.reader(names)
 	end
 end
 
-function M.each(element, hear)
+function M.visit_elements(element, hear)
 	--: is(element, Element)
 	--: is(hear, Function({ Element }, { Optional(Boolean) }))
 	--: returns()
 	for _, node in ipairs(element.nodes) do
-		if node.is == "text" then continue end
-		if not hear(node.element) then M.each(node.element, hear) end
+		if node.discriminator == "text" then continue end
+		if not hear(node.element) then M.visit_elements(node.element, hear) end
 	end
 end
 
@@ -225,7 +225,7 @@ function M.text(element)
 		--: is(is_pre, Boolean)
 		--: returns()
 		for _, node in ipairs(own.nodes) do
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				-- Breaks that count are \1 and blanks \2, until all is there.
 				parts[#parts + 1] = is_pre and node.text:gsub("\r?\n", "\1"):gsub("[ \t]", { [" "] = "\2", ["\t"] = "\2\2\2\2" }) or node.text:gsub("[ \t\r\n\f]+", " ")
 			else

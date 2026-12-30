@@ -1,6 +1,6 @@
 -- Web pages: as the site sends them, on a made-up site (lua/pdog_tests/made_up_site.lua). And the HTML reader and addresses for themselves.
-local addresses = require("net.addresses")
-local facts_of = require("pages.facts")
+local addresses = require("net.urls")
+local facts_of = require("pages.structured_data")
 local html = require("pages.html")
 local made_up_site = require("pdog_tests.made_up_site")
 local neighbors = require("pdog_tests.neighbors")
@@ -13,7 +13,7 @@ local function reader()
 	return read_html
 end
 local function visitor(world, port, keeps_cookies)
-	return require("net.visiting")({ tools = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
+	return require("net.fetch_url")({ dependencies = world.tools, headers = { { "User-Agent", "made up" } }, keeps_cookies = keeps_cookies, reach_of = function(scheme, host, to) return scheme == "http" and (host == "127.0.0.1" or host == "localhost") and world.to(to) or nil end })
 end
 
 local FRONT = [[<!DOCTYPE html><html lang="en"><head><meta charset=utf-8><title>News &amp; more</title>
@@ -52,11 +52,11 @@ end
 local IMPLS, CHECKS = {}, {}
 function IMPLS.as_sent(world)
 	local own = site(world)
-	return { site = own, web = require("pages.fetched")({ tools = world.tools, visitor = visitor(world, own.port, true), read = reader(), most_bytes = 1e6 }) }
+	return { site = own, web = require("pages.fetched_page")({ tools = world.tools, visitor = visitor(world, own.port, true), read = reader(), most_bytes = 1e6 }) }
 end
 
 local function open(world, own, path) return world.value(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end) end
-local function why(world, own, path) return world.ask(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end).is end
+local function why(world, own, path) return world.ask(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end).discriminator end
 
 function CHECKS.what_is_on_a_page(world, own)
 	local page = open(world, own, "/old")
@@ -76,10 +76,10 @@ function CHECKS.what_is_on_a_page(world, own)
 	local by_kind = {}
 	for _, one in ipairs(page.facts) do by_kind[one.kinds[1]] = one end
 	eq(facts_of.text(by_kind.Event, "name"), "Concert")
-	eq(facts_of.text(facts_of.thing(by_kind.Event, "location"), "name"), "Hall")
-	eq(facts_of.text(facts_of.thing(by_kind.Event, "offers"), "price"), "12.5")
+	eq(facts_of.text(facts_of.find_nested_item(by_kind.Event, "location"), "name"), "Hall")
+	eq(facts_of.text(facts_of.find_nested_item(by_kind.Event, "offers"), "price"), "12.5")
 	eq(facts_of.text(by_kind.Product, "name"), "Tea")
-	eq(facts_of.text(facts_of.thing(by_kind.Product, "offers"), "price"), "3.50")
+	eq(facts_of.text(facts_of.find_nested_item(by_kind.Product, "offers"), "price"), "3.50")
 	eq(facts_of.text(by_kind["og:website"], "og:title"), "Made up")
 end
 
@@ -92,10 +92,10 @@ function CHECKS.forms(world, own)
 	eq(#login.fields, 3)
 	local user, password, stay = login.fields[1], login.fields[2], login.fields[3]
 	eq(user.label .. "|" .. password.label .. "|" .. stay.label, "User|Password|Stay")
-	eq(password.is .. " " .. stay.is .. " " .. tostring(stay.is_chosen), "secret yes or no true")
-	eq(world.ask(function(told) return login.send({}, told) end).is, "failed")
+	eq(password.discriminator .. " " .. stay.discriminator .. " " .. tostring(stay.is_chosen), "secret yes or no true")
+	eq(world.ask(function(told) return login.submit({}, told) end).discriminator, "failed")
 	eq(why(world, own, "/inside"), "failed")
-	local inside = world.value(function(told) return login.send({ { field = user, values = { "ä b" } }, { field = password, values = { "s&t" } } }, told) end)
+	local inside = world.value(function(told) return login.submit({ { field = user, values = { "ä b" } }, { field = password, values = { "s&t" } } }, told) end)
 	eq(inside.title, "Inside")
 	eq(inside.address, "http://127.0.0.1:" .. own.site.port .. "/inside")
 	eq(open(world, own, "/inside").title, "Inside")
@@ -104,9 +104,9 @@ function CHECKS.forms(world, own)
 	eq(search.fields[2].value, "b")
 	eq(search.fields[3].value, "x")
 	eq(#search.fields[4].choices, 2)
-	eq(world.ask(function(told) return search.send({ { field = search.fields[2], values = { "c" } } }, told) end).is, "failed")
-	eq(world.ask(function(told) return search.send({ { field = user, values = { "c" } } }, told) end).is, "failed")
-	local found = world.value(function(told) return search.send({ { field = search.fields[1], values = { "new & old" } }, { field = search.fields[2], values = { "a" } }, { field = search.fields[4], values = { "2" } } }, told) end)
+	eq(world.ask(function(told) return search.submit({ { field = search.fields[2], values = { "c" } } }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return search.submit({ { field = user, values = { "c" } } }, told) end).discriminator, "failed")
+	local found = world.value(function(told) return search.submit({ { field = search.fields[1], values = { "new & old" } }, { field = search.fields[2], values = { "a" } }, { field = search.fields[4], values = { "2" } } }, told) end)
 	eq(found.title, "Found")
 	assert(found.text:find("/a/search?q=new+%26+old&where=a&t=x&r=2&go=Go", 1, true), found.text)
 end
@@ -117,25 +117,25 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/round"), "failed")
 	eq(open(world, own, "/western").title, "ä")
 	eq(open(world, own, "/scripted").text, "without")
-	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).is, "failed", text) end
+	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).discriminator, "failed", text) end
 	local result = nil
 	local running = own.web.open("http://127.0.0.1:" .. own.site.port .. "/a/front", function(one) result = one end)
-	running.stop()
+	running.cancel()
 	world.run(function() return result end)
-	eq(result.is, "stopped")
+	eq(result.discriminator, "stopped")
 	eq(open(world, own, "/a/front").title, "News & more")
 	own.site.close()
 	eq(why(world, own, "/a/front"), "not now")
 end
 
-neighbors.add_watched(IMPLS, "as_sent", require("pages.page_watched").Web, "web")
+neighbors.add_watched(IMPLS, "as_sent", require("pages.page_observer").Web, "web")
 local tests = neighbors.each(support, IMPLS, CHECKS)
 
 function tests.reading_html_that_is_wrong()
 	local read = reader()
 	local function shown(element)
 		local all = {}
-		for _, node in ipairs(element.nodes) do all[#all + 1] = node.is == "text" and node.text or node.element.name .. "(" .. shown(node.element) .. ")" end
+		for _, node in ipairs(element.nodes) do all[#all + 1] = node.discriminator == "text" and node.text or node.element.name .. "(" .. shown(node.element) .. ")" end
 		return table.concat(all, " ")
 	end
 	for text, wanted in pairs({
@@ -168,7 +168,7 @@ function tests.addresses_within_addresses()
 	for text, wanted in pairs({ g = "http://a/b/c/g", ["./g"] = "http://a/b/c/g", ["g/"] = "http://a/b/c/g/", ["/g"] = "http://a/g", ["//g"] = "http://g/", ["?y"] = "http://a/b/c/d;p?y", ["g?y"] = "http://a/b/c/g?y", ["#s"] = "http://a/b/c/d;p?q#s", ["g?y#s"] = "http://a/b/c/g?y#s",
 		[";x"] = "http://a/b/c/;x", [""] = "http://a/b/c/d;p?q", ["."] = "http://a/b/c/", ["./"] = "http://a/b/c/", [".."] = "http://a/b/", ["../g"] = "http://a/b/g", ["../.."] = "http://a/", ["../../g"] = "http://a/g", ["../../../g"] = "http://a/g", ["/./g"] = "http://a/g", ["/../g"] = "http://a/g",
 		["g."] = "http://a/b/c/g.", ["..g"] = "http://a/b/c/..g", ["./../g"] = "http://a/b/g", ["g/./h"] = "http://a/b/c/g/h", ["g/../h"] = "http://a/b/c/h", ["g?y/./x"] = "http://a/b/c/g?y/./x", ["mailto:x@y"] = "mailto:x@y", ["HTTPS://A:443/x y"] = "https://a/x%20y", ["http://a:81"] = "http://a:81/" }) do
-		eq(addresses.write(addresses.inside(base, text)), wanted, text)
+		eq(addresses.write(addresses.resolve_reference(base, text)), wanted, text)
 	end
 	for _, text in ipairs({ "", "a/b", "http://", "http:///x", "http://a b/", "https://[::1" }) do eq(addresses.read(text), nil, text) end
 	eq(addresses.read("http://[::1]:8080/").port, 8080)

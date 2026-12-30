@@ -5,7 +5,7 @@
 --   content_lines.parse(format, text) -> values, notes, names. A list, one for each "VCALENDAR" or "VCARD" in it. notes: what isn't as the grammar says.
 --     names: which component each of the values is, as some hand around a lone "VEVENT"
 --   content_lines.write(format, value, name) -> text. name: which component it is, or nil for the outermost
---   Format: names: its Types (net.types), by the names of the components. top: which component is the outermost
+--   Format: names: its Types (net.service_types), by the names of the components. top: which component is the outermost
 --
 -- A component is a record. Its properties are fields under their own names, { value, parameters }, and a list of these if there can be several; the
 -- components in it are lists. The value is a text without its escapes, a number, or as it's written: "20260102T100000". What the grammar separates with
@@ -14,7 +14,7 @@
 local abnf = require("net.abnf")
 local json = require("web.json")
 local schema = require("net.schema")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
@@ -42,10 +42,10 @@ local WIDTH = 75
 local function type_of(property)
 	--: is(property, Property)
 	--: returns(Type)
-	local own = property.kind == "number" and { is = "number", is_whole = false } or property.kind == "pairs" and { is = "record", fields = {}, others = { is = "text" } } or { is = "text" }
+	local own = property.kind == "number" and { discriminator = "number", is_integer = false } or property.kind == "pairs" and { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "text" } } or { discriminator = "text" }
 	--: is(own, Type)
-	if property.has_list then own = { is = "list", of = own } end
-	if property.has_parts then return { is = "list", of = own } end
+	if property.has_list then own = { discriminator = "list", element_type = own } end
+	if property.has_parts then return { discriminator = "list", element_type = own } end
 	return own
 end
 
@@ -78,11 +78,11 @@ function M.read(text)
 		--: is(found, Property)
 		--: is(depth, Number)
 		--: returns()
-		if node.is == "text" then
+		if node.discriminator == "text" then
 			if node.text == ";" then found.has_parts = true elseif node.text == "," then found.has_list = true end
-		elseif node.is == "row" or node.is == "one of" then for _, one in ipairs(node.nodes) do look(one, found, depth) end
-		elseif node.is == "again" then look(node.node, found, depth)
-		elseif node.is == "rule" then
+		elseif node.discriminator == "row" or node.discriminator == "one of" then for _, one in ipairs(node.nodes) do look(one, found, depth) end
+		elseif node.discriminator == "again" then look(node.node, found, depth)
+		elseif node.discriminator == "rule" then
 			local leaf, own = LEAVES[node.name], rules[node.name]
 			if leaf then
 				-- One of several that is a text makes it one, as the others have nothing to escape.
@@ -101,21 +101,21 @@ function M.read(text)
 	local function text_in(node)
 		--: is(node, Optional(abnf.Node))
 		--: returns(Optional(String))
-		if node and node.is == "text" then return node.text else return nil end
+		if node and node.discriminator == "text" then return node.text else return nil end
 	end
 	-- "BEGIN" ":" "VEVENT"
 	local function begun_by(rule)
 		--: is(rule, String)
 		--: returns(Optional(String))
 		local node = rules[rule]
-		if node and node.is == "row" and text_in(node.nodes[1]) == "BEGIN" then return text_in(node.nodes[3]) else return nil end
+		if node and node.discriminator == "row" and text_in(node.nodes[1]) == "BEGIN" then return text_in(node.nodes[3]) else return nil end
 	end
 	local word_at
 	function word_at(node)
 		--: is(node, Optional(abnf.Node))
 		--: returns(Optional(String), Optional(List(abnf.Node)))
 		if not node then return nil end
-		if node.is == "one of" then return word_at(node.nodes[1]) elseif node.is == "row" then
+		if node.discriminator == "one of" then return word_at(node.nodes[1]) elseif node.discriminator == "row" then
 			local text = text_in(node.nodes[1])
 			if text and text:find("^%u[%u-]+$") then return text, node.nodes end
 			return nil
@@ -148,7 +148,7 @@ function M.read(text)
 				local is_property = false
 				for i, one in ipairs(nodes) do
 					if text_in(one) == ":" then at, is_property = i, true
-					elseif one.is == "rule" then is_property = is_property or one.name:find("param$") ~= nil
+					elseif one.discriminator == "rule" then is_property = is_property or one.name:find("param$") ~= nil
 					else is_property = is_property end
 				end
 				if called == "TRIGGER" then is_property = true end
@@ -159,7 +159,7 @@ function M.read(text)
 						local one = nodes[i]
 						if one then rest[#rest + 1] = one end
 					end
-					properties[called] = at and property_of({ is = "row", nodes = rest }) or OTHER
+					properties[called] = at and property_of({ discriminator = "row", nodes = rest }) or OTHER
 					by_rule[rule] = called
 				end
 			end
@@ -224,26 +224,26 @@ function M.read(text)
 
 	local names = {}
 	--: is(names, types.Names)
-	local PARAMETERS = { is = "record", fields = {}, others = { is = "either", types = { { is = "text" }, { is = "list", of = { is = "text" } } } } }
+	local PARAMETERS = { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "either", types = { { discriminator = "text" }, { discriminator = "list", element_type = { discriminator = "text" } } } } }
 	--: is(PARAMETERS, Type)
 	names.parameters = PARAMETERS
 	for called, component in pairs(components) do
 		local fields = {}
 		--: is(fields, List(types.Field))
 		for property, often in pairs(component.properties) do
-			local own = { is = "record", fields = { { name = "value", type = type_of(properties[property] or OTHER), is_required = true }, { name = "parameters", type = { is = "named", name = "parameters" }, is_required = false } }, others = nil }
+			local own = { discriminator = "record", fields = { { name = "value", data_type = type_of(properties[property] or OTHER), is_required = true }, { name = "parameters", data_type = { discriminator = "named", name = "parameters" }, is_required = false } }, additional_fields_type = nil }
 			--: is(own, Type)
-			local listed = { is = "list", of = own }
+			local listed = { discriminator = "list", element_type = own }
 			--: is(listed, Type)
-			fields[#fields + 1] = { name = property, type = often.is_many and listed or own, is_required = often.is_required }
+			fields[#fields + 1] = { name = property, data_type = often.is_many and listed or own, is_required = often.is_required }
 		end
 		for inner in pairs(component.inner) do
-			local own = { is = "named", name = inner }
+			local own = { discriminator = "named", name = inner }
 			--: is(own, Type)
-			fields[#fields + 1] = { name = inner, type = { is = "list", of = own }, is_required = false }
+			fields[#fields + 1] = { name = inner, data_type = { discriminator = "list", element_type = own }, is_required = false }
 		end
 		table.sort(fields, function(a, b) return a.name < b.name end)
-		names[called] = { is = "record", fields = fields, others = types.anything("properties that no RFC has") }
+		names[called] = { discriminator = "record", fields = fields, additional_fields_type = types.anything("properties that no RFC has") }
 	end
 	return { top = top, properties = properties, components = components, names = names }
 end
@@ -291,19 +291,19 @@ local function value_of(property, text)
 		local items = {}
 		--: is(items, List(Json))
 		for _, each in ipairs(split(own, ",")) do items[#items + 1] = one(each) end
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end
 	if property.kind == "pairs" then
 		local fields = {}
 		--: is(fields, Fields)
 		for key, own in text:gmatch("([%w-]+)=([^;]*)") do fields[key:upper()] = own end
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end
 	if not property.has_parts then return several(text) end
 	local items = {}
 	--: is(items, List(Json))
 	for _, each in ipairs(split(text, ";")) do items[#items + 1] = several(each) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 function M.parse(format, text)
@@ -332,7 +332,7 @@ function M.parse(format, text)
 		if is_many and items then items[#items + 1] = value
 		elseif is_many then
 			local new = { value } --: is(new, List(Json))
-			open.repeated[name], open.fields[name] = new, { is = "list", items = new }
+			open.repeated[name], open.fields[name] = new, { discriminator = "list", items = new }
 		else
 			if open.fields[name] ~= nil then note(name .. " again in " .. open.name) end
 			open.repeated[name], open.fields[name] = nil, value
@@ -376,7 +376,7 @@ function M.parse(format, text)
 				values = all
 			end
 			local first = values[1]
-			if #values == 1 and first ~= nil then parameters[key:upper()] = first else parameters[key:upper()] = { is = "list", items = values } end
+			if #values == 1 and first ~= nil then parameters[key:upper()] = first else parameters[key:upper()] = { discriminator = "list", items = values } end
 		end
 		if line:sub(at, at) ~= ":" then note("no value for " .. name) continue end
 		local content = line:sub(at + 1)
@@ -386,7 +386,7 @@ function M.parse(format, text)
 		elseif name == "END" then
 			if not open or open.name ~= content:upper() then note("END:" .. content .. " without its BEGIN") continue end
 			table.remove(stack)
-			local own, around = { is = "object", fields = open.fields }, stack[#stack]
+			local own, around = { discriminator = "object", fields = open.fields }, stack[#stack]
 			--: is(own, Json)
 			if around then put(around, open.name, own, true) else whole[#whole + 1], called[#called + 1] = own, open.name end
 		elseif not open then note(name .. " outside of everything")
@@ -397,8 +397,8 @@ function M.parse(format, text)
 			local own_property = property or OTHER
 			local own = { value = value_of(own_property, content) }
 			--: is(own, Fields)
-			if has_some then own.parameters = { is = "object", fields = parameters } end
-			put(open, name, { is = "object", fields = own }, not often or often.is_many)
+			if has_some then own.parameters = { discriminator = "object", fields = parameters } end
+			put(open, name, { discriminator = "object", fields = own }, not often or often.is_many)
 		end
 	end
 	for _, one in ipairs(stack) do note(one.name .. " doesn't end") end

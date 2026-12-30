@@ -445,7 +445,7 @@ local function bitmap_reader(cblc, cbdt)
 	--: is(cblc, Table)
 	--: is(cbdt, Table)
 	--: returns(Optional(Reader))
-	local index = cblc:all()
+	local index = cblc:read_all_bytes()
 	local head = text(cbdt, 0, 4)
 	local strikes = index and number(index, 4, 4)
 	if not index or not head or not strikes or 8 + strikes * STRIKE > index:size() then return nil end

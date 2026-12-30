@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 const [dir] = process.argv.slice(2);
 const { line } = await import(resolve(dir, "line.js"));
-const { reader: new_reader, reading: in_reading } = await import(resolve(dir, "things/changes.js"));
+const { reader: new_reader, track_reads: in_reading } = await import(resolve(dir, "object_store/change_tracking.js"));
 const reading = (part, f) => in_reading(part, f)[0];
 const same = assert.deepEqual;
 
@@ -45,21 +45,21 @@ const P1 = "1".repeat(32), P2 = "2".repeat(32);
 const cases = {
 	"hello first, with what is read already, and no changes or questions before the answer"() {
 		const w = world(), get = w.line.reading("t", "get", text), got = [];
-		same(get(["a"]), { is: "waiting" });
+		same(get(["a"]), { discriminator: "waiting" });
 		w.line.change("t", "set", ["a"], (how) => got.push(how));
 		w.line.ask("t", "all", [], text, (v) => got.push(v));
-		same(w.line.state(), { is: "connecting" });
+		same(w.line.state(), { discriminator: "connecting" });
 		w.run();
 		same(w.wire.sent, []);
 		w.wire.on.open();
 		w.run();
 		same(w.messages(), [[["hello", "s1", P1, 0, 0]], [["read", 1, "t", "get", ["a"]]]]);
 		w.tell(["hello", 0]);
-		same(w.line.state(), { is: "here" });
+		same(w.line.state(), { discriminator: "here" });
 		same(w.said(), [["change", 1, "t", "set", ["a"]], ["ask", 1, "t", "all", []]]);
 		w.tell(["value", 1, "A"], ["done", 1], ["answer", 1, "all"]);
 		same(get(["a"]), "A");
-		same(got, [{ is: "done" }, "all"]);
+		same(got, [{ discriminator: "done" }, "all"]);
 		same(w.said(), [["known", 1]]);
 		same([w.problems, w.reported], [[], []]);
 	},
@@ -67,7 +67,7 @@ const cases = {
 		const w = world({ first: [["t", "get", ["a"], "early"], ["t", "get", ["b"], "never read"], ["t", "get", ["c"], "same"]] }), get = w.line.reading("t", "get", text);
 		let told = 0;
 		const part = new_reader(() => told++), look = () => reading(part, () => [get(["a"]), get(["c"]), get(["d"])]);
-		same(look(), ["early", "same", { is: "waiting" }]);
+		same(look(), ["early", "same", { discriminator: "waiting" }]);
 		w.line.change("t", "set", ["a"]);
 		w.run();
 		w.wire.on.open();
@@ -78,7 +78,7 @@ const cases = {
 		same(told, 1);
 		same(look(), ["now", "same", "D"]);
 		// From then on it's old.
-		same(get(["b"]), { is: "waiting" });
+		same(get(["b"]), { discriminator: "waiting" });
 		same(w.reported, []);
 	},
 	"what came with the page stays while there is no line"() {
@@ -108,13 +108,13 @@ const cases = {
 		w.wire.on.open();
 		w.tell(["hello", 0]);
 		same(told, 1);
-		same(look()[1], { is: "here" });
+		same(look()[1], { discriminator: "here" });
 		w.tell(["value", 1, "x"]);
 		same(told, 2);
 		same(look()[0], "x");
 		w.wire.on.closed(1006);
 		same(told, 3);
-		same(look(), ["x", { is: "broken" }]);
+		same(look(), ["x", { discriminator: "broken" }]);
 	},
 	"refused has its reason, and an error one of the page's own"() {
 		const w = world(), got = [];
@@ -124,9 +124,9 @@ const cases = {
 		w.line.change("t", "set", [3]);
 		w.run();
 		w.tell(["refused", 1, "No."], ["refused", 2, ""], ["refused", 3, "Not that."], ["done", 4]);
-		same(got[0], { is: "refused", why: "No." });
-		assert(got[1].is === "refused" && got[1].why !== "");
-		same(w.problems, [{ is: "refused", why: "Not that." }]);
+		same(got[0], { discriminator: "refused", why: "No." });
+		assert(got[1].discriminator === "refused" && got[1].why !== "");
+		same(w.problems, [{ discriminator: "refused", why: "Not that." }]);
 		same(w.said().at(-1), ["known", 4]);
 	},
 	"at most 64 changes without an answer, known before the next"() {
@@ -146,12 +146,12 @@ const cases = {
 		same(w.said().length, 32);
 		w.tell(["failed", "ask", 2]);
 		same(w.said(), [["ask", 33, "t", "q", [33]]]);
-		same(w.problems, [{ is: "failed" }]);
+		same(w.problems, [{ discriminator: "failed" }]);
 		w.tell(["answer", 33, "x"]);
 		same(w.said(), [["ask", 34, "t", "q", [34]]]);
 		same(got, ["x"]);
 		w.wire.on.closed(1006);
-		same(w.problems.slice(1), [{ is: "dropped" }]);
+		same(w.problems.slice(1), [{ discriminator: "dropped" }]);
 		w.line.ask("t", "q", [0], text, (v) => got.push(v));
 		same(w.problems.length, 3);
 		w.here();
@@ -176,8 +176,8 @@ const cases = {
 		get(["a"]);
 		w.here();
 		w.tell(["failed", "read", 1]);
-		same(w.problems, [{ is: "failed" }]);
-		same(get(["a"]), { is: "waiting" });
+		same(w.problems, [{ discriminator: "failed" }]);
+		same(get(["a"]), { discriminator: "waiting" });
 	},
 	"what nobody reads is dropped after 5 s, and read anew later"() {
 		const w = world(), get = w.line.reading("t", "get", text), part = new_reader(() => {});
@@ -198,8 +198,8 @@ const cases = {
 		same(w.said(), [["drop", [2]]]);
 		// One that was on its way is no mistake.
 		w.tell(["value", 2, "late"]);
-		same(w.line.state().is, "here");
-		same(look("a", "b"), ["A", { is: "waiting" }]);
+		same(w.line.state().discriminator, "here");
+		same(look("a", "b"), ["A", { discriminator: "waiting" }]);
 		w.run();
 		same(w.said(), [["read", 3, "t", "get", ["b"]]]);
 		w.tell(["value", 3, "B2"]);
@@ -226,7 +226,7 @@ const cases = {
 		same(sent.length, 1);
 		w.tell(["value", sent[0], "x"]);
 		same(get(["last"]), "x");
-		same([w.line.state().is, w.logged], ["here", []]);
+		same([w.line.state().discriminator, w.logged], ["here", []]);
 	},
 	"more readings in use than the program takes: the page lives on, and says so once in its log"() {
 		const w = world(), get = w.line.reading("t", "get", text), part = new_reader(() => {});
@@ -234,7 +234,7 @@ const cases = {
 		reading(part, () => Array.from({ length: 4100 }, (_, i) => get([i])));
 		w.run(20000);
 		same(w.said().filter((entry) => entry[0] === "read").length, 4096);
-		same([w.line.state().is, w.logged.length, w.problems], ["here", 1, []]);
+		same([w.line.state().discriminator, w.logged.length, w.problems], ["here", 1, []]);
 		reading(part, () => [get([0]), get([4099])]);
 		w.run(3000);
 		const said = w.said();
@@ -257,7 +257,7 @@ const cases = {
 			}
 		}
 		assert(most <= 4096 && last > 280, `${most} at once, the last ones at step ${last}`);
-		same([w.line.state().is, w.logged], ["here", []]);
+		same([w.line.state().discriminator, w.logged], ["here", []]);
 	},
 	"what waits as the newest isn't lost without a word, and one is enough"() {
 		const w = world();
@@ -266,7 +266,7 @@ const cases = {
 		w.line.change("kept", "save", [1]);
 		w.run();
 		w.wire.on.closed(4001);
-		same(w.problems.map((one) => one.is), ["refused"]);
+		same(w.problems.map((one) => one.discriminator), ["refused"]);
 		for (const i of [2, 3, 4]) w.line.change("kept", "save", [i]);
 		same(w.problems.length, 1);
 		w.line.change("t", "set", [1]);
@@ -277,7 +277,7 @@ const cases = {
 		later.wire.on.closed(4001);
 		same(later.problems, []);
 		for (const i of [2, 3, 4]) later.line.change("kept", "save", [i]);
-		same(later.problems.map((one) => one.is), ["refused"]);
+		same(later.problems.map((one) => one.discriminator), ["refused"]);
 
 		const on_its_way = world();
 		on_its_way.here();
@@ -315,7 +315,7 @@ const cases = {
 		w.run(1100);
 		same(w.wires.length, 2);
 		same(w.wires[0].closed, true);
-		same(w.line.state(), { is: "broken" });
+		same(w.line.state(), { discriminator: "broken" });
 		w.wire.on.open();
 		same(w.messages()[0], [["hello", "s1", P1, 0, 0]]);
 		same(get(["a"]), "x");
@@ -364,12 +364,12 @@ const cases = {
 	"after a break only what has not arrived is sent again, with its number"() {
 		const w = world(), got = [];
 		w.here();
-		for (let i = 1; i <= 4; i++) w.line.change("t", "set", [i], (how) => got.push([i, how.is]));
+		for (let i = 1; i <= 4; i++) w.line.change("t", "set", [i], (how) => got.push([i, how.discriminator]));
 		w.run();
 		w.tell(["done", 1]);
 		w.said();
 		w.wire.on.closed(1006);
-		w.line.change("t", "set", [5], (how) => got.push([5, how.is, typeof how.why]));
+		w.line.change("t", "set", [5], (how) => got.push([5, how.discriminator, typeof how.why]));
 		same(got, [[1, "done"], [5, "refused", "string"]]);
 		w.run();
 		w.wire.on.open();
@@ -394,8 +394,8 @@ const cases = {
 		w.run();
 		w.wire.on.open();
 		w.tell(["hello", null], ["value", 1, "x"]);
-		same(got, [{ is: "unknown" }]);
-		same(w.problems, [{ is: "unknown" }]);
+		same(got, [{ discriminator: "unknown" }]);
+		same(w.problems, [{ discriminator: "unknown" }]);
 		same([w.wires.length, w.wires[1].closed], [3, true]);
 		w.wire.on.open();
 		w.run();
@@ -409,27 +409,27 @@ const cases = {
 		for (const [code, why] of [[4000, "wrong"], [4001, "not let in"], [4002, "wrong"], [4003, "other stamp"]]) {
 			const w = world(), got = [];
 			w.here();
-			w.line.change("t", "set", [], (how) => got.push(how.is));
+			w.line.change("t", "set", [], (how) => got.push(how.discriminator));
 			w.run();
 			w.wire.on.closed(code);
 			w.run(100000);
-			same(w.line.state(), { is: "stopped", why });
+			same(w.line.state(), { discriminator: "stopped", why });
 			same(got, ["unknown"]);
 			same(w.wires.length, 1);
 			same(w.reloaded, code === 4003 ? 1 : 0);
-			w.line.change("t", "set", [], (how) => got.push(how.is));
+			w.line.change("t", "set", [], (how) => got.push(how.discriminator));
 			w.line.change("kept", "save", [1]);
 			w.line.ask("t", "q", [], text, () => {});
 			w.line.again();
 			same(got, ["unknown", "refused"]);
-			same(w.problems.map((one) => one.is), ["refused", "dropped"]);
+			same(w.problems.map((one) => one.discriminator), ["refused", "dropped"]);
 			same(w.wires.length, 1);
 		}
 		const w = world({ reloads: true });
 		w.here();
 		w.wire.on.closed(4003);
 		w.run(100000);
-		same([w.line.state().is, w.reloaded, w.wires.length], ["here", 1, 1]);
+		same([w.line.state().discriminator, w.reloaded, w.wires.length], ["here", 1, 1]);
 	},
 	"what it can't have been told ends it"() {
 		const bad = {
@@ -445,16 +445,16 @@ const cases = {
 			w.line.change("t", "set", [2], () => {});
 			w.run();
 			w.wire.on.message(message);
-			same([name, w.line.state()], [name, { is: "stopped", why: "wrong" }]);
+			same([name, w.line.state()], [name, { discriminator: "stopped", why: "wrong" }]);
 			same([w.wire.closed, w.reported.length], [true, 1]);
 		}
-		for (const last of [-1, 1, "0"]) { const w = world(); w.run(); w.wire.on.open(); w.tell(["hello", last]); same(w.line.state().is, "stopped"); }
+		for (const last of [-1, 1, "0"]) { const w = world(); w.run(); w.wire.on.open(); w.tell(["hello", last]); same(w.line.state().discriminator, "stopped"); }
 		const early = world();
 		early.line.reading("t", "get", text)(["a"]);
 		early.run();
 		early.wire.on.open();
 		early.tell(["value", 1, "x"]);
-		same(early.line.state().is, "stopped");
+		same(early.line.state().discriminator, "stopped");
 		const w = world();
 		w.here();
 		w.line.change("t", "set", [1], () => {});
@@ -464,18 +464,18 @@ const cases = {
 		w.run();
 		w.wire.on.open();
 		w.tell(["hello", 0]);
-		same(w.line.state().is, "stopped");
+		same(w.line.state().discriminator, "stopped");
 	},
 	"an error of one that hears its end doesn't keep the others from theirs"() {
 		const w = world(), got = [];
 		w.here();
 		w.line.change("t", "set", [1], () => { throw new Error("mine"); });
-		w.line.change("t", "set", [2], (how) => got.push(how.is));
+		w.line.change("t", "set", [2], (how) => got.push(how.discriminator));
 		w.run();
 		w.tell(["done", 1], ["done", 2]);
 		same(got, ["done"]);
 		same(w.reported.length, 1);
-		same(w.line.state().is, "here");
+		same(w.line.state().discriminator, "here");
 	},
 	"of kept.save only the newest waits for the line"() {
 		const w = world();
@@ -503,7 +503,7 @@ const cases = {
 		w.run();
 		same(w.messages().map((one) => one.map((entry) => entry[1])), [[4], [5, 6, 7]]);
 		w.line.change("t", "set", [long + long], (how) => got.push(how));
-		same(got[0].is, "refused");
+		same(got[0].discriminator, "refused");
 		w.run();
 		same(w.messages(), []);
 	},

@@ -1,26 +1,26 @@
 -- What a screen reader is told (ui.meaning, ui.atspi), over a connection (input.dbus) whose sender is its own receiver.
 local handed = require("pdog_tests.handed")
-local arrange = require("ui.arrange")
+local arrange = require("ui.layout_functions")
 local atspi = require("ui.atspi")
 local choices = require("ui.choice")
 local dbus = require("input.dbus")
 local controls = require("ui.control")
 local elements = require("ui.elements")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local grids = require("ui.grid")
 local shown_grids = require("ui.grid_shown")
 local results = require("results")
 local tables = require("tables.table")
 local images = require("text.glyphs")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local lists = require("ui.list")
 local meanings = require("ui.meaning")
 local memory = require("bind.memory")
 local sockets = require("linux.sockets")
-local things_changes = require("things.changes")
-local trials = require("ui.trial")
-local typing = require("ui.typing")
+local things_changes = require("object_store.change_tracking")
+local trials = require("ui.test_window")
+local typing = require("ui.text_field_renderer")
 local v = require("input.dbus_value")
 
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
@@ -95,7 +95,7 @@ local function start(listening, password, as_table, says)
 	--: is(source, controls.Source)
 	local clock = { now = 0 }
 	--: is(clock, trials.Clock)
-	local list = lists.new({ name = "People", source = source, asked = kept:asking():of(source), choice = choice,
+	local list = lists.new({ name = "People", source = source, source_queries = kept:get_item_queries():create_queries_for_source(source), choice = choice,
 		open = function() end })
 	local said, texts = things_changes.new(), { status = "", alert = "", done = "" }
 	--: is(texts, Texts)
@@ -104,40 +104,40 @@ local function start(listening, password, as_table, says)
 		--: is(name, String)
 		--: is(disabled, Boolean)
 		--: returns(elements.Element)
-		return { kind = "group", key = name, arrange = ROW,
+		return { discriminator = "group", key = name, arrange = ROW,
 			is = { role = "button", name = name, disabled = disabled, focusable = true, press = function() pressed[#pressed + 1] = name end },
-			children = { { kind = "text", text = name, style = style, color = 0xff000000 } } }
+			children = { { discriminator = "text", text = name, style = style, color = 0xff000000 } } }
 	end
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
-		return { kind = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
-			children = { { kind = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
+		return { discriminator = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
+			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
 	end
 	local function root()
 		--: returns(elements.Element)
 		local is = as_table and list:grid() or list:is()
 		if as_table then is.columns = { "First name" } end
 		local children = {
-			{ kind = "text", key = "field", text = field.on:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
-				stamp = field:shown(), selection = 0xff8888ff, caret = 0xffff0000,
-				is = typing.edit({ name = "Find", field = field, done = nil }) },
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
+				stamp = field:get_edit_revision(), selection = 0xff8888ff, caret = 0xffff0000,
+				is = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
 			button("Go", false), button("Stop", true),
-			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
+			{ discriminator = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
 		}
 		--: is(children, List(elements.Element))
 		if says then
 			said:read("texts")
 			for i, role in ipairs({ "status", "alert" }) do
 				local text = role == "status" and texts.status or texts.alert
-				table.insert(children, i, { kind = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
+				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
 			end
 			if texts.done ~= "" then
-				children[#children + 1] = { kind = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
+				children[#children + 1] = { discriminator = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
 					is = { role = "progressbar", name = "Being stored", value = texts.done } }
 			end
 		end
-		return { kind = "group", arrange = COLUMN, children = children }
+		return { discriminator = "group", arrange = COLUMN, children = children }
 	end
 	local person = { rtl = false, style = function() return style end }
 	--: is(person, elements.Person)
@@ -180,14 +180,14 @@ local function plain(value)
 	--: is(value, Optional(v.Value))
 	--: returns(String)
 	if not value then return "nothing" end
-	if value.type == "items" then
+	if value.discriminator == "items" then
 		local parts = {}
 		--: is(parts, List(String))
 		for _, one in ipairs(value.items) do parts[#parts + 1] = plain(one) end
 		return "[" .. table.concat(parts, " ") .. "]"
-	elseif value.type == "variant" then return plain(value.value)
-	elseif value.type == "text" then return value.text
-	elseif value.type == "number" then return tostring(value.number)
+	elseif value.discriminator == "variant" then return plain(value.value)
+	elseif value.discriminator == "text" then return value.text
+	elseif value.discriminator == "number" then return tostring(value.number)
 	else return tostring(value.flag) end
 end
 
@@ -277,7 +277,7 @@ function T.an_item_that_is_not_made()
 	shown.trial:settle()
 	eq(has_state(shown, FAR, 25), true, "showing after it was scrolled to")
 	eq(call(shown, FAR, "Action.DoAction", { 0 }), "true")
-	eq(shown.choice:has("Kim"), true)
+	eq(shown.choice:is_key_selected("Kim"), true)
 	eq(has_state(shown, FAR, 23), true, "selected")
 end
 
@@ -352,7 +352,7 @@ function T.text_by_characters_words_and_lines()
 	eq(call(shown, FIELD, "Text.SetSelection", { 0, 0, 4 }), "true")
 	eq(call(shown, FIELD, "Text.GetSelection", { 0 }), "0 4")
 	eq(call(shown, FIELD, "EditableText.DeleteText", { 0, 4 }), "true")
-	eq(shown.field.on:text(), "läuft weg")
+	eq(shown.field.edited_text:text(), "läuft weg")
 end
 
 function T.a_password_is_not_told()
@@ -390,14 +390,14 @@ function T.how_something_went_is_read_out_wherever_the_focus_is()
 	told(shown)
 	-- 1: when there is a moment, 2: at once.
 	shown.texts.status = "Taken back"
-	shown.said:wrote("texts")
+	shown.said:record_change("texts")
 	eq(told(shown):match("Announcement[^,]*"), "Announcement  1 Taken back")
 	eq(told(shown):match("Announcement[^,]*"), nil, "only once")
 	shown.texts.alert = "Refused"
-	shown.said:wrote("texts")
+	shown.said:record_change("texts")
 	eq(told(shown):match("Announcement[^,]*"), "Announcement  2 Refused")
 	shown.texts.alert = ""
-	shown.said:wrote("texts")
+	shown.said:record_change("texts")
 	eq(told(shown):match("Announcement[^,]*"), nil, "nothing is said when it goes")
 end
 
@@ -406,15 +406,15 @@ function T.how_far_something_is()
 	local shown = start(true, false, false, true)
 	local DONE = "1/_2fdone"
 	shown.texts.done = "0.25"
-	shown.said:wrote("texts")
+	shown.said:record_change("texts")
 	told(shown)
 	eq(call(shown, DONE, "Accessible.GetRoleName", {}), "progress bar") eq(get(shown, DONE, "Accessible", "Name"), "Being stored")
 	eq(get(shown, DONE, "Value", "CurrentValue"), "0.25") eq(get(shown, DONE, "Value", "MaximumValue"), "1")
 	shown.texts.done = "0.5"
-	shown.said:wrote("texts")
+	shown.said:record_change("texts")
 	eq(told(shown):match("PropertyChange accessible%-value[^,]*"), "PropertyChange accessible-value 0 ")
 	eq(get(shown, DONE, "Value", "CurrentValue"), "0.5")
-	shown.said:wrote("texts")
+	shown.said:record_change("texts")
 	eq(told(shown):match("accessible%-value"), nil, "only when it's something else")
 end
 
@@ -435,34 +435,34 @@ function T.cells_that_are_only_drawn()
 	local columns = tables.columns({ "Name", "Count" }, false)
 	local ready = {}
 	--: is(ready, List(Function({}, {})))
-	local tools = { now_ms = function() return 0 end, wake = function(go) ready[#ready + 1] = go end }
-	--: is(tools, results.Tools)
+	local tools = { now_ms = function() return 0 end, schedule = function(go) ready[#ready + 1] = go end }
+	--: is(tools, results.EventLoop)
 	local read_rows = function(asked, told)
-		--: is(asked, tables.Asked)
-		--: is(told, results.Told(tables.Rows))
-		--: returns(results.Running)
-		local place, rows = asked.place, {}
+		--: is(asked, tables.RowsRequest)
+		--: is(told, results.ResultCallback(tables.RowPage))
+		--: returns(results.Operation)
+		local place, rows = asked.row_position, {}
 		--: is(rows, List(tables.Row))
 		local key = tonumber(place.key or "") or 1
-		local first = place.is == "last" and 300 - asked.count + 1 or place.is == "after" and key + 1 or place.is == "before" and key - asked.count or key
-		local last = math.min(300, place.is == "before" and key - 1 or first + asked.count - 1)
+		local first = place.discriminator == "last" and 300 - asked.count + 1 or place.discriminator == "after" and key + 1 or place.discriminator == "before" and key - asked.count or key
+		local last = math.min(300, place.discriminator == "before" and key - 1 or first + asked.count - 1)
 		first = math.max(1, first)
-		for i = first, last do rows[#rows + 1] = { key = ("%d"):format(i), at = i, number = nil, values = values[i] or {} } end
-		local found = { rows = rows, from = (first - 1) / 300, to = last / 300, is_first = first == 1, is_last = last == 300 } --: is(found, tables.Rows)
-		told(results.done(found))
-		return results.steps().running
+		for i = first, last do rows[#rows + 1] = { key = ("%d"):format(i), sort_position = i, number = nil, values = values[i] or {} } end
+		local found = { rows = rows, start_fraction = (first - 1) / 300, end_fraction = last / 300, is_first = first == 1, is_last = last == 300 } --: is(found, tables.RowPage)
+		told(results.success(found))
+		return results.create_operation_sequence().operation
 	end
 	local count_rows = function(_, told)
-		--: is(told, results.Told(Number))
-		--: returns(results.Running)
-		told(results.done(300))
-		return results.steps().running
+		--: is(told, results.ResultCallback(Number))
+		--: returns(results.Operation)
+		told(results.success(300))
+		return results.create_operation_sequence().operation
 	end
 	local own = { name = "Fruit", columns = columns, kinds = {}, removes = false, read_rows = read_rows, count_rows = count_rows }
 	--: is(own, tables.Table)
-	local grid, kept = grids.new({ tools = tools, table = own }), keeping.new(nil)
+	local grid, kept = grids.new({ event_loop = tools, table = own }), keeping.new(nil)
 	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
-	local part = shown_grids.new(grid, { person = person, kept = kept, name = "Fruit", colors = function() return { ink = 0xff000000, ground = 0xffffffff, solid = 0xffffffff, accent = 0xff0000ff } end })
+	local part = shown_grids.new(grid, { person = person, ui_state = kept, name = "Fruit", colors = function() return { ink = 0xff000000, background_color = 0xffffffff, solid = 0xffffffff, accent = 0xff0000ff } end })
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = function() return part:element("table") end, w = 400, h = 200, clock = { now = 0 } })
 	for _ = 1, 5 do trial:wait(20) end
 	trial:key("tab") trial:key("down") trial:key("end", "ctrl")

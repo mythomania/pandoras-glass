@@ -1,0 +1,31 @@
+-- From lua/search/item_list.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
+local property_types = require("search.property_types")
+
+local own = {
+	["search.item_list.Row"] = { discriminator = "record",
+		fields = {
+			{ name = "key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "properties", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "search.property.Property" } } },
+		},
+		functions = {},
+		key = "key", counts_as = {  } },
+	["search.item_list.ListChanges"] = { discriminator = "record",
+		fields = {
+			{ name = "rows", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "search.item_list.Row" } } },
+			{ name = "deleted_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
+		},
+		functions = {},
+		key = nil, counts_as = {  } },
+	["search.item_list.Listing"] = { discriminator = "record",
+		fields = {},
+		functions = {
+			{ name = "list", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = nil, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "search.item_list.Row" } }, is_optional = false },
+			{ name = "find_one", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "search.item_list.Row" } }, is_optional = false },
+			{ name = "follow_changes", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "search.item_list.ListChanges" }, is_optional = true },
+		},
+		key = nil, counts_as = {  } },
+} --: is(own, described.Types)
+
+return described.merge(own, { property_types })

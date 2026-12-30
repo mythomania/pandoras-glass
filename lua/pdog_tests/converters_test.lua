@@ -1,5 +1,5 @@
 -- Writers of documents (lua/documents): the same test for each impl. What the reader finds in what was written is what was there before, or the writer has said that it's lost.
-local comparing = require("documents.comparing")
+local comparing = require("documents.document_diff")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local neighbors = require("pdog_tests.neighbors")
@@ -26,7 +26,7 @@ return neighbors.each(support, WRITERS, { a_new_document_says_the_same = functio
 	local written = world.value(function(told) return own.writer.write({ format = own.format, title = "Made up", blocks = before.blocks }, told) end)
 	local after = read(world, our_reader(world), { content = written.value, format = own.format }).value
 	local lost = {}
-	for line in (named(comparing.lost(before.blocks, after.blocks)) .. "\n"):gmatch("([^\n]+)\n") do lost[#lost + 1] = line end
+	for line in (named(comparing.find_data_losses(before.blocks, after.blocks)) .. "\n"):gmatch("([^\n]+)\n") do lost[#lost + 1] = line end
 	for _, line in ipairs(lost) do assert(named(written.losses):find(line:match("^(.*) %("), 1, true), "lost, and not said: " .. line .. "\nsaid: " .. named(written.losses)) end
 	eq(after.title, "Made up", "title")
 end })

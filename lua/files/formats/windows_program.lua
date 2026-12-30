@@ -1,12 +1,12 @@
--- Programs and libraries of Windows (PE, "PE Format" of learn.microsoft.com): a Format of lua/files/inside.lua. What is behind the end of the program is a part like the others,
+-- Programs and libraries of Windows (PE, "PE Format" of learn.microsoft.com): a Format of lua/files/container_formats.lua. What is behind the end of the program is a part like the others,
 -- and so are the archives of installers, for which there are formats of their own.
 --
 --   windows_program(tools) -> the Format. The parts have these properties:
 --     kind: "section", "resource", "signature" or "appended". name: of a section, or of a resource, where a number is written as "#1". type: of a resource: a name such as
 --       "icon", "version" or "manifest", or a number. language: of a resource, as Windows numbers them
 local files = require("files.file")
-local parts = require("files.parts")
-local property = require("finding.property")
+local parts = require("files.embedded_parts")
+local property = require("search.property")
 local results = require("results")
 local utf8 = require("unicode.utf8")
 
@@ -28,13 +28,13 @@ end
 local function text_property(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(property.Text)
-	return { is = "text", name = name, text = text }
+	return { discriminator = "text", name = name, text = text }
 end
 
 --: Section = { address = Number, from_byte = Number, count_bytes = Number }
 
 return function(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	local HEAD = 65536
 	-- The PE header and what follows it, or "".
 	local function pe_of(text)
@@ -48,15 +48,15 @@ return function(tools)
 
 	-- The resources: a tree of types, names and languages. next_(problem)
 	local function find_resources(steps, file, table_at, table_bytes, sections, take, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
 		--: is(table_at, Number); is(table_bytes, Number)
 		--: is(sections, List(Section))
 		--: is(take, Function({ Number, Number, List(property.Property) }, {}))
-		--: is(next_, Function({ Optional(results.Trouble), Optional(String) }, {}))
+		--: is(next_, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
-			if got.is ~= "done" then return next_(got, nil) end
+		steps.set_current_operation(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
+			if got.discriminator ~= "done" then return next_(got, nil) end
 			local text, count, problem = got.value, 0, nil
 			--: is(problem, Optional(String))
 			local function name_of(id)
@@ -89,7 +89,7 @@ return function(tools)
 					for k, one in ipairs(properties) do own[k] = one end
 					if level == 1 then own[#own + 1] = text_property("type", TYPES[id] or name_of(id))
 					elseif level == 2 then own[#own + 1] = text_property("name", name_of(id))
-					else own[#own + 1] = { is = "number", name = "language", number = id } end
+					else own[#own + 1] = { discriminator = "number", name = "language", number = id } end
 					count = count + 1
 					if count > MOST_RESOURCES or at + 24 + 8 * i > #text then
 						problem = "some of its resources can't be found"
@@ -115,10 +115,10 @@ return function(tools)
 	end
 
 	return parts({ tools = tools, name = "Windows program", recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.is == "done" then told(results.done(pe_of(got.value) ~= "")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.discriminator == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
 	end, list = function(steps, file, size, fail, next_)
-		steps.now(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
-			if got.is ~= "done" then return fail(got) end
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
+			if got.discriminator ~= "done" then return fail(got) end
 			local head = pe_of(got.value)
 			if head == "" then return fail(results.failed("it isn't a Windows program")) end
 			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, parts.Listing)
@@ -148,7 +148,7 @@ return function(tools)
 			local signed_at, signed_bytes = tables_count > 4 and number(head, tables + 32, 4) or 0, tables_count > 4 and number(head, tables + 36, 4) or 0
 			if signed_at > 0 and signed_bytes > 0 then
 				take(signed_at, signed_bytes, { text_property("kind", "signature") })
-				listing.loses_if_changed[1] = { what = "its signature", why = "it only applies to the current content" }
+				listing.loses_if_changed[1] = { lost_item_description = "its signature", reason = "it only applies to the current content" }
 			end
 			local appended_to = signed_bytes > 0 and signed_at >= ends_at and signed_at or size
 			if appended_to > ends_at then take(ends_at, appended_to - ends_at, { text_property("kind", "appended") }) end

@@ -1,12 +1,12 @@
--- Finding in the files of a folder (pdog.file_search), and changing texts that are open or not (pdog.texts_at).
+-- Finding in the files of a folder (pdog.file_search), and changing texts that are open or not (pdog.file_texts).
 local file_search = require("pdog.file_search")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local journals = require("pdog.journal")
-local matching = require("text.matching")
-local pieces = require("text.pieces")
+local matching = require("text.find_and_replace")
+local pieces = require("text.piece_tree")
 local results = require("results")
-local texts_at = require("pdog.texts_at")
-local writtens = require("pdog.written")
+local texts_at = require("pdog.file_texts")
+local writtens = require("pdog.edited_texts")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -16,12 +16,12 @@ local RUNNING = { stop = function() end }
 
 -- Folders in memory. all: the content of each file, by path.
 local function world(all)
-	local tools = { now_ms = now, wake = function(f) f() end }
+	local tools = { now_ms = now, schedule = function(f) f() end }
 	local own = { all = all, tools = tools }
 	local function file(path)
 		local was = all[path]
-		return { size_bytes = #was, read = function(told) told(results.done(all[path])) return RUNNING end, read_part = function(range, told) told(results.done(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
-			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.done(file(path))) end
+		return { size_bytes = #was, read = function(told) told(results.success(all[path])) return RUNNING end, read_part = function(range, told) told(results.success(all[path]:sub(range.from_byte + 1, range.from_byte + range.count_bytes))) return RUNNING end, replace = function(content, told)
+			if all[path] ~= was then told(results.failed("it has changed")) else all[path] = content told(results.success(file(path))) end
 			return RUNNING
 		end }
 	end
@@ -32,9 +32,9 @@ local function world(all)
 			for one in pairs(all) do
 				if one:sub(1, #from) == from then
 					local name, rest = one:sub(#from + 1):match("^([^/]+)(.*)$")
-					if rest == "" then by_name[name] = { is = "file", name = name, file = file(one) } else
+					if rest == "" then by_name[name] = { discriminator = "file", name = name, file = file(one) } else
 						local inner = own.folder(from .. name)
-						by_name[name] = { is = "folder", name = name, told_by = "", list = inner.list, find_one = inner.find_one }
+						by_name[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
 					end
 				end
 			end
@@ -43,9 +43,9 @@ local function world(all)
 		return { list = function(told)
 			local out = {}
 			for _, one in pairs(entries()) do out[#out + 1] = one end
-			told(results.part(out, nil, {}))
+			told(results.list_page_result(out, nil, {}))
 			return RUNNING
-		end, find_one = function(name, told) told(results.done(entries()[name])) return RUNNING end }
+		end, find_one = function(name, told) told(results.success(entries()[name])) return RUNNING end }
 	end
 	return own
 end
@@ -82,14 +82,14 @@ function T.large_files()
 	eq(found(own, "/r", { text = "s.n", is_pattern = true }), "a 1")
 end
 
-local function part(text, from, to, by) return { parts = { { text = text, from_byte = from, to_byte = to, replacement = by } } } end
+local function part(text, from, to, by) return { edit_parts = { { text = text, from_byte = from, to_byte = to, replacement = by } } } end
 
 function T.open_and_closed_texts()
 	local own = world({ ["/a"] = "one\r\ntwo\r\n", ["/b"] = "one", ["/t.csv"] = "one" })
 	local disk = {}
 	local journal = journals.new({ read = function(name) return disk[name] end, replace = function(name, bytes, done) disk[name] = bytes done(true) end, begin = function(name)
 		disk[name] = ""
-		return { add = function(text) disk[name] = disk[name] .. text end, settled = function(done) done(true) end, close = function() end }
+		return { append = function(text) disk[name] = disk[name] .. text end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) disk[name] = nil end, list = function() local out = {} for name in pairs(disk) do out[#out + 1] = name end return out end }, function() end)
 	local written = writtens.new({ journal = journal, saved = nil, unix_time = now, now_ms = now, wake = function() end, changed = function() end, trouble = error })
 	local open = {}
@@ -100,18 +100,18 @@ function T.open_and_closed_texts()
 	local back, why
 	local function told(...) back, why = ... end
 	texts.apply(set, { true, true }, told)
-	eq(why, nil) eq(field:text(), "1") eq(pieces.whole(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
+	eq(why, nil) eq(field:text(), "1") eq(pieces.get_text(written.texts("/a").text.content), "one\n2\n") eq(own.all["/a"], "one\r\ntwo\r\n") eq(texts.unsaved("/"), 2) eq(texts.changed("/")["/a"], "one\n2\n")
 	-- Taken back and done again, also when the window was closed meanwhile.
-	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.done, 2)
+	back(told) eq(why, nil) eq(field:text(), "one") eq(texts.unsaved("/"), 0) eq(#written.texts("/a").text.undo_stack, 2)
 	open["/b"] = nil
-	back(told) eq(why, nil) eq(pieces.whole(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
+	back(told) eq(why, nil) eq(pieces.get_text(written.texts("/b").text.content), "1") eq(texts.unsaved("/"), 2)
 	-- Somebody else has changed one.
 	own.all["/b"] = "other"
 	local count
 	texts.save("/", function(...) count, why = ... end)
 	eq(count, 1) eq(own.all["/a"], "one\r\n2\r\n") eq(own.all["/b"], "other") eq(why, "“b”: Another app changed this file.") eq(texts.unsaved("/"), 1)
 	-- Changed cells aren't in the text.
-	local function object(all) return { is = "object", fields = all } end
+	local function object(all) return { discriminator = "object", fields = all } end
 	written.closed("/t.csv", object({ view = object({ as = "table", draft = "x" }) }), true, true)
 	texts.apply({ title = "", texts = { { address = "/t.csv", content = "one" } }, entries = { part(1, 0, 3, "2") } }, { true }, told)
 	eq(back, nil) eq(why, "“t.csv” has unsaved changes in its table.")

@@ -14,9 +14,9 @@
 -- JOBS: how many programs make starts at once, for ffmpeg and ffmpeg_small.
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
-local sources = modules.load(ROOT .. "/lua/built_from_source/sources.lua")()(programs)
-local platforms = modules.load(ROOT .. "/lua/built_from_source/platforms.lua")()(programs)
+local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
+local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
+local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
 local must, read, write, make_dirs, remove_all = programs.must, programs.read, programs.write, programs.make_dirs, programs.remove_all
 local headers = programs.root .. "/data/c"
 
@@ -158,7 +158,7 @@ local function make_ffmpeg(library, exported, flags, dav1d_options, options)
 		must(joined(cc, "-c", "-O2", "-I.", "-I" .. headers .. "/ffmpeg", "-o", work .. "/comb.o", headers .. "/ffmpeg/source/comb.c"), { at = ffmpeg })
 		local archives = {}
 		for _, folder in ipairs(programs.names(ffmpeg, "^lib")) do
-			if programs.files.kind(ffmpeg .. "/" .. folder) == "dir" then
+			if programs.files.find_file_type(ffmpeg .. "/" .. folder) == "dir" then
 				for _, name in ipairs(programs.names(ffmpeg .. "/" .. folder, "^lib.*%.a$")) do archives[#archives + 1] = folder .. "/" .. name end
 			end
 		end
@@ -247,7 +247,7 @@ local function compile_all(command, most, all, at)
 end
 
 -- libwebp, libavif and libaom behind write.c, whose functions are all that is exported: it writes WebP, AVIF and GIF (docs/converting.md, section 7). It isn't
--- built unless it's asked for by name, as it's too large to come with the program: lua/built_from_source/pictures.lua builds it on the person's computer. Of libaom there is
+-- built unless it's asked for by name, as it's too large to come with the program: lua/built_from_source/image_encoder_build.lua builds it on the person's computer. Of libaom there is
 -- only the encoder, for 8 bits. Nothing in it starts a thread. Needs cmake, nasm and perl, too.
 --
 -- Builds are reproducible: stripped, and without the build folder in __FILE__ or in what libaom says of how it was built.
@@ -338,7 +338,7 @@ end
 local function build_language(language, folder, ...)
 	local more = { ... }
 	for _, scanner in ipairs({ folder .. "/scanner.c", folder .. "/../scanner.c" }) do
-		if programs.files.kind(scanner) == "file" then more[#more + 1] = scanner end
+		if programs.files.find_file_type(scanner) == "file" then more[#more + 1] = scanner end
 	end
 	local includes = { "-I" .. folder, "-I" .. folder .. "/..", "-I" .. folder .. "/../include", "-I" .. folder .. "/tree_sitter", "-ffile-prefix-map=" .. work .. "=." }
 	local into, name = out .. "/languages", language .. (is_windows and ".dll" or ".so")

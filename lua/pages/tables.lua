@@ -4,10 +4,10 @@
 --   widths(box) -> least, most: of the table with its border, without margins
 --   width(box, avail) -> how wide it is. avail: how much room there is
 --   lay(box, avail) -> Placed
-local boxes = require("pages.boxes")
-local placed = require("pages.placed")
+local boxes = require("pages.box_tree")
+local placed = require("pages.layout_boxes")
 local properties = require("pages.properties")
-local values = require("pages.values")
+local values = require("pages.css_values")
 
 local M = {}
 
@@ -42,7 +42,7 @@ local function stronger(one, other)
 	if not one then return other end
 	if not other then return one end
 	if one.edge.style == "hidden" then return one elseif other.edge.style == "hidden" then return other end
-	local a, b = placed.edge(one.edge), placed.edge(other.edge)
+	local a, b = placed.get_used_border_width(one.edge), placed.get_used_border_width(other.edge)
 	if a ~= b then return a > b and one or other end
 	local c, d = RANKS[one.edge.style] or 0, RANKS[other.edge.style] or 0
 	if c ~= d then return c > d and one or other end
@@ -58,7 +58,7 @@ function M.new(within)
 	local function side_width(side)
 		--: is(side, Optional(Side))
 		--: returns(Number)
-		return side and placed.edge(side.edge) or 0
+		return side and placed.get_used_border_width(side.edge) or 0
 	end
 
 	local function grid_of(box, made)
@@ -186,7 +186,7 @@ function M.new(within)
 					bottom = max(bottom, side_width(down[(spot.row + spot.rows - 1) * FAR + c]))
 				end
 				local own = spot.style
-				spot.edges = { top = top / 2 + placed.at(own.padding_top, 0), right = right / 2 + placed.at(own.padding_right, 0), bottom = bottom / 2 + placed.at(own.padding_bottom, 0), left = left / 2 + placed.at(own.padding_left, 0) }
+				spot.edges = { top = top / 2 + placed.resolve_length(own.padding_top, 0), right = right / 2 + placed.resolve_length(own.padding_right, 0), bottom = bottom / 2 + placed.resolve_length(own.padding_bottom, 0), left = left / 2 + placed.resolve_length(own.padding_left, 0) }
 			end
 		end
 
@@ -320,7 +320,7 @@ function M.new(within)
 	local function outer(style, grid, length, of)
 		--: is(style, Style); is(grid, Grid); is(length, values.Length); is(of, Number)
 		--: returns(Number)
-		local own = placed.at(length, of)
+		local own = placed.resolve_length(length, of)
 		if style.has_border_box then return own end
 		return own + grid.border.left + grid.border.right
 	end
@@ -329,7 +329,7 @@ function M.new(within)
 		--: is(box, Box)
 		--: returns(Number, Number)
 		local made = box.what
-		if made.is ~= "table" then return 0, 0 end
+		if made.discriminator ~= "table" then return 0, 0 end
 		local grid, style = grid_of(box, made), box.style
 		local least, most = max(grid.least, caption_least(made)), grid.most
 		local width = style.width
@@ -431,7 +431,7 @@ function M.new(within)
 		--: is(box, Box); is(avail, Number)
 		--: returns(Number)
 		local made, style = box.what, box.style
-		if made.is ~= "table" then return 0 end
+		if made.discriminator ~= "table" then return 0 end
 		local grid, width = grid_of(box, made), style.width
 		local is_fixed = style.is_fixed_table and width ~= nil
 		local wide = width and outer(style, grid, width, avail) or min(max(grid.least, avail), grid.most)
@@ -446,7 +446,7 @@ function M.new(within)
 		--: is(box, Box); is(avail, Number)
 		--: returns(Placed)
 		local made, style = box.what, box.style
-		if made.is ~= "table" then error("not a table", 0) end
+		if made.discriminator ~= "table" then error("not a table", 0) end
 		local grid = grid_of(box, made)
 		local is_fixed = style.is_fixed_table and style.width ~= nil
 		local wide = width_in(box, avail)
@@ -685,7 +685,7 @@ function M.new(within)
 				end
 			end
 			local rules = placed.new(0, 0, wide, total)
-			local content = { is = "rules", lines = lines }
+			local content = { discriminator = "rules", lines = lines }
 			--: is(content, placed.Rules)
 			rules.content = content
 			body.children[#body.children + 1] = rules

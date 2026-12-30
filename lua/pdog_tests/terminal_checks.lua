@@ -4,8 +4,8 @@
 --   environment(world, bash): of the programs. run(world, impl, script, name) -> a terminal in which bash runs this. screen_with(world, terminal, text): its screen once it has this text.
 --   type_text(world, terminal, text)
 local results = require("results")
-local using = require("terminals.using")
-local watched = require("terminals.terminal_watched")
+local using = require("terminals.terminal_automation")
+local watched = require("terminals.terminal_observer")
 local support = ...
 
 local LONG_MS = 20000
@@ -24,7 +24,7 @@ local function told_as(value)
 end
 
 local function new_one(world, impl, script, name)
-	return { name = name or "one", words = { impl.bash, "--norc", "--noprofile", "-c", script }, directory = world.home, environment = {}, size = { columns = 40, rows = 10 }, unclear_codes = {} }
+	return { name = name or "one", program_and_arguments = { impl.bash, "--norc", "--noprofile", "-c", script }, directory = world.home, environment = {}, size = { columns = 40, rows = 10 }, unclear_codes = {} }
 end
 local function run(world, impl, script, name)
 	return world.value(function(told) return impl.terminals.start(new_one(world, impl, script, name), told) end)
@@ -37,28 +37,28 @@ local function screen_when(world, own, is_so, what)
 			return is_so(screen)
 		end, LONG_MS, told)
 	end)
-	if result.is ~= "done" then error(("%s isn't there, but: %s: %s"):format(what, result.why or "", last and table.concat(using.texts(last), "|") or ""), 3) end
+	if result.discriminator ~= "done" then error(("%s isn't there, but: %s: %s"):format(what, result.error_message or "", last and table.concat(using.texts(last), "|") or ""), 3) end
 	return result.value
 end
-local function screen_with(world, own, text) return screen_when(world, own, function(screen) return #using.find(screen, text) > 0 end, text) end
+local function screen_with(world, own, text) return screen_when(world, own, function(screen) return #using.find_text(screen, text) > 0 end, text) end
 local function ended(world, own) return screen_when(world, own, function(screen) return screen.ending ~= nil end, "an end") end
 local function type_text(world, own, text) world.value(function(told) return own.type_text({ text = text }, told) end) end
 
 function CHECKS.shows_what_a_program_writes(world, impl, eq)
 	local own = run(world, impl, [[printf 'hello \033[1;31mred\033[0m\r\n%s' '漢字 und é'; read x]])
 	local screen = screen_with(world, own, "und é")
-	eq(using.text_of(screen.rows[1]), "hello red")
-	eq(using.text_of(screen.rows[2]), "漢字 und é")
+	eq(using.text_from_row(screen.rows[1]), "hello red")
+	eq(using.text_from_row(screen.rows[2]), "漢字 und é")
 	eq(screen.columns, 40)
 	eq(#screen.rows, 10)
 	eq(screen.cursor.row, 2)
 	eq(screen.cursor.column, 11)
-	local found = using.find(screen, "red")[1]
+	local found = using.find_text(screen, "red")[1]
 	eq(found.row, 1)
 	eq(found.column, 7)
 	eq(found.look.is_bold, true)
-	eq(told_as(found.look.text_color), told_as({ is = "numbered", number = 1 }))
-	local wide = using.find(screen, "字")[1]
+	eq(told_as(found.look.text_color), told_as({ discriminator = "numbered", number = 1 }))
+	local wide = using.find_text(screen, "字")[1]
 	eq(wide.column, 3)
 	eq(wide.columns, 2)
 	eq(screen.ending, nil)
@@ -71,11 +71,11 @@ function CHECKS.types_and_presses(world, impl, eq)
 	screen_with(world, own, "ready")
 	world.value(function(told) return own.press(using.named("up"), told) end)
 	world.value(function(told) return own.press(using.with_ctrl("a"), told) end)
-	world.value(function(told) return own.press({ key = { is = "character", text = "x" }, has_shift = false, has_ctrl = false, has_alt = true, has_super = false }, told) end)
+	world.value(function(told) return own.press({ key = { discriminator = "character", text = "x" }, has_shift = false, has_ctrl = false, has_alt = true, has_super = false }, told) end)
 	world.value(function(told) return own.press(using.named("tab"), told) end)
 	local screen = screen_with(world, own, "over")
-	eq(#using.find(screen, "1b 5b 41 01 1b 78 09"), 1)
-	eq(world.ask(function(told) return own.type_text({ text = "a\27[A" }, told) end).is, "failed")
+	eq(#using.find_text(screen, "1b 5b 41 01 1b 78 09"), 1)
+	eq(world.ask(function(told) return own.type_text({ text = "a\27[A" }, told) end).discriminator, "failed")
 end
 
 function CHECKS.interrupts(world, impl)
@@ -88,18 +88,18 @@ end
 function CHECKS.says_how_it_ended(world, impl, eq)
 	local own = run(world, impl, "echo last words; exit 3")
 	local screen = ended(world, own)
-	eq(told_as(screen.ending), told_as({ is = "returned", exit_code = 3 }))
-	eq(using.text_of(screen.rows[1]), "last words")
-	eq(world.ask(function(told) return own.type_text({ text = "a" }, told) end).is, "failed")
-	eq(world.ask(own.end_now).is, "done")
+	eq(told_as(screen.ending), told_as({ discriminator = "returned", exit_code = 3 }))
+	eq(using.text_from_row(screen.rows[1]), "last words")
+	eq(world.ask(function(told) return own.type_text({ text = "a" }, told) end).discriminator, "failed")
+	eq(world.ask(own.kill_process).discriminator, "done")
 end
 
 function CHECKS.ends_it_now(world, impl, eq)
 	local own = run(world, impl, [[trap '' HUP TERM INT; echo ready; while :; do read x; done]])
 	screen_with(world, own, "ready")
-	world.value(own.end_now)
+	world.value(own.kill_process)
 	local ending = ended(world, own).ending
-	eq(told_as(ending), told_as({ is = "was ended", signal = 9 }))
+	eq(told_as(ending), told_as({ discriminator = "was ended", signal = 9 }))
 end
 
 function CHECKS.asks_it_to_end(world, impl)
@@ -115,7 +115,7 @@ function CHECKS.keeps_what_scrolled_away(world, impl, eq)
 	local history = own.history
 	local lines = world.value(function(told) return results.list_all(history.list_lines, told) end)
 	local texts, at = {}, nil
-	for i, line in ipairs(lines) do texts[i] = using.text_of(line) end
+	for i, line in ipairs(lines) do texts[i] = using.text_from_row(line) end
 	-- The newest first, and a line is whole again.
 	for i, text in ipairs(texts) do if text:find("^a line that") then at = i end end
 	eq(texts[at], "a line that is longer than the forty columns of it, at last")
@@ -123,7 +123,7 @@ function CHECKS.keeps_what_scrolled_away(world, impl, eq)
 	eq(texts[at + 200], "1")
 	local found = world.value(function(told) return results.list_all(function(own_told) return using.find_in_history(own, "77", own_told) end, told) end)
 	eq(#found, 2)
-	eq(using.text_of(found[1]), "177")
+	eq(using.text_from_row(found[1]), "177")
 	world.value(history.forget)
 	eq(#world.value(function(told) return results.list_all(history.list_lines, told) end), 0)
 end
@@ -141,25 +141,25 @@ function CHECKS.pastes_safely(world, impl, eq)
 	local own = run(world, impl, [[echo ready; read x; printf 'got:%s\n' "$x" | cat -v; stty -echo; printf '\033[?2004h'; echo marks; read -d '~' a; read -d '~' b; printf '%s|%s' "$a" "$b" | tr '\r\n' '__' | cat -v; read x]])
 	screen_with(world, own, "ready")
 	local function paste(text, may) return world.ask(function(told) return own.paste({ text = text, may_run_lines = may }, told) end) end
-	eq(paste("one\ntwo\n", false).is, "failed")
-	eq(paste("on\27e\n", true).is, "done")
+	eq(paste("one\ntwo\n", false).discriminator, "failed")
+	eq(paste("on\27e\n", true).discriminator, "done")
 	screen_with(world, own, "got:one")
 	screen_with(world, own, "marks")
 	screen_when(world, own, function(one) return one.knows_pasting end, "that it knows pasting")
 	-- What is pasted can't end itself.
-	eq(paste("a\nb\27[201~rm", false).is, "done")
+	eq(paste("a\nb\27[201~rm", false).discriminator, "done")
 	screen_with(world, own, "^[[200|a_b[201")
 end
 
 function CHECKS.tells_what_happens(world, impl, eq)
 	local own = run(world, impl, [[read x; printf '\a'; printf '\033]777;notify;Done;all of it\033\\'; printf '\033]52;c;%s\033\\' "$(printf copied | base64)"; printf '\033]133;D;7\033\\'; echo over; read x]])
 	local heard = {}
-	local following = own.follow({ started = function() end, interrupted = function() end, heard = function(one) if one.is ~= "seen" then heard[#heard + 1] = one end end })
+	local following = own.follow({ started = function() end, interrupted = function() end, on_event = function(one) if one.discriminator ~= "seen" then heard[#heard + 1] = one end end })
 	type_text(world, own, "\n")
 	screen_with(world, own, "over")
 	world.run(function() return #heard >= 4 end, function() return "only " .. #heard end)
-	following.stop()
-	eq(told_as(heard), told_as({ { is = "rang" }, { is = "notified", title = "Done", text = "all of it" }, { is = "wants to copy", text = "copied" }, { is = "command ended", exit_code = 7 } }))
+	following.cancel()
+	eq(told_as(heard), told_as({ { discriminator = "rang" }, { discriminator = "notified", title = "Done", text = "all of it" }, { discriminator = "wants to copy", text = "copied" }, { discriminator = "command ended", exit_code = 7 } }))
 end
 
 function CHECKS.knows_what_it_waits_for(world, impl, eq)
@@ -173,9 +173,9 @@ function CHECKS.knows_what_it_waits_for(world, impl, eq)
 	end
 	do
 		local own = run(world, impl, [[read -s -p 'Password: ' x; echo thanks; read x]])
-		eq(#using.find(screen_when(world, own, function(one) return one.waits_for == "a password" end, "a password"), "Password:"), 1)
+		eq(#using.find_text(screen_when(world, own, function(one) return one.waits_for == "a password" end, "a password"), "Password:"), 1)
 		type_text(world, own, "secret\n")
-		eq(#using.find(screen_with(world, own, "thanks"), "secret"), 0)
+		eq(#using.find_text(screen_with(world, own, "thanks"), "secret"), 0)
 		screen_when(world, own, function(one) return one.waits_for == nil end, "nothing it waits for")
 	end
 end
@@ -184,19 +184,19 @@ function CHECKS.shows_a_whole_page(world, impl, eq)
 	local own = run(world, impl, [[echo before; printf '\033[?1049h\033[H'; printf 'page'; read x; printf '\033[?1049l'; echo after; read x]])
 	local screen = screen_with(world, own, "page")
 	eq(screen.is_whole_page, true)
-	eq(#using.find(screen, "before"), 0)
+	eq(#using.find_text(screen, "before"), 0)
 	type_text(world, own, "\n")
 	screen = screen_with(world, own, "after")
 	eq(screen.is_whole_page, false)
-	eq(#using.find(screen, "before"), 1)
+	eq(#using.find_text(screen, "before"), 1)
 end
 
 function CHECKS.hands_the_pointer_on(world, impl, eq)
 	local own = run(world, impl, [[stty -icanon -echo; printf '\033[?1000h\033[?1006h'; echo ready; head -c 9 | cat -v; echo; echo over; read x]])
 	local screen = screen_with(world, own, "ready")
 	eq(screen.takes_pointer, true)
-	world.value(function(told) return own.point({ is = "press", button = "left", column = 3, row = 2, x = 0, y = 0, has_shift = false, has_ctrl = false, has_alt = false }, told) end)
-	eq(#using.find(screen_with(world, own, "over"), "^[[<0;3;2M"), 1)
+	world.value(function(told) return own.point({ discriminator = "press", button = "left", column = 3, row = 2, x = 0, y = 0, has_shift = false, has_ctrl = false, has_alt = false }, told) end)
+	eq(#using.find_text(screen_with(world, own, "over"), "^[[<0;3;2M"), 1)
 end
 
 function CHECKS.says_what_the_program_calls_itself(world, impl, eq)
@@ -207,13 +207,13 @@ end
 function CHECKS.leads_only_to_pages_and_people(world, impl, eq)
 	local own = run(world, impl, [[printf '\033]8;;https://example.org/a\033\\page\033]8;;\033\\ \033]8;;file:///etc/passwd\033\\file\033]8;;\033\\ over'; read x]])
 	local screen = screen_with(world, own, "over")
-	eq(using.find(screen, "page")[1].look.link, "https://example.org/a")
-	eq(using.find(screen, "file")[1].look.link, nil)
+	eq(using.find_text(screen, "page")[1].look.link, "https://example.org/a")
+	eq(using.find_text(screen, "file")[1].look.link, nil)
 end
 
 function CHECKS.lists_names_and_removes(world, impl, eq)
 	local lists = {}
-	local following = impl.terminals.follow_list({ started = function() end, interrupted = function() end, heard = function(list)
+	local following = impl.terminals.follow_list({ started = function() end, interrupted = function() end, on_event = function(list)
 		local names = {}
 		for i, one in ipairs(list) do names[i] = one.name end
 		table.sort(names)
@@ -227,22 +227,22 @@ function CHECKS.lists_names_and_removes(world, impl, eq)
 	local list = world.value(impl.terminals.list)
 	eq(#list, 2)
 	eq((list[1].is_same_as(one) or list[2].is_same_as(one)), true)
-	eq(world.ask(one.remove).is, "not now")
+	eq(world.ask(one.remove).discriminator, "not now")
 	world.value(function(told) return one.rename("three", told) end)
 	hears("three two")
-	world.value(two.end_now)
+	world.value(two.kill_process)
 	ended(world, two)
-	eq(world.ask(two.remove).is, "done")
+	eq(world.ask(two.remove).discriminator, "done")
 	hears("three")
-	following.stop()
+	following.cancel()
 end
 
 function CHECKS.says_why_it_did_not_start(world, impl, eq)
 	local new = new_one(world, impl, "", "one")
-	new.words = { "there-is-no-such-program" }
+	new.program_and_arguments = { "there-is-no-such-program" }
 	local result = world.ask(function(told) return impl.terminals.start(new, told) end)
 	-- Who isn't told has a terminal that has ended at once.
-	eq(result.is, "failed")
+	eq(result.discriminator, "failed")
 	eq(#world.value(impl.terminals.list), 0)
 end
 
@@ -250,15 +250,15 @@ function CHECKS.several_look_at_once(world, impl, eq)
 	local own = run(world, impl, [[for i in 1 2 3; do read x; echo "n$i"; done; read x]])
 	local texts, running = { {}, {} }, {}
 	for i = 1, 2 do
-		running[i] = own.follow({ started = function() end, interrupted = function() end, heard = function(one) if one.is == "seen" then texts[i] = using.texts(one.screen) end end })
+		running[i] = own.follow({ started = function() end, interrupted = function() end, on_event = function(one) if one.discriminator == "seen" then texts[i] = using.texts(one.screen) end end })
 	end
 	type_text(world, own, "\n")
 	world.run(function() return table.concat(texts[1]):find("n1") and table.concat(texts[2]):find("n1") end)
-	running[1].stop()
+	running[1].cancel()
 	type_text(world, own, "\n")
 	world.run(function() return table.concat(texts[2]):find("n2") end)
 	eq(table.concat(texts[1]):find("n2"), nil)
-	running[2].stop()
+	running[2].cancel()
 end
 
 function CHECKS.can_be_logged_without_what_was_shown(world, impl, eq)

@@ -1,4 +1,4 @@
--- Recording what is there only now (media.live) for as long as wanted. docs/making.md
+-- Recording what is there only now (media.live_media) for as long as wanted. docs/making.md
 --
 --   Recorder: has_pictures: whether it can record them; otherwise they are lost, and only the sound is recorded
 --     record({ live, folder, seconds_per_piece, quality, pictures_per_second }, told): writes files into the folder, one after the other: each is a whole film of so many seconds, and is there
@@ -18,10 +18,10 @@
 --       isn't
 local files = require("files.file")
 local folders = require("folders.folder")
-local images = require("media.images")
-local live = require("media.live")
+local images = require("media.pixel_buffer")
+local live = require("media.live_media")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
+local mixing = require("media.audio_mixing")
 local results = require("results")
 local saving = require("media.saving")
 local sounds = require("media.sounds")
@@ -30,17 +30,17 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local M = {}
 
---: PictureBits = { is = "bits per second", pictures = Number }
+--: PictureBits = { discriminator = "bits per second", pictures = Number }
 --: RecordingQuality = OneOf(saving.Exact, PictureBits)
 --: Recording = { live = live.Live, folder = folders.Folder, seconds_per_piece = Number, quality = RecordingQuality, pictures_per_second = Optional(Number) }
 --: Recorded = { seconds = Number, count_pieces = Number }
---: Recorder = { name = String, has_pictures = Boolean, record = Function({ Recording, results.Told(results.WithLosses(Recorded)) }, { results.Running }) }
+--: Recorder = { name = String, has_pictures = Boolean, record = Function({ Recording, results.ResultCallback(results.WithDataLosses(Recorded)) }, { results.Operation }) }
 
 -- place: where it's to be. shown, sounding: what it has, if any. count_pictures, count_samples: how many it will have, or fewer at the end of a recording
 --: local LivePictures = live.LivePictures
 --: local LiveSound = live.LiveSound
---: local Piece = { place = folders.NewPlace, shown = Optional(LivePictures), pictures_per_second = Number, sounding = Optional(LiveSound), quality = RecordingQuality }
---: local Writer = { add_picture = Function({ images.Image, Number }, {}), add_samples = Function({ sounds.Samples }, {}), is_full = Function({}, { Boolean }), finish = Function({ results.Told(files.File) }, {}), give_up = Function({ results.Told(results.Nothing) }, {}) }
+--: local Piece = { place = folders.EntryDestination, shown = Optional(LivePictures), pictures_per_second = Number, sounding = Optional(LiveSound), quality = RecordingQuality }
+--: local Writer = { add_picture = Function({ images.Image, Number }, {}), add_samples = Function({ sounds.Samples }, {}), is_full = Function({}, { Boolean }), finish = Function({ results.ResultCallback(files.File) }, {}), give_up = Function({ results.ResultCallback(results.NoValue) }, {}) }
 --: local Impl = { ending = String, has_pictures = Boolean, begin = Function({ Piece }, { Writer }) }
 -- One that isn't finished. pictures: how many it has a picture for. last: the newest of them
 --: local Open = { number = Number, writer = Writer, pictures = Number, last = Optional(images.Image) }
@@ -51,23 +51,23 @@ local PATIENCE = 2
 local MOST_OPEN = 3
 
 function M.record(tools, memory, wanted, impl, told)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	--: is(wanted, Recording)
 	--: is(impl, Impl)
-	--: is(told, results.Told(results.WithLosses(Recorded)))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(results.WithDataLosses(Recorded)))
+	--: returns(results.Operation)
 	local source, steps, losses = wanted.live, results.steps_with_progress(), {}
-	--: is(losses, List(results.Loss))
+	--: is(losses, List(results.DataLoss))
 	local shown, sounding = source.pictures, source.sound
 	if shown and not impl.has_pictures then
-		losses[1] = { what = "the pictures", why = "this recorder has only sound" }
+		losses[1] = { lost_item_description = "the pictures", reason = "this recorder has only sound" }
 		shown = nil
 	end
 	local pictures_per_second = shown and (wanted.pictures_per_second or shown.pictures_per_second) or 0
 	local why = not shown and not sounding and "there is nothing to record" or shown and pictures_per_second <= 0 and "its frame rate is missing"
 		or not (wanted.seconds_per_piece > 0) and "a piece needs some time" or nil
-	if why then return results.later(tools, told, results.failed(why)) end
+	if why then return results.deliver_later(tools, told, results.failed(why)) end
 	local rate = sounding and sounding.samples_per_second or 0
 	-- Without pictures, a piece has whole samples.
 	local pictures_in_piece = shown and max(1, ceil(wanted.seconds_per_piece * pictures_per_second - 1e-6)) or 0
@@ -103,11 +103,11 @@ function M.record(tools, memory, wanted, impl, told)
 		--: returns()
 		if not is_ending or count_open > 0 or has_ended then return end
 		has_ended = true
-		for what, seconds in pairs(missed) do if seconds > 0 then losses[#losses + 1] = { what = ("%.2f s of %s"):format(seconds, what), why = "they didn't come in time" } end end
+		for what, seconds in pairs(missed) do if seconds > 0 then losses[#losses + 1] = { lost_item_description = ("%.2f s of %s"):format(seconds, what), reason = "they didn't come in time" } end end
 		local broken = broken_at
 		local seconds = broken and broken * seconds_in_piece or time()
 		local words = trouble
-		if words then losses[#losses + 1] = { what = ("what came after %.2f s"):format(seconds), why = words } end
+		if words then losses[#losses + 1] = { lost_item_description = ("what came after %.2f s"):format(seconds), reason = words } end
 		local recorded = { seconds = seconds, count_pieces = broken or count_done } --: is(recorded, Recorded)
 		if recorded.count_pieces == 0 then return told(results.failed(words or "nothing came")) end
 		told(results.with_losses(recorded, losses))
@@ -168,10 +168,10 @@ function M.record(tools, memory, wanted, impl, told)
 		own.writer.finish(function(result)
 			--: is(result, results.Result(files.File))
 			count_open = count_open - 1
-			if result.is == "done" then count_done = count_done + 1
+			if result.discriminator == "done" then count_done = count_done + 1
 			else
 				-- Those after it are there or not: without this one, they are no whole any more.
-				if not broken_at or number < broken_at then broken_at, trouble = number, results.why(result) end
+				if not broken_at or number < broken_at then broken_at, trouble = number, results.error_message_from_result(result) end
 				is_ending = true
 				if stop_source then stop_source() end
 				for one, other in pairs(open) do
@@ -229,7 +229,7 @@ function M.record(tools, memory, wanted, impl, told)
 			end
 			next_picture = number + 1
 			look_for_whole_ones()
-			steps.tell_progress({ done = time(), total = nil, unit = "seconds" })
+			steps.report_progress({ completed_count = time(), total = nil, unit = "seconds" })
 		end
 	end
 	if sounding then
@@ -261,33 +261,33 @@ function M.record(tools, memory, wanted, impl, told)
 				from, next_sample = from + count, next_sample + count
 				look_for_whole_ones()
 			end
-			steps.tell_progress({ done = time(), total = nil, unit = "seconds" })
+			steps.report_progress({ completed_count = time(), total = nil, unit = "seconds" })
 		end
 	end
 	local running = source.follow(on, function(result)
-		if result.is == "failed" or result.is == "not now" or result.is == "unclear" then trouble = trouble or results.why(result) else return end_all() end
+		if result.discriminator == "failed" or result.discriminator == "not now" or result.discriminator == "unclear" then trouble = trouble or results.error_message_from_result(result) else return end_all() end
 		end_all()
 	end)
-	stop_source = running.stop
-	steps.now(running)
-	return { follow_progress = steps.running.follow_progress, stop = function()
-		running.stop()
-		tools.wake(end_all, tools.now_ms())
+	stop_source = running.cancel
+	steps.set_current_operation(running)
+	return { follow_progress = steps.operation.follow_progress, cancel = function()
+		running.cancel()
+		tools.schedule(end_all, tools.now_ms())
 	end }
 end
 
 function M.list_pieces(folder, told)
 	--: is(folder, folders.Folder)
-	--: is(told, results.Told(List(files.File)))
-	--: returns(results.Running)
+	--: is(told, results.ResultCallback(List(files.File)))
+	--: returns(results.Operation)
 	return results.list_all(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local all, pieces = {}, {}
 		--: is(all, List(folders.PlacedFile))
 		--: is(pieces, List(files.File))
 		for _, one in ipairs(listed.value) do
-			if one.is == "file" then
+			if one.discriminator == "file" then
 				if one.name:find("^%d%d%d%d%d%d%d*%.%w+$") then all[#all + 1] = one end
 			else continue end
 		end
@@ -297,7 +297,7 @@ function M.list_pieces(folder, told)
 			if tonumber(one.name:match("^%d+")) ~= i then break end
 			pieces[i] = one.file
 		end
-		told(results.done(pieces))
+		told(results.success(pieces))
 	end)
 end
 

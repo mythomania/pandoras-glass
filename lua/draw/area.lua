@@ -3,7 +3,7 @@
 --
 --   area.coverage(memory, contours, w, h, by); area.shape, area.fill and
 --   area.stride are for callers that modify the points of an outline in between
---     (text.outline)
+--     (text.glyph_rasterizer)
 local harfbuzz = require("text.harfbuzz")
 local memories = require("bind.memory")
 
@@ -15,8 +15,8 @@ local floor, ceil, min, max, abs, sqrt = math.floor, math.ceil, math.min, math.m
 --: local Doubles = memories.Doubles
 -- An outline: `at` has x, y and kind (as in Font:outline) of each point.
 -- Each contour is `size` points of it, starting at point `from`.
---: Ring = { from = Number, size = Number }
---: Shape = { at = Doubles, rings = List(Ring) }
+--: Ring = { start_point_index = Number, size = Number }
+--: Shape = { point_data = Doubles, rings = List(Ring) }
 
 
 local M = {}
@@ -40,11 +40,11 @@ function M.shape(memory, contours, keep)
 				count = count + 1
 			end
 		end
-		local ring = { from = from, size = count - from }
+		local ring = { start_point_index = from, size = count - from }
 		--: is(ring, Ring)
 		if ring.size > 0 then rings[#rings + 1] = ring end
 	end
-	return { at = at, rings = rings }
+	return { point_data = at, rings = rings }
 end
 
 function M.every() return true end
@@ -164,9 +164,9 @@ local function fill(acc, w, h, shape, fine)
 	--: is(shape, Shape)
 	--: is(fine, Number)
 	--: returns()
-	local at = shape.at
+	local at = shape.point_data
 	for _, ring in ipairs(shape.rings) do
-		local o = 3 * ring.from
+		local o = 3 * ring.start_point_index
 		local sx, sy = at:get(o), at:get(o + 1)
 		local cx, cy = sx, sy
 		-- The control points since the last point on the curve: their number and
@@ -207,7 +207,7 @@ function M.coverage(memory, contours, w, h, by)
 	--: is(by, Affine)
 	--: returns(Floats)
 	local shape = M.shape(memory, contours, M.every)
-	local at = shape.at
+	local at = shape.point_data
 	for o = 0, at:size() - 3, 3 do
 		local x, y = at:get(o), at:get(o + 1)
 		at:set(o, by.a * x + by.c * y + by.e)

@@ -1,4 +1,4 @@
--- What an SVG file shows, with all references followed: groups, shapes, pictures. svg.painting draws it, at any size.
+-- What an SVG file shows, with all references followed: groups, shapes, pictures. svg.scene_painter draws it, at any size.
 --
 --   scene.read(root, shaped, images) -> a Scene. root: of svg.markup
 --     shaped: texts as outlines, by their key (scene.key), and images: how large the pictures in it are, by their address. What it needs and doesn't have yet is in `texts` and `pictures` of the Scene, and isn't shown
@@ -8,9 +8,9 @@
 local affine = require("draw.affine")
 local harfbuzz = require("text.harfbuzz")
 local paths = require("svg.paths")
-local style = require("svg.style")
-local texts = require("svg.texts")
-local tree = require("pages.tree")
+local style = require("svg.css_cascade")
+local texts = require("svg.text_layout")
+local tree = require("pages.dom_tree")
 
 local M = {}
 
@@ -29,15 +29,15 @@ local M = {}
 -- is_fixed: as wide on the screen whatever the transforms are
 --: Stroke = { paint = Paint, width = Number, cap = String, join = String, limit = Number, dashes = List(Number), offset = Number, is_fixed = Boolean }
 -- box: of what `objectBoundingBox` means, which is the whole text for a part of one
---: Shape = { is = "shape", path = Path, box = Box, ink = Box, fill = Optional(Paint), is_even_odd = Boolean, stroke = Optional(Stroke), is_stroke_first = Boolean }
---: Image = { is = "image", address = String, x = Number, y = Number, w = Number, h = Number, box = Box, ink = Box, is_sharp = Boolean }
+--: Shape = { discriminator = "shape", path = Path, box = Box, ink = Box, fill = Optional(Paint), is_even_odd = Boolean, stroke = Optional(Stroke), is_stroke_first = Boolean }
+--: Image = { discriminator = "image", address = String, x = Number, y = Number, w = Number, h = Number, box = Box, ink = Box, is_sharp = Boolean }
 --: Clip = { is_box = Boolean, transform = Affine, nodes = List(Node), clip = Optional(Clip) }
 --: Mask = { is_box = Boolean, is_content_box = Boolean, is_alpha = Boolean, x = Number, y = Number, w = Number, h = Number, nodes = List(Node), clip = Optional(Clip), mask = Optional(Mask) }
 -- One step of a filter: its name, its attributes, what says the color, and the elements in it
 --: Primitive = { name = String, attributes = Map(String, String), style = Style, parts = List({ name = String, attributes = Map(String, String) }) }
 --: Filter = { is_box = Boolean, is_content_box = Boolean, x = Number, y = Number, w = Number, h = Number, steps = List(Primitive) }
 -- box, ink: in its own units, before `transform`. frame: what is outside of it isn't shown
---: Group = { is = "group", transform = Affine, nodes = List(Node), opacity = Number, blend = String, is_isolated = Boolean, clip = Optional(Clip), mask = Optional(Mask), filters = List(Filter), frame = Optional(Box), box = Optional(Box), ink = Optional(Box) }
+--: Group = { discriminator = "group", transform = Affine, nodes = List(Node), opacity = Number, blend = String, is_isolated = Boolean, clip = Optional(Clip), mask = Optional(Mask), filters = List(Filter), frame = Optional(Box), box = Optional(Box), ink = Optional(Box) }
 --: Node = OneOf(Group, Shape, Image)
 -- view: takes its units to pixels
 --: Scene = { width = Number, height = Number, group = Group, texts = List(String), pictures = List(String), lacks = List(String) }
@@ -67,7 +67,7 @@ local function mapped(by, box)
 	--: is(by, Affine); is(box, Optional(Box))
 	--: returns(Optional(Box))
 	if not box then return nil end
-	local x0, y0, x1, y1 = affine.around(by, box.x0, box.y0, box.x1, box.y1)
+	local x0, y0, x1, y1 = affine.transform_bounds(by, box.x0, box.y0, box.x1, box.y1)
 	return { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 end
 M.mapped = mapped
@@ -77,7 +77,7 @@ local function elements_of(element)
 	--: returns(List(Element))
 	local out = {} --: is(out, List(Element))
 	for _, node in ipairs(element.nodes) do
-		if node.is == "element" then out[#out + 1] = node else end
+		if node.discriminator == "element" then out[#out + 1] = node else end
 	end
 	return out
 end
@@ -167,7 +167,7 @@ function M.read(root, shaped, images)
 		--: returns()
 		if not lacking[what] then lacking[what], lacks[#lacks + 1] = true, what end
 	end
-	for _, one in ipairs(tree.all(root)) do
+	for _, one in ipairs(tree.list_elements_by_name(root)) do
 		local id = one.attributes.id
 		if id and not by_id[id] then by_id[id] = one end
 		if MOVES[one.name] then lack("animations") elseif one.name == "script" then lack("scripts") end
@@ -185,7 +185,7 @@ function M.read(root, shaped, images)
 		local own = styles[element]
 		if own then return own end
 		local parent = element.parent
-		own = style.of(sheets, element, parent and parent.name ~= "" and style_of(parent) or nil)
+		own = style.compute_style(sheets, element, parent and parent.name ~= "" and style_of(parent) or nil)
 		styles[element] = own
 		return own
 	end
@@ -534,7 +534,7 @@ function M.read(root, shaped, images)
 		local rule = own["fill-rule"]
 		if around.is_clip then rule = own["clip-rule"] end
 		new_node()
-		local out = { is = "shape", path = path, box = box or { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }, ink = { x0 = x0 - far, y0 = y0 - far, x1 = x1 + far, y1 = y1 + far }, fill = fill, is_even_odd = rule == "evenodd",
+		local out = { discriminator = "shape", path = path, box = box or { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }, ink = { x0 = x0 - far, y0 = y0 - far, x1 = x1 + far, y1 = y1 + far }, fill = fill, is_even_odd = rule == "evenodd",
 			stroke = stroke, is_stroke_first = is_stroke_first(own) } --: is(out, Shape)
 		return out
 	end
@@ -544,12 +544,12 @@ function M.read(root, shaped, images)
 		--: returns(Group)
 		local box, ink = nil, nil --: is(box, Optional(Box)); is(ink, Optional(Box))
 		for _, node in ipairs(nodes) do
-			if node.is == "group" then
+			if node.discriminator == "group" then
 				local its_box, its_ink = mapped(node.transform, node.box), mapped(node.transform, node.ink)
 				box, ink = joined(box, its_box), joined(ink, its_ink)
 			else box, ink = joined(box, node.box), joined(ink, node.ink) end
 		end
-		local out = { is = "group", transform = transform, nodes = nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = box, ink = ink } --: is(out, Group)
+		local out = { discriminator = "group", transform = transform, nodes = nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = box, ink = ink } --: is(out, Group)
 		return out
 	end
 	local function add_group(out, group)
@@ -603,7 +603,7 @@ function M.read(root, shaped, images)
 				if view then fits = fitted(view, w, h) end
 				local rx, ry = style.length(at.refX or "0", view and view.w or w, px) or 0, style.length(at.refY or "0", view and view.h or h, px) or 0
 				local move = { a = 1, b = 0, c = 0, d = 1, e = -(fits.a * rx + fits.e), f = -(fits.d * ry + fits.f) } --: is(move, Affine)
-				local group = group_of(nodes_of(marker, its, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, fill, stroke, false)), affine.times(place, affine.times(move, fits)))
+				local group = group_of(nodes_of(marker, its, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, fill, stroke, false)), affine.multiply(place, affine.multiply(move, fits)))
 				if its.overflow ~= "visible" and its.overflow ~= "auto" then
 					local back = paths.inverse(fits)
 					if back then group.frame = mapped(back, { x0 = 0, y0 = 0, x1 = w, y1 = h }) end
@@ -642,8 +642,8 @@ function M.read(root, shaped, images)
 		local by, can_leave = fitted({ x = 0, y = 0, w = size.w, h = size.h, keep = element.attributes.preserveAspectRatio or "" }, w, h)
 		local box = { x0 = 0, y0 = 0, x1 = size.w, y1 = size.h } --: is(box, Box)
 		new_node()
-		local image = { is = "image", address = address, x = 0, y = 0, w = size.w, h = size.h, box = box, ink = box, is_sharp = own["image-rendering"] == "pixelated" or own["image-rendering"] == "crisp-edges" } --: is(image, Image)
-		local group = group_of({ image }, affine.times({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, by))
+		local image = { discriminator = "image", address = address, x = 0, y = 0, w = size.w, h = size.h, box = box, ink = box, is_sharp = own["image-rendering"] == "pixelated" or own["image-rendering"] == "crisp-edges" } --: is(image, Image)
+		local group = group_of({ image }, affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, by))
 		if can_leave then
 			local back = paths.inverse(by)
 			if back then group.frame = mapped(back, { x0 = 0, y0 = 0, x1 = w, y1 = h }) end
@@ -654,7 +654,7 @@ function M.read(root, shaped, images)
 	local function add_text(out, element, own, around)
 		--: is(out, List(Node)); is(element, Element); is(own, Style); is(around, Around)
 		--: returns()
-		local place = { view = around.view, font_px = font_px, style = function(one, parent) return style.of(sheets, one, parent) end, language = root.attributes["xml:lang"] or root.attributes.lang or "",
+		local place = { view = around.view, font_px = font_px, style = function(one, parent) return style.compute_style(sheets, one, parent) end, language = root.attributes["xml:lang"] or root.attributes.lang or "",
 			find = function(key)
 				local found = shaped[key]
 				if not found and not has_asked[key] then has_asked[key], wanted_texts[#wanted_texts + 1] = true, key end
@@ -663,13 +663,13 @@ function M.read(root, shaped, images)
 			path = function(href)
 				local target = referred(href)
 				if not target or not SHAPES[target.name] then return nil end
-				return paths.moved(path_of(target, style_of(target), around.view), style.transform(style_of(target).transform))
+				return paths.transform_path(path_of(target, style_of(target), around.view), style.transform(style_of(target).transform))
 			end } --: is(place, texts.Place)
 		local pieces = {} --: is(pieces, List(texts.Piece))
 		if element.name == "foreignObject" then
 			local w, h = length_of(element, own, "width", around.view.w, 0), length_of(element, own, "height", around.view.h, 0)
 			pieces = texts.boxed(element, own, length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0), w, h, place)
-		else pieces = texts.placed(element, own, place) end
+		else pieces = texts.layout_text(element, own, place) end
 		-- Parts of its box are parts of the whole text.
 		local box = nil --: is(box, Optional(Box))
 		for _, piece in ipairs(pieces) do box = joined(box, piece.box) end
@@ -692,14 +692,14 @@ function M.read(root, shaped, images)
 		local shown, found = target, {} --: is(shown, Element); is(found, List(Node))
 		inside(shown, function()
 			if shown.name == "symbol" or shown.name == "svg" then
-				local its = style.of(sheets, shown, own)
+				local its = style.compute_style(sheets, shown, own)
 				if its.display == "none" and shown.name == "svg" then return end
 				local w = length_of(element, own, "width", around.view.w, length_of(shown, its, "width", around.view.w, around.view.w))
 				local h = length_of(element, own, "height", around.view.h, length_of(shown, its, "height", around.view.h, around.view.h))
 				if not (w > 0 and h > 0) then return end
 				local view, by = view_of(shown), SAME
 				if view then by = fitted(view, w, h) end
-				local group = group_of(nodes_of(shown, its, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, around.fill, around.stroke, around.is_clip)), affine.times(style.transform(its.transform), by))
+				local group = group_of(nodes_of(shown, its, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, around.fill, around.stroke, around.is_clip)), affine.multiply(style.transform(its.transform), by))
 				local back = paths.inverse(by)
 				if back and its.overflow ~= "visible" then group.frame = mapped(back, { x0 = 0, y0 = 0, x1 = w, y1 = h }) end
 				add_group(found, group)
@@ -717,7 +717,7 @@ function M.read(root, shaped, images)
 		local name = element.name
 		if not (SHAPES[name] or name == "g" or name == "use" or name == "svg" or name == "text" or name == "image" or name == "a" or name == "switch" or name == "foreignObject") then return end
 		if around.is_clip and (name == "g" or name == "svg" or name == "switch" or name == "foreignObject") then return end
-		local own = style.of(sheets, element, parent)
+		local own = style.compute_style(sheets, element, parent)
 		if own.display == "none" then return end
 		depth = depth + 1
 		if depth > 4 * DEEPEST then error("its elements are too deep in one another", 0) end
@@ -735,7 +735,7 @@ function M.read(root, shaped, images)
 			local x, y, view = length_of(element, own, "x", around.view.w, 0), length_of(element, own, "y", around.view.h, 0), view_of(element)
 			if w > 0 and h > 0 then
 				if view then inner = fitted(view, w, h) end
-				inner = affine.times({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, inner)
+				inner = affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, inner)
 				local back = paths.inverse(inner)
 				if back and own.overflow ~= "visible" then frame = mapped(back, { x0 = x, y0 = y, x1 = x + w, y1 = y + h }) end
 				found = nodes_of(element, own, around_of(view and { w = view.w, h = view.h } or { w = w, h = h }, around.fill, around.stroke, false))
@@ -762,7 +762,7 @@ function M.read(root, shaped, images)
 			-- Only as lengths, or as words about the box, with transform-box: fill-box not known.
 			local a, b = origin:match("^%s*(%S+)%s*(%S*)")
 			local ox, oy = style.length(a, around.view.w, font_px(own)) or a == "center" and around.view.w / 2 or 0, style.length(b, around.view.h, font_px(own)) or (b == "" or b == "center") and around.view.h / 2 or 0
-			transform = affine.times({ a = 1, b = 0, c = 0, d = 1, e = ox, f = oy }, affine.times(transform, { a = 1, b = 0, c = 0, d = 1, e = -ox, f = -oy }))
+			transform = affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = ox, f = oy }, affine.multiply(transform, { a = 1, b = 0, c = 0, d = 1, e = -ox, f = -oy }))
 		end
 		local opacity, blend = around.is_clip and 1 or max(0, min(1, style.number(own.opacity, 1))), own["mix-blend-mode"] or "normal"
 		local clip, mask, filters = clip_of(own["clip-path"], around), nil, {} --: is(mask, Optional(Mask)); is(filters, List(Filter))
@@ -824,7 +824,7 @@ function M.read(root, shaped, images)
 	local width, height = max(1, floor(wide * by + 0.5)), max(1, floor(high * by + 0.5))
 	local transform = SAME
 	if view then transform = fitted(view, wide, high) end
-	transform = affine.times({ a = width / wide, b = 0, c = 0, d = height / high, e = 0, f = 0 }, transform)
+	transform = affine.multiply({ a = width / wide, b = 0, c = 0, d = height / high, e = 0, f = 0 }, transform)
 	local nodes = nodes_of(root, own, around_of(view and { w = view.w, h = view.h } or { w = wide, h = high }, nil, nil, false))
 	local group = group_of(nodes, transform)
 	local opacity = max(0, min(1, style.number(own.opacity, 1)))

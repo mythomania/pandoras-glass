@@ -7,16 +7,16 @@
 local http = require("net.http")
 local streams = require("net.streams")
 local tls = require("net.tls")
-local visiting = require("net.visiting")
+local visiting = require("net.fetch_url")
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }), random = Function({ Number }, { String }) }
---: extends(Tools, visiting.Tools)
+--: NetworkClientDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { http.Decoder }), random = Function({ Number }, { String }) }
+--: extends(NetworkClientDependencies, visiting.UrlFetcherDependencies)
 --: Network = {
---:   to = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { streams.Reach }),
---:   secure = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { Optional(streams.Reach), Optional(String) }),
---:   trust = Function({}, { Optional(tls.Trust), Optional(String) }),
---:   program = Function({ String, List(String), List(String) }, { streams.Reach }),
---:   tools = Tools,
+--:   create_tcp_connector = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { streams.Connector }),
+--:   secure = Function({ String, Number, Optional(Function({ String }, { Boolean })) }, { Optional(streams.Connector), Optional(String) }),
+--:   load_trust_store = Function({}, { Optional(tls.Trust), Optional(String) }),
+--:   program = Function({ String, List(String), List(String) }, { streams.Connector }),
+--:   dependencies = NetworkClientDependencies,
 --: }
 
 return {}

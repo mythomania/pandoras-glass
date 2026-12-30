@@ -1,11 +1,11 @@
--- org.freedesktop.impl.portal.Usb, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.impl.portal.Usb.xml. Changes belong there.
+-- org.freedesktop.impl.portal.Usb, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.impl.portal.Usb.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.impl.portal.Usb"
 
@@ -23,7 +23,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -53,16 +53,16 @@ function writing.aSsaDsvEaDsvEE(to, value)
 end
 
 function call.AcquireDevices(object, handle, parent_window, app_id, devices, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(parent_window, String)
 	--: is(app_id, String)
 	--: is(devices, List(Struct_saDsvEaDsvE))
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AcquireDevicesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AcquireDevices", signature = "ossa(sa{sv}a{sv})a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AcquireDevices", signature = "ossa(sa{sv}a{sv})a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -79,11 +79,11 @@ function call.AcquireDevices(object, handle, parent_window, app_id, devices, opt
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -112,15 +112,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -1,9 +1,9 @@
 -- commands/ and linux.commands: reading what describes a command, writing what it's called with, and running it.
 local blocks = require("commands.blocks")
 local description = require("commands.description")
-local output = require("commands.output")
-local sources = require("commands.sources")
-local words = require("commands.words")
+local output = require("commands.output_reader")
+local sources = require("commands.reader_selection")
+local words = require("commands.argument_list")
 local support = ...
 local eq = support.eq
 local programs, open, each = require("pdog_tests.running_programs")(support)
@@ -16,7 +16,7 @@ local function read(name, text)
 end
 -- An option as one text: names, how the value follows, its kind and choices.
 local function shown(command, name)
-	local _, found = description.find(command, name)
+	local _, found = description.find_option(command, name)
 	if not found then return "none" end
 	local parts = { name, found.how }
 	for _, value in ipairs(found.values) do
@@ -94,7 +94,7 @@ Make HEAD point there.
 	eq(shown(command, "-h"), "-h next")
 	eq(shown(command, "-V"), "-V next")
 	eq(command.commands[1].name, "init")
-	eq(table.concat(all[2].words, " "), "got init")
+	eq(table.concat(all[2].command_path, " "), "got init")
 	eq(shown(all[2], "-b"), "-b next branch:text")
 	eq(all[2].forms[1].operands[1].name, "repository-path")
 end
@@ -151,9 +151,9 @@ end
 function T.commands_with_options_of_their_own_on_one_page()
 	local first, all = read("x.8", ".TH X 8\n.SH NAME\nx \\- y\n.SH SYNOPSIS\n\\fBx\\fR stop\n.SH OPTIONS\n.SS \"x stop [\\fIoptions\\fR]\"\n.PP\n\\fB\\-s\\fR, \\fB\\-\\-soon\\fR\n.RS 4\nSoon.\n.RE\n"
 		.. ".SS \"x go [\\fIoptions\\fR]\"\n.PP\n\\fB\\-s\\fR, \\fB\\-\\-slow\\=N\\fR\n.RS 4\nSlowly.\n.RE\n")
-	eq(first.words[1], "x")
+	eq(first.command_path[1], "x")
 	local by_name = {}
-	for _, command in ipairs(all) do by_name[table.concat(command.words, " ")] = command end
+	for _, command in ipairs(all) do by_name[table.concat(command.command_path, " ")] = command end
 	eq(shown(by_name["x stop"], "--slow"), "none")
 	eq(shown(by_name["x stop"], "--soon"), "--soon next")
 	eq(shown(by_name["x go"], "--slow"), "--slow equals N:number")
@@ -178,7 +178,7 @@ complete -c x -n '__fish_seen_subcommand_from add' -l force
 	eq(shown(command, "--quiet"), "--quiet equals")
 	eq(shown(command, "--file"), "--file equals value:path")
 	eq(command.options[3].names[1].values[1].choices[2], "never")
-	eq(table.concat(all[2].words, " "), "x add")
+	eq(table.concat(all[2].command_path, " "), "x add")
 end
 
 function T.a_call_is_refused_if_it_does_not_fit()
@@ -234,7 +234,7 @@ function T.a_program_that_is_missing_or_not_given()
 	eq(run, nil)
 	eq(second, "not_allowed")
 	-- Another one's place.
-	local stranger = require("commands.places")().give("/etc", "read")
+	local stranger = require("commands.path_capabilities")().give("/etc", "read")
 	_, _, second = done(program, words.call("plain", {}, { { words = { "x" }, places = { stranger } } }), { directory = place })
 	eq(second, "not_allowed")
 	_, _, second = done(program, words.call("other", {}, {}), { directory = place })
@@ -257,7 +257,7 @@ function T.it_can_be_stopped()
 	local commands, place, _, finish = programs()
 	local program = open(commands, "sleep", "SLEEP")
 	local ending
-	local run = assert(program:run(words.call("sleep", {}, { words.raw("1000") }), { directory = place }, { ended = function(e) ending = e end }))
+	local run = assert(program:run(words.call("sleep", {}, { words.raw("1000") }), { directory = place }, { on_exit = function(e) ending = e end }))
 	run:stop()
 	finish(function() return ending end)
 	eq(ending.stopped, true)
@@ -269,13 +269,13 @@ function T.holding_makes_the_program_wait()
 	local commands, place, _, finish = programs()
 	local program = open(commands, "yes", "YES")
 	local got, ending = 0, nil
-	local run = assert(program:run(words.call("yes", {}, {}), { directory = place }, { output = function(bytes) got = got + #bytes end, ended = function(e) ending = e end }))
+	local run = assert(program:run(words.call("yes", {}, {}), { directory = place }, { output = function(bytes) got = got + #bytes end, on_exit = function(e) ending = e end }))
 	finish(function() return got > 0 end)
-	run:hold()
+	run:pause_reading()
 	local before, from = got, support.now_ms()
 	finish(function() return support.now_ms() - from > 100 end)
 	eq(got, before)
-	run:go_on()
+	run:resume_reading()
 	finish(function() return got > before end)
 	run:stop()
 	finish(function() return ending end)

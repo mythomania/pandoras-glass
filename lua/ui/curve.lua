@@ -8,7 +8,7 @@ local max, min = math.max, math.min
 
 local STEPS = 4
 
-function M.through(values, from, count)
+function M.interpolate_catmull_rom(values, from, count)
 	--: is(values, List(Number)); is(from, Number); is(count, Number)
 	--: returns(List(Number))
 	local out = {} --: is(out, List(Number))

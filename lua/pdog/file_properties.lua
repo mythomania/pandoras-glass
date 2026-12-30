@@ -1,32 +1,32 @@
--- What the app reads from inside files as properties (finding.property): one chain for the index, the search and the columns of folders, so that a value is the same wherever it's
+-- What the app reads from inside files as properties (search.property): one chain for the index, the search and the columns of folders, so that a value is the same wherever it's
 -- shown or found, and the stamp of a file in an index says the same reader in each process. Another kind of file is one more link here.
 --
---   file_properties.chain({ pictures, executables, memory }) -> a files.finding ReadProperties. pictures: picture.metadata.reading's `properties`. executables: an executables.reading
+--   file_properties.chain({ pictures, executables, memory }) -> a files.file_search ReadProperties. pictures: image.metadata.image_metadata's `properties`. executables: an executable_files.executable_metadata
 --     Both are made by the process that reads: the one for the app's windows can decode images and look for a script's interpreter, the one that keeps indexes can't
 --     What the columns of folders show (lengths, dimensions, fonts', models' and avatars' facts) is read the same by both, as a column takes it from either
 --   What has width_px and height_px also gets megapixels, their product in millions: the size of an image or a video's frame as one number, for filters and searches
-local file_finding = require("files.finding")
-local film_facts = require("film.facts")
+local file_finding = require("files.file_search")
+local film_facts = require("video.container_metadata")
 local fonts = require("font.properties")
 local memories = require("bind.memory")
-local programs = require("executables.reading")
-local property = require("finding.property")
-local recognized = require("pdog.recognized")
-local weights = require("weights.reading")
-local avatars = require("model.vrm")
+local programs = require("executable_files.executable_metadata")
+local property = require("search.property")
+local recognized = require("pdog.content_detection")
+local weights = require("model_weights.model_weights")
+local avatars = require("model_3d.vrm")
 
 local M = {}
 
 --: Parts = {
 --:   pictures = file_finding.ReadProperties,
---:   executables = programs.Reading,
+--:   executables = programs.ExecutableMetadataReader,
 --:   memory = memories.Memory,
 --: }
 
 local function number_of(all, name)
 	--: is(all, List(property.Property)); is(name, String)
 	--: returns(Optional(Number))
-	for _, one in ipairs(all) do if one.name == name then if one.is == "number" then return one.number else return nil end end end
+	for _, one in ipairs(all) do if one.name == name then if one.discriminator == "number" then return one.number else return nil end end end
 	return nil
 end
 
@@ -35,9 +35,9 @@ local function with_megapixels(others)
 	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
 		return others.read(file, name, function(got)
-			local all = got.is == "done" and got.value or nil
+			local all = got.discriminator == "done" and got.value or nil
 			local width, height = all and number_of(all, "width_px"), all and number_of(all, "height_px")
-			if all and width and height then all[#all + 1] = { is = "number", name = "megapixels", number = width * height / 1e6 } end
+			if all and width and height then all[#all + 1] = { discriminator = "number", name = "megapixels", number = width * height / 1e6 } end
 			told(got)
 		end)
 	end

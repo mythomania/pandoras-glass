@@ -1,7 +1,7 @@
--- Reads PDF files, each in a locked process (locked.process, pdf.work), which gets that one file and nothing else. All that it answers is checked here, as a broken file may have taken it over.
+-- Reads PDF files, each in a locked process (sandboxed_process.process, pdf.sandboxed_pdf_reader), which gets that one file and nothing else. All that it answers is checked here, as a broken file may have taken it over.
 -- Whatever shows PDF files only knows this interface, so that another reader can take PDFium's place, or a program that is installed.
 --
---   pdf.reader({ start, files, memory, root, wake, now_ms, library }) -> a Reader. start: a locked.process'. library(): what lua/linux.lua takes for PDFium, or nil if it isn't there
+--   pdf.reader({ start, files, memory, root, wake, now_ms, library }) -> a Reader. start: a sandboxed_process.process'. library(): what lua/linux.lua takes for PDFium, or nil if it isn't there
 --   Reader:
 --     open(path, password, fonts, told): told(document), or told(nil, why, needs_password): once, while the program waits for something. password: nil at first. fonts: for text whose font isn't
 --       in the file. script: ISO 15924, one of M.SCRIPTS; file: its path; face: which of its faces, from 0
@@ -19,11 +19,11 @@
 --   Letters: codes: code points. boxes: four numbers per letter: left, top, right, bottom, as parts of the size of the page. is_soft: the letter is the hyphen at the end of a line within a word
 --   Link: box: as above. address, or target. Entry: title, depth from 0, target: nil if it leads nowhere
 -- What is asked is answered in this order, one after the other, so whoever wants many tiles asks for the next when it has one.
-local files = require("files.on_disk")
+local files = require("files.file_system")
 local json = require("web.json")
 local memories = require("bind.memory")
-local message = require("locked.message")
-local processes = require("locked.process")
+local message = require("sandboxed_process.message")
+local processes = require("sandboxed_process.process")
 local raster = require("draw.raster")
 
 local M = {}
@@ -35,7 +35,7 @@ local MOST_MEMORY, MOST_FILE = 2 ^ 30, 2 ^ 26
 local MOST_PAGES, MOST_LETTERS, MOST_LINKS, MOST_ENTRIES, MOST_TEXT = 200000, 1000000, 10000, 20000, 2 ^ 24
 -- The largest page that a PDF file can have is 200 inches, which its UserUnit can multiply. Points.
 local MOST_SIZE = 1e6
--- As in pdf.work.
+-- As in pdf.sandboxed_pdf_reader.
 local PASSWORD, NO_PDF = 1, 2
 local GENERATED, SOFT = 2 ^ 21, 2 ^ 22
 local USUAL_W, USUAL_H = 612, 792
@@ -48,13 +48,13 @@ M.SCRIPTS = { Jpan = 128, Kore = 129, Hans = 134, Hant = 136 } --: is(M.SCRIPTS,
 --: Letters = { codes = List(Number), is_soft = List(Boolean), boxes = memories.Doubles }
 --: Link = { left = Number, top = Number, right = Number, bottom = Number, address = Optional(String), target = Optional(Target) }
 --: Entry = { title = String, depth = Number, target = Optional(Target) }
---: Document = { count = Number, no_letters = Letters, size = Function({ Number }, { Number, Number }), changed = Function({ Function({}, {}) }, {}),
+--: Document = { count = Number, no_letters = Letters, size = Function({ Number }, { Number, Number }), set_change_callback = Function({ Function({}, {}) }, {}),
 --:     tile = Function({ Number, Number, Number, Number, Number, Number, Number, Function({ Optional(raster.Image), Optional(String) }, {}) }, {}),
 --:     text = Function({ Number, Function({ Optional(Letters), Optional(String) }, {}) }, {}), words = Function({ Number, Function({ Optional(List(String)), Optional(String) }, {}) }, {}), links = Function({ Number, Function({ Optional(List(Link)), Optional(String) }, {}) }, {}),
 --:     outline = Function({ Function({ Optional(List(Entry)), Optional(String) }, {}) }, {}), target = Function({ Target, Function({ Optional(Number), Optional(Number) }, {}) }, {}), close = Function({}, {}) }
 --: Opened = Function({ Optional(Document), Optional(String), Optional(Boolean) }, {})
 --: Reader = { open = Function({ String, Optional(String), List(Font), Opened }, {}) }
---: Options = { start = Function({ processes.Work }, { Optional(processes.Process), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
+--: Options = { start = Function({ processes.SandboxedProcessOptions }, { Optional(processes.Process), Optional(String) }), files = files.Files, memory = memories.Memory, root = String,
 --:     wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), library = Function({}, { Optional(String) }) }
 -- turn: which of the processes, one after the other, it was asked for. answered: with the numbers, or nil and why
 --: Question = { numbers = List(Number), text = String, most_ms = Number, page = Optional(Number), turn = Optional(Number), answered = Function({ Optional(List(Number)), Optional(String) }, {}) }
@@ -91,8 +91,8 @@ function M.reader(o)
 			end
 			if charset then asks[#asks + 1] = { charset, number, font.face } end
 		end
-		local work = { directory = o.root .. "/lua/", module = "pdf/work", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
-		--: is(work, processes.Work)
+		local work = { directory = o.root .. "/lua/", module = "pdf/sandboxed_pdf_reader", libraries = { library, "harfbuzz" }, film = own, readable = paths, limits = { memory = MOST_MEMORY, file = MOST_FILE }, start_ms = START_MS }
+		--: is(work, processes.SandboxedProcessOptions)
 		local process, cause = o.start(work)
 		if not process then
 			own:close()
@@ -132,7 +132,7 @@ function M.reader(o)
 			--: is(size, Number)
 			--: returns(memories.Doubles)
 			local out = memory.Doubles(math.max(1, size))
-			if size > 0 then fetch(0, out:part(0, size):bytes()) end
+			if size > 0 then fetch(0, out:subarray(0, size):bytes()) end
 			return out
 		end
 		local function text_of(at, size)
@@ -267,7 +267,7 @@ function M.reader(o)
 		local own = { count = count, no_letters = no_letters, size = function(page)
 			local at = math.min(page, known) * 2 - 1
 			return sizes[at] or USUAL_W, sizes[at + 1] or USUAL_H
-		end, changed = function(new) hear = new end, tile = function(page, w, h, x, y, tile_w, tile_h, told)
+		end, set_change_callback = function(new) hear = new end, tile = function(page, w, h, x, y, tile_w, tile_h, told)
 			on_page(page, "tile", { w, h, x, y, tile_w, tile_h }, function(why) told(nil, why) end, function(answer)
 				if answer[1] ~= tile_w or answer[2] ~= tile_h then return told(nil, WRONG) end
 				local px = memory.UInt32s(tile_w * tile_h)

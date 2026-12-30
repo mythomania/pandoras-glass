@@ -8,7 +8,7 @@ local abs, max, min = math.abs, math.max, math.min
 local M = {}
 
 -- Applies b first, then a.
-function M.times(a, b)
+function M.multiply(a, b)
 	--: is(a, Affine)
 	--: is(b, Affine)
 	--: returns(Affine)
@@ -27,7 +27,7 @@ function M.inverse(m)
 end
 
 -- The bounding box of a mapped box.
-function M.around(m, x0, y0, x1, y1)
+function M.transform_bounds(m, x0, y0, x1, y1)
 	--: is(m, Affine)
 	--: returns(Number, Number, Number, Number)
 	local ax, bx, cy, dy = m.a * x0, m.a * x1, m.c * y0, m.c * y1

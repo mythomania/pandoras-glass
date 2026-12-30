@@ -29,7 +29,7 @@
 local list = require("draw.list")
 local connection = require("wayland.connection")
 local window = require("wayland.window")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 local support = ...
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
@@ -317,24 +317,24 @@ function Compositor:open(opts)
 					return true
 				end }
 			end,
-			take = function(fd) return fd end,
+			read_and_close = function(fd) return fd end,
 			close = function() end,
 		},
 		read_keymap = opts.read_keymap, cursor_image = opts.cursor_image or function() end, input_method = opts.input_method,
 	}, { title = "Test", width = opts.width or 100,
-		height = opts.height or 80, min_width = 50, min_height = 40, touch = opts.touch }))
+		height = opts.height or 80, min_width = 50, min_height = 40, should_report_touch_events = opts.touch }))
 end
 
 -- Draws and presents a frame of win, which must be ready for one.
 function M.draw(win)
 	assert(win:ready(), "a frame can be drawn")
-	win:show(list.new(), { { 0, 0, win.w, win.h } })
+	win:present_frame(list.new(), { { 0, 0, win.w, win.h } })
 end
 
 -- The first event of type among events, or nil.
 function M.pick(events, type_)
 	for _, e in ipairs(events) do
-		if e.type == type_ then return e end
+		if e.discriminator == type_ then return e end
 	end
 end
 

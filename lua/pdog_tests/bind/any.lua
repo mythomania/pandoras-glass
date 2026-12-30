@@ -159,7 +159,7 @@ function make(layout_name, count)
 		is_filled = is_filled or field.is_fixed
 	end
 	if old and random(is_filled and 50 or 3) > 0 and (count ~= 1 or old:size() >= 1) then
-		return count == 1 and old.part and old:size() > 1 and old:part(random(old:size()), 1) or old
+		return count == 1 and old.subarray and old:size() > 1 and old:subarray(random(old:size()), 1) or old
 	end
 	local memory = loaded.new[layout_name](count)
 	for index = 0, (layout and count or 0) - 1 do

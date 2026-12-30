@@ -1,9 +1,9 @@
 -- What a text defines as a list for the command palette (finder's Listed), to go to one of them.
 --
---   symbols.listed(field, go) -> the list; nil if the text has none. go(place): shows this place of the text (ui.field)
-local colorers = require("writing.colorer")
-local fields = require("ui.field")
-local finders = require("pdog.finder")
+--   symbols.listed(field, go) -> the list; nil if the text has none. go(place): shows this place of the text (ui.text_field)
+local colorers = require("writing.syntax_highlighter")
+local fields = require("ui.text_field")
+local finders = require("pdog.command_palette")
 local outlines = require("writing.outlines")
 local palettes = require("ui.palette")
 
@@ -15,9 +15,9 @@ local MOST = 500
 -- The rest of a longer name isn't shown (bytes).
 local LONGEST = 200
 
-function M.listed(field, go)
-	--: is(field, fields.Field); is(go, Function({ fields.Place }, {}))
-	--: returns(Optional(finders.Listed))
+function M.create_symbol_list(field, go)
+	--: is(field, fields.Field); is(go, Function({ fields.QuotedTextRange }, {}))
+	--: returns(Optional(finders.SearchableList))
 	local outline = field.outline
 	if not outline then return nil end
 	local known, is_asked, waits = nil, false, nil
@@ -26,13 +26,13 @@ function M.listed(field, go)
 		--: returns()
 		is_asked = true
 		outline(function(marks)
-			--: is(marks, List(colorers.Mark))
-			local all, spots = {}, field:spots(marks, LONGEST) --: is(all, List(palettes.Item))
+			--: is(marks, List(colorers.HighlightedRange))
+			local all, spots = {}, field:list_mark_locations(marks, LONGEST) --: is(all, List(palettes.Item))
 			for i, one in ipairs(marks) do
 				local spot = spots[i]
 				if spot then
-					local place = spot.place
-					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), note = ("%s · Line %d"):format(outlines.label(one.name), spot.line), run = function() go(place) end }
+					local place = spot.text_range
+					all[#all + 1] = { key = "symbol " .. i, label = (place.text:gsub("%s+", " ")), secondary_text = ("%s · Line %d"):format(outlines.label(one.name), spot.line), run = function() go(place) end }
 				end
 			end
 			known = all
@@ -45,7 +45,7 @@ function M.listed(field, go)
 			local out = {} --: is(out, List(palettes.Item))
 			for _, one in ipairs(known or {}) do
 				if #out == MOST then break end
-				if finders.matches(one.label .. " " .. (one.note or ""), words) then out[#out + 1] = one end
+				if finders.matches(one.label .. " " .. (one.secondary_text or ""), words) then out[#out + 1] = one end
 			end
 			add(out)
 		end

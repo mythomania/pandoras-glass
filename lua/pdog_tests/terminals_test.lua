@@ -6,9 +6,9 @@ local checks = support.load("terminal_checks.lua")
 local IMPLS = {}
 function IMPLS.here(world)
 	local bash = world.need("bash", "BASH_PROGRAM")
-	local watching = require("linux.watching")({ c = support.libc, memory = support.memory, socket = world.sockets })
+	local watching = require("linux.watcher")({ c = support.libc, memory = support.memory, socket = world.sockets })
 	local start = require("linux.terminal_programs")({ c = support.libc, memory = support.memory, socket = world.sockets, now_ms = world.tools.now_ms, watch = watching.process })
-	local terminals, close = require("terminals.kept").new({ start = start, tools = world.tools, environment = checks.environment(world, bash), history_bytes = 4 * 1048576, changed = nil })
+	local terminals, close = require("terminals.local_terminals").new({ start = start, event_loop = world.tools, environment = checks.environment(world, bash), history_bytes = 4 * 1048576, on_terminal_count_changed = nil })
 	return { terminals = terminals, bash = bash, close = close }
 end
 

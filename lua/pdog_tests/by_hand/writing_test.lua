@@ -1,7 +1,7 @@
 -- Help while writing by a language server (lua/writing/lsp.lua): a made-up one that says everything as late as it may, shut in by bwrap.
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local ROOT = assert(support.files.realpath(support.root))
 -- Without the script that starts it, as that needs programs in PATH.
 local LUAJIT = support.architecture == "aarch64" and { ROOT .. "/bin/ld-musl-aarch64.so.1", ROOT .. "/bin/luajit-aarch64-bin" } or { ROOT .. "/bin/ld-musl-x86_64.so.1", ROOT .. "/bin/luajit-bin" }
@@ -11,9 +11,9 @@ local function language_server(world, path, arguments, languages, patience_ms, g
 	local own, work, commands = world.directory(), world.directory(), world.shut_in_commands()
 	local program, list = assert(commands.open(path)), {}
 	for i, one in ipairs(arguments(work.path)) do list[i] = words.raw(one) end
-	if given then list[#list + 1] = { words = {}, places = { commands.place(given, "read") } } end
-	return { path = own.path, folder = world.folder(own.path), helper = require("writing.lsp").helper({ tools = world.tools, server_name = "The server", program = program, call = words.call(program.name, {}, list), folder = world.folder(own.path),
-		place = commands.place(own.path, "read"), work = commands.place(work.path, "write"), languages = languages, patience_ms = patience_ms or 30000 }) }
+	if given then list[#list + 1] = { words = {}, places = { commands.create_path_capability(given, "read") } } end
+	return { path = own.path, folder = world.folder(own.path), helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "The server", program = program, call = words.call(program.name, {}, list), folder = world.folder(own.path),
+		folder_capability = commands.create_path_capability(own.path, "read"), work = commands.create_path_capability(work.path, "write"), languages = languages, patience_ms = patience_ms or 30000 }) }
 end
 local function open(world, own, name, content) return world.value(function(told) return own.helper.open({ name = name, content = content }, told) end) end
 local function problems_of(world, text)
@@ -21,13 +21,13 @@ local function problems_of(world, text)
 	-- A server can be busy at first.
 	for _ = 1, 40 do
 		local told = world.ask(text.list_problems)
-		if told.is ~= "not now" then
-			assert(told.is == "done", told.why)
+		if told.discriminator ~= "not now" then
+			assert(told.discriminator == "done", told.error_message)
 			problems = told.value
 			break
 		end
 		local is_time = false
-		world.tools.wake(function() is_time = true end, world.tools.now_ms() + (told.again_in_ms or 100))
+		world.tools.schedule(function() is_time = true end, world.tools.now_ms() + (told.again_in_ms or 100))
 		world.run(function() return is_time end)
 	end
 	return assert(problems, "it never said what is wrong")
@@ -95,7 +95,7 @@ tests.answers_about_another_version_are_not_told = with_world(function(world, eq
 		ask(text, function(told) result = told end)
 		text = world.value(function(told) return text.change(content, told) end)
 		world.run(function() return result end)
-		eq(result.is, "failed", name .. ": the text has changed since")
+		eq(result.discriminator, "failed", name .. ": the text has changed since")
 	end
 	-- The places are in another text, which has changed since.
 	for _, name in ipairs({ "find_uses", "rename" }) do
@@ -103,7 +103,7 @@ tests.answers_about_another_version_are_not_told = with_world(function(world, eq
 		ways[name](text, function(told) result = told end)
 		other = world.value(function(told) return other.change("not there, it is wrong", told) end)
 		world.run(function() return result end)
-		eq(result.is, "not now", name .. ": another text has changed since")
+		eq(result.discriminator, "not now", name .. ": another text has changed since")
 	end
 	text = world.value(function(told) return text.change("quick and wrong", told) end)
 	local uses = world.value(function(told) return text.find_uses(3, told) end)
@@ -122,10 +122,10 @@ tests.a_language_server_gets_only_what_it_is_given = with_world(function(world, 
 	eq(world.value(function(told) return open(world, inside, "a.txt", "reach").explain(1, told) end), "file lo", "what was handed in")
 	-- One that isn't shut in isn't started at all.
 	local folder, place = world.directory(), nil
-	place = world.commands.place(folder.path, "write")
-	local loose = require("writing.lsp").helper({ tools = world.tools, server_name = "The server", program = assert(world.commands.open(ROOT .. "/bin/luajit")), call = words.call("luajit", {}, {}), folder = world.folder(folder.path), place = place, work = place, languages = {}, patience_ms = 1000 })
+	place = world.commands.create_path_capability(folder.path, "write")
+	local loose = require("writing.lsp").helper({ event_loop = world.tools, server_name = "The server", program = assert(world.commands.open(ROOT .. "/bin/luajit")), call = words.call("luajit", {}, {}), folder = world.folder(folder.path), folder_capability = place, work = place, languages = {}, patience_ms = 1000 })
 	local result = world.ask(function(told) return loose.open({ name = "a.txt", content = "" }, told) end)
-	eq(result.is .. result.why, "faileda language server has to be shut in", "not shut in")
+	eq(result.discriminator .. result.error_message, "faileda language server has to be shut in", "not shut in")
 end)
 
 return tests

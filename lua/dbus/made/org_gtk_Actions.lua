@@ -1,10 +1,10 @@
--- org.gtk.Actions, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.gtk.Actions.xml. Changes belong there.
+-- org.gtk.Actions, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.gtk.Actions.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.gtk.Actions"
 
@@ -22,7 +22,7 @@ local writing = {}
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -47,7 +47,7 @@ end
 function reading.aDsSbgavEE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, Struct_bgav))
-	local map = wire.map(from, calls.reading.s, reading.SbgavE)
+	local map = wire.map(from, calls.readers.s, reading.SbgavE)
 	--: is(map, Map(String, Struct_bgav))
 	return map
 end
@@ -55,7 +55,7 @@ end
 function reading.aDsbE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, Boolean))
-	local map = wire.map(from, calls.reading.s, calls.reading.b)
+	local map = wire.map(from, calls.readers.s, calls.readers.b)
 	--: is(map, Map(String, Boolean))
 	return map
 end
@@ -63,7 +63,7 @@ end
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -83,11 +83,11 @@ function writing.aDsvE(to, value)
 end
 
 function call.List(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "List", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "List", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
 		local all = { list = reading.as(from) }
@@ -97,12 +97,12 @@ function call.List(object, options, done)
 end
 
 function call.Describe(object, action_name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(action_name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DescribeAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Describe", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Describe", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(action_name)
@@ -115,11 +115,11 @@ function call.Describe(object, action_name, options, done)
 end
 
 function call.DescribeAll(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DescribeAllAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DescribeAll", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DescribeAll", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a{s(bgav)}", function(from)
 		--: is(from, wire.Reader)
 		local all = { descriptions = reading.aDsSbgavEE(from) }
@@ -129,44 +129,44 @@ function call.DescribeAll(object, options, done)
 end
 
 function call.Activate(object, action_name, parameter, platform_data, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(action_name, String)
 	--: is(parameter, List(values.Variant))
 	--: is(platform_data, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Activate", signature = "sava{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Activate", signature = "sava{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(action_name)
 		writing.av(to, parameter)
 		writing.aDsvE(to, platform_data)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetState(object, action_name, value, platform_data, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(action_name, String)
 	--: is(value, values.Variant)
 	--: is(platform_data, Map(String, values.Variant))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetState", signature = "sva{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetState", signature = "sva{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(action_name)
 		values.write_variant(to, value)
 		writing.aDsvE(to, platform_data)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function hear.Changed(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ChangedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Changed", "asa{sb}a{sv}a{s(bgav)}", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Changed", "asa{sb}a{sv}a{s(bgav)}", function(from)
 		--: is(from, wire.Reader)
 		local all = { removals = reading.as(from), enable_changes = reading.aDsbE(from), state_changes = reading.aDsvE(from), additions = reading.aDsSbgavEE(from) }
 		--: is(all, ChangedSignal)

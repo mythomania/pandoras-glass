@@ -6,7 +6,7 @@
 --     type instead of its source, and whether that is a source, as no line of text could say it; then also the text that it means, if it has several lines. glimpse(doc, entry) -> how a list or record looks in one line, or how that begins
 --   Doc: content: the text it was read from. between(from, to), whole(): of it. inside(at, key) -> what is in the list or record whose value begins there; WHOLE: of the file itself. around(byte) -> the entries that this byte is in, from the outside in
 --     mistakes(pause) -> all that can't be read as it should, in the order of the text; where that takes long, pause() is called after each bit, if there is one. apart() -> the same text for somebody who goes through all of it: what this reads isn't kept by the other. nil: all is read already
---     tell_parts(): only for data.split
+--     tell_parts(): only for data.incremental_tree
 --     found() -> the same if they are known and can be carried on to the next Doc, or nil
 --   Inside: so many entries are in it (count), and so many items (size), which are entries and the comments that have lines of their own; entry(i), item(i): the i-th. They are read when somebody asks, as there can be a million.
 --     item_at(byte) -> the last item that begins there or before, or 0. item_of(key) -> the one with this key, or that one with it is in. listed: all of it, where it was read at once
@@ -19,7 +19,7 @@
 --   language.holds_others(entry): whether it's a list or record
 --   language.inside(listed) -> the Inside of what was read at once. language.entries(inside) -> all of them. language.read_text(spoken, text) -> the Doc of a String
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -30,39 +30,39 @@ M.WHOLE = -1
 -- key: what tells it from all others in the file: the names and numbers on the way to it, as in JSON Pointer (RFC 6901), and more where a name is there twice.
 -- from, to: with its name. first, last: with the comments that belong to it, and what parts it from the next. count: how many are in it. index: which one it is of those beside it, 0 for a comment.
 -- above, behind: comments. why: what is wrong with it. note: what one should know of it, though nothing is wrong. uses: how many other places mean this very one, so that they change with it; nil: none.
---: Entry = { key = String, kind = String, name = Optional(String), name_from = Number, name_to = Number, value_from = Number, value_to = Number, from = Number, to = Number, first = Number, last = Number, index = Number, count = Number, comma = Optional(Number), has_above = Boolean, behind = Optional(String), why = Optional(String), note = Optional(String), uses = Optional(Number) }
+--: Entry = { key = String, node_type = String, name = Optional(String), name_from = Number, name_to = Number, value_from = Number, value_to = Number, start_byte = Number, end_byte = Number, first = Number, full_end_byte = Number, index = Number, count = Number, comma = Optional(Number), has_above = Boolean, trailing_comment = Optional(String), error_message = Optional(String), info_message = Optional(String), uses = Optional(Number) }
 -- ends: where it's closed, or the end of the text.
---: Inside = { at = Number, key = String, kind = String, count = Number, size = Number, entry = Function({ Number }, { Optional(Entry) }), item = Function({ Number }, { Optional(Entry) }), item_at = Function({ Number }, { Number }), item_of = Function({ String }, { Optional(Number) }), ends = Number, is_closed = Boolean, listed = Optional(Listed) }
+--: ContainerContent = { at = Number, key = String, node_type = String, count = Number, size = Number, entry = Function({ Number }, { Optional(Entry) }), item = Function({ Number }, { Optional(Entry) }), item_at = Function({ Number }, { Number }), item_of = Function({ String }, { Optional(Number) }), ends = Number, is_closed = Boolean, listed = Optional(Listed) }
 --: Listed = { at = Number, key = String, kind = String, items = List(Entry), entries = List(Entry), ends = Number, is_closed = Boolean }
 -- key: of the entry that it was about, as it is then, or nil if there is none. after: where that is. lost: how many comments go with it.
---: Edit = { parts = List(edits.Part), key = Optional(String), after = Number, lost = Number }
+--: Edit = { parts = List(edits.TextReplacement), key = Optional(String), after = Number, lost = Number }
 --: New = { name = Optional(String), source = String }
 --: Value = { entry = Entry, source = String }
 --: Place = { at = Number, key = String, after = Number, new = List(New) }
---: Mistake = { at = Number, why = String }
+--: Mistake = { byte_offset = Number, error_message = String }
 -- doc: as it was. from, to: what of it is another text now, by: how much longer that is.
 --: Before = { doc = Doc, from = Number, to = Number, by = Number }
---: Doc = { content = pieces.Pieces, between = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), inside = Function({ Number, String }, { Inside }), around = Function({ Number }, { List(Entry) }), mistakes = Function({ Optional(Function({}, {})) }, { List(Mistake) }), apart = Optional(Function({}, { Doc })), tell_parts = Optional(Function({}, {})), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), set_all = Function({ List(Value) }, { Optional(Edit), Optional(String) }), add_all = Function({ List(Place) }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
+--: Doc = { content = pieces.PieceTree, get_text_range = Function({ Number, Number }, { String }), whole = Function({}, { String }), found = Function({}, { Optional(List(Mistake)) }), get_container_content = Function({ Number, String }, { ContainerContent }), around = Function({ Number }, { List(Entry) }), mistakes = Function({ Optional(Function({}, {})) }, { List(Mistake) }), apart = Optional(Function({}, { Doc })), tell_parts = Optional(Function({}, {})), set = Function({ Entry, String }, { Optional(Edit), Optional(String) }), set_all = Function({ List(Value) }, { Optional(Edit), Optional(String) }), add_all = Function({ List(Place) }, { Optional(Edit), Optional(String) }), rename = Function({ Entry, String }, { Optional(Edit), Optional(String) }), move = Function({ Entry, Number }, { Optional(Edit), Optional(String) }), remove = Function({ List(Entry) }, { Optional(Edit), Optional(String) }), add = Function({ Number, String, Number, List(New) }, { Optional(Edit), Optional(String) }) }
 --: Pause = Optional(Function({}, {}))
---: Language = { read = Function({ pieces.Pieces, Optional(Before), Pause }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
+--: Language = { read = Function({ pieces.PieceTree, Optional(Before), Pause }, { Doc }), source_of = Function({ String, String }, { Optional(String), Optional(String) }), typed_of = Function({ Doc, Entry }, { String, Boolean, Optional(String) }), glimpse = Function({ Doc, Entry }, { String }), copied = Function({ Doc, List(Entry) }, { String }), pieces = Function({ String, Boolean }, { Optional(List(New)), Optional(String) }) }
 
 function M.holds_others(entry)
 	--: is(entry, Entry)
 	--: returns(Boolean)
-	return entry.kind == "record" or entry.kind == "list"
+	return entry.node_type == "record" or entry.node_type == "list"
 end
 
-function M.inside(listed)
+function M.create_container_content(listed)
 	--: is(listed, Listed)
-	--: returns(Inside)
+	--: returns(ContainerContent)
 	local items, entries = listed.items, listed.entries
-	return { at = listed.at, key = listed.key, kind = listed.kind, count = #entries, size = #items, entry = function(i) return entries[i] end, item = function(i) return items[i] end, item_at = function(place)
+	return { at = listed.at, key = listed.key, node_type = listed.kind, count = #entries, size = #items, entry = function(i) return entries[i] end, item = function(i) return items[i] end, item_at = function(place)
 		--: is(place, Number)
 		local low, high = 0, #items
 		while low < high do
 			local middle = math.floor((low + high + 1) / 2)
 			local one = items[middle]
-			if one and one.from <= place then low = middle else high = middle - 1 end
+			if one and one.start_byte <= place then low = middle else high = middle - 1 end
 		end
 		return low
 	end, item_of = function(key)
@@ -76,7 +76,7 @@ function M.inside(listed)
 end
 
 function M.entries(inside)
-	--: is(inside, Inside)
+	--: is(inside, ContainerContent)
 	--: returns(List(Entry))
 	local listed, out = inside.listed, {} --: is(out, List(Entry))
 	if listed then return listed.entries end
@@ -87,7 +87,7 @@ end
 function M.read_text(spoken, text)
 	--: is(spoken, Language); is(text, String)
 	--: returns(Doc)
-	return spoken.read(pieces.of(text), nil, nil)
+	return spoken.read(pieces.from_text(text), nil, nil)
 end
 
 return M

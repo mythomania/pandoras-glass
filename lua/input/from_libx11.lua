@@ -16,8 +16,8 @@
 local root = arg[0]:match("^(.*)lua/input/[^/]*$")
 root = root == "" and "." or root:sub(1, -2)
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
-local programs = dofile(root .. "/lua/programs.lua")(root, modules)
-local sources = modules.load(root .. "/lua/built_from_source/sources.lua")()(programs)
+local programs = dofile(root .. "/lua/script_host.lua")(root, modules)
+local sources = modules.load(root .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
 local gzip = modules.require("deflate")(programs.memory).gzip
 local out = (arg[1] or root .. "/data/x11-locale") .. "/"
 -- The folder of the release that has these files, once it's there
@@ -134,7 +134,7 @@ local function write_all()
 end
 
 programs.main("from_libx11.lua", function()
-	programs.make_dirs(assert(programs.files.written(out)))
+	programs.make_dirs(assert(programs.files.path_from_native_path(out)))
 	programs.temporary(function(work)
 		source = sources.fetch("libx11", work) .. "/nls/"
 		write_all()

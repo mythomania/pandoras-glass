@@ -1,9 +1,9 @@
--- Finds everything that was done with one file in a log of folders.folder_watched, also under earlier or later names.
+-- Finds everything that was done with one file in a log of folders.folder_observer, also under earlier or later names.
 --
 --   file_log.about(file) -> is_about(call): whether the call was on the file or one of its places, created it, or received it as an argument. Listing a folder that contains it doesn't
 --     count, and neither do operations on that folder. A file that another program has renamed counts as another file, unless the disk identifies it
 local files = require("files.file")
-local watched = require("folders.folder_watched")
+local watched = require("folders.folder_observer")
 
 local M = {}
 

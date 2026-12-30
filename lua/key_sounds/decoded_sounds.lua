@@ -1,224 +1,230 @@
--- Decodes the sounds of a pack before anybody types, and keeps them in memory, so that a key only has to hand over samples. The files are a stranger's: a process that can reach nothing else
--- decodes them (film.film), and what is too large, too long or takes too long is left out and said.
+-- Decodes all sounds of a sound pack in advance and keeps the samples in memory, so that playing one needs no decoding. Sound packs are untrusted: decoding runs in a sandboxed process (video.video),
+-- and files over the size and time limits are skipped with an error message.
 --
---   decoded_sounds.decode(tools, pack, changed) -> a DecodedSounds
---     tools: DecodingTools: sound_decoder: open_sound_file: linux.system's open_film. new_floats(count): new memory. read_pack_file(names, told): the content of the file that these names lead to from the pack's folder; it fails for one of more than
---       MOST_FILE_BYTES without reading it. call_after(ms, run) -> a function that calls it off
---     pack: a mechvibes_pack.KeySoundPack. changed(): something was decoded, or a fault was found
+--   decoded_sounds.decode(tools, pack, on_change) -> DecodedSounds
+--     tools: DecodingTools:
+--       sound_decoder.open_sound_file: open_film of linux.system. sound_decoder.allocate_floats(count): allocates memory
+--       read_pack_file(path_names, callback): reads a file by its path relative to the pack's folder. Fails without reading if it's larger than MAX_FILE_BYTES
+--       start_timer(delay_ms, on_timeout) -> a function that cancels the timer
+--     pack: mechvibes_pack.KeySoundPack
+--     on_change(): called when sounds were decoded or error messages were added
 --   DecodedSounds:
---     sound_of(sound_path, span) -> the DecodedSound, or nil: it isn't there yet, or can't be
---     has_decoded_all(): nothing more is coming. decoding_faults(): a sentence each. samples_bytes(): what all samples take
+--     find_sound(audio_path, segment) -> DecodedSound, or nil if it isn't decoded yet or couldn't be decoded
+--     has_decoded_all() -> whether decoding has finished
+--     decoding_error_messages() -> list of sentences
+--     sample_memory_bytes() -> memory used by all samples
 --     stop_decoding()
---   DecodedSound: sample_rate, channel_count, sample_count (for each channel), all_samples: those of one moment beside each other, from -1 to 1, or beyond that where the pack
---     wants to be louder than its files (recommended_volume above 1)
-local films = require("film.film")
+--   DecodedSound:
+--     sample_count: for each channel
+--     interleaved_samples: from -1 to 1. Can exceed that range if the pack's recommended_volume is above 1
+local films = require("video.video")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
 local memories = require("bind.memory")
 local results = require("results")
 
 local M = {}
 
---: local SoundSpan = mechvibes_pack.SoundSpan
+--: local AudioSegment = mechvibes_pack.AudioSegment
 --: DecodedSound = {
 --:   sample_rate = Number,
 --:   channel_count = Number,
 --:   sample_count = Number,
---:   all_samples = memories.Floats,
+--:   interleaved_samples = memories.Floats,
 --: }
 --: SoundDecoder = {
---:   open_sound_file = Function({ films.From, films.Opened }, {}),
---:   new_floats = Function({ Number }, { memories.Floats }),
+--:   open_sound_file = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
+--:   allocate_floats = Function({ Number }, { memories.Floats }),
 --: }
 --: DecodingTools = {
 --:   sound_decoder = SoundDecoder,
---:   read_pack_file = Function({ List(String), results.Told(String) }, {}),
---:   call_after = Function({ Number, Function({}, {}) }, { Function({}, {}) }),
+--:   read_pack_file = Function({ List(String), results.ResultCallback(String) }, {}),
+--:   start_timer = Function({ Number, Function({}, {}) }, { Function({}, {}) }),
 --: }
 --: DecodedSounds = {
---:   sound_of = Function({ String, SoundSpan }, { Optional(DecodedSound) }),
+--:   find_sound = Function({ String, AudioSegment }, { Optional(DecodedSound) }),
 --:   has_decoded_all = Function({}, { Boolean }),
---:   decoding_faults = Function({}, { List(String) }),
---:   samples_bytes = Function({}, { Number }),
+--:   decoding_error_messages = Function({}, { List(String) }),
+--:   sample_memory_bytes = Function({}, { Number }),
 --:   stop_decoding = Function({}, {}),
 --: }
---: WantedFile = {
---:   wanted_path = String,
---:   wanted_spans = List(SoundSpan),
+--: FileToDecode = {
+--:   path_to_decode = String,
+--:   segments_to_decode = List(AudioSegment),
 --: }
 
-M.MOST_FILE_BYTES = 64 * 2 ^ 20
--- All samples of a pack: about three minutes of stereo at 48 kHz. One sound (seconds). How long one file may take, and all (ms).
-M.MOST_KEPT_BYTES = 64 * 2 ^ 20
-local LONGEST_SECONDS, FILE_MS, ALL_MS = 10, 20000, 60000
--- As sounds.sound_output has them.
-local CHANNELS = { true, true, [6] = true, [8] = true } --: is(CHANNELS, Map(Number, Boolean))
-local MOST_RATE = 192000
+M.MAX_FILE_BYTES = 64 * 2 ^ 20
+-- For all samples of a pack: about three minutes of stereo at 48 kHz.
+M.MAX_SAMPLE_MEMORY_BYTES = 64 * 2 ^ 20
+local MAX_SOUND_SECONDS, FILE_TIMEOUT_MS, TOTAL_TIMEOUT_MS = 10, 20000, 60000
+-- The channel counts that audio_io.sound_output supports.
+local SUPPORTED_CHANNEL_COUNTS = { true, true, [6] = true, [8] = true } --: is(SUPPORTED_CHANNEL_COUNTS, Map(Number, Boolean))
+local MAX_SAMPLE_RATE = 192000
 
-local function key_of(span)
-	--: is(span, SoundSpan)
+local function key_from_segment(segment)
+	--: is(segment, AudioSegment)
 	--: returns(String)
-	return ("%.17g %.17g"):format(span.begins_ms, span.ends_at_ms or -1)
+	return ("%.17g %.17g"):format(segment.segment_start_ms, segment.segment_end_ms or -1)
 end
 
-local function wanted_of(pack)
+local function list_files_to_decode(pack)
 	--: is(pack, mechvibes_pack.KeySoundPack)
-	--: returns(List(WantedFile))
-	local paths, spans_of, seen = {}, {}, {} --: is(paths, List(String)); is(spans_of, Map(String, List(SoundSpan))); is(seen, Set(String))
-	for _, own in pairs(pack.sounds_of_keys) do
-		local path = own.sound_path
-		local spans = spans_of[path] or {} --: is(spans, List(SoundSpan))
-		if not spans_of[path] then
-			spans_of[path], paths[#paths + 1] = spans, path
+	--: returns(List(FileToDecode))
+	local paths, segments_by_path, seen = {}, {}, {} --: is(paths, List(String)); is(segments_by_path, Map(String, List(AudioSegment))); is(seen, Set(String))
+	for _, key_sound in pairs(pack.key_sounds_by_code) do
+		local path = key_sound.audio_path
+		local segments = segments_by_path[path] or {} --: is(segments, List(AudioSegment))
+		if not segments_by_path[path] then
+			segments_by_path[path], paths[#paths + 1] = segments, path
 		end
-		local function want(span)
-			--: is(span, Optional(SoundSpan))
+		local function add_segment(segment)
+			--: is(segment, Optional(AudioSegment))
 			--: returns()
-			local key = span and path .. "\0" .. key_of(span)
-			if not span or not key or seen[key] then return end
-			seen[key], spans[#spans + 1] = true, span
+			local key = segment and path .. "\0" .. key_from_segment(segment)
+			if not segment or not key or seen[key] then return end
+			seen[key], segments[#segments + 1] = true, segment
 		end
-		for _, take in ipairs(own.key_takes) do
-			want(take.press_span)
-			want(take.release_span)
+		for _, variant in ipairs(key_sound.sound_variants) do
+			add_segment(variant.press_segment)
+			add_segment(variant.release_segment)
 		end
 	end
 	table.sort(paths)
-	local out = {} --: is(out, List(WantedFile))
+	local files_to_decode = {} --: is(files_to_decode, List(FileToDecode))
 	for i, path in ipairs(paths) do
-		local spans = spans_of[path] or {}
-		-- In the order of the file, so that it's read through once.
-		table.sort(spans, function(one, other) return one.begins_ms < other.begins_ms end)
-		out[i] = { wanted_path = path, wanted_spans = spans }
+		local segments = segments_by_path[path] or {}
+		-- Sorted by start time, so that the file is decoded sequentially.
+		table.sort(segments, function(segment, other_segment) return segment.segment_start_ms < other_segment.segment_start_ms end)
+		files_to_decode[i] = { path_to_decode = path, segments_to_decode = segments }
 	end
-	return out
+	return files_to_decode
 end
 
-function M.decode(tools, pack, changed)
-	--: is(tools, DecodingTools); is(pack, mechvibes_pack.KeySoundPack); is(changed, Function({}, {}))
+function M.decode(tools, pack, on_change)
+	--: is(tools, DecodingTools); is(pack, mechvibes_pack.KeySoundPack); is(on_change, Function({}, {}))
 	--: returns(DecodedSounds)
-	local files, faults, sounds = wanted_of(pack), {}, {} --: is(faults, List(String)); is(sounds, Map(String, DecodedSound))
-	local kept, is_done, is_stopped, is_late = 0, false, false, false
-	local louder = pack.recommended_volume
-	local open_film, call_off_file, call_off_all = nil, nil, nil --: is(open_film, Optional(films.Film)); is(call_off_file, Optional(Function({}, {}))); is(call_off_all, Optional(Function({}, {})))
-	local function blame(path, why)
-		--: is(path, String); is(why, String)
+	local files_to_decode, error_messages, sounds_by_key = list_files_to_decode(pack), {}, {} --: is(error_messages, List(String)); is(sounds_by_key, Map(String, DecodedSound))
+	local used_memory_bytes, is_done, is_stopped, is_timed_out = 0, false, false, false
+	local gain = pack.recommended_volume
+	local open_film, cancel_file_timer, cancel_total_timer = nil, nil, nil --: is(open_film, Optional(films.Film)); is(cancel_file_timer, Optional(Function({}, {}))); is(cancel_total_timer, Optional(Function({}, {})))
+	local function add_error(path, error_message)
+		--: is(path, String); is(error_message, String)
 		--: returns()
-		faults[#faults + 1] = "“" .. path:gsub("%c", " "):sub(1, 200) .. "”: " .. (why:gsub("%s+", " "):gsub("%.$", "")) .. "."
+		error_messages[#error_messages + 1] = "“" .. path:gsub("%c", " "):sub(1, 200) .. "”: " .. (error_message:gsub("%s+", " "):gsub("%.$", "")) .. "."
 	end
 	local function close_file()
 		--: returns()
-		local film, call_off = open_film, call_off_file
-		open_film, call_off_file = nil, nil
+		local film, cancel_timer = open_film, cancel_file_timer
+		open_film, cancel_file_timer = nil, nil
 		if film then film:close() end
-		if call_off then call_off() end
+		if cancel_timer then cancel_timer() end
 	end
 	local function finish()
 		--: returns()
 		if is_done or is_stopped then return end
 		is_done = true
 		close_file()
-		local call_off = call_off_all
-		if call_off then call_off() end
-		changed()
+		local cancel_timer = cancel_total_timer
+		if cancel_timer then cancel_timer() end
+		on_change()
 	end
 
-	local function decode_file(i)
-		--: is(i, Number)
+	local function decode_file(file_index)
+		--: is(file_index, Number)
 		--: returns()
-		local file = files[i]
+		local file_to_decode = files_to_decode[file_index]
 		if is_stopped or is_done then return end
-		if not file then return finish() end
-		if is_late or kept >= M.MOST_KEPT_BYTES then
-			local left = #files - i + 1
-			faults[#faults + 1] = (is_late and "Decoding took too long" or "Its sounds take more than " .. M.MOST_KEPT_BYTES / 2 ^ 20 .. " MB of memory") .. ", so " .. left .. (left == 1 and " file is" or " files are") .. " left out."
+		if not file_to_decode then return finish() end
+		if is_timed_out or used_memory_bytes >= M.MAX_SAMPLE_MEMORY_BYTES then
+			local skipped_count = #files_to_decode - file_index + 1
+			error_messages[#error_messages + 1] = (is_timed_out and "Decoding timed out" or "Memory limit of " .. M.MAX_SAMPLE_MEMORY_BYTES / 2 ^ 20 .. " MiB reached") .. ": " .. skipped_count .. (skipped_count == 1 and " file" or " files") .. " skipped."
 			return finish()
 		end
-		local path, is_over = file.wanted_path, false
-		local function go_on(why)
-			--: is(why, Optional(String))
+		local path, is_finished = file_to_decode.path_to_decode, false
+		local function finish_file(error_message)
+			--: is(error_message, Optional(String))
 			--: returns()
-			if is_over or is_stopped then return end
-			is_over = true
-			if why then blame(path, why) end
+			if is_finished or is_stopped then return end
+			is_finished = true
+			if error_message then add_error(path, error_message) end
 			close_file()
-			changed()
-			decode_file(i + 1)
+			on_change()
+			decode_file(file_index + 1)
 		end
-		local names = mechvibes_pack.path_names(path)
-		if not names then return go_on("its path leads out of the pack") end
-		call_off_file = tools.call_after(FILE_MS, function() go_on("decoding it took too long") end)
-		tools.read_pack_file(names, function(read)
-			if is_over or is_stopped then return end
-			if read.is ~= "done" then return go_on(results.why(read)) end
-			tools.sound_decoder.open_sound_file({ path = nil, bytes = read.value }, function(film, why)
-				if is_over or is_stopped then
+		local names = mechvibes_pack.split_relative_path(path)
+		if not names then return finish_file("path outside the sound pack") end
+		cancel_file_timer = tools.start_timer(FILE_TIMEOUT_MS, function() finish_file("decoding timed out") end)
+		tools.read_pack_file(names, function(result)
+			if is_finished or is_stopped then return end
+			if result.discriminator ~= "done" then return finish_file(results.error_message_from_result(result)) end
+			tools.sound_decoder.open_sound_file({ path = nil, bytes = result.value }, function(film, error_message)
+				if is_finished or is_stopped then
 					if film then film:close() end
 					return
 				end
-				if not film then return go_on(why or "it can't be read") end
+				if not film then return finish_file(error_message or "can't be opened") end
 				open_film = film
 				local track = film.sounds[1]
-				if not track then return go_on("there is no sound in it") end
-				local rate, channels = track.rate, track.channels
-				if not CHANNELS[channels] or not (rate >= 1 and rate <= MOST_RATE and rate % 1 == 0) then return go_on("it has " .. channels .. " channels at " .. rate .. " Hz, which can't be played") end
-				local late, cut, spans = 0, 0, file.wanted_spans
-				local function decode_span(j)
-					--: is(j, Number)
+				if not track then return finish_file("no audio track") end
+				local sample_rate, channel_count = track.rate, track.channels
+				if not SUPPORTED_CHANNEL_COUNTS[channel_count] or not (sample_rate >= 1 and sample_rate <= MAX_SAMPLE_RATE and sample_rate % 1 == 0) then return finish_file("unsupported audio format: " .. channel_count .. (channel_count == 1 and " channel, " or " channels, ") .. sample_rate .. " Hz") end
+				local late_segment_count, truncated_segment_count, segments = 0, 0, file_to_decode.segments_to_decode
+				local function decode_segment(segment_index)
+					--: is(segment_index, Number)
 					--: returns()
-					local span = spans[j]
-					if not span then
-						if cut > 0 then blame(path, cut .. (cut == 1 and " sound is" or " sounds are") .. " longer than " .. LONGEST_SECONDS .. " seconds and cut there") end
-						return go_on(late > 0 and late .. (late == 1 and " sound begins" or " sounds begin") .. " after its end" or nil)
+					local segment = segments[segment_index]
+					if not segment then
+						if truncated_segment_count > 0 then add_error(path, truncated_segment_count .. (truncated_segment_count == 1 and " sound" or " sounds") .. " longer than " .. MAX_SOUND_SECONDS .. " seconds truncated") end
+						return finish_file(late_segment_count > 0 and late_segment_count .. (late_segment_count == 1 and " sound starts" or " sounds start") .. " after the end of the file" or nil)
 					end
-					-- Down to whole samples, as key_playback.rs does it (clipped_frames).
-					local from = math.floor(span.begins_ms * rate / 1000)
-					local ends_ms, length = span.ends_at_ms, track.length
-					local most = LONGEST_SECONDS * rate
-					local whole = ends_ms and math.floor(ends_ms * rate / 1000) - from or length and math.ceil(length * rate) - from or most
-					local count = math.min(whole, most)
-					if count < 1 or from >= 2 ^ 50 or length and from >= length * rate then
-						late = late + 1
-						return decode_span(j + 1)
+					-- Rounded down to whole frames, like clipped_frames in key_playback.rs.
+					local start_frame = math.floor(segment.segment_start_ms * sample_rate / 1000)
+					local end_ms, track_seconds = segment.segment_end_ms, track.length
+					local max_frame_count = MAX_SOUND_SECONDS * sample_rate
+					local segment_frame_count = end_ms and math.floor(end_ms * sample_rate / 1000) - start_frame or track_seconds and math.ceil(track_seconds * sample_rate) - start_frame or max_frame_count
+					local requested_frame_count = math.min(segment_frame_count, max_frame_count)
+					if requested_frame_count < 1 or start_frame >= 2 ^ 50 or track_seconds and start_frame >= track_seconds * sample_rate then
+						late_segment_count = late_segment_count + 1
+						return decode_segment(segment_index + 1)
 					end
-					if length then count = math.min(count, math.max(1, math.ceil(length * rate) - from)) end
-					if kept + count * channels * 4 > M.MOST_KEPT_BYTES then
-						return go_on("its sounds don't fit into the " .. M.MOST_KEPT_BYTES / 2 ^ 20 .. " MB of memory that a pack gets here, so " .. #spans - j + 1 .. " are left out")
+					if track_seconds then requested_frame_count = math.min(requested_frame_count, math.max(1, math.ceil(track_seconds * sample_rate) - start_frame)) end
+					if used_memory_bytes + requested_frame_count * channel_count * 4 > M.MAX_SAMPLE_MEMORY_BYTES then
+						return finish_file("memory limit of " .. M.MAX_SAMPLE_MEMORY_BYTES / 2 ^ 20 .. " MiB reached, " .. #segments - segment_index + 1 .. (segment_index == #segments and " sound" or " sounds") .. " skipped")
 					end
-					film:sound(1, from, count, function(samples, trouble)
-						if is_over or is_stopped then return end
-						if not samples then return go_on(trouble or "it can't be decoded") end
-						-- Only now it's known where the samples end; behind that there is silence.
-						local measured = track.is_measured and track.length
-						local there = measured and math.min(count, math.floor(measured * rate + 0.5) - from) or count
-						if there < 1 then late = late + 1 else
-							-- What is cut off of it isn't kept.
-							local own = tools.sound_decoder.new_floats(there * channels)
-							own:copy(0, samples, 0, there * channels)
-							if louder > 1 then
-								for at = 0, there * channels - 1 do own:set(at, own:get(at) * louder) end
+					film:sound(1, start_frame, requested_frame_count, function(samples, decoding_error_message)
+						if is_finished or is_stopped then return end
+						if not samples then return finish_file(decoding_error_message or "can't be decoded") end
+						-- The track length is only exact after decoding; samples after the end are silence.
+						local measured_seconds = track.is_measured and track.length
+						local available_frame_count = measured_seconds and math.min(requested_frame_count, math.floor(measured_seconds * sample_rate + 0.5) - start_frame) or requested_frame_count
+						if available_frame_count < 1 then late_segment_count = late_segment_count + 1 else
+							-- A copy of the available length, so that the longer buffer can be freed.
+							local segment_samples = tools.sound_decoder.allocate_floats(available_frame_count * channel_count)
+							segment_samples:copy(0, samples, 0, available_frame_count * channel_count)
+							if gain > 1 then
+								for sample_index = 0, available_frame_count * channel_count - 1 do segment_samples:set(sample_index, segment_samples:get(sample_index) * gain) end
 							end
-							if whole > most and there == most then cut = cut + 1 end
-							sounds[path .. "\0" .. key_of(span)] = { sample_rate = rate, channel_count = channels, sample_count = there, all_samples = own }
-							kept = kept + there * channels * 4
+							if segment_frame_count > max_frame_count and available_frame_count == max_frame_count then truncated_segment_count = truncated_segment_count + 1 end
+							sounds_by_key[path .. "\0" .. key_from_segment(segment)] = { sample_rate = sample_rate, channel_count = channel_count, sample_count = available_frame_count, interleaved_samples = segment_samples }
+							used_memory_bytes = used_memory_bytes + available_frame_count * channel_count * 4
 						end
-						decode_span(j + 1)
+						decode_segment(segment_index + 1)
 					end)
 				end
-				decode_span(1)
+				decode_segment(1)
 			end)
 		end)
 	end
-	call_off_all = tools.call_after(ALL_MS, function() is_late = true end)
+	cancel_total_timer = tools.start_timer(TOTAL_TIMEOUT_MS, function() is_timed_out = true end)
 	decode_file(1)
 
-	local own = { sound_of = function(sound_path, span) return sounds[sound_path .. "\0" .. key_of(span)] end, has_decoded_all = function() return is_done end, decoding_faults = function() return faults end, samples_bytes = function() return kept end,
+	local decoded_pack = { find_sound = function(audio_path, segment) return sounds_by_key[audio_path .. "\0" .. key_from_segment(segment)] end, has_decoded_all = function() return is_done end, decoding_error_messages = function() return error_messages end, sample_memory_bytes = function() return used_memory_bytes end,
 		stop_decoding = function()
 			is_stopped = true
 			close_file()
-			local call_off = call_off_all
-			if call_off then call_off() end
-		end } --: is(own, DecodedSounds)
-	return own
+			local cancel_timer = cancel_total_timer
+			if cancel_timer then cancel_timer() end
+		end } --: is(decoded_pack, DecodedSounds)
+	return decoded_pack
 end
 
 return M

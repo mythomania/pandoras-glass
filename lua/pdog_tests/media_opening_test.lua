@@ -1,9 +1,9 @@
--- Opening pictures and films: the same tests for each impl of media.opening's PictureOpener and FilmOpener. lua/pdog_tests/film_test.lua and lua/pdog_tests/picture_test.lua say what the files are.
-local films_of = require("media.films")
-local images = require("media.images")
-local mixing = require("media.mixing")
+-- Opening pictures and films: the same tests for each impl of media.open_media's PictureOpener and FilmOpener. lua/pdog_tests/film_test.lua and lua/pdog_tests/picture_test.lua say what the files are.
+local films_of = require("media.videos")
+local images = require("media.pixel_buffer")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
+local painting = require("media.rendering")
 local results = require("results")
 local sounds = require("media.sounds")
 local support = ...
@@ -33,11 +33,11 @@ end
 
 local function file_of(world, path)
 	local folder, name = path:match("^(.*)/([^/]+)$")
-	return world.value(function(told) return require("folders.folder").find(world.folder(folder), name, told) end).file
+	return world.value(function(told) return require("folders.folder").get_entry(world.folder(folder), name, told) end).file
 end
 local function open(world, opener, path) return world.value(function(told) return opener.open(file_of(world, path), told) end) end
 local function paint(world, picture, at)
-	return world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = require("media.own_painter")(world.tools, memory, support.hb) }, { picture = picture, scale = 1, at_seconds = at or 0 }, told) end)
+	return world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = require("media.lua_renderer")(world.tools, memory, support.hb) }, { picture = picture, scale = 1, at_seconds = at or 0 }, told) end)
 end
 local function near(image, x, y, wanted, most, what)
 	for channel, value in ipairs(wanted) do
@@ -100,18 +100,18 @@ end
 function OF_PICTURES.broken_ones(world, opener)
 	local own = world.directory()
 	own.write("no.png", "this is no picture")
-	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/no.png"), told) end).is, "failed")
+	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/no.png"), told) end).discriminator, "failed")
 	own.write("empty.png", "")
-	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/empty.png"), told) end).is, "failed")
+	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/empty.png"), told) end).discriminator, "failed")
 	own.write("a.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#f00"/></svg>')
 	local result = world.ask(function(told) return opener.open(file_of(world, own.path .. "/a.svg"), told) end)
 	-- Drawn, and not pixels.
-	if result.is == "done" then eq(result.value.value.picture.is, "SVG") else eq(result.is, "failed") end
+	if result.discriminator == "done" then eq(result.value.value.picture.discriminator, "SVG") else eq(result.discriminator, "failed") end
 end
 
 local FOLDER = support.root .. "/data/tests/film/"
 local function samples(world, sound, first, count, rate)
-	return world.value(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = require("media.own_mixer")(world.tools, memory) }, { sound = sound, samples_per_second = rate, channels = 1, first = first, count = count }, told) end)
+	return world.value(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = require("media.lua_mixer")(world.tools, memory) }, { sound = sound, samples_per_second = rate, channels = 1, first = first, count = count }, told) end)
 end
 local function lines(world, texts, from, to) return world.value(function(told) return films_of.lines_between(world.tools, texts, from, to, told) end) end
 
@@ -192,7 +192,7 @@ function OF_FILMS.its_subtitles(world, opener)
 	assert(some[1].text:find("10", 1, true) and some[3].text:find("12", 1, true), some[1].text)
 	for _, line in ipairs(lines(world, opened.film.subtitles[2].texts, 0, 200)) do assert(not line.text:find("{\\", 1, true) and not line.text:find("<", 1, true), line.text) end
 	-- Those that are cut and joined.
-	local film = films_of.joined({ films_of.part(opened.film, 52, 58), films_of.part(opened.film, 0, 10) }, 0)
+	local film = films_of.concatenate_videos({ films_of.trim_video(opened.film, 52, 58), films_of.trim_video(opened.film, 0, 10) }, 0)
 	local cut = lines(world, film.subtitles[1].texts, 0, 100)
 	eq(#cut, 4)
 	close_to(cut[1].at_seconds, 0, 1e-3)
@@ -206,7 +206,7 @@ function OF_FILMS.its_subtitles(world, opener)
 end
 function OF_FILMS.cut_together(world, opener)
 	local opened = open(world, opener, FOLDER .. "small.mkv").value
-	local film = films_of.joined({ films_of.part(opened.film, 1, 2), films_of.part(opened.film, 0, 0.5) }, 0.25)
+	local film = films_of.concatenate_videos({ films_of.trim_video(opened.film, 1, 2), films_of.trim_video(opened.film, 0, 0.5) }, 0.25)
 	close_to(film.seconds, 1.25, 1e-9)
 	local rate = 24000 / 1001
 	local function gray(n) return 4 * n * 255 / 219 end
@@ -220,15 +220,15 @@ end
 function OF_FILMS.broken_ones(world, opener, own)
 	local dir = world.directory()
 	dir.write("no.mkv", "this is no film")
-	eq(world.ask(function(told) return opener.open(file_of(world, dir.path .. "/no.mkv"), told) end).is, "failed")
+	eq(world.ask(function(told) return opener.open(file_of(world, dir.path .. "/no.mkv"), told) end).discriminator, "failed")
 	empties(world, own)
 	-- Stopped while it's opened.
 	local running
 	local result = world.ask(function(told)
 		running = opener.open(file_of(world, FOLDER .. "small.mkv"), told)
-		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 2)
+		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 2)
 	end)
-	eq(result.is, "stopped")
+	eq(result.discriminator, "stopped")
 	empties(world, own)
 end
 
@@ -245,7 +245,7 @@ local function each(impls, checks)
 	return neighbors.each(support, made, wrapped)
 end
 
-local opening_watched = require("media.opening_watched")
-local tests = each(neighbors.watched(PICTURES, opening_watched.PictureOpener), OF_PICTURES)
-for name, test in pairs(each(neighbors.watched(FILMS, opening_watched.FilmOpener), OF_FILMS)) do tests["film_" .. name] = test end
+local open_media_observer = require("media.open_media_observer")
+local tests = each(neighbors.watched(PICTURES, open_media_observer.PictureOpener), OF_PICTURES)
+for name, test in pairs(each(neighbors.watched(FILMS, open_media_observer.FilmOpener), OF_FILMS)) do tests["film_" .. name] = test end
 return tests

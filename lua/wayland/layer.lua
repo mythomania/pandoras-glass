@@ -9,8 +9,8 @@
 --   layer:adopt(popup): makes it the parent of an xdg_popup that was created without one
 --   layer:close(): has to be called before the surface is destroyed
 local connection = require("wayland.connection")
-local places = require("window.places")
-local wire = require("wayland.wire")
+local places = require("window.pinning")
+local wire = require("wayland.wire_format")
 
 local ceil, max = math.ceil, math.max
 local u32, read_u32 = wire.u32, wire.read_u32
@@ -32,9 +32,9 @@ Layer.__index = Layer
 
 function M.problem(global, where)
 	--: is(global, Optional(wire.Global))
-	--: is(where, places.Where)
+	--: is(where, places.WindowRole)
 	--: returns(Optional(String))
-	if where.is == "ordinary" then return nil end
+	if where.discriminator == "ordinary" then return nil end
 	if not global then return "this desktop doesn't support the layer-shell protocol" end
 	if where.keyboard == "when clicked" and global.version < ON_DEMAND then return "this desktop's layer-shell is too old for keyboard focus on click" end
 	return places.problem(where)
@@ -51,8 +51,8 @@ local function tell(self, where, w, h)
 	local wide = edges.left and edges.right and 0 or max(1, ceil(w))
 	local high = edges.top and edges.bottom and 0 or max(1, ceil(h))
 	local zone = 0
-	if room.is == "ignores" then zone = -1
-	elseif room.is == "keeps free" then
+	if room.discriminator == "ignores" then zone = -1
+	elseif room.discriminator == "keeps free" then
 		local edge = places.kept_edge(where)
 		zone = ceil(room.size or (edge == "top" or edge == "bottom") and high or wide)
 	else zone = 0 end

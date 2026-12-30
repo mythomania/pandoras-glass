@@ -4,82 +4,82 @@
 --     read_about(told)
 --     list_entries(told): the newest first, as far back as the source has them
 --     find_one(key, told): the Entry with this key, or nil if the source doesn't have it any more. No source can be asked for one alone, so it takes as long as list_entries
---     follow_new_entries(follower): each that is published from then on, the oldest first. can_have_missed_some: more came in between than the source still has
+--     follow_new_entries(follower): each that is published from then on, the oldest first. can_have_missed_events: more came in between than the source still has
 --   Entry: key: which one of its feed it is, also after a new start and once its text was changed. text: what it says itself, which is often only the beginning; page_address: where all of it is, or ""
 --     list_media(told): what there is to hear or see with it, such as the sound of a podcast; the same thing several times if there's a choice, the best first
 --   Medium.save(place, told): into a new file there. size_bytes, seconds, height_pixels: nil: it isn't said
 --
---   feed.source(tools, feed) -> a finding.sources Source of the same, for finding.indexed
+--   feed.source(tools, feed) -> a search.index_source Source of the same, for search.indexed_source
 --   feed.properties_of(entry), feed.findable(tools, feed) -> for finding (docs/finding.md)
-local finding = require("finding.finding")
+local finding = require("search.searchable")
 local folders = require("folders.folder")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local sources = require("finding.sources")
+local sources = require("search.index_source")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: About = { title = String, text = results.Content(String), page_address = String }
 --: MediumType = OneOf("sound", "film", "other")
---: Medium = { is = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.NewPlace, results.Told(folders.PlacedFile) }, { Running }) }
---: Entry = { key = results.Key(String), title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = results.ReadOnly(Function({ results.Told(List(Medium)) }, { Running })) }
---: Feed = { read_about = results.ReadOnly(Function({ results.Told(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.Told(results.Part(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.Told(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.Follower(Entry) }, { Running })) }
+--: Medium = { discriminator = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.PlacedFile) }, { Running }) }
+--: Entry = { key = results.Key(String), title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = results.ReadOnly(Function({ results.ResultCallback(List(Medium)) }, { Running })) }
+--: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.Follower(Entry) }, { Running })) }
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
 	--: returns(List(property.Property))
-	local all = { property.title(entry.title), { is = "text", name = "text", text = entry.text } }
+	local all = { property.title(entry.title), { discriminator = "text", name = "text", text = entry.text } }
 	--: is(all, List(property.Property))
 	for _, one in ipairs(entry.tags) do all[#all + 1] = property.tag(one) end
 	for _, one in ipairs(entry.authors) do all[#all + 1] = property.person(one) end
 	local at = entry.published_at_unix_seconds
-	if at then all[#all + 1] = { is = "time", name = "published", unix_seconds = at } end
+	if at then all[#all + 1] = { discriminator = "time", name = "published", unix_seconds = at } end
 	return all
 end
 
 function M.findable(feed)
 	--: is(feed, Feed)
-	--: returns(finding.Findable(Entry))
+	--: returns(finding.SearchableSource(Entry))
 	return finding.by_looking(feed.list_entries, M.properties_of)
 end
 
 -- What is new is heard, what is gone isn't.
 function M.source(tools, feed)
-	--: is(tools, results.Tools); is(feed, Feed)
+	--: is(tools, results.EventLoop); is(feed, Feed)
 	--: returns(sources.Source(Entry))
-	return sources.listed({ tools = tools, list = feed.list_entries, key_of = function(entry) return entry.key end, find_one = nil, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
+	return sources.create_source_from_list({ event_loop = tools, list = feed.list_entries, get_key = function(entry) return entry.key end, find_one = nil, properties_of = M.properties_of, follow = nil, again_ms = sources.AGAIN_MS })
 end
 
 -- For impls whose source can only be asked for all.
 function M.find_one(list, key, told)
-	--: is(list, Function({ results.Told(List(Entry)) }, { Running }))
+	--: is(list, Function({ results.ResultCallback(List(Entry)) }, { Running }))
 	--: is(key, String)
-	--: is(told, results.Told(Optional(Entry)))
+	--: is(told, results.ResultCallback(Optional(Entry)))
 	--: returns(Running)
 	return list(function(listed)
-		if listed.is ~= "done" then return told(listed) end
-		for _, one in ipairs(listed.value) do if one.key == key then return told(results.done(one)) end end
-		told(results.done(nil))
+		if listed.discriminator ~= "done" then return told(listed) end
+		for _, one in ipairs(listed.value) do if one.key == key then return told(results.success(one)) end end
+		told(results.success(nil))
 	end)
 end
 
 -- The same: follows by asking every_ms.
 function M.following(tools, list, every_ms, follower)
-	--: is(tools, results.Tools)
-	--: is(list, Function({ results.Told(List(Entry)) }, { Running }))
+	--: is(tools, results.EventLoop)
+	--: is(list, Function({ results.ResultCallback(List(Entry)) }, { Running }))
 	--: is(every_ms, Number)
 	--: is(follower, results.Follower(Entry))
 	--: returns(Running)
-	local steps, own, known = results.steps(), results.steady(follower), nil
+	local steps, own, known = results.create_operation_sequence(), results.steady(follower), nil
 	--: is(known, Optional(Set(String)))
 	local function look()
 		--: returns()
 		if steps.is_stopped() then return end
-		steps.now(list(function(result)
+		steps.set_current_operation(list(function(result)
 			if steps.is_stopped() then return end
 			local again_ms = every_ms
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				local before, now, fresh = known, {}, {}
 				--: is(now, Set(String)); is(fresh, List(Entry))
 				for _, one in ipairs(result.value) do
@@ -92,20 +92,20 @@ function M.following(tools, list, every_ms, follower)
 				-- If none is known, there were more in between than it has.
 				local is_gap = before ~= nil and #fresh > 0 and #fresh == #result.value
 				if is_gap then own.interrupted("more came than the source still has") end
-				own.started({ can_have_missed_some = is_gap })
+				own.started({ can_have_missed_events = is_gap })
 				for i = #fresh, 1, -1 do
 					local one = fresh[i]
-					if one then own.heard(one) end
+					if one then own.on_event(one) end
 				end
-			elseif result.is == "not now" then
-				own.interrupted(result.why)
+			elseif result.discriminator == "not now" then
+				own.interrupted(result.error_message)
 				again_ms = math.max(result.again_in_ms or 0, every_ms)
-			else own.interrupted(results.why(result)) end
-			tools.wake(look, tools.now_ms() + again_ms)
+			else own.interrupted(results.error_message_from_result(result)) end
+			tools.schedule(look, tools.now_ms() + again_ms)
 		end))
 	end
-	tools.wake(look, tools.now_ms())
-	return steps.running
+	tools.schedule(look, tools.now_ms())
+	return steps.operation
 end
 
 return M

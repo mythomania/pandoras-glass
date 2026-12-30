@@ -1,32 +1,32 @@
 -- Drawing into a pixel surface: fills, rounded rectangles with borders,
 -- strokes, glyph coverage masks, images and copies within the surface,
--- all clipped to the surface's clip rectangle; and the rows calculated by draw.cover
--- and draw.paint.
+-- all clipped to the surface's clip rectangle; and the rows calculated by draw.shape_coverage
+-- and draw.gradients_and_images.
 --
 -- A surface is created with raster.new. px: rows of stride pixels,
 -- premultiplied 0xAARRGGBB; [x0, x1) x [y0, y1): the clip rectangle in
 -- whole pixels; nearest: used by stroke: for each pixel of the current row, the squared
 -- distance from its center to the nearest segment; covers,
 -- colors: the row being painted; spares: surfaces of the same size
--- for drawing groups (raster.spare); level: for the content of distorted groups (raster.level); later: as in draw.scaled's Where. Coordinates are
+-- for drawing groups (raster.spare); level: for the content of distorted groups (raster.level); later: as in draw.resampled_image's Where. Coordinates are
 -- device pixels. Colors are 0xAARRGGBB with straight (not premultiplied)
 -- alpha; an alpha below 0xff blends.
 local bit = require("bit")
-local bends = require("draw.bend")
+local bends = require("draw.distortion")
 local filters = require("draw.filter")
 local blends = require("draw.blend")
-local covers = require("draw.cover")
-local paints = require("draw.paint")
+local covers = require("draw.shape_coverage")
+local paints = require("draw.gradients_and_images")
 local memory = require("bind.memory")
 local painters = require("draw.painter")
-local scaled = require("draw.scaled")
+local scaled = require("draw.resampled_image")
 
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift
 local floor, ceil, min, max, sqrt, abs = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs
 local huge = math.huge
 
 --: local Pixels = memory.UInt32s
---: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, new = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), later = Optional(List(scaled.Later)) }
+--: Surface = { px = Pixels, w = Number, h = Number, stride = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, nearest = memory.Doubles, covers = memory.Doubles, colors = Pixels, cover = covers.Cover, memory = memory.Memory, spares = Map(Number, Surface), level = Optional(Surface), painter = Optional(painters.Painter), deferred_render_tasks = Optional(List(scaled.DeferredRenderTask)) }
 --: Image = { px = Pixels, w = Number, h = Number }
 
 local M = {}
@@ -36,7 +36,7 @@ local M = {}
 
 -- A surface of w x h pixels that are in px, with the clip covering all of it. new: the functions of bind.memory. px can be replaced
 -- by as many others.
-function M.over(new, px, w, h)
+function M.wrap_pixels(new, px, w, h)
 	--: is(new, memory.Memory)
 	--: is(px, Pixels)
 	--: is(w, Number); is(h, Number)
@@ -44,7 +44,7 @@ function M.over(new, px, w, h)
 	local spares = {}
 	--: is(spares, Map(Number, Surface))
 	local s = { px = px, w = w, h = h, stride = w, x0 = 0, y0 = 0, x1 = w, y1 = h, nearest = new.Doubles(w),
-		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), new = new, spares = spares, level = nil, painter = nil, later = nil }
+		covers = new.Doubles(w), colors = new.UInt32s(w), cover = covers.new(new, w), memory = new, spares = spares, level = nil, painter = nil, deferred_render_tasks = nil }
 	--: is(s, Surface)
 	return s
 end
@@ -53,7 +53,7 @@ end
 function M.new(new, w, h)
 	--: is(new, memory.Memory)
 	--: returns(Surface)
-	return M.over(new, new.UInt32s(w * h), w, h)
+	return M.wrap_pixels(new, new.UInt32s(w * h), w, h)
 end
 
 -- The Paints for each memory. Their caches of paints and images are shared by
@@ -64,10 +64,10 @@ local painters = weak_map()
 function M.paints(s)
 	--: is(s, Surface)
 	--: returns(paints.Paints)
-	local p = painters[s.new]
+	local p = painters[s.memory]
 	if not p then
-		p = paints.new(s.new)
-		painters[s.new] = p
+		p = paints.new(s.memory)
+		painters[s.memory] = p
 	end
 	return p
 end
@@ -81,14 +81,14 @@ function M.spare(s, depth)
 	--: returns(Surface)
 	local spare = s.spares[depth]
 	if not spare then
-		spare = M.new(s.new, s.w, s.h)
+		spare = M.new(s.memory, s.w, s.h)
 		spare.spares = s.spares
 		s.spares[depth] = spare
 	end
 	return spare
 end
 
--- A surface of at least w x h pixels for one level of a distorted group (draw.bend), with whatever it had before.
+-- A surface of at least w x h pixels for one level of a distorted group (draw.distortion), with whatever it had before.
 function M.level(s, w, h)
 	--: is(s, Surface)
 	--: is(w, Number); is(h, Number)
@@ -96,7 +96,7 @@ function M.level(s, w, h)
 	local level = s.level
 	if not level or level.w < w or level.h < h then
 		-- In steps, so that it isn't made again for each size while something is dragged.
-		level = M.new(s.new, ceil(max(w, level and level.w or 0) / 256) * 256, ceil(max(h, level and level.h or 0) / 256) * 256)
+		level = M.new(s.memory, ceil(max(w, level and level.w or 0) / 256) * 256, ceil(max(h, level and level.h or 0) / 256) * 256)
 		s.level = level
 	end
 	return level
@@ -402,8 +402,8 @@ local function blend_at(px, at, c, k)
 	if rshift(c, 24) == 255 then px:set(at, c) elseif c ~= 0 then px:set(at, over(px:get(at), c)) end
 end
 
--- Fills what source (draw.cover) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
--- rows (draw.paint).
+-- Fills what source (draw.shape_coverage) covers within the rectangle [x0, x1) x [y0, y1) of whole pixels, with color, or with the colors of
+-- rows (draw.gradients_and_images).
 function M.paint(s, source, x0, y0, x1, y1, color, rows)
 	--: is(s, Surface)
 	--: is(source, covers.Source)
@@ -464,7 +464,7 @@ function M.clear(s, x0, y0, x1, y1)
 end
 
 -- Saves to the surface `before` what M.lessen needs later. The rectangle must lie within the clip.
-function M.keep(s, before, source, solid, x0, y0, x1, y1)
+function M.save_backdrop(s, before, source, solid, x0, y0, x1, y1)
 	--: is(s, Surface)
 	--: is(before, Surface)
 	--: is(source, Optional(covers.Source))
@@ -542,7 +542,7 @@ function M.compose(s, layer, mode, source, solid, x0, y0, x1, y1)
 	--: is(source, Optional(covers.Source))
 	--: returns()
 	local px, from, out = s.px, layer.px, s.covers
-	local separable, whole = blends.separable[mode], blends.whole[mode]
+	local separable, whole = blends.separable[mode], blends.non_separable[mode]
 	local normal = not separable and not whole
 	for y = y0, y1 - 1 do
 		local row = y * s.stride
@@ -657,7 +657,7 @@ local function pass_row(out, to, from, before, pass, y, x0, x1)
 end
 
 -- Draws a pass into a surface, beginning at its first pixel.
-function M.pass(s, from, before, pass)
+function M.draw_filter_pass(s, from, before, pass)
 	--: is(s, Surface); is(from, Surface); is(before, filters.Picture); is(pass, Pass)
 	--: returns()
 	local to = pass.to
@@ -695,7 +695,7 @@ function M.filtered(s, from, before, pass, plan, x0, y0, x1, y1)
 					red, green, blue = clamped(gray + (red - gray) * full), clamped(gray + (green - gray) * full), clamped(gray + (blue - gray) * full)
 				end
 				if noise then
-					local by = noise_at(x - plan.left, y - plan.top) * noise.amount
+					local by = noise_at(x - plan.left, y - plan.top) * noise.peak_to_peak_amplitude
 					red, green, blue = clamped(red + by), clamped(green + by), clamped(blue + by)
 				end
 				c = bor(lshift(alpha, 24), lshift(floor(red * alpha + 0.5), 16), lshift(floor(green * alpha + 0.5), 8), floor(blue * alpha + 0.5))

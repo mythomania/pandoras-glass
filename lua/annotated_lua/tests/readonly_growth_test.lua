@@ -38,7 +38,7 @@ for _, program in ipairs(PROGRAMS) do
 			readonly.mode = mode == "check" and mode or nil
 			local errors
 			local took = outside.steps(function()
-				local check = checker(setmetatable({ module_roots = { { "", "" } }, outside = {} }, { __index = repository }), outside.names, { "main.lua" }, function() return source end)
+				local check = checker(setmetatable({ module_roots = { { "", "" } }, unrestricted_files = {} }, { __index = repository }), outside.names, { "main.lua" }, function() return source end)
 				check("main.lua")
 				errors = check.errors()
 			end)

@@ -194,7 +194,7 @@ return function(version, sha256, buffer, files, place)
 		return store.key("stream", sha256(one[1]:tostring()))
 	end
 
-	function store.has(key) return files.kind(new .. key) == "file" or files.rename(old .. key, new .. key) == true end
+	function store.has(key) return files.find_file_type(new .. key) == "file" or files.rename(old .. key, new .. key) == true end
 	function store.get(key)
 		local bytes = files.read_file(new .. key) or files.rename(old .. key, new .. key) and files.read_file(new .. key)
 		if not bytes then

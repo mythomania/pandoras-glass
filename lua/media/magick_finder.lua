@@ -1,12 +1,12 @@
 -- Finds with ImageMagick 7.
 --
---   magick_finder(workshop, memory) -> a PictureFinder (media.finding). workshop: media.workshop's, with the program `magick`
-local finding = require("media.finding")
-local images = require("media.images")
+--   magick_finder(workshop, memory) -> a PictureFinder (media.media_analysis). workshop: media.media_tool_sandbox's, with the program `magick`
+local finding = require("media.media_analysis")
+local images = require("media.pixel_buffer")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 --: Arguments = List(magick.OfMagick)
 
@@ -23,12 +23,12 @@ return function(workshop, memory)
 
 	local function find_inside(wanted, told)
 		--: is(wanted, finding.BorderSearch)
-		--: is(told, results.Told(finding.Inside))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(finding.Inside))
+		--: returns(results.Operation)
 		local image = wanted.image
 		local values, color, none = image.values, wanted.color, { frame = nil }
 		--: is(none, finding.Inside)
-		if image.frame.width_px * image.frame.height_px == 0 then return results.later(workshop.tools, told, results.done(none)) end
+		if image.frame.width_px * image.frame.height_px == 0 then return results.deliver_later(workshop.tools, told, results.success(none)) end
 		local looked_for = color or { red = values:get(0) / 65535, green = values:get(1) / 65535, blue = values:get(2) / 65535, opacity = values:get(3) / 65535 }
 		return workshops.work(workshop, { { ending = "rgba", content = images.text(image) } }, function(bench)
 			local parts = {} --: is(parts, List(String))
@@ -40,9 +40,9 @@ return function(workshop, memory)
 				local width, height, left, top = output:match("^(%d+)x(%d+)%+(%-?%d+)%+(%-?%d+)")
 				local w, h, x, y = tonumber(width or ""), tonumber(height or ""), tonumber(left or ""), tonumber(top or "")
 				if not w or not h or not x or not y then return bench.tell(results.failed("ImageMagick can't be understood")) end
-				if w == 0 or h == 0 then return bench.tell(results.done(none)) end
+				if w == 0 or h == 0 then return bench.tell(results.success(none)) end
 				local inside = { frame = { left_px = image.frame.left_px + x - 1, top_px = image.frame.top_px + y - 1, width_px = w, height_px = h } } --: is(inside, finding.Inside)
-				bench.tell(results.done(inside))
+				bench.tell(results.success(inside))
 			end)
 		end, told)
 	end
@@ -60,11 +60,11 @@ return function(workshop, memory)
 
 	local function measure_similarity(pair, told)
 		--: is(pair, finding.Pair)
-		--: is(told, results.Told(Number))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(Number))
+		--: returns(results.Operation)
 		local one, other = pair.one, pair.other
-		if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then return results.later(workshop.tools, told, results.failed("these images have different sizes")) end
-		if one.frame.width_px * one.frame.height_px == 0 then return results.later(workshop.tools, told, results.done(1)) end
+		if one.frame.width_px ~= other.frame.width_px or one.frame.height_px ~= other.frame.height_px then return results.deliver_later(workshop.tools, told, results.failed("these images have different sizes")) end
+		if one.frame.width_px * one.frame.height_px == 0 then return results.deliver_later(workshop.tools, told, results.success(1)) end
 		local inputs = {} --: is(inputs, List(workshops.Input))
 		for channel = 0, 3 do inputs[channel * 2 + 1], inputs[channel * 2 + 2] = gray(one, channel), gray(other, channel) end
 		return workshops.work(workshop, inputs, function(bench)
@@ -80,7 +80,7 @@ return function(workshop, memory)
 					local value = tonumber(line)
 					if value then least, count = math.min(least, 1 - 2 * value), count + 1 end
 				end
-				bench.tell(count == 4 and results.done(least) or results.failed("ImageMagick can't be understood"))
+				bench.tell(count == 4 and results.success(least) or results.failed("ImageMagick can't be understood"))
 			end)
 		end, told)
 	end

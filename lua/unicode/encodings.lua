@@ -22,16 +22,16 @@ local byte, char, floor = string.byte, string.char, math.floor
 
 --: local Encoding = lists.Encoding
 -- codes: for characters that have several codes, the one this text uses. broken: how many bytes didn't fit.
---: Own = { id = String, codes = Map(String, String), broken = Number }
---: Decoder = { push = Function({ String, Boolean }, { String }), own = Own }
+--: EncodingInfo = { id = String, codes = Map(String, String), broken = Number }
+--: Decoder = { decode_chunk = Function({ String, Boolean }, { String }), encoding_info = EncodingInfo }
 --: Encoder = { push = Function({ String, Boolean }, { Optional(String), Optional(String) }) }
 -- of: the character of a code; back: the code of a character; several: characters that have more than one code, or one that only this program reads
 --: Pairs = { of = Map(String, String), back = Map(String, String), several = Set(String) }
 
-M.all = lists.all
+M.encoding_list = lists.encoding_list
 
 local LABELS = {} --: is(LABELS, Map(String, String))
-for _, one in ipairs(M.all) do LABELS[one.id] = one.label end
+for _, one in ipairs(M.encoding_list) do LABELS[one.id] = one.label end
 function M.label(id)
 	--: is(id, String)
 	--: returns(String)
@@ -39,7 +39,7 @@ function M.label(id)
 end
 
 local MARKS = { ["utf-8"] = "\239\187\191", ["utf-16le"] = "\255\254", ["utf-16be"] = "\254\255" } --: is(MARKS, Map(String, String))
-function M.found(begins)
+function M.detect_byte_order_mark(begins)
 	--: is(begins, String)
 	--: returns(Optional(String), String)
 	for id, mark in pairs(MARKS) do if begins:sub(1, #mark) == mark then return id, mark end end
@@ -48,8 +48,8 @@ end
 
 local function new_own(id)
 	--: is(id, String)
-	--: returns(Own)
-	local own = { id = id, codes = {}, broken = 0 } --: is(own, Own)
+	--: returns(EncodingInfo)
+	local own = { id = id, codes = {}, broken = 0 } --: is(own, EncodingInfo)
 	return own
 end
 M.new = new_own
@@ -75,11 +75,11 @@ end
 
 -- For encodings where a character can be cut off at the end of what was pushed.
 local function decoder_of(own, whole)
-	--: is(own, Own); is(whole, Function({ String }, { String }))
+	--: is(own, EncodingInfo); is(whole, Function({ String }, { String }))
 	--: returns(Decoder)
 	-- Only a byte below 0x30 is always a character of its own.
 	local waits = ""
-	return { own = own, push = function(bytes, is_last)
+	return { encoding_info = own, decode_chunk = function(bytes, is_last)
 		--: is(bytes, String); is(is_last, Boolean)
 		local all = waits .. bytes
 		waits = ""
@@ -96,7 +96,7 @@ end
 -- UTF-8 with bytes that aren't ----------------------------------------------------------------------------------
 
 local function utf8_whole(own)
-	--: is(own, Own)
+	--: is(own, EncodingInfo)
 	--: returns(Function({ String }, { String }))
 	return function(bytes)
 		--: is(bytes, String)
@@ -165,7 +165,7 @@ local function utf16_letter(id, code)
 end
 
 local function utf16_decoder(own)
-	--: is(own, Own)
+	--: is(own, EncodingInfo)
 	--: returns(Decoder)
 	local id, waits = own.id, ""
 	local known = units[id]
@@ -174,7 +174,7 @@ local function utf16_decoder(own)
 		units[id] = known
 	end
 	local of = known
-	return { own = own, push = function(bytes, is_last)
+	return { encoding_info = own, decode_chunk = function(bytes, is_last)
 		--: is(bytes, String); is(is_last, Boolean)
 		local all, odd = waits .. bytes, ""
 		waits = ""
@@ -216,7 +216,7 @@ local function utf16_decoder(own)
 end
 
 local function utf16_encoder(own)
-	--: is(own, Own)
+	--: is(own, EncodingInfo)
 	--: returns(Encoder)
 	local id = own.id
 	local known = unit_codes[id]
@@ -424,7 +424,7 @@ local function gb18030_four(letter)
 end
 
 local function double_decoder(own)
-	--: is(own, Own)
+	--: is(own, EncodingInfo)
 	--: returns(Decoder)
 	local id, codes = own.id, own.codes
 	local pairs_ = double_of(id)
@@ -486,7 +486,7 @@ local function decoder(id)
 	if id == "utf-16le" or id == "utf-16be" then return utf16_decoder(own) end
 	if not charsets.bytes[id] then return double_decoder(own) end
 	local of = single_of(id).of
-	return { own = own, push = function(bytes)
+	return { encoding_info = own, decode_chunk = function(bytes)
 		--: is(bytes, String)
 		local text = bytes:gsub("[\128-\255]", of)
 		if text:find("\239[\158\159]") then
@@ -499,7 +499,7 @@ end
 M.decoder = decoder
 
 local function encoder(own)
-	--: is(own, Own)
+	--: is(own, EncodingInfo)
 	--: returns(Encoder)
 	local id = own.id
 	if id == "utf-16le" or id == "utf-16be" then return utf16_encoder(own) end
@@ -531,13 +531,13 @@ M.encoder = encoder
 
 local function decoded(bytes, id)
 	--: is(bytes, String); is(id, String)
-	--: returns(String, Own)
+	--: returns(String, EncodingInfo)
 	local one = decoder(id)
-	return one.push(bytes, true), one.own
+	return one.decode_chunk(bytes, true), one.encoding_info
 end
 M.decoded = decoded
 function M.encoded(text, own)
-	--: is(text, String); is(own, Own)
+	--: is(text, String); is(own, EncodingInfo)
 	--: returns(Optional(String), Optional(String))
 	return encoder(own).push(text, true)
 end

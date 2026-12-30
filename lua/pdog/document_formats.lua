@@ -3,7 +3,7 @@
 --   formats.readers(tools) -> their Readers, by id. tools: those of files.formats.zip
 --   formats.pictures(document) -> the pictures in it
 --   formats.beginning(document) -> a document of its first formats.MOST_BLOCKS blocks, for previews. Nothing of the rest is kept
-local as_document = require("character_cards.as_document")
+local as_document = require("character_cards.markdown_from_card")
 local cards = require("character_cards.card")
 local chat_markdown = require("documents.chat_markdown")
 local documents = require("documents.document")
@@ -20,25 +20,25 @@ local M = {}
 
 M.MOST_BLOCKS = 12
 
---: Reading = { reader = documents.Reader, format = documents.Format }
+--: Reading = { reader = documents.DocumentReader, format = documents.Format }
 
 -- Of a PNG or JSON with a character card.
 local function card_reader(inner)
-	--: is(inner, documents.Reader)
-	--: returns(documents.Reader)
+	--: is(inner, documents.DocumentReader)
+	--: returns(documents.DocumentReader)
 	return { formats = inner.formats, read = function(original, told)
-		--: is(original, documents.Original); is(told, results.Told(results.WithLosses(documents.Document)))
+		--: is(original, documents.Original); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local card, why = cards.read(original.content)
 		if not card then
 			told(results.failed(why or "No character card."))
-			return { stop = function() end }
+			return { cancel = function() end }
 		end
 		return inner.read({ content = as_document.markdown(card), format = original.format }, told)
 	end }
 end
 
 function M.readers(tools)
-	--: is(tools, zips.Tools)
+	--: is(tools, zips.ZipFormatDependencies)
 	--: returns(Map(String, Reading))
 	local chat = chat_markdown.reader(tools)
 	local out = { markdown = { reader = markdown.reader(tools, nil), format = markdown.FORMAT }, html = { reader = html.reader(tools), format = html.FORMAT }, org = { reader = org.reader(tools), format = org.FORMAT },
@@ -54,7 +54,7 @@ function M.pictures(document)
 	--: returns(Map(String, documents.Picture))
 	local out = {} --: is(out, Map(String, documents.Picture))
 	if not document.read_picture then return out end
-	for _, block in ipairs(documents.texts(document.blocks)) do for _, mark in ipairs(block.marks) do if mark.is == "picture" and not out[mark.address] then out[mark.address] = mark else end end end
+	for _, block in ipairs(documents.texts(document.blocks)) do for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not out[mark.address] then out[mark.address] = mark else end end end
 	return out
 end
 
@@ -63,7 +63,7 @@ function M.beginning(document)
 	--: returns(documents.Document)
 	local blocks = {} --: is(blocks, List(documents.Block))
 	for i = 1, math.min(M.MOST_BLOCKS, #document.blocks) do blocks[i] = document.blocks[i] end
-	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil } --: is(own, documents.Document)
+	local own = { format = document.format, content = "", title = document.title, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil } --: is(own, documents.Document)
 	return own
 end
 

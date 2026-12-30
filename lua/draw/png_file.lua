@@ -19,8 +19,8 @@ local PRIME, AT_ONCE = 65521, 5552
 -- Bytes that are compressed at a time.
 local PART = 16384
 
---: Chunk = { kind = String, data = String }
---: More = { chunks = List(Chunk), is_straight = Optional(Boolean), has_color = Optional(Boolean) }
+--: Chunk = { chunk_type = String, data = String }
+--: PngFileOptions = { chunks = List(Chunk), is_straight = Optional(Boolean), has_color = Optional(Boolean) }
 
 return function(memory)
 	--: is(memory, memories.Memory)
@@ -50,7 +50,7 @@ return function(memory)
 	end
 
 	return function(image, pause, texts, more)
-		--: is(more, Optional(More))
+		--: is(more, Optional(PngFileOptions))
 		--: is(image, raster.Image)
 		--: is(pause, Optional(Function({}, {})))
 		--: is(texts, Optional(List(String)))
@@ -91,7 +91,7 @@ return function(memory)
 			if pause then pause() end
 		end
 		local said = more and more.has_color and "" or chunk("sRGB", "\0")
-		for _, one in ipairs(more and more.chunks or {}) do said = said .. chunk(one.kind, one.data) end
+		for _, one in ipairs(more and more.chunks or {}) do said = said .. chunk(one.chunk_type, one.data) end
 		for _, one in ipairs(texts or {}) do said = said .. chunk("tEXt", one) end
 		return "\137PNG\r\n\26\n" .. chunk("IHDR", four(w) .. four(h) .. "\8" .. (is_opaque and "\2" or "\6") .. "\0\0\0")
 			.. said .. chunk("IDAT", "\120\1" .. table.concat(parts) .. adler(bytes, all)) .. chunk("IEND", "")

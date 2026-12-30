@@ -5,9 +5,9 @@
 --     can(name): whether a file with this name can be installed. Files for the web can't, as most programs don't read them
 --     find(path, family, style) -> { own, other, is_other_same }: own: the file in the folder with the same bytes, or nil; other: a file elsewhere with this font, is_other_same: with the same bytes or this file itself
 --     free(name): the path that a copy gets. ready(): creates the folder unless it exists: nil, or why it can't be. shown(path): for the user, with "~"
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local path = require("path")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -61,10 +61,10 @@ function M.new(o)
 				if count > MOST_FILES then return nil end
 				local full = path.join(place, entry.name)
 				-- Links aren't followed: what they lead to isn't in the folder.
-				if entry.kind == "dir" and depth < DEEPEST then
+				if entry.file_type == "dir" and depth < DEEPEST then
 					local found = look(full, depth + 1)
 					if found then return found end
-				elseif entry.kind == "file" and is_same(from, full, size) then
+				elseif entry.file_type == "file" and is_same(from, full, size) then
 					return full
 				end
 			end
@@ -81,7 +81,7 @@ function M.new(o)
 		local found = { own = stat and find_own(from, stat.size) or nil, other = nil, is_other_same = false } --: is(found, Found)
 		local real = files.realpath(from)
 		for _, one in ipairs(o.files_of(family, style)) do
-			if one ~= found.own and not texts.starts(one, folder .. "/") and files.kind(one) == "file" then
+			if one ~= found.own and not texts.starts(one, folder .. "/") and files.find_file_type(one) == "file" then
 				local same = files.realpath(one) == real or stat ~= nil and is_same(from, one, stat.size)
 				if same or not found.other then found.other, found.is_other_same = one, same end
 				if same then break end
@@ -89,7 +89,7 @@ function M.new(o)
 		end
 		return found
 	end, free = function(name)
-		-- As pdog.doing numbers them.
+		-- As pdog.undoable_actions numbers them.
 		local stem, ending = name:match("^(.+)(%.[^.]+)$")
 		local free, number = name, 1
 		while not files.is_free(path.join(folder, free)) and number < MOST_FILES do
@@ -98,12 +98,12 @@ function M.new(o)
 		end
 		return path.join(folder, free)
 	end, ready = function()
-		if files.kind(folder) == "dir" then return nil end
+		if files.find_file_type(folder) == "dir" then return nil end
 		local ok, why = files.make_private(folder)
 		return not ok and (why or "the folder can't be created") or nil
 	end, shown = function(one)
 		if texts.starts(one, o.home .. "/") then return "~" .. one:sub(#o.home + 1) end
-		return files.shown(one)
+		return files.native_path_from_path(one)
 	end } --: is(own, Installing)
 	return own
 end

@@ -29,10 +29,10 @@ function M.new(texts)
 		if not before or not ending or not kind then error("not the name of a page's file: " .. name, 0) end
 		if ending == "js" or ending == "css" then
 			local address = ("%s.%s.%s"):format(before, hash.hex(hash.sha256(text)):sub(1, 32), ending)
-			addresses[name], contents["/" .. address] = address, { type = kind, body = text, keep = true }
+			addresses[name], contents["/" .. address] = address, { media_type = kind, body = text, keep = true }
 			if ending == "js" then scripts[before] = true end
 		else
-			contents["/" .. name] = { type = kind, body = text }
+			contents["/" .. name] = { media_type = kind, body = text }
 		end
 	end
 	return setmetatable({ addresses = addresses, contents = contents, scripts = scripts }, Files)
@@ -51,7 +51,7 @@ function Files:content(path)
 	if there then return there end
 	local before, its = path:match("^/([%w_]+)%.(%x+)%.js$")
 	if not before or not its or #its ~= 32 or not self.scripts[before] then return nil end
-	return { type = TYPES.js or "", body = "location.reload();\n" }
+	return { media_type = TYPES.js or "", body = "location.reload();\n" }
 end
 
 M.Files = Files

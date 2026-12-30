@@ -35,7 +35,7 @@ local M = {}
 
 -- Bytes of a card's JSON: more is not a card that somebody wrote.
 local MOST = 64 * 2 ^ 20
--- The labels are those of the metadata (picture.metadata.generators).
+-- The labels are those of the metadata (image.metadata.ai_generator_metadata).
 local BEFORE = { { "description", "Description" }, { "personality", "Personality" }, { "scenario", "Scenario" }, { "first_mes", "First message" } } --: is(BEFORE, List(List(String)))
 local AFTER = { { "creator_notes", "Creator's notes" }, { "system_prompt", "System prompt" }, { "post_history_instructions", "Post-history instructions" } } --: is(AFTER, List(List(String)))
 local V1 = { "name", "description", "personality", "scenario", "first_mes", "mes_example" }
@@ -58,7 +58,7 @@ function M.begins_json(begins)
 	return false
 end
 
-function M.words(text)
+function M.count_words(text)
 	--: is(text, String)
 	--: returns(Number)
 	local _, count = text:gsub("%S+", "")
@@ -68,7 +68,7 @@ end
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(Map(String, json.Json)))
-	return type(value) == "table" and value.is == "object" and value.fields or nil
+	return type(value) == "table" and value.discriminator == "object" and value.fields or nil
 end
 
 -- With LF where the card has CR LF or a lone CR, as cards written on other systems do.
@@ -82,7 +82,7 @@ local function texts_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(String))
 	local out = {} --: is(out, List(String))
-	for _, one in ipairs(type(value) == "table" and value.is == "list" and value.items or {}) do out[#out + 1] = text_of(one) end
+	for _, one in ipairs(type(value) == "table" and value.discriminator == "list" and value.items or {}) do out[#out + 1] = text_of(one) end
 	return out
 end
 
@@ -122,7 +122,7 @@ function M.json_in_png(bytes)
 	--: returns(Optional(String), Optional(String))
 	if not M.is_png(bytes) then return nil, "not a PNG file" end
 	local found = {} --: is(found, Map(String, String))
-	-- A chunk: its size in 4 bytes, its kind in 4, the data, and 4 bytes of a checksum (PNG, 5.3). picture.metadata.in_png walks them the same way, but
+	-- A chunk: its size in 4 bytes, its kind in 4, the data, and 4 bytes of a checksum (PNG, 5.3). image.metadata.in_png walks them the same way, but
 	-- comes with all that draws pictures, which a web page doesn't have.
 	local at, is_cut = #PNG + 1, false
 	while at + 11 <= #bytes do

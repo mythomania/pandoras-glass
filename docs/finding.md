@@ -4,31 +4,31 @@ There is one format for saying things about files, mails, games, people and ever
 
 ## Concepts
 
-- **Property** (`lua/finding/property.lua`): a name with a text, number, time or boolean. Everything known about a thing is a property, including its title and content. A thing can have several properties with the same name, such as tags. Names are free-form data; common ones have constructors, such as `property.tag("blue")`, so that programs agree on them.
+- **Property** (`lua/search/property.lua`): a name with a text, number, time or boolean. Everything known about a thing is a property, including its title and content. A thing can have several properties with the same name, such as tags. Names are free-form data; common ones have constructors, such as `property.tag("blue")`, so that programs agree on them.
 - **Condition**: an optional property name, a kind of match and a value. Without a name it applies to any property. In a list of conditions, all must hold. `property.typed("invoice may")` turns typed text into conditions, one per word, and `property.fits(properties, conditions)` defines what they mean. Every implementation must follow that meaning, check the remaining conditions itself, or fail; it must never ignore a condition. Mail servers and web stores are the exception: their text search works in their own way, and their interfaces say so.
 - **UnreadText**: a property for text that is large or far away, consisting of a name and a function that reads it. It's only read if the result depends on it, after all other properties. If reading fails, that is a loss.
-- **File content** is an UnreadText. The caller passes in a `ReadText` that can extract it; `documents.searching` builds one from the document and table readers. Files without text, such as pictures, have no `text` property, which isn't a loss. A damaged document is one.
-- **Properties from a file's content,** such as the camera of a photo, come from a `ReadProperties` (`lua/files/finding.lua`), which the caller passes in. It has a version, which is part of the version of an indexed file. Those of images are in metadata.md.
-- **Findable(T)** (`lua/finding/finding.lua`): anything with `find(conditions, told)`, which returns results in parts. It says nothing about where the things are. Items that couldn't be examined are listed in the part's `losses`.
-- **Shelf(T)** (`lua/marks/mark.lua`): properties stored outside the thing, such as bookmarks, notes and tags. It's a Findable too. `take_out` removes the entry from the shelf, not the thing itself.
+- **File content** is an UnreadText. The caller passes in a `ReadText` that can extract it; `documents.searchable_text` builds one from the document and table readers. Files without text, such as pictures, have no `text` property, which isn't a loss. A damaged document is one.
+- **Properties from a file's content,** such as the camera of a photo, come from a `ReadProperties` (`lua/files/file_search.lua`), which the caller passes in. It has a version, which is part of the version of an indexed file. Those of images are in metadata.md.
+- **Findable(T)** (`lua/search/searchable.lua`): anything with `find(conditions, told)`, which returns results in parts. It says nothing about where the things are. Items that couldn't be examined are listed in the part's `losses`.
+- **Shelf(T)** (`lua/resource_annotations/mark.lua`): properties stored outside the thing, such as bookmarks, notes and tags. It's a Findable too. `take_out` removes the entry from the shelf, not the thing itself.
 
 ## What can be searched
 
 - Mailboxes, shelves, file collections, notebooks and card decks are Findables themselves.
 - Games, people, events, tasks, feed entries, bookings and offers get one from their interface's `findable`, which lists all items and checks each.
-- Folders: `finding.findable(tools, folder, read_text)` in `lua/folders/finding.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/finding.lua` adds file content to any file collection.
+- Folders: `finding.findable(tools, folder, read_text)` in `lua/folders/folder_search.lua` searches a folder and its subfolders; names are the property "title". `with_texts` in `lua/files/file_search.lua` adds file content to any file collection.
 - Our own store accepts conditions in its queries (store.md).
 - `finding.all` combines several Findables. Results arrive as soon as any source has some, and a failing source is reported without stopping the others.
 
 ## Finding a thing again
 
-Interfaces mark the field that identifies an item (`results.Key`) and offer `find_one(key, told)`, which returns the item or nil if it no longer exists. Web addresses (`lua/web/reaching.lua`), shelves (`lua/marks/kinds.lua`) and the index all use it.
+Interfaces mark the field that identifies an item (`results.Key`) and offer `find_one(key, told)`, which returns the item or nil if it no longer exists. Web addresses (`lua/web/resource_server.lua`), shelves (`lua/resource_annotations/item_types.lua`) and the index all use it.
 
 Some keys are only as stable as the source: a todo.txt line or a booking without a number is identified by its text, and a note in a folder by its path. IRC messages have no key.
 
 ## Which things fit: the index
 
-`indexed.new({ filed, source, … }).findable` (`lua/finding/indexed.lua`) is a Findable of the same things that doesn't go through all of them. It's for sources without a search of their own; mail servers and our store don't need it. Each source has its own index file, so removing a source means deleting its file.
+`indexed.new({ filed, source, … }).findable` (`lua/search/indexed_source.lua`) is a Findable of the same things that doesn't go through all of them. It's for sources without a search of their own; mail servers and our store don't need it. Each source has its own index file, so removing a source means deleting its file.
 
 **What is indexed.** The SQLite file has sorted entries for:
 
@@ -45,7 +45,7 @@ Scripts without spaces, and words over 24 bytes, are indexed as character pairs 
 
 **Searching.** The lists of all conditions are read in turn, and the first one to end, the rarest, provides the candidates. The other conditions are checked against the indexed data. "any of" can provide candidates if each of its parts can; "not" never does. If the word lists are longer than the list of all things, as with a single letter, all things are checked. Each match is then fetched from the source, and indexed and checked again if it changed, so results always fit.
 
-**Sources** (`lua/finding/sources.lua`) tell the index what changed, fetch things by key and report changes. Folders, notebooks, calendars, tasks, people, games, feeds, accounts and agent sessions have one. The index stores the path of keys to each thing, which grants no access beyond the source.
+**Sources** (`lua/search/index_source.lua`) tell the index what changed, fetch things by key and report changes. Folders, notebooks, calendars, tasks, people, games, feeds, accounts and agent sessions have one. The index stores the path of keys to each thing, which grants no access beyond the source.
 
 **Updating.** Each thing has a version that can be compared without reading it, such as size and time, an ETag or a mail key. A different text reader also counts as a new version.
 
@@ -64,13 +64,13 @@ Scripts without spaces, and words over 24 bytes, are indexed as character pairs 
 - Things on encrypted or removable disks, behind a password, or on a disk with unknown properties are only indexed if the user agrees; otherwise `indexed.new` refuses. `sys.place_of` returns the properties of a folder's disk, and the user can mark a disk as staying with the computer (`sys.staying`).
 - If the user withdraws that consent, or says that a disk no longer stays with the computer, the caller must call `give_up`, which deletes the file.
 - Passwords are never indexed.
-- By default, file content is only indexed in places that the user has opened as a source (`read_text_if` in `lua/folders/finding.lua`).
+- By default, file content is only indexed in places that the user has opened as a source (`read_text_if` in `lua/folders/folder_search.lua`).
 
 ## Which conditions fit
 
 The reverse question is which of many condition sets fit one thing. It's meant for rules, such as how something is displayed, notifications and automation.
 
-`fitting = conditions_by.new()` (`lua/finding/conditions_by.lua`) has `fitting.add(conditions, what)`, which returns a function that removes the set, and `fitting.of(properties, unread)`, which returns every `what` whose conditions hold, in no particular order.
+`fitting = conditions_by.new()` (`lua/search/condition_matching.lua`) has `fitting.add(conditions, what)`, which returns a function that removes the set, and `fitting.of(properties, unread)`, which returns every `what` whose conditions hold, in no particular order.
 
 - Each set is stored under one of its conditions, the one shared with the fewest other sets. "any of" is stored under each part.
 - Exact values are looked up directly, and numbers and times in a tree of ranges. Text conditions are stored under a piece of up to 8 bytes, and each piece of the thing's text is looked up.
@@ -118,9 +118,9 @@ A search gives the same results with an index as without one. It finds the files
 
 **Folders in folders:** indexing a folder deletes the separate indexes of the folders in it. Removing it removes those too.
 
-**Names:** a search by name doesn't list the folder each time. An index that is whole answers for names, too; a searched folder without one has its names listed once, from when the search window opens, and kept in memory (`lua/pdog/known_names.lua`), checked by the folders' change times and by what their `.gitignore` say while somebody searches.
+**Names:** a search by name doesn't list the folder each time. An index that is whole answers for names, too; a searched folder without one has its names listed once, from when the search window opens, and kept in memory (`lua/pdog/file_name_cache.lua`), checked by the folders' change times and by what their `.gitignore` say while somebody searches.
 
-**Building** runs in processes with low priority for processor and disk (not on Windows yet): the process that writes an index also lists its folder, reads the texts and hears of changes (`lua/finding/keeping.lua`), so none of that takes the app's own process, which starts it, is told its state, and searches. If that process ends, the app starts it again, and it looks at everything once. It pauses on battery, with less than 5 GB of free disk space and when the user says so. For this repository (3,800 files), it takes about 35 s and 62 MB. Searches then take 25 to 300 ms instead of 1 to 4 s.
+**Building** runs in processes with low priority for processor and disk (not on Windows yet): the process that writes an index also lists its folder, reads the texts and hears of changes (`lua/search/index_maintenance.lua`), so none of that takes the app's own process, which starts it, is told its state, and searches. If that process ends, the app starts it again, and it looks at everything once. It pauses on battery, with less than 5 GB of free disk space and when the user says so. For this repository (3,800 files), it takes about 35 s and 62 MB. Searches then take 25 to 300 ms instead of 1 to 4 s.
 
 **Watches:** all indexes together use at most a quarter of what the system allows, and never more than 20,000. Folders without one are compared by size and time every 15 minutes and when somebody searches; the window says so.
 

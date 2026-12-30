@@ -8,7 +8,7 @@ local support = ...
 local eq = support.eq
 
 local STREAM = { ["Content-Type"] = "text/event-stream" }
-local function said(by, text) return { by = by, parts = { { is = "text", text = text } } } end
+local function said(by, text) return { by = by, parts = { { discriminator = "text", text = text } } } end
 local function question(text) return { instructions = "Be brief.", messages = { said("person", text) } } end
 local function fields(value) return value.fields end
 local function answer_json(status, text) return status, { ["Content-Type"] = "application/json" }, text end
@@ -66,7 +66,7 @@ local function the_model(world, models, name)
 	for _, one in ipairs(world.value(models.list_models)) do if one.name == name then return one end end
 	error("there is no " .. name)
 end
-local function whole(world, model, asked) return world.ask(function(told) return language_models.whole(function(own) return model.ask(asked, own) end, told) end) end
+local function whole(world, model, asked) return world.ask(function(told) return language_models.collect_answer(function(own) return model.ask(asked, own) end, told) end) end
 
 function CHECKS.what_can_be_asked(world, own)
 	eq(#world.value(own.models.list_models), 2)
@@ -75,7 +75,7 @@ end
 function CHECKS.an_answer(world, own)
 	local model = the_model(world, own.models, own.name)
 	local answer = whole(world, model, question("hello"))
-	eq(answer.is, "done")
+	eq(answer.discriminator, "done")
 	eq(answer.value.text, "Hello, you.")
 	eq(answer.value.why, "finished")
 	eq(whole(world, model, question("long")).value.why, "too long")
@@ -83,7 +83,7 @@ function CHECKS.an_answer(world, own)
 end
 function CHECKS.what_was_said_before_and_a_picture(world, own)
 	local model = the_model(world, own.models, own.name)
-	local asked = { instructions = "", most_tokens = 50, messages = { said("person", "What's this?"), said("model", "A cat."), { by = "person", parts = { { is = "text", text = "hello" }, { is = "picture", content_type = "image/png", content = "\137PNG" } } } } }
+	local asked = { instructions = "", most_tokens = 50, messages = { said("person", "What's this?"), said("model", "A cat."), { by = "person", parts = { { discriminator = "text", text = "hello" }, { discriminator = "picture", content_type = "image/png", content = "\137PNG" } } } } }
 	eq(whole(world, model, asked).value.text, "Hello, you.")
 	local all = STANDS_IN[world].asked
 	local body = all[#all].body
@@ -93,24 +93,24 @@ function CHECKS.what_was_said_before_and_a_picture(world, own)
 end
 function CHECKS.troubles_of_the_service(world, own)
 	local model = the_model(world, own.models, own.name)
-	eq(whole(world, model, question("busy")).is, "not now")
+	eq(whole(world, model, question("busy")).discriminator, "not now")
 	-- What came before it broke off was told, and the end isn't pretended.
 	local first = world.ask(function(told) return model.ask(question("breaks off"), told) end)
-	eq(first.is, "done")
+	eq(first.discriminator, "done")
 	eq(first.value.items[1].text, "Hello, ")
-	eq(world.ask(assert(first.value.list_more)).is, "not now")
+	eq(world.ask(assert(first.value.list_more)).discriminator, "not now")
 end
 function CHECKS.stopping_an_answer(world, own)
 	local model = the_model(world, own.models, own.name)
 	local first = world.value(function(told) return model.ask(question("slow"), told) end)
 	eq(first.items[1].text, "Hello, ")
 	local result
-	first.list_more(function(own) result = own end).stop()
+	first.list_more(function(own) result = own end).cancel()
 	eq(result, nil)
 	world.run(function() return result end, "stopping")
-	eq(result.is, "stopped")
+	eq(result.discriminator, "stopped")
 end
 
 
-neighbors.add_watched(IMPLS, "anthropic", require("language_models.model_watched").Models, "models")
+neighbors.add_watched(IMPLS, "anthropic", require("language_models.model_observer").Models, "models")
 return neighbors.each(support, IMPLS, CHECKS)

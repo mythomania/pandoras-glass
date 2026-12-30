@@ -7,21 +7,21 @@
 -- What is staged and what isn't is all the same here: a version has everything, or what is chosen. Hooks and signing are as the repository has them set
 -- up. Of a merge only the side that this folder was on is told, with the merge itself as one version. save_some and save_parts leave a file called
 -- pdog-index beside git's own index.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local git = require("commands.made.git")
 local git_login = require("repositories.git_login")
-local keeping = require("repositories.keeping")
-local places = require("commands.places")
+local keeping = require("repositories.repository_implementation")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
-local words = require("commands.words")
+local running = require("repositories.command_queue")
+local words = require("commands.argument_list")
 
 --: Author = { name = String, address = String }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, ssh = Optional(git_login.Ssh) }
---: local Steps = results.Steps
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, author = Author, ssh = Optional(git_login.Ssh) }
+--: local Steps = results.OperationSequence
 
 -- The folder that git runs in, which is all files.
 local ALL = "."
@@ -62,19 +62,19 @@ return function(options)
 	for _, one in ipairs({
 		"GIT_AUTHOR_NAME=" .. author.name, "GIT_AUTHOR_EMAIL=" .. author.address, "GIT_COMMITTER_NAME=" .. author.name, "GIT_COMMITTER_EMAIL=" .. author.address,
 		"GIT_TERMINAL_PROMPT=0", "GIT_EDITOR=true", "GIT_OPTIONAL_LOCKS=0", "GIT_LITERAL_PATHSPECS=1" }) do environment[#environment + 1] = one end
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function(said) return said:find("%.lock': File exists") ~= nil end, environment = environment })
+	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, is_busy_message = function(said) return said:find("%.lock': File exists") ~= nil end, environment = environment })
 	local function look(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
-		running.look(runner, steps, call, fail, next_)
+		running.run_read_only(runner, steps, call, fail, next_)
 	end
 	local function run(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		running.run(runner, steps, call, fail, function() next_() end)
@@ -82,7 +82,7 @@ return function(options)
 	-- next_("" before the first commit)
 	local function head(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		look(steps, git.status.call({ git.status.porcelain("v2"), git.status.branch(), git.status.untracked_files("no") }), fail, function(state)
@@ -92,7 +92,7 @@ return function(options)
 	-- next_(the lines of ls-files for what a merge, or something like it, has left open)
 	local function unmerged(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(String) }, {}))
 		--: returns()
 		look(steps, git.ls_files.call({ git.ls_files.unmerged(), git.ls_files.z() }), fail, function(output) next_(split(output)) end)
@@ -100,7 +100,7 @@ return function(options)
 	-- To save would take the marks of a conflict for what was meant. Not only merges leave them, but also "git stash pop" and the like.
 	local function unless_unmerged(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		unmerged(steps, fail, function(left)
@@ -119,7 +119,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(description, String)
 		--: is(parts, List(keeping.Part))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local gone, there, contents, paths = {}, {}, {}, {}
@@ -136,14 +136,14 @@ return function(options)
 				--: is(input, Optional(String))
 				--: is(go_on, Function({ String }, {}))
 				--: returns()
-				running.ask(runner, steps, call, { is_change = true, input = input, environment = environment }, fail, function(output) go_on(output) end)
+				running.ask(runner, steps, call, { has_side_effects = true, input = input, environment = environment }, fail, function(output) go_on(output) end)
 			end
 			local update = git.update_index
 			local function finish()
 				own(commit(description), nil, function()
 					local reset = git.reset
-					running.ask(runner, steps, reset.call({ reset.quiet(), reset.raw("--pathspec-from-file=-"), reset.pathspec_file_nul() }), { is_change = true, input = joined(paths) }, function(trouble)
-						fail({ is = "unclear", why = "it was saved, but: " .. results.why(trouble) })
+					running.ask(runner, steps, reset.call({ reset.quiet(), reset.raw("--pathspec-from-file=-"), reset.pathspec_file_nul() }), { has_side_effects = true, input = joined(paths) }, function(trouble)
+						fail({ discriminator = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) })
 					end, function() next_() end)
 				end)
 			end
@@ -174,9 +174,9 @@ return function(options)
 			local part = table.remove(left)
 			if not part then return look(steps, git.rev_parse.call({ git.rev_parse.absolute_git_dir() }), fail, function(directory) save((directory:gsub("\n$", "")) .. "/pdog-index") end) end
 			if part.content then contents[#contents + 1] = part end
-			files_of.find(steps, folder, part.path, fail, function(entry)
+			files_of.find_entry(steps, folder, part.path, fail, function(entry)
 				local is_there = false
-				if entry then if entry.is == "folder" then is_there = false else is_there = true end end
+				if entry then if entry.discriminator == "folder" then is_there = false else is_there = true end end
 				if is_there then there[#there + 1] = part.path elseif not part.content then gone[#gone + 1] = part.path end
 				sort_out()
 			end)
@@ -186,7 +186,7 @@ return function(options)
 
 	local function list_branches(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(keeping.FoundBranch) }, {}))
 		--: returns()
 		look(steps, git.for_each_ref.call({ git.for_each_ref.format("%(refname)%00%(objectname)%00%(HEAD)%00%(symref)%00"), git.for_each_ref.text("refs/heads"), git.for_each_ref.text("refs/remotes") }), fail, function(output)
@@ -204,7 +204,7 @@ return function(options)
 	local function count_with(steps, id, fail, next_)
 		--: is(steps, Steps)
 		--: is(id, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number }, {}))
 		--: returns()
 		look(steps, git.for_each_ref.call({ git.for_each_ref.format("%(refname)"), git.for_each_ref.contains(id) }), fail, function(output)
@@ -214,16 +214,16 @@ return function(options)
 	end
 	local function has_open_merge(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Boolean }, {}))
 		--: returns()
 		look(steps, git.rev_parse.call({ git.rev_parse.verify(), git.rev_parse.quiet(), git.rev_parse.text("MERGE_HEAD") }), function(trouble)
-			if trouble.is == "failed" then next_(false) else fail(trouble) end
+			if trouble.discriminator == "failed" then next_(false) else fail(trouble) end
 		end, function() next_(true) end)
 	end
 	local function open(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(keeping.OpenMerge) }, {}))
 		--: returns()
 		has_open_merge(steps, fail, function(is_open)
@@ -250,7 +250,7 @@ return function(options)
 
 	local function list_sources(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(repositories.NewSource) }, {}))
 		--: returns()
 		look(steps, git.remote.call({ git.remote.verbose() }), fail, function(output)
@@ -344,7 +344,7 @@ return function(options)
 					if name and id then named[#named + 1], ids[#ids + 1], id_of[name] = name, id, id end
 				end
 				if #ids == 0 then return next_({}) end
-				running.ask(runner, steps, git.log.call({ git.log.no_walk(nil), git.log.z(), git.log.format(FORMAT), git.log.stdin() }), { is_change = false, input = table.concat(ids, "\n") .. "\n" }, fail, function(log)
+				running.ask(runner, steps, git.log.call({ git.log.no_walk(nil), git.log.z(), git.log.format(FORMAT), git.log.stdin() }), { has_side_effects = false, input = table.concat(ids, "\n") .. "\n" }, fail, function(log)
 					local by_id = {}
 					--: is(by_id, Map(String, keeping.Found))
 					for _, one in ipairs(versions(log)) do by_id[one.id] = one end
@@ -372,7 +372,7 @@ return function(options)
 				local merge = git.merge
 				head(steps, fail, function(before)
 					run(steps, merge.call({ merge.no_edit(), merge.commit(), merge.no_squash(), merge.cleanup("verbatim"), merge.raw("--message=" .. description), merge.text(branch.newest or "") }), function(trouble)
-						if trouble.is ~= "failed" then return fail(trouble) end
+						if trouble.discriminator ~= "failed" then return fail(trouble) end
 						has_open_merge(steps, fail, function(is_open) if is_open then next_("conflicted") else fail(trouble) end end)
 					end, function() head(steps, fail, function(after) next_(after == before and "nothing new" or "merged") end) end)
 				end)

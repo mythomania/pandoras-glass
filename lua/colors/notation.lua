@@ -49,7 +49,7 @@ local function hsl(r, g, b)
 	return hue * 60, spread / (1 - math.abs(2 * light - 1)) * 100, light * 100
 end
 
-M.all = {
+M.all_notations = {
 	{ id = "hex", label = "#rrggbbaa", write = function(color)
 		local r, g, b, a = parts(color)
 		return "#" .. two(r) .. two(g) .. two(b) .. two(a)
@@ -69,13 +69,13 @@ M.all = {
 		return text .. (a == 255 and ")" or " / " .. share(a) .. ")")
 	end },
 }
---: is(M.all, List(Notation))
+--: is(M.all_notations, List(Notation))
 
 function M.by_id(id)
 	--: is(id, Optional(String))
 	--: returns(Notation)
-	local first = M.all[1]
-	for _, one in ipairs(M.all) do if one.id == id then return one end end
+	local first = M.all_notations[1]
+	for _, one in ipairs(M.all_notations) do if one.id == id then return one end end
 	if not first then error("there are no notations", 0) end
 	return first
 end

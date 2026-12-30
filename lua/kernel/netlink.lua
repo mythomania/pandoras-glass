@@ -14,10 +14,10 @@
 --   netlink.fields_of(value), netlink.items_of(value) -> what is in Fields or Items, or nil for anything else
 --   netlink.split(bytes) -> a list of { type, flags, number, body } , for all that came at once
 --
--- Values: numbers, Strings, Fields and Items as in apart/values.lua. A value with names, as the description has them, comes as its name, flags as Items of names, and
+-- Values: numbers, Strings, Fields and Items as in library_process/protocol.lua. A value with names, as the description has them, comes as its name, flags as Items of names, and
 -- addresses as people write them. Numbers above 2^53 are Wholes. What the description doesn't know is left out, as newer kernels say more.
 local bit = require("bit")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 local yaml = require("kernel.yaml")
 
 --: local Value = values.Value
@@ -27,7 +27,7 @@ local yaml = require("kernel.yaml")
 --: Attributes = { by_name = Map(String, Attribute), by_number = Map(Number, Attribute) }
 --: Operation = { name = String, doc = String, does = Boolean, dumps = Boolean, notifies = Boolean, needs_right = Boolean, request = Number, reply = Number,
 --:     set = String, header = String, takes = List(String), group = String }
---: Message = { type = Number, flags = Number, number = Number, body = String }
+--: Message = { message_type = Number, flags = Number, number = Number, body = String }
 --: Family = { name = String, protocol = Number, version = Number, operations = Map(String, Operation), groups = Map(String, Number),
 --:     by_reply = Map(Number, Operation), by_notice = Map(Number, Operation), by_request = Map(Number, Operation), sets = Map(String, Attributes), definitions = Map(String, Node), subs = Map(String, Node), is_generic = Boolean,
 --:     ask = Method({ String, String, Map(String, Value), Number, Number }, { Optional(String), Optional(String) }),
@@ -49,12 +49,12 @@ end
 function M.fields_of(value)
 	--: is(value, Value)
 	--: returns(Optional(Map(String, Value)))
-	if type(value) == "table" and value.kind == "fields" then return value.fields else return nil end
+	if type(value) == "table" and value.discriminator == "fields" then return value.fields else return nil end
 end
 function M.items_of(value)
 	--: is(value, Value)
 	--: returns(Optional(List(Value)))
-	if type(value) == "table" and value.kind == "items" then return value.items else return nil end
+	if type(value) == "table" and value.discriminator == "items" then return value.items else return nil end
 end
 local fields_of, items_of = M.fields_of, M.items_of
 
@@ -89,8 +89,8 @@ local function unpack_(bytes, at, size, is_big, is_signed)
 	if is_signed and size < 8 and low >= 2 ^ (8 * size - 1) then return low - 2 ^ (8 * size) end
 	if is_signed and size == 8 and high >= HALF / 2 then high = high - HALF end
 	if high >= 2 ^ 21 or high < -2 ^ 21 then
-		local whole = { kind = "whole", high = high, low = low }
-		--: is(whole, values.Whole)
+		local whole = { discriminator = "whole", high_32_bits = high, low_32_bits = low }
+		--: is(whole, values.Int64)
 		return whole
 	end
 	return high * HALF + low
@@ -193,7 +193,7 @@ local function named(self, node, value)
 		end
 	end
 	if rest ~= 0 then items[#items + 1] = rest end
-	local out = { kind = "items", items = items }
+	local out = { discriminator = "items", items = items }
 	--: is(out, values.Items)
 	return out
 end
@@ -208,8 +208,8 @@ local function numbered(self, node, value)
 	if type(value) == "string" then
 		local own = by_name[value] or tonumber(value)
 		return own and ((is_flags or word(node, "enum-as-flags") == "true") and by_name[value] and 2 ^ own or own)
-	elseif value.kind == "whole" then return value.high * HALF + value.low
-	elseif value.kind == "items" then
+	elseif value.discriminator == "whole" then return value.high_32_bits * HALF + value.low_32_bits
+	elseif value.discriminator == "items" then
 		local sum = 0
 		for _, one in ipairs(value.items) do
 			local own = type(one) == "string" and by_name[one] or nil
@@ -261,7 +261,7 @@ local function read_struct(self, name, bytes)
 		end
 		at = at + size
 	end
-	local out = { kind = "fields", fields = fields }
+	local out = { discriminator = "fields", fields = fields }
 	--: is(out, Fields)
 	return out
 end
@@ -278,7 +278,7 @@ local function write_struct(self, name, fields)
 			local number = own ~= nil and numbered(self, member, own) or 0
 			out[#out + 1] = pack(number, size, word(member, "byte-order") == "big-endian")
 		elseif inner ~= "" then
-			out[#out + 1] = write_struct(self, inner, type(own) == "table" and own.kind == "fields" and own.fields or {})
+			out[#out + 1] = write_struct(self, inner, type(own) == "table" and own.discriminator == "fields" and own.fields or {})
 		else
 			local length = number_in(member, "len") or 0
 			local bytes = type(own) == "string" and hidden(own, word(member, "display-hint")) or ""
@@ -315,7 +315,7 @@ local function read_value(self, node, type_, bytes, outer)
 	if type_ == "flag" then return true end
 	if type_ == "string" then return bytes:match("^[^%z]*") or "" end
 	if type_ == "bitfield32" then
-		local out = { kind = "fields", fields = { value = unpack_(bytes, 1, 4, false, false), selector = unpack_(bytes, 5, 4, false, false) } }
+		local out = { discriminator = "fields", fields = { value = unpack_(bytes, 1, 4, false, false), selector = unpack_(bytes, 5, 4, false, false) } }
 		--: is(out, Fields)
 		return out
 	end
@@ -324,7 +324,7 @@ local function read_value(self, node, type_, bytes, outer)
 		local items = {}
 		--: is(items, List(Value))
 		attributes_in(bytes, function(_, own) items[#items + 1] = read_value(self, node, type_ == "nest-type-value" and "nest" or word(node, "sub-type"), own, outer) end)
-		local out = { kind = "items", items = items }
+		local out = { discriminator = "items", items = items }
 		--: is(out, values.Items)
 		return out
 	end
@@ -355,7 +355,7 @@ local function read_value(self, node, type_, bytes, outer)
 		local items = {}
 		--: is(items, List(Value))
 		for at = 1, #bytes - size + 1, size do items[#items + 1] = named(self, node, unpack_(bytes, at, size, word(node, "byte-order") == "big-endian", word(node, "sub-type"):find("^s") ~= nil)) end
-		local out = { kind = "items", items = items }
+		local out = { discriminator = "items", items = items }
 		--: is(out, values.Items)
 		return out
 	end
@@ -376,7 +376,7 @@ function read_set(self, name, bytes, outer)
 		if not attribute or attribute.type == "pad" or attribute.type == "unused" then return end
 		local value = read_value(self, attribute.node, attribute.type, own, around)
 		if word(attribute.node, "multi-attr") == "true" then
-			local list = { kind = "items", items = {} }
+			local list = { discriminator = "items", items = {} }
 			--: is(list, values.Items)
 			list = lists[attribute.name] ?? list
 			list.items[#list.items + 1] = value
@@ -385,7 +385,7 @@ function read_set(self, name, bytes, outer)
 			fields[attribute.name] = value
 		end
 	end)
-	local out = { kind = "fields", fields = fields }
+	local out = { discriminator = "fields", fields = fields }
 	--: is(out, Fields)
 	return out
 end
@@ -504,7 +504,7 @@ function Family:ask(name, how, fields, number, kind)
 		.. pack(number, 4, false) .. pack(0, 4, false) .. body
 end
 
-function Family:answer(type_, bytes, is_notice)
+function Family:decode_message(type_, bytes, is_notice)
 	--: is(self, Family); is(type_, Number); is(bytes, String); is(is_notice, Boolean)
 	--: returns(Optional(String), OneOf(String, Fields))
 	local command, from = type_, 1
@@ -536,7 +536,7 @@ function M.split(bytes)
 		end
 		local length = whole(0, 4)
 		if length < 16 or at + length - 1 > #bytes then break end
-		out[#out + 1] = { type = whole(4, 2), flags = whole(6, 2), number = whole(8, 4), body = bytes:sub(at + 16, at + length - 1) }
+		out[#out + 1] = { message_type = whole(4, 2), flags = whole(6, 2), number = whole(8, 4), body = bytes:sub(at + 16, at + length - 1) }
 		at = at + math.ceil(length / 4) * 4
 	end
 	return out

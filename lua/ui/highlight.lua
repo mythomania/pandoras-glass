@@ -44,11 +44,11 @@ local function mixed(one, other, part)
 	return out
 end
 
---: Highlight = { fill = Number, edge = Number }
-function M.of(ink, paper, accent)
+--: Highlight = { fill = Number, outline_color = Number }
+function M.highlight_from_colors(ink, paper, accent)
 	--: is(ink, Number); is(paper, Number); is(accent, Number)
 	--: returns(Highlight)
-	local part, colors = MOST, code_colors.on(ink)
+	local part, colors = MOST, code_colors.get_syntax_colors(ink)
 	local function is_readable(fill)
 		--: is(fill, Number)
 		--: returns(Boolean)
@@ -57,7 +57,7 @@ function M.of(ink, paper, accent)
 		return true
 	end
 	while part > LEAST and not is_readable(mixed(accent, paper, part)) do part = part - 0.01 end
-	return { fill = mixed(accent, paper, max(part, LEAST)), edge = 0xff000000 + ink % 2 ^ 24 }
+	return { fill = mixed(accent, paper, max(part, LEAST)), outline_color = 0xff000000 + ink % 2 ^ 24 }
 end
 
 return M

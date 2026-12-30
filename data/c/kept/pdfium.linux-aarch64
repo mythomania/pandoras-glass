@@ -1,4 +1,4 @@
-Made by lua/bind/from_headers/keep.lua. docs/c.md, "What is kept between starts"
+Made by lua/bind/from_headers/write_bindings.lua. docs/c.md, "What is kept between starts"
 version pdfium 8230
 entry pdfium pdfium 8230 linux-aarch64 fpdfview.h fpdf_text.h fpdf_doc.h fpdf_sysfontinfo.h ; data/c/pdfium/ data/c/LIBC/ ; data/c/claims/pdfium/looked-up.claims ; HDC=void * __WINDOWS__=1 ;
 file eb22aeb8abf3ee9d
@@ -17,31 +17,31 @@ input c0680503a8101b0e data/c/pdfium/fpdf_text.h
 input f10bfc02fa49ad4c data/c/pdfium/fpdfview.h
 input - data/c/pdfium/stddef.h
 input - data/c/pdfium/stdint.h
-input 5bce0c977e4c4711 lua/bind/cells.lua
-input 742e23507aab4a72 lua/bind/checks.lua
-input 93f1465d0031eead lua/bind/claims.lua
+input 742e23507aab4a72 lua/bind/argument_checks.lua
+input 2b6ad1ddfa4b730b lua/bind/binding_cache.lua
+input cdade786b1f2d709 lua/bind/binding_generator.lua
+input 134bbc89a6c5d693 lua/bind/c_platform.lua
+input bcd605cca060384f lua/bind/call_plan.lua
+input 94bc6d50b1937a14 lua/bind/call_plan_builder.lua
+input 578ff54b07e38fb4 lua/bind/claims.lua
 input e0970bc1e1194cac lua/bind/comments.lua
-input e6393cf90af7eecc lua/bind/core.lua
-input 931f4867fe5b9ea7 lua/bind/declarations.lua
-input dd9c23091c673b52 lua/bind/derive.lua
-input 90f8b5b1439ae265 lua/bind/deriving.lua
-input cbce4ed6edf0ff96 lua/bind/expressions.lua
-input 655f221dc428fb45 lua/bind/fields.lua
-input 6ec6e40c7a461376 lua/bind/from_headers/keep.lua
-input a565ddf467c75775 lua/bind/ids.lua
+input 88b74f46bacd413a lua/bind/core.lua
+input d2bfc19c3cb3a983 lua/bind/declarations.lua
+input c78cdf04648b94d6 lua/bind/expressions.lua
+input 97d69926de7f55c0 lua/bind/fields.lua
+input 0ee91a2d8a77670d lua/bind/from_headers/write_bindings.lua
+input 5f5cbb5813425299 lua/bind/handle_ids.lua
 input d3c02bd645ba1295 lua/bind/integers.lua
-input b8b02e64f830820e lua/bind/kept.lua
-input 2f8f20f586e72875 lua/bind/library.lua
-input 09c470589f269d25 lua/bind/passing.lua
-input e9141a179317e178 lua/bind/plan.lua
-input 7779d35f36b9e7e3 lua/bind/platforms.lua
+input 96a8392ffa848cfb lua/bind/library.lua
+input dce3b9fde18c29a2 lua/bind/lifetimes.lua
 input 55b000b2986d76d9 lua/bind/preprocess.lua
-input 07d639fc8eb8f389 lua/bind/raw.lua
+input 1e7e87d83badca2d lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input acb75d8b6ada93c6 lua/bind/records.lua
+input d372734d9f58ee27 lua/bind/struct_calling_convention.lua
 input e87c20981c98756c lua/bind/tokens.lua
-input 201859ae704558a3 lua/bind/wrappers.lua
+input 80154a6c0798274d lua/bind/wrappers.lua
 needs Bytes	
 needs Doubles	
 needs FPDFAction_GetType	declare start_FPDF_InitLibrary;declare FPDFAction_GetType;kind FPDF_ACTION;start FPDF_InitLibrary;

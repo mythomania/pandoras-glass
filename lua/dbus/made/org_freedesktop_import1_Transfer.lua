@@ -1,11 +1,11 @@
--- org.freedesktop.import1.Transfer, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.import1.Transfer.xml. Changes belong there.
+-- org.freedesktop.import1.Transfer, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.import1.Transfer.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: Progress
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.import1.Transfer"
 
@@ -25,19 +25,19 @@ local read = {}
 local hear = {}
 
 function call.Cancel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Cancel", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Cancel", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function hear.LogMessage(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(LogMessageSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "LogMessage", "us", function(from)
+	return calls.subscribe_to_signal(object, NAME, "LogMessage", "us", function(from)
 		--: is(from, wire.Reader)
 		local all = { priority = from:u(), line = from:s() }
 		--: is(all, LogMessageSignal)
@@ -46,10 +46,10 @@ function hear.LogMessage(object, heard)
 end
 
 function hear.ProgressUpdate(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ProgressUpdateSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "ProgressUpdate", "d", function(from)
+	return calls.subscribe_to_signal(object, NAME, "ProgressUpdate", "d", function(from)
 		--: is(from, wire.Reader)
 		local all = { progress = from:d() }
 		--: is(all, ProgressUpdateSignal)
@@ -58,51 +58,51 @@ function hear.ProgressUpdate(object, heard)
 end
 
 function read.Id(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Id", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Id", "u", calls.readers.u, options, done)
 end
 
 function read.Local(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Local", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Local", "s", calls.readers.s, options, done)
 end
 
 function read.Remote(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Remote", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Remote", "s", calls.readers.s, options, done)
 end
 
 function read.Type(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Type", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Type", "s", calls.readers.s, options, done)
 end
 
 function read.Verify(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Verify", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Verify", "s", calls.readers.s, options, done)
 end
 
 function read.Progress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Progress", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Progress", "d", calls.readers.d, options, done)
 end
 
 local ROWS = {
@@ -161,15 +161,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

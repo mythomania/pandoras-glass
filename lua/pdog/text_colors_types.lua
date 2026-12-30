@@ -1,29 +1,29 @@
--- From lua/pdog/text_colors.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
+-- From lua/pdog/text_colors.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
 
 local own = {
-	["pdog.text_colors.What"] = { is = "record",
+	["pdog.text_colors.TextAnalysisRequest"] = { discriminator = "record",
 		fields = {
-			{ name = "language", kind = { is = "text", holds = "nothing private" } },
-			{ name = "around", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
-			{ name = "text", kind = { is = "text", holds = "content" } },
+			{ name = "language", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "host_language", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.text_colors.Colors"] = { is = "record",
+	["pdog.text_colors.Colors"] = { discriminator = "record",
 		fields = {
-			{ name = "names", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
-			{ name = "places", kind = { is = "list", of = { is = "number" } } },
+			{ name = "names", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "token_ranges", data_type = { discriminator = "list", element_type = { discriminator = "number" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.text_colors.TextColors"] = { is = "record",
+	["pdog.text_colors.TextColors"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.text_colors.What" }, gives = { is = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
-			{ name = "outline", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.text_colors.What" }, gives = { is = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.text_colors.TextAnalysisRequest" }, result_type = { discriminator = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
+			{ name = "outline", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.text_colors.TextAnalysisRequest" }, result_type = { discriminator = "type", name = "pdog.text_colors.Colors" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, {  })
+return described.merge(own, {  })

@@ -57,7 +57,7 @@ local function script_index(cp)
 	return s
 end
 
-function M.of(cp)
+function M.get_script(cp)
 	return tags[script_index(cp)]
 end
 
@@ -65,7 +65,7 @@ local function real(s)
 	return s ~= COMMON and s ~= INHERITED and s ~= UNKNOWN
 end
 
-function M.runs(cps, first, last)
+function M.split_into_runs(cps, first, last)
 	local opening, closing = brackets.opening, brackets.closing
 	local runs = {}
 	-- Open brackets not yet closed: the canonical closing bracket each

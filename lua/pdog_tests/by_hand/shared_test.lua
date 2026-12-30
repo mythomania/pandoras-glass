@@ -3,7 +3,7 @@
 local support = ...
 local new_program = require("pdog_tests.page.shared")
 -- What the module that lua/annotated_lua/page.lua writes asks for.
-local HANDED = { ["page.things"] = require("pdog_tests.page.things"), ["web.json"] = require("web.json"), ["web.line"] = require("web.line"), ["web.values"] = require("web.values") }
+local HANDED = { ["page.things"] = require("pdog_tests.page.things"), ["web.json"] = require("web.json"), ["web.page_connection"] = require("web.page_connection"), ["web.argument_validation"] = require("web.argument_validation") }
 
 local T = {}
 
@@ -28,12 +28,12 @@ local function check(kind)
 		local port, stamp, saved, devices, kept = 0, directory.read("stamp"):match("%x+"), nil, {}, nil
 		local function start(of)
 			kept = require("pdog_tests.noted").new(saved)
-			handing = assert(sys.web:hand_out({ name = "songs", port = port, things = function() return made({ songs = program.songs }) end, stamp = of or stamp, records = kept.records, devices = devices,
-				keep = function(list) devices = list end,
+			handing = assert(sys.web:hand_out({ name = "songs", port = port, get_shared_objects = function() return made({ songs = program.songs }) end, stamp = of or stamp, records = kept.records, devices = devices,
+				save_devices = function(list) devices = list end,
 				origins = function(at) return { "http://songs.localhost:" .. at } end, content = function(path)
-					if path == "/" then return { type = "text/html; charset=utf-8", body = PAGE } end
+					if path == "/" then return { media_type = "text/html; charset=utf-8", body = PAGE } end
 					local there, text = pcall(directory.read, "page" .. path)
-					return there and { type = "text/javascript; charset=utf-8", body = text } or nil
+					return there and { media_type = "text/javascript; charset=utf-8", body = text } or nil
 				end }))
 			port = handing.port
 		end

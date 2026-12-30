@@ -9,17 +9,17 @@
 -- Requests can arrive at any time while a window is idle, and are answered on demand. sync only
 -- checks what has been requested before, to send events when it changes.
 local bars = require("ui.bar")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local dbus = require("input.dbus")
 local edits = require("text.edit")
 local editor = require("text.editor")
 local controls = require("ui.control")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local meanings = require("ui.meaning")
 local segment = require("unicode.segment")
-local tree = require("ui.tree")
-local typing = require("ui.typing")
-local pieces = require("text.pieces")
+local tree = require("ui.element_tree")
+local typing = require("ui.text_field_renderer")
+local pieces = require("text.piece_tree")
 local utf8 = require("unicode.utf8")
 local v = require("input.dbus_value")
 
@@ -71,10 +71,10 @@ local TOLD = { [CHECKED] = "checked", [ENABLED] = "enabled", [EXPANDED] = "expan
 -- What was last reported about something: name, states and children; nil if it hasn't been requested.
 --: Known = { name = String, value = Optional(String), states = States, children = Optional(List(String)), count = Number }
 -- content: of the focused field; caret and the other end of the selection are counted in code points.
---: Typed = { id = String, content = pieces.Pieces, caret = Number, anchor = Number }
+--: Typed = { id = String, content = pieces.PieceTree, caret = Number, anchor = Number }
 -- The cached selection of the view id, because clients request the selected items one by one, and there can be 100,000.
 -- told: whether it has changed since.
---: Chosen = { id = String, keys = List(String), reader = changes.Reader, told = Boolean }
+--: Chosen = { id = String, keys = List(String), reader = changes.ChangeReader, told = Boolean }
 --: Window = { number = Number, ui = tree.UI, title = String, meaning = meanings.Meaning, known = Map(String, Known), focus = Optional(String), active = Boolean, typed = Optional(Typed), chosen = Optional(Chosen), said = Map(String, String) }
 --: Object = { window = Window, id = String, about = meanings.About }
 --: Values = List(v.Value)
@@ -116,9 +116,9 @@ local function reference(self, path)
 end
 
 local function role_of(is)
-	--: is(is, controls.Is)
+	--: is(is, controls.ControlProperties)
 	--: returns(Role)
-	if is.edit and is.edit.on.password then return ROLES.password or UNKNOWN end
+	if is.edit and is.edit.edited_text.password then return ROLES.password or UNKNOWN end
 	return ROLES[is.role] or UNKNOWN
 end
 
@@ -131,19 +131,19 @@ end
 
 -- Whether it's an item of a list or table.
 local function is_item(is)
-	--: is(is, controls.Is)
+	--: is(is, controls.ControlProperties)
 	--: returns(Boolean)
 	return is.role == "option" or is.role == "row"
 end
 
 local function is_table(is)
-	--: is(is, controls.Is)
+	--: is(is, controls.ControlProperties)
 	--: returns(Boolean)
 	return is.role == "grid" or is.role == "treegrid" or is.role == "table"
 end
 
 local function is_cell(is)
-	--: is(is, controls.Is)
+	--: is(is, controls.ControlProperties)
 	--: returns(Boolean)
 	return is.role == "gridcell" or is.role == "cell"
 end
@@ -166,7 +166,7 @@ local function states_of(object)
 	if is.popup then states[HAS_POPUP] = true end
 	if is.modal then states[MODAL] = true end
 	if is.edit then
-		states[is.edit.on.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[is.edit.on.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
+		states[is.edit.edited_text.can_change and EDITABLE or READ_ONLY], states[SELECTABLE_TEXT], states[is.edit.edited_text.multiline and MULTI_LINE or SINGLE_LINE] = true, true, true
 	end
 	if about.many then states[MANAGES] = true end
 	if is.choice and is.choice.many then states[MULTISELECTABLE] = true end
@@ -178,16 +178,16 @@ end
 -- Text ----------------------------------------------------------------------------------------
 
 -- The displayed text of a field. AT-SPI counts in code points; count: how many it has.
---: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, content = pieces.Pieces, count = Number }
+--: Shown = { on = edits.Text, ed = editor.Editor, field = fields.Field, content = pieces.PieceTree, count = Number }
 
 local function shown_of(object)
 	--: is(object, Object)
 	--: returns(Optional(Shown))
 	local field = object.about.is.edit
 	if not field then return nil end
-	local ed = typing.of(field)
-	local content = ed.on.content
-	return { on = ed.on, ed = ed, field = field, content = content, count = pieces.points_before(content, content.bytes) }
+	local ed = typing.get_editor(field)
+	local content = ed.edited_text.content
+	return { on = ed.edited_text, ed = ed, field = field, content = content, count = pieces.points_before(content, content.bytes) }
 end
 
 local BULLET = "•"
@@ -216,7 +216,7 @@ local function piece(shown, first, last)
 	first, last = max(0, min(first, count)), max(0, min(last, count))
 	if last <= first then return "" end
 	if shown.on.password then return BULLET:rep(last - first) end
-	return pieces.between(shown.content, byte_of(shown, first), byte_of(shown, last))
+	return pieces.get_text_range(shown.content, byte_of(shown, first), byte_of(shown, last))
 end
 
 -- How many code points around it are looked at for a word: a paragraph can be as long as the whole text.
@@ -230,7 +230,7 @@ local function word_at(shown, at, first, last)
 	--: is(last, Number)
 	--: returns(Number, Number)
 	first, last = max(first, at - AROUND), min(last, at + AROUND)
-	local points = utf8.decode(pieces.between(shown.content, byte_of(shown, first), byte_of(shown, last)))
+	local points = utf8.decode(pieces.get_text_range(shown.content, byte_of(shown, first), byte_of(shown, last)))
 	local breaks = segment.word_breaks(points)
 	local from, to, began = first, last, true
 	for i, point in ipairs(points) do
@@ -256,7 +256,7 @@ local function paragraph_at(shown, at)
 	local from = 0
 	while before > 0 do
 		local start = max(0, before - BACK)
-		local ends = pieces.between(content, start, before):match(".*()\n")
+		local ends = pieces.get_text_range(content, start, before):match(".*()\n")
 		if ends then
 			from = start + ends
 			break
@@ -371,7 +371,7 @@ local function interfaces_of(object)
 	if is.press then list[#list + 1] = SPI .. "Action" end
 	if is.edit then
 		list[#list + 1] = SPI .. "Text"
-		if is.edit.on.can_change then list[#list + 1] = SPI .. "EditableText" end
+		if is.edit.edited_text.can_change then list[#list + 1] = SPI .. "EditableText" end
 	end
 	if is.bar or VALUED[is.role] then list[#list + 1] = SPI .. "Value" end
 	if is.choice then list[#list + 1] = SPI .. "Selection" end
@@ -619,10 +619,10 @@ local function chosen_in(o)
 	local window, choice = o.window, o.about.is.choice
 	if not choice then return {} end
 	local known = window.chosen
-	if known and known.id == o.id and not known.reader.changed then return known.keys end
+	if known and known.id == o.id and not known.reader.is_invalidated then return known.keys end
 	if known then changes.forget(known.reader) end
 	local reader = changes.reader(function() end)
-	local keys = changes.reading(reader, function() return choice.keys() end) or {}
+	local keys = changes.track_reads(reader, function() return choice.keys() end) or {}
 	window.chosen = { id = o.id, keys = keys, reader = reader, told = false }
 	return keys
 end
@@ -635,7 +635,7 @@ local function choose_child(o, at, on)
 	--: returns(Answered)
 	local choice, id = o.about.is.choice, o.window.meaning:child(o.id, at + 1)
 	if not choice or not id then return flag(false) end
-	local key, keys = tree.key_of(id:match("[^/]*$") or ""), {}
+	local key, keys = tree.key_from_path_component(id:match("[^/]*$") or ""), {}
 	--: is(keys, List(String))
 	for _, one in ipairs((choice.many or not on) and choice.keys() or {}) do
 		if one ~= key then keys[#keys + 1] = one end
@@ -649,7 +649,7 @@ local function key_id(o, key)
 	--: is(o, Object)
 	--: is(key, Optional(String))
 	--: returns(Optional(String))
-	return key and o.id .. "/" .. tree.step(key) or nil
+	return key and o.id .. "/" .. tree.path_component_from_key(key) or nil
 end
 
 local SELECTION = {
@@ -675,7 +675,7 @@ local SELECTION = {
 		if not choice or not choice.many then return flag(false) end
 		for i = 1, o.about.count do
 			local id = o.window.meaning:child(o.id, i)
-			if id then keys[#keys + 1] = tree.key_of(id:match("[^/]*$") or "") end
+			if id then keys[#keys + 1] = tree.key_from_path_component(id:match("[^/]*$") or "") end
 		end
 		choice.choose(keys)
 		return flag(true)
@@ -840,7 +840,7 @@ local CELL = {
 
 -- The value of a scroll bar, of a progress indicator or of a meter.
 local function bar_value(is)
-	--: is(is, controls.Is)
+	--: is(is, controls.ControlProperties)
 	--: returns(Number)
 	local bar = is.bar
 	if not bar then return tonumber(is.value or "") or 0 end
@@ -970,7 +970,7 @@ end
 local function error_answer(name, why)
 	--: is(name, String)
 	--: is(why, String)
-	--: returns(dbus.Answer)
+	--: returns(dbus.MethodReply)
 	return { signature = "s", body = { v.text(why) }, error = "org.freedesktop.DBus.Error." .. name }
 end
 
@@ -996,7 +996,7 @@ end
 local function serve(self, call)
 	--: is(self, Reader)
 	--: is(call, dbus.Call)
-	--: returns(dbus.Answer)
+	--: returns(dbus.MethodReply)
 	local path, member, args = call.path, call.member, call.body
 	local of = call.interface or ""
 	if member == "Introspect" then return { signature = "s", body = { v.text("<node/>") } } end
@@ -1034,7 +1034,7 @@ local function serve(self, call)
 				self.number = value
 				answered = { "", {} }
 			elseif bar and name == "CurrentValue" and value then
-				bar:go(value * (1 - (bar.to - bar.from)))
+				bar:scroll_to(value * (1 - (bar.to - bar.from)))
 				answered = { "", {} }
 			end
 		end
@@ -1146,14 +1146,14 @@ local function tell_text(self, window, id)
 	local before = window.typed
 	window.typed = now
 	if not before or before.id ~= id then return end
-	local from, to, now_to = pieces.changed(before.content, now.content)
+	local from, to, now_to = pieces.get_changed_range(before.content, now.content)
 	local start = pieces.points_before(now.content, from)
 	local function changed(what, content, last)
-		--: is(what, String); is(content, pieces.Pieces); is(last, Number)
+		--: is(what, String); is(content, pieces.PieceTree); is(last, Number)
 		--: returns()
 		local count = pieces.points_before(content, last) - start
 		if count <= 0 then return end
-		local text_ = shown.on.password and BULLET:rep(count) or pieces.between(content, from, min(last, pieces.point_start(content, start + MOST_TOLD)))
+		local text_ = shown.on.password and BULLET:rep(count) or pieces.get_text_range(content, from, min(last, pieces.point_start(content, start + MOST_TOLD)))
 		emit(self, window, id, "Object", "TextChanged", what, start, count, v.variant("s", v.text(text_)))
 	end
 	changed("delete", before.content, to)
@@ -1200,7 +1200,7 @@ function Reader:sync()
 		end
 		for id, known in pairs(window.known) do tell(self, window, id, known) end
 		local chosen = window.chosen
-		if chosen and chosen.reader.changed and not chosen.told then
+		if chosen and chosen.reader.is_invalidated and not chosen.told then
 			chosen.told = true
 			object_event(self, window, chosen.id, "SelectionChanged", "", 0, nil)
 		end

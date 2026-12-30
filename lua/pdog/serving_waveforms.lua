@@ -1,10 +1,10 @@
--- sound.waveforms for a device, from what pdog.sound_peaks measures and keeps.
+-- audio_analysis.waveforms for a device, from what pdog.sound_peaks measures and keeps.
 --
 --   serving_waveforms.new({ path_of, peaks_of }) -> a Waveforms. path_of(file): where one of the files that the device got is, or nil. peaks_of: sound_peaks' of
 local files = require("files.file")
-local films = require("film.film")
+local films = require("video.video")
 local results = require("results")
-local waveforms = require("sound.waveforms")
+local waveforms = require("audio_analysis.waveforms")
 
 local M = {}
 
@@ -37,7 +37,7 @@ function M.new(o)
 		local path, is_told = o.path_of(file), false
 		if not path then
 			told(results.failed("not a file on this computer"))
-			return { stop = function() end }
+			return { cancel = function() end }
 		end
 		local function look(hear)
 			--: is(hear, Optional(Function({}, {})))
@@ -46,10 +46,10 @@ function M.new(o)
 			is_told = true
 			if not peaks or peaks.count == 0 then return told(results.failed("the audio can't be read")) end
 			local waveform = { levels = levels_of(peaks), seconds = peaks.count * peaks.per / peaks.rate } --: is(waveform, waveforms.Waveform)
-			told(results.done(waveform))
+			told(results.success(waveform))
 		end
 		look(function() look(nil) end)
-		return { stop = function() is_told = true end }
+		return { cancel = function() is_told = true end }
 	end } --: is(own, waveforms.Waveforms)
 	return own
 end

@@ -4,52 +4,52 @@
 --     web: linux.system's. port, places, devices, keep: as for web.server. bases: the public addresses, the one for links first
 --     begin(gives, device, is_private) -> the Beginning of a device, or nil and why there is none. gives, is_private: what web.devices stores for the device. The device can reach everything from there
 --     Beginning: { folder, name, notebooks, shows, can_change, files, removed }. notebooks(): those in it, as pdog.shared_notebooks' Shared. can_change: nil: the device can only read. files, removed: as pdog.shared_folder has them. name: the folder's display name. shows: the address below the folder of what is shown first; nil: the folder itself
---     search(root, notebooks): an pdog.search for what is in pdog.looking's Root. tiles: picture.tiles'. colors: pdog.text_colors'. boards(side): pdog.board_views'. helping: pdog.text_helping's. script: page/pdog/start.js with all its imports (lua/annotated_lua/page.lua). look() -> the fields of the user's settings
+--     search(root, notebooks): an pdog.search for what is in pdog.open_folder_search's Root. tiles: image.tiles'. colors: pdog.text_colors'. boards(side): pdog.board_views'. helping: pdog.text_helping's. script: page/pdog/start.js with all its imports (lua/annotated_lua/page.lua). look() -> the fields of the user's settings
 --     background(path) -> a folder.Folder with only the picture there, which only reads. It's asked for the settings' background pictures; the device isn't told their paths, but names that are made up here
 local backgrounds = require("pdog.backgrounds")
-local carried = require("web.carried")
+local carried = require("web.codec")
 local devices_of = require("web.devices")
 local files_of = require("web.files")
-local folder_carried = require("folders.folder_carried")
+local folder_codec = require("folders.folder_codec")
 local folders = require("folders.folder")
 local json = require("web.json")
-local looking = require("pdog.looking")
-local nine_patch = require("picture.nine_patch")
+local looking = require("pdog.open_folder_search")
+local nine_patch = require("image.nine_patch")
 local pages = require("ui.page")
-local reaching = require("web.reaching")
-local search_carried = require("pdog.search_carried")
+local reaching = require("web.resource_server")
+local search_codec = require("pdog.search_codec")
 local font_views = require("pdog.font_views")
-local font_views_carried = require("pdog.font_views_carried")
-local spectrograms = require("sound.spectrograms")
-local spectrograms_carried = require("sound.spectrograms_carried")
-local waveforms = require("sound.waveforms")
-local waveforms_carried = require("sound.waveforms_carried")
+local font_views_codec = require("pdog.font_views_codec")
+local spectrograms = require("audio_analysis.spectrograms")
+local spectrograms_codec = require("audio_analysis.spectrograms_codec")
+local waveforms = require("audio_analysis.waveforms")
+local waveforms_codec = require("audio_analysis.waveforms_codec")
 local model_views = require("pdog.model_views")
-local model_views_carried = require("pdog.model_views_carried")
-local picture_edits = require("pdog.picture_edits")
-local picture_edits_carried = require("pdog.picture_edits_carried")
+local model_views_codec = require("pdog.model_views_codec")
+local picture_edits = require("pdog.remote_image_edits")
+local remote_image_edits_codec = require("pdog.remote_image_edits_codec")
 local remote_files = require("pdog.remote_files")
-local remote_files_carried = require("pdog.remote_files_carried")
+local remote_files_codec = require("pdog.remote_files_codec")
 local searches = require("pdog.search")
 local servers = require("web.server")
 local shared_notebooks = require("pdog.shared_notebooks")
 local rendered_texts = require("pdog.rendered_texts")
-local rendered_texts_carried = require("pdog.rendered_texts_carried")
+local rendered_texts_codec = require("pdog.rendered_texts_codec")
 local board_views = require("pdog.board_views")
-local board_views_carried = require("pdog.board_views_carried")
+local board_views_codec = require("pdog.board_views_codec")
 local text_colors = require("pdog.text_colors")
-local text_colors_carried = require("pdog.text_colors_carried")
+local text_colors_codec = require("pdog.text_colors_codec")
 local text_helping = require("pdog.text_helping")
-local text_helping_carried = require("pdog.text_helping_carried")
-local tiles_carried = require("picture.tiles_carried")
-local tiles_of = require("picture.tiles")
+local text_helping_codec = require("pdog.text_helping_codec")
+local tiles_codec = require("image.tiles_codec")
+local tiles_of = require("image.tiles")
 
 local M = {}
 
 --: local Json = json.Json
 --: Notebooks = Function({}, { List(shared_notebooks.Shared) })
 --: Beginning = { folder = folders.Folder, documents = rendered_texts.RenderedTexts, name = String, notebooks = Notebooks, shows = Optional(String), can_change = Optional(Boolean), files = Optional(remote_files.RemoteFiles), removed = Optional(folders.Folder), edits = Optional(picture_edits.PictureEdits), models = Optional(model_views.ModelViews), fonts = Optional(font_views.FontViews), waveforms = Optional(waveforms.Waveforms), spectrograms = Optional(spectrograms.Spectrograms) }
---: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Side }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
+--: Options = { web = servers.Server, port = Number, places = List(String), bases = List(String), devices = List(devices_of.Device), keep = Function({ List(devices_of.Device) }, {}), begin = Function({ String, String, Boolean }, { Optional(Beginning), Optional(String) }), search = Function({ looking.Root, Notebooks }, { searches.Search }), tiles = tiles_of.Tiles, colors = text_colors.TextColors, boards = Function({ carried.Endpoint }, { board_views.BoardViews }), helping = text_helping.TextHelping, script = String, look = Function({}, { Map(String, Json) }), background = Function({ String }, { folders.Folder }) }
 
 local AT, REMOVED = "shared", "removed"
 
@@ -57,18 +57,18 @@ local AT, REMOVED = "shared", "removed"
 local function without_paths(value, name_of)
 	--: is(value, Json); is(name_of, Function({ String }, { String }))
 	--: returns(Json)
-	if type(value) ~= "table" or value.is ~= "object" then return value end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return value end
 	local own = {} --: is(own, Map(String, Json))
 	for name, one in pairs(value.fields) do
-		local path = name == "background_picture" and type(one) == "table" and one.is == "object" and one.fields.path or nil
-		if type(path) == "string" and type(one) == "table" and one.is == "object" then
+		local path = name == "background_picture" and type(one) == "table" and one.discriminator == "object" and one.fields.path or nil
+		if type(path) == "string" and type(one) == "table" and one.discriminator == "object" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for key, each in pairs(one.fields) do fields[key] = each end
 			fields.path = name_of(path)
-			own[name] = { is = "object", fields = fields }
+			own[name] = { discriminator = "object", fields = fields }
 		else own[name] = without_paths(one, name_of) end
 	end
-	return { is = "object", fields = own }
+	return { discriminator = "object", fields = own }
 end
 
 -- Only what a page can use. Not the settings for single things, because these contain paths, also of things that the device can't access.
@@ -81,13 +81,13 @@ local function look_for_page(all, name_of)
 		--: is(from, String); is(is_kept, Function({ String }, { Boolean }))
 		--: returns()
 		local value, own = all[from], {} --: is(own, Map(String, Json))
-		for name, one in pairs(type(value) == "table" and value.is == "object" and value.fields or {}) do if is_kept(name) then own[name] = without_paths(one, name_of) end end
-		out[from] = { is = "object", fields = own }
+		for name, one in pairs(type(value) == "table" and value.discriminator == "object" and value.fields or {}) do if is_kept(name) then own[name] = without_paths(one, name_of) end end
+		out[from] = { discriminator = "object", fields = own }
 	end
 	only("appearance", function(name) return name ~= "by_path" end)
 	only("default_view", function() return true end)
 	only("sound", function() return true end)
-	return json.write_any({ is = "object", fields = out })
+	return json.write_any({ discriminator = "object", fields = out })
 end
 
 function M.serve(o)
@@ -111,7 +111,7 @@ function M.serve(o)
 	local function begin(device)
 		--: is(device, String)
 		--: returns(Optional(Beginning), Optional(String))
-		local gives = handing and handing.devices:gives(device)
+		local gives = handing and handing.devices:get_granted_access(device)
 		if not gives then return nil, "Nothing is shared with this device." end
 		return o.begin(gives, device, handing and handing.devices:is_private(device) or false)
 	end
@@ -123,47 +123,47 @@ function M.serve(o)
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:address("pdog.js") end
-		return pages.html({ title = "Pandora's Glass", look = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
-			styles = { files:address("base.css") }, scripts = scripts, first = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
+		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
+			styles = { files:address("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
-	handing, why = o.web:hand_out({ name = "pdog", port = o.port, places = o.places, devices = o.devices, keep = o.keep, origins = function(port)
+	handing, why = o.web:hand_out({ name = "pdog", port = o.port, listen_addresses = o.places, devices = o.devices, save_devices = o.keep, origins = function(port)
 		local all = {} --: is(all, List(String))
 		for i, one in ipairs(o.bases) do all[i] = one end
 		all[#all + 1] = ("http://localhost:%d"):format(port)
 		all[#all + 1] = ("http://127.0.0.1:%d"):format(port)
 		return all
 	end, content = function(path, device)
-		if path == "/" then return { type = "text/html; charset=utf-8", body = page(device) } end
+		if path == "/" then return { media_type = "text/html; charset=utf-8", body = page(device) } end
 		return files:content(path)
-	end, reached = function(device)
+	end, get_root_writers = function(device)
 		local one = begin(device)
 		if not one then return nil end
 		local search = o.search({ at = AT, name = one.name, folder = one.folder }, one.notebooks)
-		local begins = { search = function(side) return search_carried.Search(side).write(search, "search") end, [AT] = function(side) return folder_carried.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_carried.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_carried.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_carried.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_carried.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_carried.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.Beginnings)
+		local begins = { search = function(side) return search_codec.Search(side).write(search, "search") end, [AT] = function(side) return folder_codec.Folder(side).write(one.folder, AT) end, tiles = function(side) return tiles_codec.Tiles(side).write(o.tiles, "tiles") end, colors = function(side) return text_colors_codec.TextColors(side).write(o.colors, "colors") end, boards = function(side) return board_views_codec.BoardViews(side).write(o.boards(side), "boards") end, documents = function(side) return rendered_texts_codec.RenderedTexts(side).write(one.documents, "documents") end, helping = function(side) return text_helping_codec.TextHelping(side).write(o.helping, "helping") end } --: is(begins, reaching.RootWriters)
 		local own_files, removed, edits = one.files, one.removed, one.edits
-		if edits then begins.edits = function(side) return picture_edits_carried.PictureEdits(side).write(edits, "edits") end end
+		if edits then begins.edits = function(side) return remote_image_edits_codec.PictureEdits(side).write(edits, "edits") end end
 		look_for_page(o.look(), function(path)
 			local name = backgrounds.PREFIX .. name_of(path)
-			begins[name] = function(side) return folder_carried.Folder(side).write(o.background(path), name) end
+			begins[name] = function(side) return folder_codec.Folder(side).write(o.background(path), name) end
 			return name
 		end)
 		local models = one.models
-		if models then begins.models = function(side) return model_views_carried.ModelViews(side).write(models, "models") end end
+		if models then begins.models = function(side) return model_views_codec.ModelViews(side).write(models, "models") end end
 		local fonts = one.fonts
-		if fonts then begins.fonts = function(side) return font_views_carried.FontViews(side).write(fonts, "fonts") end end
+		if fonts then begins.fonts = function(side) return font_views_codec.FontViews(side).write(fonts, "fonts") end end
 		local measured = one.waveforms
-		if measured then begins.waveforms = function(side) return waveforms_carried.Waveforms(side).write(measured, "waveforms") end end
+		if measured then begins.waveforms = function(side) return waveforms_codec.Waveforms(side).write(measured, "waveforms") end end
 		local pictured = one.spectrograms
-		if pictured then begins.spectrograms = function(side) return spectrograms_carried.Spectrograms(side).write(pictured, "spectrograms") end end
+		if pictured then begins.spectrograms = function(side) return spectrograms_codec.Spectrograms(side).write(pictured, "spectrograms") end end
 		if own_files and removed then
-			begins.files = function(side) return remote_files_carried.RemoteFiles(side).write(own_files, "files") end
-			begins[REMOVED] = function(side) return folder_carried.Folder(side).write(removed, REMOVED) end
+			begins.files = function(side) return remote_files_codec.RemoteFiles(side).write(own_files, "files") end
+			begins[REMOVED] = function(side) return folder_codec.Folder(side).write(removed, REMOVED) end
 		end
 		return begins
 	end, only_reads = function(device)
 		local one = begin(device)
 		return not one or not one.can_change
-	end, things = function() return {} end, stamp = "" })
+	end, get_shared_objects = function() return {} end, stamp = "" })
 	return handing, why
 end
 

@@ -2,9 +2,9 @@
 --
 --   hiding.new({ set_hidden, stage, sound }) -> Hiding
 --     set_hidden(is_hidden, done): the system's (linux.desktops' set_hidden); nil: this system has none
---     stage: pdog.one_playing's. sound(): the setting sound.while_windows_hidden, "play" or "pause"
+--     stage: pdog.exclusive_playback's. sound(): the setting sound.while_windows_hidden, "play" or "pause"
 --   Hiding.set(is_hidden, done): done(true), or done(false, why); why: for a person, as the end of "Can't hide windows: "; nil: unknown
-local one_playing = require("pdog.one_playing")
+local one_playing = require("pdog.exclusive_playback")
 
 local M = {}
 

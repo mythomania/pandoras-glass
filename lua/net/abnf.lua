@@ -10,7 +10,7 @@
 --     write(rule, value) -> the text, or nil and why it can't be said
 --     arguments(rule) -> { word, fields, only }, for a rule that is a word and what goes with it, such as a command; or nil. fields: what goes
 --       with it, always by names. only: the name of its one field, whose value alone stands for it in what write takes
---     type(rule) -> its Type (net.types). names: what the types refer to: rules by their names. It fills as they are asked for
+--     type(rule) -> its Type (net.service_types). names: what the types refer to: rules by their names. It fills as they are asked for
 --   Kind: { type, read, write, find }: read(text) -> value; write(value) -> text, or nil if it can't be said this way. find(text, at) -> where
 --     it ends if it begins at `at`, or nil; without it, the grammar says it
 --
@@ -20,14 +20,14 @@
 -- does. A record of one field that has its name from a rule is that field.
 local json = require("web.json")
 local schema = require("net.schema")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
 --: local Type = types.Type
---: Node = OneOf({ is = "row", nodes = List(Node) }, { is = "one of", nodes = List(Node) }, { is = "again", node = Node, least = Number, most = Number }, { is = "rule", name = String },
---: 	{ is = "text", text = String, is_exact = Boolean }, { is = "range", from = Number, to = Number }, { is = "but", node = Node, others = List(Node) }, { is = "prose", text = String })
+--: Node = OneOf({ discriminator = "row", nodes = List(Node) }, { discriminator = "one of", nodes = List(Node) }, { discriminator = "again", node = Node, least = Number, most = Number }, { discriminator = "rule", name = String },
+--: 	{ discriminator = "text", text = String, is_exact = Boolean }, { discriminator = "range", from = Number, to = Number }, { discriminator = "but", node = Node, others = List(Node) }, { discriminator = "prose", text = String })
 --: Grammar = { rules = Map(String, Node), called = Map(String, String), order = List(String) }
 --: Kind = { type = Type, read = Function({ String }, { Json }), write = Function({ Json }, { Optional(String) }), find = Optional(Function({ String, Number }, { Optional(Number) })) }
 --: Options = { values = Map(String, Kind), whole = Set(String), words = Optional(String) }
@@ -60,18 +60,18 @@ local function literal(text, is_exact)
 	--: is(text, String)
 	--: is(is_exact, Boolean)
 	--: returns(Node)
-	return { is = "text", text = text, is_exact = is_exact }
+	return { discriminator = "text", text = text, is_exact = is_exact }
 end
 local function rule(name)
 	--: is(name, String)
 	--: returns(Node)
-	return { is = "rule", name = name:lower() }
+	return { discriminator = "rule", name = name:lower() }
 end
 local function are_rules(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Boolean)
 	for _, one in ipairs(nodes) do
-		local is_rule = one.is == "rule"
+		local is_rule = one.discriminator == "rule"
 		if not is_rule then return false end
 	end
 	return true
@@ -84,22 +84,22 @@ local function row(nodes)
 	local flat = {}
 	--: is(flat, List(Node))
 	for _, one in ipairs(nodes) do
-		if one.is == "row" then for _, each in ipairs(one.nodes) do flat[#flat + 1] = each end else flat[#flat + 1] = one end
+		if one.discriminator == "row" then for _, each in ipairs(one.nodes) do flat[#flat + 1] = each end else flat[#flat + 1] = one end
 	end
-	return { is = "row", nodes = flat }
+	return { discriminator = "row", nodes = flat }
 end
 local function one_of(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Node)
 	if #nodes == 1 then return nodes[1] or error("a node is missing", 0) end
-	return { is = "one of", nodes = nodes }
+	return { discriminator = "one of", nodes = nodes }
 end
 local function again(node, least, most)
 	--: is(node, Node)
 	--: is(least, Number)
 	--: is(most, Number)
 	--: returns(Node)
-	return { is = "again", node = node, least = least, most = most }
+	return { discriminator = "again", node = node, least = least, most = most }
 end
 
 -- "<any CHAR except "(" and SP>", which specifications like to write where they could have a rule.
@@ -108,7 +108,7 @@ local function prose(text)
 	--: returns(Node)
 	local wanted, others = text:match("^[Aa]ny ([%w-]+) except (.*)$")
 	if not wanted then wanted, others = text:match("^[Aa]ny ([%w-]+)$"), "" end
-	if not wanted then return { is = "prose", text = text } end
+	if not wanted then return { discriminator = "prose", text = text } end
 	local list = {}
 	--: is(list, List(Node))
 	local rest = (others or ""):gsub('"(.-)"', function(one)
@@ -120,7 +120,7 @@ local function prose(text)
 		--: is(word, String)
 		if word ~= "and" and word ~= "or" then list[#list + 1] = rule(word) end
 	end
-	return { is = "but", node = rule(wanted), others = list }
+	return { discriminator = "but", node = rule(wanted), others = list }
 end
 
 -- One definition, from after its "=".
@@ -167,7 +167,7 @@ local function parse(text)
 			local to, past = text:match("^%-(%x+)()", rest_at)
 			if to then
 				at = past or at
-				return { is = "range", from = from, to = tonumber(to, of) or 0 }
+				return { discriminator = "range", from = from, to = tonumber(to, of) or 0 }
 			end
 			local bytes = { string.char(from % 256) }
 			--: is(bytes, List(String))
@@ -250,7 +250,7 @@ function M.read(text)
 		else
 			local before = rules[key]
 			-- "SP = <Defined in RFC 5234>"
-			local is_known = before ~= nil and own.is == "prose"
+			local is_known = before ~= nil and own.discriminator == "prose"
 			if is_known then return end
 			if before and is_more then rules[key] = one_of({ before, own })
 			else
@@ -276,17 +276,17 @@ local function each_rule(node, f)
 	--: is(node, Node)
 	--: is(f, Function({ String }, {}))
 	--: returns()
-	if node.is == "rule" then f(node.name)
-	elseif node.is == "row" or node.is == "one of" then for _, one in ipairs(node.nodes) do each_rule(one, f) end
-	elseif node.is == "again" then each_rule(node.node, f)
-	elseif node.is == "but" then
+	if node.discriminator == "rule" then f(node.name)
+	elseif node.discriminator == "row" or node.discriminator == "one of" then for _, one in ipairs(node.nodes) do each_rule(one, f) end
+	elseif node.discriminator == "again" then each_rule(node.node, f)
+	elseif node.discriminator == "but" then
 		each_rule(node.node, f)
 		for _, one in ipairs(node.others) do each_rule(one, f) end
 	else return end
 end
 
 -- The rules that are used in a rule, in the order in which they are written.
-function M.used(grammar, name)
+function M.list_referenced_rules(grammar, name)
 	--: is(grammar, Grammar)
 	--: is(name, String)
 	--: returns(List(String))
@@ -326,7 +326,7 @@ end
 --: Arguments = { word = String, fields = List(types.Field), only = Optional(String) }
 local BLANK = { sp = true, wsp = true, crlf = true, cr = true, lf = true, htab = true, lwsp = true, fws = true, cfws = true }
 --: is(BLANK, Set(String))
-local YES, NOTHING = { is = "boolean" }, {}
+local YES, NOTHING = { discriminator = "boolean" }, {}
 --: is(YES, Type); is(NOTHING, List(Tree))
 
 function M.speaker(grammar, options)
@@ -343,19 +343,19 @@ function M.speaker(grammar, options)
 	function bytes_of(node)
 		--: is(node, Node)
 		--: returns(Optional(Bytes))
-		if node.is == "text" then
+		if node.discriminator == "text" then
 			if #node.text ~= 1 then return nil end
 			local set = { [node.text:byte() or 0] = true }
 			--: is(set, Bytes)
 			if not node.is_exact then set[node.text:lower():byte() or 0], set[node.text:upper():byte() or 0] = true, true end
 			return set
-		elseif node.is == "range" then
+		elseif node.discriminator == "range" then
 			if node.to > 255 then return nil end
 			local set = {}
 			--: is(set, Bytes)
 			for i = node.from, node.to do set[i] = true end
 			return set
-		elseif node.is == "one of" then
+		elseif node.discriminator == "one of" then
 			local set = {}
 			--: is(set, Bytes)
 			for _, one in ipairs(node.nodes) do
@@ -364,7 +364,7 @@ function M.speaker(grammar, options)
 				for i in pairs(own) do set[i] = true end
 			end
 			return set
-		elseif node.is == "but" then
+		elseif node.discriminator == "but" then
 			local set = bytes_of(node.node)
 			if not set then return nil end
 			local result = {}
@@ -374,7 +374,7 @@ function M.speaker(grammar, options)
 				for i in pairs(bytes_of(one) or {}) do result[i] = nil end
 			end
 			return result
-		elseif node.is == "rule" then
+		elseif node.discriminator == "rule" then
 			local name = node.name
 			if values[name] or in_work[name] then return nil end
 			local known = bytes_of_rule[name]
@@ -412,7 +412,7 @@ function M.speaker(grammar, options)
 				return next_(at + 1, { from = at, to = at + 1, index = 1, inner = NOTHING })
 			end
 		end
-		if node.is == "text" then
+		if node.discriminator == "text" then
 			local wanted, is_exact = node.text, node.is_exact
 			local lower, length = wanted:lower(), #wanted
 			return function(text, at, next_)
@@ -424,7 +424,7 @@ function M.speaker(grammar, options)
 				if at > furthest then furthest = at end
 				return next_(at + length, { from = at, to = at + length, index = 1, inner = NOTHING })
 			end
-		elseif node.is == "row" then
+		elseif node.discriminator == "row" then
 			local parts = {}
 			--: is(parts, List(Matcher))
 			for i, one in ipairs(node.nodes) do parts[i] = matcher_of(one) end
@@ -454,7 +454,7 @@ function M.speaker(grammar, options)
 				end
 				return go(1, at)
 			end
-		elseif node.is == "one of" then
+		elseif node.discriminator == "one of" then
 			local parts = {}
 			--: is(parts, List(Matcher))
 			for i, one in ipairs(node.nodes) do parts[i] = matcher_of(one) end
@@ -472,7 +472,7 @@ function M.speaker(grammar, options)
 				end
 				return false
 			end
-		elseif node.is == "again" then
+		elseif node.discriminator == "again" then
 			local least, most = node.least, node.most
 			local own = bytes_of(node.node)
 			if own then
@@ -522,7 +522,7 @@ function M.speaker(grammar, options)
 				end
 				return go(0, at)
 			end
-		elseif node.is == "rule" then
+		elseif node.discriminator == "rule" then
 			local name = node.name
 			local kind = values[name]
 			local find = kind and kind.find
@@ -574,12 +574,12 @@ function M.speaker(grammar, options)
 	function has_parts(node)
 		--: is(node, Node)
 		--: returns(Boolean)
-		if node.is == "text" then return node.text:find("[%s()]") ~= nil
-		elseif node.is == "row" or node.is == "one of" then
+		if node.discriminator == "text" then return node.text:find("[%s()]") ~= nil
+		elseif node.discriminator == "row" or node.discriminator == "one of" then
 			for _, one in ipairs(node.nodes) do if has_parts(one) then return true end end
 			return false
-		elseif node.is == "again" then return has_parts(node.node)
-		elseif node.is == "rule" then
+		elseif node.discriminator == "again" then return has_parts(node.node)
+		elseif node.discriminator == "rule" then
 			local name = node.name
 			if values[name] then return true end
 			if whole[name] then return false end
@@ -598,18 +598,18 @@ function M.speaker(grammar, options)
 	local function is_silent(node)
 		--: is(node, Node)
 		--: returns(Boolean)
-		if node.is == "text" then return not node.text:find("%w")
-		elseif node.is == "rule" then
+		if node.discriminator == "text" then return not node.text:find("%w")
+		elseif node.discriminator == "rule" then
 			if BLANK[node.name] or node.name == "dquote" then return true end
 			local own = rules[node.name]
-			return own ~= nil and not values[node.name] and own.is == "text" and is_silent(own)
-		elseif node.is == "again" then return is_silent(node.node)
-		elseif node.is == "row" then
+			return own ~= nil and not values[node.name] and own.discriminator == "text" and is_silent(own)
+		elseif node.discriminator == "again" then return is_silent(node.node)
+		elseif node.discriminator == "row" then
 			for _, one in ipairs(node.nodes) do if not is_silent(one) then return false end end
 			return true
-		elseif node.is == "one of" then
+		elseif node.discriminator == "one of" then
 			-- Which one of several marks it is does say something, such as "+" / "-".
-			for _, one in ipairs(node.nodes) do if one.is == "text" and one.text:find("%S") or not is_silent(one) then return false end end
+			for _, one in ipairs(node.nodes) do if one.discriminator == "text" and one.text:find("%S") or not is_silent(one) then return false end end
 			return true
 		end
 		return false
@@ -617,14 +617,14 @@ function M.speaker(grammar, options)
 	local function word_of(node)
 		--: is(node, Node)
 		--: returns(Optional(String))
-		if node.is == "text" and node.text:find("%a[%w.-]*%w") then return (node.text:gsub("^[%s(]+", ""):gsub("[%s(]+$", "")) end
+		if node.discriminator == "text" and node.text:find("%a[%w.-]*%w") then return (node.text:gsub("^[%s(]+", ""):gsub("[%s(]+$", "")) end
 		return nil
 	end
 	local function are_words(node)
 		--: is(node, Node)
 		--: returns(Boolean)
-		if node.is == "text" then return word_of(node) ~= nil end
-		if node.is ~= "one of" then return false end
+		if node.discriminator == "text" then return word_of(node) ~= nil end
+		if node.discriminator ~= "one of" then return false end
 		for _, one in ipairs(node.nodes) do if not are_words(one) then return false end end
 		return true
 	end
@@ -650,7 +650,7 @@ function M.speaker(grammar, options)
 	local function type_of_part(one)
 		--: is(one, Part)
 		--: returns(Type)
-		if one.is_many then return { is = "list", of = one.type } end
+		if one.is_many then return { discriminator = "list", element_type = one.type } end
 		return one.type
 	end
 	-- One field that has a rule's name is itself.
@@ -668,15 +668,15 @@ function M.speaker(grammar, options)
 		if only then return type_of_part(only) end
 		local fields = {}
 		--: is(fields, List(types.Field))
-		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, type = type_of_part(one), is_required = not one.is_optional } end
-		return { is = "record", fields = fields, others = nil }
+		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, data_type = type_of_part(one), is_required = not one.is_optional } end
+		return { discriminator = "record", fields = fields, additional_fields_type = nil }
 	end
 
 	-- Where in a row the word is that names the rest of it, and what comes after it.
 	local function naming(node)
 		--: is(node, Node)
 		--: returns(Optional(String), Optional(Number), Optional(List(Node)))
-		if node.is ~= "row" then return nil end
+		if node.discriminator ~= "row" then return nil end
 		for i, one in ipairs(node.nodes) do
 			local word = word_of(one)
 			if word then
@@ -702,14 +702,14 @@ function M.speaker(grammar, options)
 		local function put(own)
 			--: is(own, Type)
 			--: returns()
-			if own.is == "either" then for _, one in ipairs(own.types) do put(one) end return end
-			if own.is == "text" then
+			if own.discriminator == "either" then for _, one in ipairs(own.types) do put(one) end return end
+			if own.discriminator == "text" then
 				is_text = true
 				local choices = own.choices
 				if choices then for _, one in ipairs(choices) do texts[#texts + 1] = one end else is_open = true end
 				return
 			end
-			local shown = types.show(own, {}, 9)
+			local shown = types.format_type(own, {}, 9)
 			if not seen[shown] then
 				seen[shown] = true
 				list[#list + 1] = own
@@ -717,13 +717,13 @@ function M.speaker(grammar, options)
 		end
 		for _, one in ipairs(nodes) do
 			local word = word_of(one)
-			if word then put({ is = "text", choices = { word } })
-			elseif not has_parts(one) and one.is ~= "rule" then put({ is = "text" })
+			if word then put({ discriminator = "text", choices = { word } })
+			elseif not has_parts(one) and one.discriminator ~= "rule" then put({ discriminator = "text" })
 			else put(record_of(parts_of(one))) end
 		end
-		if is_text then table.insert(list, 1, { is = "text", choices = not is_open and texts or nil }) end
+		if is_text then table.insert(list, 1, { discriminator = "text", choices = not is_open and texts or nil }) end
 		if #list == 1 then return list[1] or types.anything("") end
-		return { is = "either", types = list }
+		return { discriminator = "either", types = list }
 	end
 
 	function parts_of(node)
@@ -732,30 +732,30 @@ function M.speaker(grammar, options)
 		local list = {}
 		--: is(list, List(Part))
 		if is_silent(node) then return list end
-		if node.is == "rule" then return { { name = grammar.called[node.name] or node.name, type = type_of_rule(node.name), is_many = false, is_optional = false, from_rule = true } }
-		elseif node.is == "text" then
+		if node.discriminator == "rule" then return { { name = grammar.called[node.name] or node.name, type = type_of_rule(node.name), is_many = false, is_optional = false, from_rule = true } }
+		elseif node.discriminator == "text" then
 			local word = word_of(node)
 			if word then list[1] = { name = word, type = YES, is_many = false, is_optional = false, from_rule = false } end
 			return list
-		elseif node.is == "row" then
+		elseif node.discriminator == "row" then
 			local word, at, rest = naming(node)
 			if word and at and rest then
 				for i = 1, at - 1 do
 					local one = node.nodes[i]
 					if one then for _, each in ipairs(parts_of(one)) do add(list, each) end end
 				end
-				local inner = parts_of({ is = "row", nodes = rest })
+				local inner = parts_of({ discriminator = "row", nodes = rest })
 				add(list, { name = word, type = #inner == 0 and YES or record_of(inner), is_many = false, is_optional = false, from_rule = false })
 				return list
 			end
 			for _, one in ipairs(node.nodes) do for _, each in ipairs(parts_of(one)) do add(list, each) end end
 			return list
-		elseif node.is == "again" then
+		elseif node.discriminator == "again" then
 			for _, each in ipairs(parts_of(node.node)) do
 				add(list, { name = each.name, type = each.type, is_many = each.is_many or node.most > 1, is_optional = each.is_optional or node.least == 0, from_rule = each.from_rule })
 			end
 			return list
-		elseif node.is == "one of" then
+		elseif node.discriminator == "one of" then
 			-- Of several rules without anything else, in a row with others, each keeps its name.
 			local are_all, common = are_rules(node.nodes), {}
 			--: is(common, List(Part))
@@ -771,7 +771,7 @@ function M.speaker(grammar, options)
 			list[1] = { name = nameless, type = type_of_choice(node.nodes), is_many = false, is_optional = false, from_rule = true }
 			return list
 		end
-		list[1] = { name = nameless, type = { is = "text" }, is_many = false, is_optional = false, from_rule = true }
+		list[1] = { name = nameless, type = { discriminator = "text" }, is_many = false, is_optional = false, from_rule = true }
 		return list
 	end
 
@@ -779,15 +779,15 @@ function M.speaker(grammar, options)
 		--: is(node, Node)
 		--: returns(Boolean)
 		local inner = node
-		if node.is == "row" then
+		if node.discriminator == "row" then
 			for _, one in ipairs(node.nodes) do if not is_number(one) then return false end end
 			return true
 		end
-		local is_many = node.is == "again" and node.most > 1
-		if node.is == "again" then inner = node.node else inner = node end
-		if inner.is == "rule" then
+		local is_many = node.discriminator == "again" and node.most > 1
+		if node.discriminator == "again" then inner = node.node else inner = node end
+		if inner.discriminator == "rule" then
 			local own = rules[inner.name]
-			if inner.name == "digit" then return is_many or node.is == "rule" end
+			if inner.name == "digit" then return is_many or node.discriminator == "rule" end
 			return own ~= nil and is_number(own)
 		end
 		local set = bytes_of(inner)
@@ -806,7 +806,7 @@ function M.speaker(grammar, options)
 		local body = rules[name]
 		local kind = "text"
 		--: is(kind, OneOf("number", "text", "choice", "parts", "kind"))
-		local is_choice = body ~= nil and body.is == "one of"
+		local is_choice = body ~= nil and body.discriminator == "one of"
 		if values[name] then kind = "kind"
 		elseif not body or whole[name] then kind = "text"
 		elseif is_choice and (are_words(body) or has_parts(body)) then kind = "choice"
@@ -821,14 +821,14 @@ function M.speaker(grammar, options)
 		--: returns(Type)
 		local kind, body, value = kind_of(name), rules[name], values[name]
 		if value then return value.type end
-		if kind == "text" or not body then return { is = "text" } end
-		if kind == "number" then return { is = "number", is_whole = true, least = 0 } end
+		if kind == "text" or not body then return { discriminator = "text" } end
+		if kind == "number" then return { discriminator = "number", is_integer = true, min_value = 0 } end
 		local called = grammar.called[name] or name
 		if not names[called] then
 			names[called] = types.anything("")
-			names[called] = kind == "choice" and body.is == "one of" and type_of_choice(body.nodes) or record_of(parts_of(body))
+			names[called] = kind == "choice" and body.discriminator == "one of" and type_of_choice(body.nodes) or record_of(parts_of(body))
 		end
-		return { is = "named", name = called }
+		return { discriminator = "named", name = called }
 	end
 
 	-- Reading: the same way as the types, with what was found.
@@ -843,7 +843,7 @@ function M.speaker(grammar, options)
 		if not many[name] then found.fields[name] = value return end
 		local list = found.lists[name] or {}
 		list[#list + 1] = value
-		if #list == 1 then found.lists[name], found.fields[name] = list, { is = "list", items = list } end
+		if #list == 1 then found.lists[name], found.fields[name] = list, { discriminator = "list", items = list } end
 	end
 	--: Shape = { only = Optional(Part), many = Set(String), nodes = List(Node) }
 	local shapes = {}
@@ -870,7 +870,7 @@ function M.speaker(grammar, options)
 		--: returns(Node)
 		local known = rests[node]
 		if known then return known end
-		local made = { is = "row", nodes = nodes }
+		local made = { discriminator = "row", nodes = nodes }
 		--: is(made, Node)
 		rests[node] = made
 		return made
@@ -890,10 +890,10 @@ function M.speaker(grammar, options)
 		if only then
 			local value = found.fields[only.name]
 			if value ~= nil then return value end
-			if only.is_many then return { is = "list", items = {} } end
-			return { is = "null" }
+			if only.is_many then return { discriminator = "list", items = {} } end
+			return { discriminator = "null" }
 		end
-		return { is = "object", fields = found.fields }
+		return { discriminator = "object", fields = found.fields }
 	end
 
 	function collect(node, tree, text, found, many)
@@ -904,11 +904,11 @@ function M.speaker(grammar, options)
 		--: is(many, Set(String))
 		--: returns()
 		if is_silent(node) then return end
-		if node.is == "rule" then put(found, many, grammar.called[node.name] or node.name, value_of_rule(node.name, tree, text))
-		elseif node.is == "text" then
+		if node.discriminator == "rule" then put(found, many, grammar.called[node.name] or node.name, value_of_rule(node.name, tree, text))
+		elseif node.discriminator == "text" then
 			local word = word_of(node)
 			if word then put(found, many, word, true) end
-		elseif node.is == "row" then
+		elseif node.discriminator == "row" then
 			local word, at, rest = naming(node)
 			for i, one in ipairs(node.nodes) do
 				local own = tree.inner[i]
@@ -922,10 +922,10 @@ function M.speaker(grammar, options)
 				end
 				if own then collect(one, own, text, found, many) end
 			end
-		elseif node.is == "again" then
+		elseif node.discriminator == "again" then
 			if #tree.inner == 0 and tree.to > tree.from then return put(found, many, nameless, text:sub(tree.from, tree.to - 1)) end
 			for _, each in ipairs(tree.inner) do collect(node.node, each, text, found, many) end
-		elseif node.is == "one of" then
+		elseif node.discriminator == "one of" then
 			local one, own = node.nodes[tree.index], tree.inner[1]
 			if are_rules(node.nodes) and one and own then return collect(one, own, text, found, many) end
 			put(found, many, nameless, value_of_choice(node.nodes, tree, text))
@@ -941,7 +941,7 @@ function M.speaker(grammar, options)
 		if not one or not own then return text:sub(tree.from, tree.to - 1) end
 		local word = word_of(one)
 		if word then return word end
-		if not has_parts(one) and one.is ~= "rule" then return text:sub(own.from, own.to - 1) end
+		if not has_parts(one) and one.discriminator ~= "rule" then return text:sub(own.from, own.to - 1) end
 		return value_of(one, own, text)
 	end
 
@@ -956,7 +956,7 @@ function M.speaker(grammar, options)
 		if kind == "number" then return tonumber(own) or own end
 		local inner = tree.inner[1]
 		if kind == "text" or not body or not inner then return own end
-		if kind == "choice" and body.is == "one of" then return value_of_choice(body.nodes, inner, text) end
+		if kind == "choice" and body.discriminator == "one of" then return value_of_choice(body.nodes, inner, text) end
 		return value_of(body, inner, text)
 	end
 
@@ -1055,43 +1055,43 @@ function M.speaker(grammar, options)
 		--: is(many, Set(String))
 		--: returns(Optional(String), Optional(Cursor))
 		if is_silent(node) then
-			if node.is == "text" then return node.text, cursor end
-			if node.is == "rule" then
+			if node.discriminator == "text" then return node.text, cursor end
+			if node.discriminator == "rule" then
 				local body = rules[node.name]
-				return node.name == "crlf" and "\r\n" or node.name == "dquote" and '"' or body and body.is == "text" and body.text or " ", cursor
+				return node.name == "crlf" and "\r\n" or node.name == "dquote" and '"' or body and body.discriminator == "text" and body.text or " ", cursor
 			end
-			if node.is == "again" then
+			if node.discriminator == "again" then
 				if node.least == 0 then return "", cursor end
 				local one = put_out(node.node, cursor, many)
 				return one and one:rep(node.least), cursor
 			end
-			if node.is == "row" then
+			if node.discriminator == "row" then
 				local parts = {}
 				--: is(parts, List(String))
 				for i, one in ipairs(node.nodes) do parts[i] = put_out(one, cursor, many) or "" end
 				return table.concat(parts), cursor
 			end
-			local first = node.is == "one of" and node.nodes[1]
+			local first = node.discriminator == "one of" and node.nodes[1]
 			if first then return put_out(first, cursor, many) end
 			return nil, nil
 		end
-		if node.is == "rule" then
+		if node.discriminator == "rule" then
 			local after = copy(cursor)
 			local value = next_of(after, many, grammar.called[node.name] or node.name)
 			if value == nil then return nil, nil end
 			return write_rule(node.name, value), after
-		elseif node.is == "text" then
+		elseif node.discriminator == "text" then
 			local word = word_of(node)
 			if not word then return node.text, cursor end
 			local after = copy(cursor)
 			if next_of(after, many, word) == nil then return nil, nil end
 			return node.text, after
-		elseif node.is == "row" then
+		elseif node.discriminator == "row" then
 			local word, at, rest = naming(node)
 			local parts, now = {}, cursor
 			--: is(parts, List(String))
 			for i, one in ipairs(node.nodes) do
-				if word and at and rest and i == at and one.is == "text" then
+				if word and at and rest and i == at and one.discriminator == "text" then
 					local after = copy(now)
 					local value = next_of(after, many, word)
 					if value == nil then return nil, nil end
@@ -1108,7 +1108,7 @@ function M.speaker(grammar, options)
 				parts[#parts + 1], now = text, after
 			end
 			return table.concat(parts), now
-		elseif node.is == "again" then
+		elseif node.discriminator == "again" then
 			local parts, now, count = {}, cursor, 0
 			--: is(parts, List(String))
 			while count < node.most do
@@ -1123,7 +1123,7 @@ function M.speaker(grammar, options)
 				parts[#parts + 1], now, count = text, after, count + 1
 			end
 			return table.concat(parts), now
-		elseif node.is == "one of" then
+		elseif node.discriminator == "one of" then
 			if are_rules(node.nodes) then
 				for _, one in ipairs(node.nodes) do
 					local text, after = put_out(one, cursor, many)
@@ -1151,7 +1151,7 @@ function M.speaker(grammar, options)
 			local text = nil
 			--: is(text, Optional(String))
 			if word then text = type(value) == "string" and value:lower() == word:lower() and word or nil
-			elseif not has_parts(one) and one.is ~= "rule" then
+			elseif not has_parts(one) and one.discriminator ~= "rule" then
 				local own = type(value) == "number" and json.number(value) or value
 				text = type(own) == "string" and fits(one, own) and own or nil
 			else text = write_value(one, value) end
@@ -1189,7 +1189,7 @@ function M.speaker(grammar, options)
 			if type(own) == "string" and fits(body, own) then return own end
 			return nil
 		end
-		if kind == "choice" and body.is == "one of" then return write_choice(body.nodes, value) end
+		if kind == "choice" and body.discriminator == "one of" then return write_choice(body.nodes, value) end
 		return write_value(body, value)
 	end
 
@@ -1214,7 +1214,7 @@ function M.speaker(grammar, options)
 		local parts = parts_of(rest_of(body, rest))
 		local fields, only = {}, lone(parts)
 		--: is(fields, List(types.Field))
-		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, type = type_of_part(one), is_required = not one.is_optional } end
+		for _, one in ipairs(parts) do fields[#fields + 1] = { name = one.name, data_type = type_of_part(one), is_required = not one.is_optional } end
 		return { word = called, fields = fields, only = only and only.name }
 	end
 

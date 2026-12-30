@@ -1,7 +1,7 @@
 -- OpenAPI 2.0 (Swagger), 3.0, 3.1 and 3.2 as a Service, and how to ask it (net.routes).
 --
---   openapi.read(document) -> { about, routes, bases, keys }, or nil and why not. document: as web.json or net.yaml read it
---     about: a Service (net.service). Its operations are called as the document does (operationId), or else "GET /pets/{id}".
+--   openapi.read(document) -> { service_description, routes, bases, keys }, or nil and why not. document: as web.json or net.yaml read it
+--     service_description: a Service (net.service). Its operations are called as the document does (operationId), or else "GET /pets/{id}".
 --       What takes both a "name" in the path and one in the query calls the second "name (query)". A body is the argument "body"
 --     bases: where the service says it is: { url, about }, for whoever decides where to connect. Nothing connects there by itself
 --     keys: how one can prove who is asking, by name: { name, is, place, called, about }. is: "header", "query", "cookie": the secret goes
@@ -13,7 +13,7 @@ local json = require("web.json")
 local routes = require("net.routes")
 local schema = require("net.schema")
 local services = require("net.service")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
@@ -21,8 +21,8 @@ local M = {}
 --: local Fields = schema.Fields
 --: local Place = routes.Place
 --: Base = { url = String, about = String }
---: Key = { name = String, is = String, called = String, about = String }
---: Read = { about = services.Service, routes = routes.Routes, bases = List(Base), keys = Map(String, Key) }
+--: Key = { name = String, discriminator = String, called = String, about = String }
+--: Read = { service_description = services.Service, routes = routes.Routes, bases = List(Base), keys = Map(String, Key) }
 
 local fields_of, items_of, text_of, sorted = schema.fields, schema.items, schema.text, schema.sorted
 local NONE = {}
@@ -99,9 +99,9 @@ function M.read(document)
 		--: returns(types.Type)
 		local own = fields_of(wanted)
 		-- OpenAPI 3.1, "Considerations for File Uploads" and "Media Type Object": any bytes are described by no schema or an empty one.
-		if media == "application/octet-stream" and (wanted == nil or own and next(own) == nil) then return { is = "bytes" } end
+		if media == "application/octet-stream" and (wanted == nil or own and next(own) == nil) then return { discriminator = "bytes" } end
 		if wanted == nil then return types.anything("no schema") end
-		return reader.type(wanted, place)
+		return reader.read_type(wanted, place)
 	end
 
 	-- The type of what has a "content", a "schema" or, in 2.0, is a schema itself, and the media type if that says how it's written.
@@ -116,13 +116,13 @@ function M.read(document)
 			if not media then return types.anything("no schema"), media end
 			return type_as(media, inner and inner.schema, place), media
 		end
-		if value.schema ~= nil then return reader.type(value.schema or false, place), nil end
+		if value.schema ~= nil then return reader.read_type(value.schema or false, place), nil end
 		if value.type ~= nil or value.enum ~= nil or value["$ref"] ~= nil then
 			local own = {}
 			--: is(own, Fields)
 			-- "required" is a boolean here, and says something else.
 			for key, each in pairs(value) do if key ~= "required" then own[key] = each end end
-			return reader.type({ is = "object", fields = own }, place), nil
+			return reader.read_type({ discriminator = "object", fields = own }, place), nil
 		end
 		gap(place, "a parameter without a type")
 		return types.anything("no type is given"), nil
@@ -178,10 +178,10 @@ function M.read(document)
 				local parameter = by_key[key] or NONE
 				local called, where = text_of(parameter.name) or "?", text_of(parameter["in"]) or "?"
 				local type_, media = type_of(parameter, place_name .. " " .. called)
-				local field = { name = called, type = type_, is_required = parameter.required == true or where == "path", about = text_of(parameter.description), usual = parameter.default }
+				local field = { name = called, data_type = type_, is_required = parameter.required == true or where == "path", description = text_of(parameter.description), default_value = parameter.default }
 				--: is(field, types.Field)
 				local inner = fields_of(parameter.schema)
-				if inner and field.usual == nil then field.usual = inner.default end
+				if inner and field.default_value == nil then field.default_value = inner.default end
 				local kind = PLACES[where]
 				if where == "body" then
 					field.name = free_name("body", "body")
@@ -204,32 +204,32 @@ function M.read(document)
 					local is_exploded = style == "form" and not is_old
 					if type(parameter.explode) == "boolean" then is_exploded = parameter.explode == true end
 					if parameter.collectionFormat == "multi" then is_exploded = true end
-					places[#places + 1] = { field = field.name, name = called, is = kind, style = style, is_exploded = is_exploded, media = media }
+					places[#places + 1] = { field = field.name, name = called, discriminator = kind, style = style, is_exploded = is_exploded, media = media }
 				else gap(place_name, "a parameter in " .. where) end
 			end
 			-- Parameters that only the path has.
 			for called in path:gmatch("{([^{}]+)}") do
 				--: is(called, String)
 				local is_known = false
-				for _, place in ipairs(places) do if place.is == "path" and place.name == called then is_known = true end end
+				for _, place in ipairs(places) do if place.discriminator == "path" and place.name == called then is_known = true end end
 				if not is_known then
 					gap(place_name, "nothing describes {" .. called .. "} of the path")
-					local field = { name = free_name(called, "path"), type = types.text(), is_required = true }
+					local field = { name = free_name(called, "path"), data_type = types.text(), is_required = true }
 					--: is(field, types.Field)
 					takes[#takes + 1] = field
-					places[#places + 1] = { field = field.name, name = called, is = "path", style = "simple", is_exploded = false }
+					places[#places + 1] = { field = field.name, name = called, discriminator = "path", style = "simple", is_exploded = false }
 				end
 			end
 			if #form > 0 then
-				local record = { is = "record", fields = form, others = nil }
+				local record = { discriminator = "record", fields = form, additional_fields_type = nil }
 				--: is(record, types.Type)
 				local media = "application/x-www-form-urlencoded"
 				for _, field in ipairs(form) do
-					local is_file = field.type.is == "bytes"
+					local is_file = field.data_type.discriminator == "bytes"
 					if is_file then media = "multipart/form-data" end
 				end
 				for _, one in ipairs(consumes) do if type(one) == "string" and one:find("^multipart/") then media = one end end
-				local field = { name = free_name("body", "body"), type = record, is_required = false }
+				local field = { name = free_name("body", "body"), data_type = record, is_required = false }
 				--: is(field, types.Field)
 				for _, one in ipairs(form) do if one.is_required then field.is_required = true end end
 				takes[#takes + 1] = field
@@ -238,7 +238,7 @@ function M.read(document)
 			local request = own.requestBody ~= nil and follow(own.requestBody, place_name .. " body") or nil
 			if request then
 				local type_, media = type_of(request, place_name .. " body")
-				local field = { name = free_name("body", "body"), type = type_, is_required = request.required == true, about = text_of(request.description) }
+				local field = { name = free_name("body", "body"), data_type = type_, is_required = request.required == true, description = text_of(request.description) }
 				--: is(field, types.Field)
 				takes[#takes + 1] = field
 				body = { field = field.name, media = media or "application/json", type = type_ }
@@ -258,8 +258,8 @@ function M.read(document)
 					--: is(type_, types.Type)
 					--: returns()
 					answers[#answers + 1] = { status = status, media = media, type = type_, headers = {} }
-					if is_good and (not gives or gives.is == "null") then gives = type_ end
-					local is_bytes = type_.is == "bytes"
+					if is_good and (not gives or gives.discriminator == "null") then gives = type_ end
+					local is_bytes = type_.discriminator == "bytes"
 					if is_good and (routes.is_stream(media) or is_bytes) then is_in_parts = true end
 				end
 				if content then
@@ -269,10 +269,10 @@ function M.read(document)
 						add(media, type_as(media, inner.schema or inner.itemSchema, place_name .. " " .. status))
 					end
 				elseif response.schema ~= nil then
-					local type_ = reader.type(response.schema or false, place_name .. " " .. status)
+					local type_ = reader.read_type(response.schema or false, place_name .. " " .. status)
 					if #produces == 0 then add("application/json", type_) end
 					for _, media in ipairs(produces) do if type(media) == "string" then add(media, type_) end end
-				else add("", { is = "null" }) end
+				else add("", { discriminator = "null" }) end
 			end
 			if not gives then
 				for _, one in ipairs(answers) do if one.status == "default" then gives = one.type end end
@@ -280,7 +280,7 @@ function M.read(document)
 			if not gives then gap(place_name, "it doesn't say what the answer is") end
 			local about = { text_of(own.summary), text_of(own.description) }
 			local said = about[1] and about[2] and about[1] ~= about[2] and about[1] .. "\n\n" .. about[2] or about[1] or about[2] or ""
-			operations[#operations + 1] = { name = name, about = said, takes = { is = "record", fields = takes, others = nil }, gives = gives or types.anything("no answer is described"),
+			operations[#operations + 1] = { name = name, about = said, takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = gives or types.anything("no answer is described"),
 				effect = EFFECTS[method] or "unknown", is_in_parts = is_in_parts, is_old = own.deprecated == true }
 			list[name] = { method = method:upper(), path = path, places = places, body = body, answers = answers, keys = keys_of(own.security or top.security), headers = {} }
 		end
@@ -290,7 +290,7 @@ function M.read(document)
 		local body = route.body
 		-- "*/*" leaves it open. What bytes and texts are is their own business; anything else is JSON everywhere else, too.
 		if body and body.media:find("*", 1, true) then
-			local kind = types.flat(body.type, reader.names).is
+			local kind = types.flat(body.type, reader.names).discriminator
 			body.media = (kind == "bytes" or kind == "text") and "application/octet-stream" or "application/json"
 		end
 	end
@@ -325,10 +325,10 @@ function M.read(document)
 		elseif kind == "basic" or kind == "http" and scheme == "basic" then is = "basic"
 		elseif kind == "http" and scheme == "bearer" or kind == "oauth2" or kind == "openIdConnect" then is = "bearer" end
 		if is == kind then gap(name, "a way to prove who is asking that isn't known here: " .. kind .. " " .. scheme) end
-		keys[name] = { name = name, is = is, called = text_of(own.name) or "", about = text_of(own.description) or kind }
+		keys[name] = { name = name, discriminator = is, called = text_of(own.name) or "", about = text_of(own.description) or kind }
 	end
 	local info = fields_of(top.info) or NONE
-	return { about = { name = text_of(info.title) or "", about = text_of(info.description) or "", operations = operations, names = reader.names, gaps = gaps },
+	return { service_description = { name = text_of(info.title) or "", description = text_of(info.description) or "", operations = operations, names = reader.names, gaps = gaps },
 		routes = list, bases = bases, keys = keys }
 end
 
@@ -351,12 +351,12 @@ function M.sign(keys, secrets)
 					if not key then return nil, "nothing describes the key " .. name end
 					local header = nil
 					--: is(header, Optional(http.Header))
-					if key.is == "header" then header = { key.called, secret }
-					elseif key.is == "cookie" then header = { "Cookie", key.called .. "=" .. secret }
-					elseif key.is == "query" then
+					if key.discriminator == "header" then header = { key.called, secret }
+					elseif key.discriminator == "cookie" then header = { "Cookie", key.called .. "=" .. secret }
+					elseif key.discriminator == "query" then
 						request.target = request.target .. (request.target:find("?", 1, true) and "&" or "?") .. http.escape(key.called) .. "=" .. http.escape(secret)
-					elseif key.is == "basic" then header = { "Authorization", "Basic " .. hash.base64(secret) }
-					elseif key.is == "bearer" then header = { "Authorization", "Bearer " .. secret }
+					elseif key.discriminator == "basic" then header = { "Authorization", "Basic " .. hash.base64(secret) }
+					elseif key.discriminator == "bearer" then header = { "Authorization", "Bearer " .. secret }
 					else return nil, "it isn't known here how to use the key " .. name end
 					if header then request.headers[#request.headers + 1] = header end
 				end

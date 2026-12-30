@@ -17,12 +17,12 @@ local PETS = assert(openapi.read(assert(json.read([[{ "openapi": "3.1.0", "info"
 		"responses": { "201": { "description": "" } } } } },
 	"components": { "schemas": { "Pet": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" }, "age": { "type": "integer" } } } } } }]]))))
 
-local function object(fields) return { is = "object", fields = fields } end
+local function object(fields) return { discriminator = "object", fields = fields } end
 -- The outcome of one call.
 local function ask(world, connection, name, arguments, hearing)
 	local outcome
 	hearing = hearing or {}
-	hearing.ended = function(one)
+	hearing.on_ended = function(one)
 		assert(not outcome, "ended twice")
 		outcome = one
 	end
@@ -32,7 +32,7 @@ local function ask(world, connection, name, arguments, hearing)
 	return outcome
 end
 local function pets(world, answer)
-	return routes.connect(world.tools, world.reach(type(answer) == "string" and answer or server.http(answer)), PETS.about, PETS.routes, { base = "", headers = {} })
+	return routes.connect(world.tools, world.reach(type(answer) == "string" and answer or server.http(answer)), PETS.service_description, PETS.routes, { base = "", headers = {} })
 end
 local function text(name) return support.read(support.root .. "/data/net/" .. name) end
 
@@ -48,50 +48,50 @@ return {
 			return server.answer("200 OK", "application/json", '{"name":"Ann","age":3}')
 		end)
 		local got = ask(world, connection, "pet", { id = 7 })
-		assert(got.is == "answer", got.why)
+		assert(got.discriminator == "answer", got.why)
 		eq(json.write(got.value), '{"age":3,"name":"Ann"}')
-		eq(ask(world, connection, "add", { body = object({ name = "Ann", age = 3 }) }).is, "answer")
+		eq(ask(world, connection, "add", { body = object({ name = "Ann", age = 3 }) }).discriminator, "answer")
 	end,
 
 	what_does_not_fit_is_not_sent = function()
 		local world = server.new()
 		local connection = pets(world, function() error("it was sent") end)
-		eq(ask(world, connection, "pet", { id = "seven" }).is, "wrong")
-		eq(ask(world, connection, "pet", {}).is, "wrong")
-		eq(ask(world, connection, "nothing", {}).is, "wrong")
+		eq(ask(world, connection, "pet", { id = "seven" }).discriminator, "wrong")
+		eq(ask(world, connection, "pet", {}).discriminator, "wrong")
+		eq(ask(world, connection, "nothing", {}).discriminator, "wrong")
 	end,
 
 	a_file_stays_what_it_is = function()
 		local world = server.new()
 		local read = assert(openapi.read(assert(json.read([[{ "openapi": "3.0.0", "info": { "title": "F", "version": "1" }, "paths": { "/f": { "get": { "operationId": "f",
 			"responses": { "200": { "description": "", "content": { "*/*": { "schema": { "type": "string", "format": "binary" } } } } } } } } }]]))))
-		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.about, read.routes, { base = "", headers = {} })
+		local connection = routes.connect(world.tools, world.reach(server.http(function() return server.answer("200 OK", "application/json", '{ "a" : 1 }') end)), read.service_description, read.routes, { base = "", headers = {} })
 		eq(ask(world, connection, "f", {}).value, '{ "a" : 1 }')
 	end,
 
 	refused_and_not_now = function()
 		local world, status, more = server.new(), "404 Not Found", ""
 		local connection = pets(world, function() return server.answer(status, "text/plain", "no", more) end)
-		eq(ask(world, connection, "pet", { id = 7 }).is, "refused")
+		eq(ask(world, connection, "pet", { id = 7 }).discriminator, "refused")
 		status, more = "503 Service Unavailable", "Retry-After: 5\r\n"
 		local got = ask(world, connection, "pet", { id = 7 })
-		eq(got.is, "not now")
+		eq(got.discriminator, "not now")
 		eq(got.after_ms, 5000)
-		eq(ask(world, pets(world, "nobody there"), "pet", { id = 7 }).is, "not now")
+		eq(ask(world, pets(world, "nobody there"), "pet", { id = 7 }).discriminator, "not now")
 	end,
 
 	gone_before_the_answer = function()
 		local world = server.new()
 		local connection = pets(world, function() return nil end)
-		eq(ask(world, connection, "add", { body = object({ name = "Ann" }) }).is, "unclear")
+		eq(ask(world, connection, "add", { body = object({ name = "Ann" }) }).discriminator, "unclear")
 	end,
 
 	stopped = function()
 		local world, outcome = server.new(), nil
 		local connection = pets(world, function() return server.answer("200 OK", "application/json", "{}") end)
-		connection.call("pet", { id = 7 }, { ended = function(one) outcome = one end }).stop()
+		connection.call("pet", { id = 7 }, { on_ended = function(one) outcome = one end }).cancel()
 		world.run(function() return outcome end)
-		eq(outcome.is, "stopped")
+		eq(outcome.discriminator, "stopped")
 		eq(outcome.was_sent, false)
 	end,
 
@@ -113,9 +113,9 @@ return {
 			return received:match("[^\n]*$")
 		end)), function(one, why) connection = assert(one, why) end)
 		world.run(function() return connection end)
-		eq(ask(world, connection, "add", { a = 1 }).is, "unclear")
+		eq(ask(world, connection, "add", { a = 1 }).discriminator, "unclear")
 		local seen = {}
-		local stop = connection.follow(function(happening) seen[#seen + 1] = happening.is end)
+		local stop = connection.follow(function(happening) seen[#seen + 1] = happening.discriminator end)
 		world.run(function() return seen[#seen] == "there" end)
 		stop()
 		local got = ask(world, connection, "add", { a = 1 })
@@ -136,16 +136,16 @@ return {
 			return received:match("[^\n]*$")
 		end), speech, { nick = "ann", user = "ann", name = "Ann" })
 		local heard
-		connection.follow(function(happening) if happening.is == "changed" then heard = happening end end)
-		local got = ask(world, connection, "WHOIS", { mask = { is = "list", items = { "bob" } } })
+		connection.follow(function(happening) if happening.discriminator == "changed" then heard = happening end end)
+		local got = ask(world, connection, "WHOIS", { mask = { discriminator = "list", items = { "bob" } } })
 		eq(got.value.items[1].fields["real name"], "Bob B")
 		eq(#got.value.items, 2)
-		eq(heard.what, "PRIVMSG")
+		eq(heard.event_name, "PRIVMSG")
 		eq(heard.value.fields.parameters.items[2], "hi there")
 		local no = ask(world, connection, "TOPIC", { channel = "#x", topic = "z" })
-		eq(no.is, "refused")
+		eq(no.discriminator, "refused")
 		eq(no.code, "ERR_CHANOPRIVSNEEDED")
-		eq(ask(world, connection, "PRIVMSG", { msgtarget = "#x", ["text to be sent"] = "a\r\nQUIT" }).is, "wrong")
+		eq(ask(world, connection, "PRIVMSG", { msgtarget = "#x", ["text to be sent"] = "a\r\nQUIT" }).discriminator, "wrong")
 	end,
 
 	imap_with_a_wrong_password = function()
@@ -158,7 +158,7 @@ return {
 			end
 			return received:match("[^\n]*$")
 		end), imap.speaker(text("imap.abnf") .. text("imap.added.abnf")), { user = "ann", password = "x" })
-		eq(ask(world, connection, "noop", {}).is, "refused")
+		eq(ask(world, connection, "noop", {}).discriminator, "refused")
 		eq(tries, 1)
 	end,
 
@@ -173,7 +173,7 @@ return {
 			return server.answer("200 OK", "text/xml", "<rss version='2.0'><channel><title>T</title><link>x</link><description/><item><title>" .. asked .. "</title></item></channel></rss>", 'ETag: "a"\r\n')
 		end)), formats, "/", { headers = {}, every_ms = 60000 })
 		local stop = connection.follow(function(happening)
-			seen[#seen + 1] = happening.is == "changed" and happening.value.fields.feed.fields.channel.fields.item.items[1].fields.title or happening.is
+			seen[#seen + 1] = happening.discriminator == "changed" and happening.value.fields.feed.fields.channel.fields.item.items[1].fields.title or happening.discriminator
 		end)
 		world.run(function() return #seen == 4 end)
 		stop()

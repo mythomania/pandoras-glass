@@ -22,7 +22,7 @@ local data = {
 	provided = provided,
 	annotation_names = { is = true, List = true },
 	module_roots = { { "lua/", "lua/" }, { "tests/", "lua/", "tests/" } },
-	outside = { ["lua/start.lua"] = true },
+	unrestricted_files = { ["lua/start.lua"] = true },
 }
 local function check(source, file)
 	local chunk = assert(syntax.parse(source))
@@ -369,9 +369,9 @@ for name in pairs(outside.names.globals) do
 end
 
 -- Every file that is outside has to be.
-for file in pairs(repository.outside) do
+for file in pairs(repository.unrestricted_files) do
 	local chunk = assert(syntax.parse(outside.read(outside.arguments[1] .. "/" .. file)))
-	local as_inside = setmetatable({ outside = {} }, { __index = repository })
+	local as_inside = setmetatable({ unrestricted_files = {} }, { __index = repository })
 	local _, errors = checker(as_inside, outside.names, {})(file, chunk)
 	expect(file, show_errors("", errors):find(access, 1, true), "could be inside")
 end

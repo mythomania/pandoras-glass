@@ -5,18 +5,18 @@
 --     them; tls: c.tls, or nil if the program was started without it
 --   to(host, port, is_allowed) -> a Reach (net.streams): what is said can be read on the way
 --   secure(host, port, is_allowed) -> a Reach inside TLS, with the certificates that this system trusts; or nil and why there can't be one
---   program(path, arguments, environment) -> a Reach, as linux.speaking has it
+--   program(path, arguments, environment) -> a Reach, as linux.stdio_stream has it
 --   tools: what the connect functions of net.* take as their first
 --   trust() -> a Trust (net.tls), for those that begin in the open and go on inside TLS (net.smtp), or nil and why
 local c_tls = require("c.tls")
-local dialing = require("linux.dialing")
+local dialing = require("linux.tcp_client")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local net_http = require("net.http")
 local networks = require("net.network")
 local routes = require("net.routes")
 local sockets = require("linux.sockets")
-local speaking = require("linux.speaking")
+local speaking = require("linux.stdio_stream")
 local tls = require("net.tls")
 
 -- Debian and its kin, Arch, NixOS, Alpine; Fedora and its kin; openSUSE.
@@ -24,13 +24,13 @@ local CERTIFICATES = { "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs
 
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), read_file = Function({ String }, { Optional(String) }), random = Function({ Number }, { String }), decoder = Function({}, { net_http.Decoder }), tls = Optional(c_tls.Library) }
 
---: local Tools = networks.Tools
---: extends(Tools, routes.Tools)
---: extends(Tools, tls.Tools)
+--: local Tools = networks.NetworkClientDependencies
+--: extends(Tools, routes.HttpServiceDependencies)
+--: extends(Tools, tls.EventLoop)
 
 return function(opts)
 	--: is(opts, Options)
-	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, wake = opts.socket.wake, decoder = opts.decoder, random = opts.random }
+	local tools = { now_ms = opts.now_ms, unix_time = opts.unix_time, schedule = opts.socket.schedule, decoder = opts.decoder, random = opts.random }
 	--: is(tools, Tools)
 	local to = dialing({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms, read_file = opts.read_file, random = opts.random })
 	local trusted = nil
@@ -42,19 +42,19 @@ return function(opts)
 		if trusted then return trusted, nil end
 		for _, path in ipairs(CERTIFICATES) do
 			local pem = opts.read_file(path)
-			if pem then trusted = tls.trust(library, opts.memory, pem) end
+			if pem then trusted = tls.trust_store_from_pem(library, opts.memory, pem) end
 			if trusted then return trusted, nil end
 		end
 		return nil, "this system has no trusted root certificates"
 	end
-	local network = { to = to, trust = trust, tools = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
+	local network = { create_tcp_connector = to, load_trust_store = trust, dependencies = tools, program = speaking({ c = opts.c, memory = opts.memory, socket = opts.socket, now_ms = opts.now_ms }),
 		secure = function(host, port, is_allowed)
 			--: is(host, String)
 			--: is(port, Number)
 			--: is(is_allowed, Optional(Function({ String }, { Boolean })))
 			local own, why = trust()
 			if not own then return nil, why end
-			return tls.over(tools, own, to(host, port, is_allowed), host), nil
+			return tls.create_tls_connector(tools, own, to(host, port, is_allowed), host), nil
 		end } --: is(network, networks.Network)
 	return network
 end

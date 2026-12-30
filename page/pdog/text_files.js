@@ -4,10 +4,10 @@ import * as encodings_ from "../unicode/encodings.js";
 import { binary_of } from "../unicode/encoding_guess.js";
 
 /** @typedef {{ mark: string, ends: string }} Form */
-/** @typedef {import("../unicode/encodings.js").Own} Written */
+/** @typedef {import("../unicode/encodings.js").EncodingInfo} Written */
 /** @typedef {{ letter: string, line: number }} Wrong */
 
-export const encodings = encodings_.all;
+export const encodings = encodings_.encoding_list;
 export const label = encodings_.label;
 export const unwritten = encodings_.new;
 

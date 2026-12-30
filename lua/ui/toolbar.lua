@@ -1,31 +1,31 @@
 -- A row of controls for something that goes on in a window, such as a film that plays: buttons, sliders and texts. It doesn't know what they do. A Way offers it as View.toolbars, and the presentation decides where it is.
 --
---   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking's), wide, run(id): runs that action,
+--   toolbar.shown(toolbar, options) -> an element, `wide` logical pixels wide. Options: person, colors (ui.marking_menu's), wide, run(id): runs that action,
 --     over(tip): the pointer is over a slider that says something about the place, or no longer over it (nil)
 --     hint(label): the pointer is over a button, which only shows a sign, or no longer over one (nil)
 --     wheel(id): the wheel was turned over that slider
 --   Toolbar: id, label: as of an action. is_idle_hidden(): whether the controls go away when the pointer rests on the content, as while a film plays
 --     parts(): what is in it now, from left to right
 --   Part: least: how wide the toolbar has to be for it to be shown, in logical pixels; nil: it always is
---     button: id: of the action. sign: one of ui.signs'. label: the action's, with its key
+--     button: id: of the action. sign: one of ui.icons'. label: the action's, with its key
 --     slider: from 0 to 1. wide: in logical pixels; nil: the remaining space. value(), text(): the current value, and as text. set(value, is_dragged): called while it's dragged, and at the end with false
 --       tip(value): what is at that place; nil: nothing is shown while pointing at it
 --       live(): the value at this moment, for what moves by itself, such as the position of something that plays. Only the slider's drawing calls it, as a part of its
---         own that is made anew alone: live notes what it reads (things.changes) and sees to it that this is written when the next frame should show another value.
+--         own that is made anew alone: live notes what it reads (object_store.change_tracking) and sees to it that this is written when the next frame should show another value.
 --         The same function for as long as it's the same slider. A page doesn't call it
 --       peaks(): a Wave, or nil: the waveform of what the slider goes through, drawn in the groove's place where the slider is at least 100 pixels long
---   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (film.film's Peaks). share: how much of the slider's range they cover:
+--   Wave: pairs: `count` times two bytes, the least and the largest sample of each stretch as int8 (video.video's Peaks). share: how much of the slider's range they cover:
 --     below 1 while only the beginning is known. The same table as long as nothing is different. columns: in a page, which can't read bytes, instead of pairs: the
 --     least and then the largest sample of each of some stretches of equal length, from -127 to 127; a window doesn't look at them
 --     text: widest: one that is as wide as it can get, so that nothing moves when it changes
 --     levels: something that moves with the sound, `wide` logical pixels wide. kind: "spectrum" or "smooth" (the same as one curve): values() are bars from 0 to 1, from left to right, followed by as many marks of
 --       their peaks; "oscilloscope": values() are samples from -1 to 1. A click runs the action `action`, or else `id`. values is the same function for as long as it's the same display, and
---       notes what it reads (things.changes) itself: only the display is made anew when that is written, so parts() shouldn't read it
+--       notes what it reads (object_store.change_tracking) itself: only the display is made anew when that is written, so parts() shouldn't read it
 --   Tip: text, picture: optional
 --   toolbar.groove, toolbar.value_at(p): how a slider is drawn, and the value under the pointer, for other sliders. toolbar.wave_groove(wave): like groove, with that waveform.
 --   toolbar.draw_levels(list, x, y, w, h, kind, color, peak_color, values, from): draws what a `levels` part shows
 --   toolbar.live_groove(live, wave, colors) -> an element: the drawing of a slider whose value is live(), as a part of its own. colors: of the value, of the rest, of the outline or 0
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local behaviors = require("ui.behaviors")
 local control_height = require("ui.control_height")
 local controls = require("ui.control")
@@ -33,9 +33,9 @@ local curves = require("ui.curve")
 local display_lists = require("draw.list")
 local harfbuzz = require("text.harfbuzz")
 local elements = require("ui.elements")
-local markings = require("ui.marking")
-local paints = require("draw.paint")
-local signs = require("ui.signs")
+local markings = require("ui.marking_menu")
+local paints = require("draw.gradients_and_images")
+local signs = require("ui.icons")
 
 local M = {}
 
@@ -48,22 +48,22 @@ local floor, max, min = math.floor, math.max, math.min
 --:   share = Number,
 --:   columns = Optional(List(Number)),
 --: }
---: Button = { is = "button", id = String, sign = String, label = String, least = Optional(Number) }
---: Slider = { is = "slider", id = String, label = String, wide = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), left = Optional(Function({}, {})), least = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })), live = Optional(Function({}, { Number })) }
---: Text = { is = "text", id = String, text = String, widest = String, least = Optional(Number) }
+--: Button = { discriminator = "button", id = String, sign = String, label = String, min_toolbar_width_px = Optional(Number) }
+--: Slider = { discriminator = "slider", id = String, label = String, width_px = Optional(Number), value = Function({}, { Number }), text = Function({}, { String }), set = Function({ Number, Boolean }, {}), tip = Optional(Function({ Number }, { Tip })), on_pointer_leave = Optional(Function({}, {})), min_toolbar_width_px = Optional(Number), peaks = Optional(Function({}, { Optional(Wave) })), live = Optional(Function({}, { Number })) }
+--: Text = { discriminator = "text", id = String, text = String, widest = String, min_toolbar_width_px = Optional(Number) }
 --: Levels = {
---:   is = "levels",
+--:   discriminator = "levels",
 --:   id = String,
 --:   label = String,
---:   kind = String,
---:   wide = Number,
+--:   visualization_type = String,
+--:   width_px = Number,
 --:   values = Function({}, { List(Number) }),
---:   least = Optional(Number),
+--:   min_toolbar_width_px = Optional(Number),
 --:   action = Optional(String),
 --: }
---: Part = OneOf(Button, Slider, Text, Levels)
---: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), parts = Function({}, { List(Part) }) }
---: Options = { person = elements.Person, colors = markings.Colors, wide = Number, run = Function({ String }, {}), over = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})), wheel = Function({ String }, {}) }
+--: ToolbarItem = OneOf(Button, Slider, Text, Levels)
+--: Toolbar = { id = String, label = String, is_idle_hidden = Function({}, { Boolean }), list_items = Function({}, { List(ToolbarItem) }) }
+--: Options = { person = elements.Person, colors = markings.Colors, width_px = Number, run = Function({ String }, {}), on_hovered_tip_changed = Function({ Optional(Function({}, { Tip })) }, {}), hint = Optional(Function({ Optional(String) }, {})), wheel = Function({ String }, {}) }
 
 -- Logical pixels. LEAST: the slider that gets the remaining space. KNOB: the radius of what is dragged; the ends of the groove are that far from the ends of the slider.
 local LETTERS, HIGH, SIGN, LEAST, KNOB, GROOVE = 13, control_height.HEIGHT, signs.SIDE, 60, 6, 4
@@ -253,19 +253,19 @@ function M.live_groove(live, wave, colors)
 	--: returns(elements.Element)
 	local given = ("%d %d %d"):format(colors[1] or 0, colors[2] or 0, colors[3] or 0)
 	for _, one in ipairs(lives) do
-		if one.live == live and one.wave == wave then return elements.part("live", one.make, given) end
+		if one.live == live and one.wave == wave then return elements.create_part("live", one.make, given) end
 	end
 	-- The same function for the same slider, so that the part is only made anew when what live() reads is written.
 	local function make(colors_given)
 		--: is(colors_given, String)
 		--: returns(elements.Element)
 		local ink, line, halo = colors_given:match("^(%d+) (%d+) (%d+)$")
-		local drawing = { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
+		local drawing = { discriminator = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { live(), tonumber(ink) or 0, tonumber(line) or 0, tonumber(halo) or 0 } } --: is(drawing, elements.Element)
 		return drawing
 	end
 	if #lives >= MOST_LIVES then table.remove(lives, 1) end
 	lives[#lives + 1] = { live = live, wave = wave, make = make }
-	return elements.part("live", make, given)
+	return elements.create_part("live", make, given)
 end
 
 -- Draws what moves with a sound at x, y: kind: "spectrum": values are bars from 0 to 1 followed by as many marks of their peaks; "smooth": the same values as one
@@ -287,7 +287,7 @@ elseif kind == "smooth" then
 		local bars = floor(count / 2)
 		if bars < 1 then return end
 		-- A bar's height is where its middle would be; the curve goes on flat to both edges.
-		local each, heights, peaks = w / bars, curves.through(values, from, bars), curves.through(values, from + bars, bars)
+		local each, heights, peaks = w / bars, curves.interpolate_catmull_rom(values, from, bars), curves.interpolate_catmull_rom(values, from + bars, bars)
 		local places = #heights
 		local first, wide = x + each / 2, (w - each) / max(1, places - 1)
 		-- Filled as a column for each pixel: a path of this size takes twice as long to fill for each frame (43 % of a core instead of 26 % in a file's own
@@ -338,7 +338,7 @@ local function moving(values)
 		local kind, ink, line, wide = given:match("^(%S+) (%d+) (%d+) (%d+)$")
 		local args = { kind == "spectrum" and 1 or kind == "smooth" and 2 or 0, tonumber(ink) or 0, tonumber(line) or 0 } --: is(args, List(Number))
 		for _, value in ipairs(values()) do args[#args + 1] = value end
-		local drawing = { kind = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
+		local drawing = { discriminator = "drawing", w = tonumber(wide) or 0, h = HIGH - 10, draw = levels, args = args } --: is(drawing, elements.Element)
 		return drawing
 	end
 	if #movings >= MOST_MOVINGS then table.remove(movings, 1) end
@@ -348,40 +348,40 @@ end
 
 local function fixed(w, h, most)
 	--: is(w, Number); is(h, Number); is(most, Boolean)
-	--: returns(elements.Arrange)
-	return { widths = function() return w, w end, place = function(children, room)
+	--: returns(elements.LayoutManager)
+	return { measure_intrinsic_widths = function() return w, w end, place_children = function(children, room)
 		local wide = most and max(w, room.w) or w
 		for i = 1, children.count do
-			local child = children.at(i)
+			local child = children.get_child(i)
 			local own_w, own_h = child:measure(wide, h)
-			child:put((wide - own_w) / 2, (h - own_h) / 2)
+			child:set_position((wide - own_w) / 2, (h - own_h) / 2)
 		end
 		return wide, h
 	end }
 end
 local BUTTON, FLEXIBLE = fixed(28, HIGH - 4, false), fixed(LEAST, HIGH - 4, true)
-local slid = {} --: is(slid, Map(Number, elements.Arrange))
-local rows = {} --: is(rows, Map(Number, elements.Arrange))
+local slid = {} --: is(slid, Map(Number, elements.LayoutManager))
+local rows = {} --: is(rows, Map(Number, elements.LayoutManager))
 -- As wide as the second child, which isn't drawn.
-local WIDEST = { widths = function(children) return children.at(2):widths() end, place = function(children)
-	local _, wide = children.at(2):widths()
-	local w, h = children.at(1):measure(wide, nil)
-	children.at(1):put(wide - w, 0)
+local WIDEST = { measure_intrinsic_widths = function(children) return children.get_child(2):measure_intrinsic_widths() end, place_children = function(children)
+	local _, wide = children.get_child(2):measure_intrinsic_widths()
+	local w, h = children.get_child(1):measure(wide, nil)
+	children.get_child(1):set_position(wide - w, 0)
 	return wide, h
-end } --: is(WIDEST, elements.Arrange)
+end } --: is(WIDEST, elements.LayoutManager)
 
 local function whole(wide)
 	--: is(wide, Number)
-	--: returns(elements.Arrange)
-	return { widths = function() return wide, wide end, place = function(children)
-		children.at(1):measure(wide, HIGH)
-		children.at(1):put(0, 0)
-		local _, h = children.at(2):measure(wide - 12, HIGH)
-		children.at(2):put(6, (HIGH - h) / 2)
+	--: returns(elements.LayoutManager)
+	return { measure_intrinsic_widths = function() return wide, wide end, place_children = function(children)
+		children.get_child(1):measure(wide, HIGH)
+		children.get_child(1):set_position(0, 0)
+		local _, h = children.get_child(2):measure(wide - 12, HIGH)
+		children.get_child(2):set_position(6, (HIGH - h) / 2)
 		return wide, HIGH
 	end }
 end
-local wholes = {} --: is(wholes, Map(Number, elements.Arrange))
+local wholes = {} --: is(wholes, Map(Number, elements.LayoutManager))
 
 -- Which value is under the pointer.
 function M.value_at(p)
@@ -393,74 +393,74 @@ end
 local function slider(part, o)
 	--: is(part, Slider); is(o, Options)
 	--: returns(elements.Element)
-	local colors, wide = o.colors, part.wide
-	local tip, left = part.tip, part.left
-	local is = { role = "slider", name = part.label, value = part.text(), cursor = "pointer", point = function(p)
-		if p.is == "wheel" then
+	local colors, wide = o.colors, part.width_px
+	local tip, left = part.tip, part.on_pointer_leave
+	local is = { role = "slider", name = part.label, value = part.text(), cursor = "pointer", on_pointer_input = function(p)
+		if p.discriminator == "wheel" then
 			o.wheel(part.id)
 			return true
 		end
-		if p.is == "press" and p.button ~= "left" then return false end
+		if p.discriminator == "press" and p.button ~= "left" then return false end
 		local value = M.value_at(p)
-		if p.is == "press" or p.is == "move" and p.button == "left" then part.set(value, true) elseif p.is == "release" then part.set(value, false) end
-		if tip then o.over(function() return tip(value) end) end
+		if p.discriminator == "press" or p.discriminator == "move" and p.button == "left" then part.set(value, true) elseif p.discriminator == "release" then part.set(value, false) end
+		if tip then o.on_hovered_tip_changed(function() return tip(value) end) end
 		return true
-	end, left = tip and function()
-		o.over(nil)
+	end, on_pointer_leave = tip and function()
+		o.on_hovered_tip_changed(nil)
 		if left then left() end
-	end or nil } --: is(is, controls.Is)
-	local arrange = FLEXIBLE --: is(arrange, elements.Arrange)
+	end or nil } --: is(is, controls.ControlProperties)
+	local arrange = FLEXIBLE --: is(arrange, elements.LayoutManager)
 	if wide then
 		arrange = slid[wide] or fixed(wide, HIGH - 4, false)
 		slid[wide] = arrange
 	end
 	local wave, live = part.peaks and part.peaks(), part.live
-	local drawing = { kind = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { part.value(), colors.ink, colors.line, colors.halo and colors.halo.color or 0 } } --: is(drawing, elements.Element)
-	if live then drawing = M.live_groove(live, wave, { colors.ink, colors.line, colors.halo and colors.halo.color or 0 }) end
-	return { kind = "group", key = part.id, is = is, arrange = arrange, children = { drawing } }
+	local drawing = { discriminator = "drawing", w = 0, h = 0, draw = wave and M.wave_groove(wave) or groove, args = { part.value(), colors.ink, colors.line, colors.text_halo and colors.text_halo.color or 0 } } --: is(drawing, elements.Element)
+	if live then drawing = M.live_groove(live, wave, { colors.ink, colors.line, colors.text_halo and colors.text_halo.color or 0 }) end
+	return { discriminator = "group", key = part.id, is = is, arrange = arrange, children = { drawing } }
 end
 
-function M.shown(bar, o)
+function M.create_toolbar_element(bar, o)
 	--: is(bar, Toolbar); is(o, Options)
 	--: returns(elements.Element)
 	local colors, children, flexible = o.colors, {}, 0 --: is(children, List(elements.Element)); is(flexible, Number)
 	local function text(which)
 		--: is(which, String)
 		--: returns(elements.Element)
-		return { kind = "text", text = which, style = o.person.style(LETTERS), color = colors.ink, halo = colors.halo, whole = true }
+		return { discriminator = "text", text = which, style = o.person.style(LETTERS), color = colors.ink, halo = colors.text_halo, is_single_line = true }
 	end
-	for _, part in ipairs(bar.parts()) do
-		if part.least and o.wide < part.least then continue end
-		if part.is == "button" then
+	for _, part in ipairs(bar.list_items()) do
+		if part.min_toolbar_width_px and o.width_px < part.min_toolbar_width_px then continue end
+		if part.discriminator == "button" then
 			local id, label, hint = part.id, part.label, o.hint
-			local is = behaviors.button({ name = label, press = function() o.run(id) end }) --: is(is, controls.Is)
+			local is = behaviors.button({ name = label, press = function() o.run(id) end }) --: is(is, controls.ControlProperties)
 			is.cursor = "pointer"
 			if hint then
 				is.entered = function() hint(label) end
-				is.left = function() hint(nil) end
+				is.on_pointer_leave = function() hint(nil) end
 			end
-			children[#children + 1] = { kind = "group", key = id, is = is, arrange = BUTTON, children = { { kind = "drawing", w = 0, h = 0, draw = back, args = { colors.round, colors.active } },
-				signs.shown(part.sign, colors.ink, colors.halo and colors.halo.color or 0) or { kind = "drawing", w = SIGN, h = SIGN, draw = plate, args = { colors.ink, colors.halo and colors.halo.color or 0 } } } }
-		elseif part.is == "slider" then
+			children[#children + 1] = { discriminator = "group", key = id, is = is, arrange = BUTTON, children = { { discriminator = "drawing", w = 0, h = 0, draw = back, args = { colors.corner_radius_px, colors.active } },
+				signs.create_icon_element(part.sign, colors.ink, colors.text_halo and colors.text_halo.color or 0) or { discriminator = "drawing", w = SIGN, h = SIGN, draw = plate, args = { colors.ink, colors.text_halo and colors.text_halo.color or 0 } } } }
+		elseif part.discriminator == "slider" then
 			children[#children + 1] = slider(part, o)
-			if not part.wide then flexible = #children end
-		elseif part.is == "levels" then
-			local id, wide, action = part.id, part.wide, part.action or part.id
-			local is = behaviors.button({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.Is)
+			if not part.width_px then flexible = #children end
+		elseif part.discriminator == "levels" then
+			local id, wide, action = part.id, part.width_px, part.action or part.id
+			local is = behaviors.button({ name = part.label, press = function() o.run(action) end }) --: is(is, controls.ControlProperties)
 			is.cursor = "pointer"
 			local arrange = slid[wide] or fixed(wide, HIGH - 4, false)
 			slid[wide] = arrange
 			-- A part of its own: what moves is made anew many times a second, and nothing else of the toolbar is.
-			children[#children + 1] = { kind = "group", key = id, is = is, arrange = arrange, children = { elements.part("levels", moving(part.values), ("%s %d %d %d"):format(part.kind, colors.ink, colors.line, wide)) } }
+			children[#children + 1] = { discriminator = "group", key = id, is = is, arrange = arrange, children = { elements.create_part("levels", moving(part.values), ("%s %d %d %d"):format(part.visualization_type, colors.ink, colors.line, wide)) } }
 		else
-			children[#children + 1] = { kind = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
+			children[#children + 1] = { discriminator = "group", key = part.id, arrange = WIDEST, children = { text(part.text), text(part.widest) } }
 		end
 	end
 	local row = rows[flexible] or arranges.row(4, { [flexible] = 1 })
 	rows[flexible] = row
-	local arrange = wholes[o.wide] or whole(o.wide)
-	wholes = { [o.wide] = arrange }
-	return { kind = "group", key = bar.id, is = { role = "toolbar", name = bar.label }, arrange = arrange, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", key = "", arrange = row, children = children } } }
+	local arrange = wholes[o.width_px] or whole(o.width_px)
+	wholes = { [o.width_px] = arrange }
+	return { discriminator = "group", key = bar.id, is = { role = "toolbar", name = bar.label }, arrange = arrange, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", key = "", arrange = row, children = children } } }
 end
 
 M.HIGH = HIGH

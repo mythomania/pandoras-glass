@@ -74,7 +74,7 @@ T.waiting_without_a_window = function()
 	local rung = 0
 	local function ring() rung = rung + 1 end
 	begun = now_ms()
-	sockets.wake(ring, begun + 20)
+	sockets.schedule(ring, begun + 20)
 	eq(sockets.wait(-1), true) eq(rung, 1)
 	assert(now_ms() - begun >= 20)
 	eq(sockets.wait(0), false)
@@ -96,7 +96,7 @@ T.waiting_without_a_window = function()
 	listener:close()
 	-- One in a handler would wait for what can't run.
 	local ok, why
-	sockets.wake(function() ok, why = pcall(sockets.wait, -1) end, 0)
+	sockets.schedule(function() ok, why = pcall(sockets.wait, -1) end, 0)
 	eq(sockets.wait(-1), true) eq(ok, false)
 	assert(tostring(why):find("a handler can't wait", 1, true), why)
 end

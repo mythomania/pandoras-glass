@@ -1,13 +1,13 @@
--- Help with code (lua/pdog/starting/code_help.lua) by servers that are shut in by bwrap: from a field as the app has it to what the server says, and back.
+-- Help with code (lua/pdog/startup/code_help.lua) by servers that are shut in by bwrap: from a field as the app has it to what the server says, and back.
 --
 -- The type checker of this repository, and one that misbehaves (lua/pdog_tests/late_language_server.lua). Those of others are only tried if the environment says where they are, so that nobody needs them: CLANGD, TSC, NIXD, each with the path of the program.
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
-local fields = require("ui.field")
+local fields = require("ui.text_field")
 local languages = require("writing.languages")
-local code_help = require("pdog.starting.code_help")
+local code_help = require("pdog.startup.code_help")
 local text_help = require("pdog.text_help")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local ROOT = assert(support.files.realpath(support.root))
 
 local tests = {}
@@ -24,8 +24,8 @@ end
 local function app(world, programs)
 	local own = { said = {}, opened = {}, settings = { enabled = true, clangd = true, typescript = true, nixd = true, pdog_lua = true, max_server_memory_mebibytes = 4096 } }
 	local shut_in, hear = world.shut_in_commands(), nil
-	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, wake = world.tools.wake, home = world.home, runs_on = support.architecture, most_followed = function() return 8192 end,
-		commands = function() return shut_in end, installed = { find_state = function(path) return support.files.kind(path) and "runs" or "missing" end, list_folders = function() return { own.programs } end } }
+	local sys = { files = support.files, now_ms = world.tools.now_ms, unix_time = world.tools.unix_time, schedule = world.tools.schedule, home_folder_path = world.home, cpu_architecture = support.architecture, get_max_watched_folders = function() return 8192 end,
+		commands = function() return shut_in end, installed = { find_state = function(path) return support.files.find_file_type(path) and "runs" or "missing" end, list_folders = function() return { own.programs } end } }
 	local folder = world.directory()
 	own.programs = folder.path
 	for name, path in pairs(programs) do assert(support.run(10, "ln", "-s", path, folder.path .. "/" .. name)) end
@@ -41,8 +41,8 @@ local function app(world, programs)
 	local help = code_help(sys, settings, languages.shipped(ROOT .. "/data/languages", ROOT .. "/native/linux-" .. support.architecture .. "/languages", ".so.gz"), function(at) return at end, world.folder)
 	function own.open(path, content)
 		local field = fields.new({ text = content or assert(support.files.read_file(path)), multiline = true, can_change = false, now_ms = world.tools.now_ms }, nil)
-		local around = { is_derived = false, is_draft = false, at = function() return path end, thing = { name = path:match("[^/]*$") }, say = function(text) own.said[#own.said + 1] = text end,
-			seen = function() return { help = { problems = true, completion = true, explanations = true } } end, choose_among = function(title, items) own.list = { title = title, items = items } end,
+		local around = { is_derived = false, is_draft = false, get_address = function() return path end, resource = { name = path:match("[^/]*$") }, show_message = function(text) own.said[#own.said + 1] = text end,
+			get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end, choose_among = function(title, items) own.list = { title = title, items = items } end,
 			files = { path = path, open = function(where, place) own.opened[#own.opened + 1] = { path = where, place = place } end } }
 		help(around, field)
 		return field
@@ -52,13 +52,13 @@ end
 local function wait(world, is_done, what) world.run(function() return is_done() end, function() return what end) end
 local function pause(world, ms)
 	local is_over = false
-	world.tools.wake(function() is_over = true end, world.tools.now_ms() + ms)
+	world.tools.schedule(function() is_over = true end, world.tools.now_ms() + ms)
 	world.run(function() return is_over end)
 end
 local function put_caret(field, before, word)
 	local content = field:text()
 	local at = select(2, assert(content:find(before .. word, 1, true))) - #word
-	field.on:select(at + 1, at + 1)
+	field.edited_text:select(at + 1, at + 1)
 end
 local function messages(field)
 	local all = {}
@@ -78,7 +78,7 @@ tests.the_type_checker_of_this_repository = with_world(function(world, eq)
 	local own = app(world, { bwrap = world.need("bwrap", "BWRAP") })
 	-- Others of this checkout can run, too, such as in the person's editor.
 	local before = count_running(world, ROOT)
-	local field = own.open(ROOT .. "/lua/pdog/jumps.lua")
+	local field = own.open(ROOT .. "/lua/pdog/text_navigation.lua")
 	pause(world, 600)
 	eq(count_running(world, ROOT), before, "opening starts nothing")
 	put_caret(field, "local function ", "trail_of")
@@ -94,11 +94,11 @@ tests.the_type_checker_of_this_repository = with_world(function(world, eq)
 	own.said = {}
 	field.help:go_to_definition()
 	wait(world, function() return #own.opened > 0 or #own.said > 0 end, "definition")
-	eq(own.opened[1] and own.opened[1].path, ROOT .. "/lua/ui/field.lua", table.concat(own.said, "; "))
+	eq(own.opened[1] and own.opened[1].path, ROOT .. "/lua/ui/text_field.lua", table.concat(own.said, "; "))
 	-- A mistake that is typed.
 	field:let_change(true)
-	field.on:select(#field:text(), #field:text())
-	field.on:type("\nlocal n = 1 .. nil .. {}\n")
+	field.edited_text:select(#field:text(), #field:text())
+	field.edited_text:type_text("\nlocal n = 1 .. nil .. {}\n")
 	wait(world, function() return #messages(field) > 0 end, "a problem")
 	-- With the last text, it ends.
 	field:help_with(nil)
@@ -113,16 +113,16 @@ for how, said in pairs(BAD) do
 		local own, commands = world.directory(), world.shut_in_commands()
 		own.write("a.txt", "one two\n")
 		local program = assert(commands.open(ROOT .. LUAJIT[1]))
-		local helper = require("writing.lsp").helper({ tools = world.tools, server_name = "Bad", program = program, call = words.call(program.name, {}, { words.raw(ROOT .. LUAJIT[2]), words.raw(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.raw(how),
-			{ words = {}, places = { commands.place(ROOT, "read") } } }), folder = world.folder(own.path), place = commands.place(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
+		local helper = require("writing.lsp").helper({ event_loop = world.tools, server_name = "Bad", program = program, call = words.call(program.name, {}, { words.raw(ROOT .. LUAJIT[2]), words.raw(ROOT .. "/lua/pdog_tests/late_language_server.lua"), words.raw(how),
+			{ words = {}, places = { commands.create_path_capability(ROOT, "read") } } }), folder = world.folder(own.path), folder_capability = commands.create_path_capability(own.path, "read"), work = nil, languages = {}, patience_ms = 1000, most_memory_bytes = 2 ^ 30 })
 		local heard = {}
 		local field = fields.new({ text = "one two\n", multiline = true, now_ms = world.tools.now_ms }, nil)
-		local help = text_help({ thing = { name = "a.txt" }, say = function(text) if text ~= "" and text ~= "Searching…" then heard[#heard + 1] = text end end, seen = function() return { help = { problems = true, completion = true, explanations = true } } end }, world.tools, field, "text")
-		help:add(helper, "a.txt", own.path, true)
-		field.on:select(0, 0)
+		local help = text_help({ resource = { name = "a.txt" }, show_message = function(text) if text ~= "" and text ~= "Searching…" then heard[#heard + 1] = text end end, get_theme = function() return { help = { problems = true, completion = true, explanations = true } } end }, world.tools, field, "text")
+		help:add_helper(helper, "a.txt", own.path, true)
+		field.edited_text:select(0, 0)
 		local longest, last = 0, world.tools.now_ms()
 		for i = 1, 30 do
-			field.on:type("x")
+			field.edited_text:type_text("x")
 			pause(world, 30)
 			local now = world.tools.now_ms()
 			longest, last = math.max(longest, now - last), now
@@ -164,7 +164,7 @@ for variable, case in pairs(OTHERS) do
 		put_caret(field, case.before, case.word)
 		local function heard() return table.concat(own.said, "; ") end
 		field.help:go_to_definition()
-		wait(world, function() return #own.opened > 0 or own.list or field:selection() ~= field.on.caret or #own.said > 0 and own.said[#own.said] ~= "Searching…" end, "definition")
+		wait(world, function() return #own.opened > 0 or own.list or field:selection() ~= field.edited_text.caret or #own.said > 0 and own.said[#own.said] ~= "Searching…" end, "definition")
 		local there = own.opened[1] and own.opened[1].path:match("[^/]*$") or field:selection() ~= select(2, field:selection()) and case.open
 		eq(there == case.definition or there == case.declaration, true, "definition: " .. tostring(there) .. " " .. heard())
 		-- One that reads the other files in the background knows more a little later.
@@ -188,8 +188,8 @@ for variable, case in pairs(OTHERS) do
 			folder.write(case.later[1], case.files[case.later[1]])
 		end
 		if case.typed then
-			field.on:select(#field:text(), #field:text())
-			field.on:type(case.typed)
+			field.edited_text:select(#field:text(), #field:text())
+			field.edited_text:type_text(case.typed)
 			pause(world, 1500)
 			field.help:complete()
 			wait(world, function() return field.help.popup or #own.said > 0 and own.said[#own.said]:find("^No") end, "completion")

@@ -6,7 +6,7 @@
 local M = {}
 
 M.frame = [[
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 local M = {}
 --: Circle = { kind = "circle", r = Number }
 --: Text = { kind = "text", s = String }
@@ -143,7 +143,7 @@ return #l end)]=] },
 local r = { m = list } --: is(r, One)
 local s = r --: is(s, Two)
 return s.m[1]]=] },
-	{ "text_function", "return text:rep(n)", "text:rep(n)", fixed = [=[return texts.repeats(text, "a"), text:rep(3)]=] },
+	{ "text_function", "return text:rep(n)", "text:rep(n)", fixed = [=[return texts.is_repetition_of(text, "a"), text:rep(3)]=] },
 	{ "the checker", "return #map", "#map", fixed = [=[local keys = {} --: is(keys, List(String))
 for key in pairs(map) do keys[#keys + 1] = key end return #keys]=] },
 	{ "keyed_list", "local names = { [1] = \"one\", [7] = \"seven\" } return names", "[1] = \"one\"", fixed = [=[local names = { [1] = "one", [7] = "seven" } --: is(names, Map(Number, String))
@@ -187,7 +187,7 @@ return all[1] end]=] },
 	{ "syntax", "repeat local x = n if x > 3 then continue end n = n + 1 until x > 5", "repeat local x = n if x > 3 then continue end n = n + 1 until x > 5", fixed = [=[repeat local x = n if x <= 3 then n = n + 1 end until x > 5]=] },
 	{ "bytes", "return text == \"\\255\"", "\"\\255\"", fixed = [=[return text == "\u{ff}"]=] },
 	{ "define_here", "local t = { } function t.g() return 1 end return t.g()", "t.g", fixed = [=[local t = { g = function() return 1 end } return t.g()]=] },
-	{ "require_here", "local late = require(\"unicode.texts\") return late.fold(text)", "require(\"unicode.texts\")", fixed = [=[return texts.fold(text)]=] },
+	{ "require_here", "local late = require(\"unicode.text_operations\") return late.fold(text)", "require(\"unicode.text_operations\")", fixed = [=[return texts.fold(text)]=] },
 	{ "captured_parameter", "local function go(k, f) --: is(k, Number)\n--: is(f, Function({}, { Number }))\nif k < 1 then return f() end return go(k - 1, function() return k end) end return go(n, get)", "k", fixed = [=[for k = n, 1, -1 do if k == 3 then return k end end return get()]=] },
 	{ "stale", "if rec.inner == nil and get() > 1 and rec.inner then return rec.inner.s end", "rec.inner", fixed = [=[if rec.inner == nil and get() > 1 then local inner = rec.inner if inner then return inner.s end end]=] },
 	{ "endless", [[

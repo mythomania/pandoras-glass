@@ -31,13 +31,13 @@ local function made_up(files, fixed)
 	local tools = { now_ms = function() return 0 end, wake = function() end }
 	local running = { stop = function() end }
 	local function finish(told)
-		told(own.said and results.failed(own.said) or results.nothing)
+		told(own.said and results.failed(own.said) or results.success_without_value)
 		return running
 	end
 	own.there = there
 	own.program = { program_id = "made-up", app_name = "Made-up", file_ending = "pkg", afterwards = nil, file_notice = nil, list_extensions = function(told)
 		local all = {}
-		for id, version in pairs(there) do all[#all + 1] = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, takes_along = {}, extension_fixed = fixed } end
+		for id, version in pairs(there) do all[#all + 1] = { extension_id = id, extension_name = id, extension_version = version, extension_about = nil, extension_folder = nil, also_removed_extension_ids = {}, extension_fixed = fixed } end
 		told(results.with_losses({ extensions = all, program_fixed = nil }, {}))
 		return running
 	end, install_file = function(path, told)
@@ -49,7 +49,7 @@ local function made_up(files, fixed)
 		return finish(told)
 	end, update_extension = nil, pack_extension = function(extension, path, told)
 		assert(files.replace_file(path, extension.extension_id .. " " .. extension.extension_version, true))
-		told(results.nothing)
+		told(results.success_without_value)
 		return running
 	end }
 	own.listed = listed(tools, { own.program })
@@ -62,7 +62,7 @@ local function trial(fixed, run)
 	local function changes()
 		return changing.new({ listed_extensions = own.listed, extensible_programs = { own.program }, packages_folder = directory.path .. "/kept", package_files = files, copy_package = function(file, path, told)
 			assert(files.replace_file(path, file, true))
-			told(results.nothing)
+			told(results.success_without_value)
 		end })
 	end
 	local function install(version)

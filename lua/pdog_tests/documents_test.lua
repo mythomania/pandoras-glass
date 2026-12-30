@@ -15,14 +15,14 @@ local function change(world, document, ...)
 	return world.value(function(told) return document.change(changes, told) end)
 end
 local function only(document, wanted)
-	local found = documents.find(document.blocks, wanted, false)
+	local found = documents.find_text(document.blocks, wanted, false)
 	assert(#found == 1, ("%q is there %d times"):format(wanted, #found))
 	return found[1]
 end
-local function new_text(passage, text) return { is = "new text", block = passage.block, from_byte = passage.from_byte, to_byte = passage.to_byte, text = text } end
+local function new_text(passage, text) return { discriminator = "new text", block = passage.block, from_byte = passage.from_byte, to_byte = passage.to_byte, text = text } end
 local function marks(block, is)
 	local all = {}
-	for _, mark in ipairs(block.marks) do if mark.is == is then all[#all + 1] = mark end end
+	for _, mark in ipairs(block.marks) do if mark.discriminator == is then all[#all + 1] = mark end end
 	return all
 end
 local function texts(document)
@@ -48,7 +48,7 @@ function CHECKS.what_it_says(world, own, eq)
 	local document = read(world, own)
 	eq(document.title, "Made up", "title")
 	local first = document.blocks[1]
-	eq(first.is .. first.level .. first.text, "heading1First part", "heading")
+	eq(first.discriminator .. first.level .. first.text, "heading1First part", "heading")
 	local paragraph = only(document, "Some world, a strong word and a link.").block
 	eq(#marks(paragraph, "look"), 2, "looks")
 	local emphasized, link, citation, note, code = marks(paragraph, "look")[1], marks(paragraph, "link")[1], marks(paragraph, "citation")[1], marks(paragraph, "note")[1], marks(paragraph, "code")[1]
@@ -59,7 +59,7 @@ function CHECKS.what_it_says(world, own, eq)
 	eq(paragraph.text:sub(code.from_byte + 1, code.to_byte), "code", "code")
 	local kinds = {}
 	for _, block in ipairs(document.blocks) do
-		if block.is ~= "unknown" then kinds[#kinds + 1] = block.is end
+		if block.discriminator ~= "unknown" then kinds[#kinds + 1] = block.discriminator end
 	end
 	eq(table.concat(kinds, " "), "heading paragraph list table quote code paragraph", "blocks")
 	local list, rows = document.blocks[3], document.blocks[4].rows
@@ -107,51 +107,51 @@ function CHECKS.signs_of_the_format_are_only_text(world, own, eq)
 	for _, text in ipairs({ "a*b*c", "<b>&amp; &lt;", "[x](y)", "`q` _r_ __s__ ~~t~~", "\\*", "# no | cell ^[n] $x$", "]]> --> \"'", "\195\164\226\130\172\240\159\152\128", "https://example.org/_a_ @doe99" }) do
 		for _, where in ipairs({ "strong", "Last", "Pear", "First" }) do
 			local told = world.ask(function(told) return document.change({ new_text(only(document, where), text) }, told) end)
-			assert(told.is == "done", where .. ": " .. text .. ": " .. (told.why or told.is))
-			eq(#documents.find(told.value.value.blocks, text, false), 1, where .. ": " .. text)
+			assert(told.discriminator == "done", where .. ": " .. text .. ": " .. (told.error_message or told.discriminator))
+			eq(#documents.find_text(told.value.value.blocks, text, false), 1, where .. ": " .. text)
 		end
 	end
 end
 
 function CHECKS.marks_come_and_go(world, own, eq)
 	local document = read(world, own)
-	for _, mark in ipairs({ { is = "look", look = "strong" }, { is = "look", look = "emphasized" }, { is = "look", look = "struck" }, { is = "look", look = "highlighted" }, { is = "code" }, { is = "link", address = "https://example.org/b?c=d&e=f" } }) do
+	for _, mark in ipairs({ { discriminator = "look", text_style = "strong" }, { discriminator = "look", text_style = "emphasized" }, { discriminator = "look", text_style = "struck" }, { discriminator = "look", text_style = "highlighted" }, { discriminator = "code" }, { discriminator = "link", address = "https://example.org/b?c=d&e=f" } }) do
 		local passage = only(document, "words & more")
 		mark.from_byte, mark.to_byte = passage.from_byte, passage.to_byte
-		local with = change(world, document, { is = "marking", block = passage.block, mark = mark }).value
+		local with = change(world, document, { discriminator = "marking", block = passage.block, mark = mark }).value
 		local block = only(with, "Last words & more.").block
-		eq(#block.marks, 1, mark.is)
+		eq(#block.marks, 1, mark.discriminator)
 		local got = block.marks[1]
-		eq(got.is .. (got.look or got.address or "") .. got.from_byte .. "-" .. got.to_byte, mark.is .. (mark.look or mark.address or "") .. "5-17", "what was asked for")
-		local without = change(world, with, { is = "unmarking", block = block, mark = got }).value
-		eq(#only(without, "Last words & more.").block.marks, 0, mark.is .. " is gone")
+		eq(got.discriminator .. (got.text_style or got.address or "") .. got.from_byte .. "-" .. got.to_byte, mark.discriminator .. (mark.text_style or mark.address or "") .. "5-17", "what was asked for")
+		local without = change(world, with, { discriminator = "unmarking", block = block, mark = got }).value
+		eq(#only(without, "Last words & more.").block.marks, 0, mark.discriminator .. " is gone")
 	end
 	-- Taking the look of a part of a word away leaves the word.
 	local block = only(document, "Some world").block
-	local plain = change(world, document, { is = "unmarking", block = block, mark = marks(block, "look")[1] }).value
+	local plain = change(world, document, { discriminator = "unmarking", block = block, mark = marks(block, "look")[1] }).value
 	eq(#marks(only(plain, "Some world").block, "look"), 1, "only the other look is left")
 	local passage = only(document, "Quoted")
-	local noted = change(world, document, { is = "marking", block = passage.block, mark = { is = "note", from_byte = passage.to_byte, to_byte = passage.to_byte, blocks = { { is = "paragraph", text = "Another note.", marks = {} } } } }).value
+	local noted = change(world, document, { discriminator = "marking", block = passage.block, mark = { discriminator = "note", from_byte = passage.to_byte, to_byte = passage.to_byte, blocks = { { discriminator = "paragraph", text = "Another note.", marks = {} } } } }).value
 	local note = marks(only(noted, "Quoted words.").block, "note")[1]
 	eq(note.from_byte .. documents.plain(note.blocks), "6Another note.", "a new note")
 	eq(documents.plain(marks(only(noted, "Some world").block, "note")[1].blocks), "The note.", "the old one is as it was")
-	local gone = change(world, noted, { is = "unmarking", block = only(noted, "Quoted words.").block, mark = note }).value
-	eq(#documents.find(gone.blocks, "Another note", false), 0, "the note is gone with its text")
+	local gone = change(world, noted, { discriminator = "unmarking", block = only(noted, "Quoted words.").block, mark = note }).value
+	eq(#documents.find_text(gone.blocks, "Another note", false), 0, "the note is gone with its text")
 end
 
 function CHECKS.blocks_come_and_go(world, own, eq)
 	local document = read(world, own)
 	local count = #documents.texts(document.blocks)
 	local quote = document.blocks[5]
-	local more = change(world, document, { is = "addition", after = document.blocks[2], blocks = { { is = "heading", level = 2, text = "New part", marks = {} }, { is = "paragraph", text = "New & strong", marks = { { is = "look", look = "strong", from_byte = 6, to_byte = 12 } } } } }).value
-	eq(more.blocks[3].is .. more.blocks[3].level .. more.blocks[3].text .. more.blocks[4].text .. more.blocks[4].marks[1].from_byte, "heading2New partNew & strong6", "added")
+	local more = change(world, document, { discriminator = "addition", after = document.blocks[2], blocks = { { discriminator = "heading", level = 2, text = "New part", marks = {} }, { discriminator = "paragraph", text = "New & strong", marks = { { discriminator = "look", text_style = "strong", from_byte = 6, to_byte = 12 } } } } }).value
+	eq(more.blocks[3].discriminator .. more.blocks[3].level .. more.blocks[3].text .. more.blocks[4].text .. more.blocks[4].marks[1].from_byte, "heading2New partNew & strong6", "added")
 	eq(#documents.texts(more.blocks), count + 2, "and nothing else")
-	local again = change(world, more, { is = "removal", block = more.blocks[3] }, { is = "removal", block = more.blocks[4] }).value
+	local again = change(world, more, { discriminator = "removal", block = more.blocks[3] }, { discriminator = "removal", block = more.blocks[4] }).value
 	eq(table.concat(texts(again), "|"), table.concat(texts(document), "|"), "removed again")
-	local first = change(world, document, { is = "addition", after = nil, blocks = { { is = "paragraph", text = "Before all.", marks = {} } } }).value
+	local first = change(world, document, { discriminator = "addition", after = nil, blocks = { { discriminator = "paragraph", text = "Before all.", marks = {} } } }).value
 	eq(first.blocks[1].text .. first.blocks[2].text, "Before all.First part", "at the beginning")
 	eq(first.title, "Made up", "the title is still there")
-	local list = change(world, document, { is = "addition", after = quote, blocks = { { is = "list", is_numbered = false, first_number = 1, items = { { blocks = { { is = "paragraph", text = "x", marks = {} } } }, { blocks = { { is = "paragraph", text = "y", marks = {} } } } } } } }).value
+	local list = change(world, document, { discriminator = "addition", after = quote, blocks = { { discriminator = "list", is_numbered = false, first_number = 1, items = { { blocks = { { discriminator = "paragraph", text = "x", marks = {} } } }, { blocks = { { discriminator = "paragraph", text = "y", marks = {} } } } } } } }).value
 	eq(#only(list, "x").block.text, 1, "a list")
 end
 
@@ -165,24 +165,24 @@ function CHECKS.suggestions(world, own, eq)
 	local gone, new = marks(block, "deletion")[1], marks(block, "insertion")[1]
 	eq(gone.by, "Somebody & <Co>", "by whom")
 	eq(new.at_unix_seconds, 1700000000, "when")
-	local accepted = change(world, told.value, { is = "acceptance", block = block, mark = gone }, { is = "acceptance", block = block, mark = new }).value
+	local accepted = change(world, told.value, { discriminator = "acceptance", block = block, mark = gone }, { discriminator = "acceptance", block = block, mark = new }).value
 	eq(texts(accepted)[#texts(accepted)], "Last word.", "accepted")
 	eq(#only(accepted, "Last word.").block.marks, 0, "no marks are left")
-	local rejected = change(world, told.value, { is = "rejection", block = block, mark = gone }, { is = "rejection", block = block, mark = new }).value
+	local rejected = change(world, told.value, { discriminator = "rejection", block = block, mark = gone }, { discriminator = "rejection", block = block, mark = new }).value
 	eq(#only(rejected, "Last words & more.").block.marks, 0, "rejected")
 end
 
 function CHECKS.what_cannot_be(world, own, eq)
 	local document = read(world, own)
 	local other = read(world, own)
-	eq(world.ask(function(told) return document.change({ new_text(only(other, "strong"), "x") }, told) end).is, "failed", "of another document")
+	eq(world.ask(function(told) return document.change({ new_text(only(other, "strong"), "x") }, told) end).discriminator, "failed", "of another document")
 	local passage = only(document, "strong")
-	eq(world.ask(function(told) return document.change({ { is = "new text", block = passage.block, from_byte = 5, to_byte = 9999, text = "x" } }, told) end).is, "failed", "outside of the text")
-	eq(world.ask(function(told) return document.change({ new_text(passage, "x"), new_text(passage, "y") }, told) end).is, "failed", "twice the same place")
+	eq(world.ask(function(told) return document.change({ { discriminator = "new text", block = passage.block, from_byte = 5, to_byte = 9999, text = "x" } }, told) end).discriminator, "failed", "outside of the text")
+	eq(world.ask(function(told) return document.change({ new_text(passage, "x"), new_text(passage, "y") }, told) end).discriminator, "failed", "twice the same place")
 	-- Several changes at once are all about the document as it was.
 	local both = change(world, document, new_text(only(document, "strong"), "very strong"), new_text(only(document, "Some"), "S"), new_text(only(document, "Pear"), "")).value
-	eq(#documents.find(both.blocks, "S world, a very strong word", false), 1, "several")
-	eq(#documents.find(both.blocks, "Pear", false), 0, "an empty cell")
+	eq(#documents.find_text(both.blocks, "S world, a very strong word", false), 1, "several")
+	eq(#documents.find_text(both.blocks, "Pear", false), 0, "an empty cell")
 end
 
 -- Whatever is changed where: either the text is exactly what it should be then, or it says that it can't.
@@ -206,14 +206,14 @@ function CHECKS.random_changes(world, own, eq)
 		local wanted = block.text:sub(1, starts[from]) .. new .. block.text:sub(starts[to] + 1)
 		local number
 		for i, one in ipairs(all) do if one == block then number = i end end
-		local result = world.ask(function(told) return document.change({ { is = "new text", block = block, from_byte = starts[from], to_byte = starts[to], text = new } }, told) end)
-		if result.is == "done" then
+		local result = world.ask(function(told) return document.change({ { discriminator = "new text", block = block, from_byte = starts[from], to_byte = starts[to], text = new } }, told) end)
+		if result.discriminator == "done" then
 			done = done + 1
 			local got = documents.texts(result.value.value.blocks)
 			eq(#got, #all, "as many texts")
 			for i, one in ipairs(got) do eq(one.text, i == number and wanted or all[i].text, "text " .. i) end
 			document = result.value.value
-		else failed[#failed + 1] = ("%q: %q instead of %q: %s"):format(block.text:sub(1, 60), new, block.text:sub(starts[from] + 1, starts[to]), result.why or result.is) end
+		else failed[#failed + 1] = ("%q: %q instead of %q: %s"):format(block.text:sub(1, 60), new, block.text:sub(starts[from] + 1, starts[to]), result.error_message or result.discriminator) end
 	end
 	assert(done >= 120, done .. " of 150 worked:\n" .. table.concat(failed, "\n"))
 end
@@ -224,7 +224,7 @@ for name, make in pairs(FORMATS) do IMPLS[name] = make end
 for _, name in ipairs({ "markdown", "docx" }) do
 	IMPLS[name .. "_watched"] = function(world)
 		local own = FORMATS[name](world)
-		own.reader = require("documents.document_watched").Reader(own.reader, world.watcher)
+		own.reader = require("documents.document_observer").DocumentReader(own.reader, world.watcher)
 		return own
 	end
 end
@@ -248,10 +248,10 @@ tests.a_log_has_what_was_done_and_not_what_was_written = with_world(function(wor
 	assert(#lost.losses > 0, "something is lost")
 	local failed = 0
 	for _, new in ipairs({ "very secret\n\n# very secret", "\n- very secret\n\n", "\0very secret" }) do
-		if world.ask(function(told) return document.change({ new_text(only(document, "Last"), new) }, told) end).is == "failed" then failed = failed + 1 end
+		if world.ask(function(told) return document.change({ new_text(only(document, "Last"), new) }, told) end).discriminator == "failed" then failed = failed + 1 end
 	end
 	assert(failed > 0, "something fails")
-	local writer = require("documents.document_watched").Writer(require("documents.plain").writer(world.tools), world.watcher)
+	local writer = require("documents.document_observer").Writer(require("documents.plain_text").writer(world.tools), world.watcher)
 	local written = world.value(function(told) return writer.write({ format = writer.formats[1], title = nil, blocks = document.blocks }, told) end)
 	assert(#written.losses > 3, "a text alone loses a lot")
 	local text = world.texts_in_log()
@@ -262,7 +262,7 @@ end)
 
 -- What somebody else made of it becomes suggestions in the first. What is different is the same for all, whatever format the other has.
 tests.two_versions_become_suggestions = with_world(function(world, eq)
-	local comparing = require("documents.comparing")
+	local comparing = require("documents.document_diff")
 	local markdown = FORMATS.markdown(world)
 	local newer = read(world, markdown, (markdown.content:gsub("a %*%*strong%*%* word", "a very **strong** term"):gsub("Pear", "Plum"):gsub("Quoted words%.", "Quoted words, and more."):gsub("%- two", "- two\n- three"):gsub("<!%-%-.-Last[^\n]*", "")))
 	for _, name in ipairs({ "markdown", "html", "epub", "docx" }) do
@@ -271,12 +271,12 @@ tests.two_versions_become_suggestions = with_world(function(world, eq)
 		local counts, whole = { same = 0, changed = 0, added = 0, removed = 0 }, {}
 		local differences = comparing.compare(before.blocks, newer.blocks)
 		for _, one in ipairs(differences) do
-			counts[one.is] = counts[one.is] + 1
-			if one.is == "changed" then
+			counts[one.discriminator] = counts[one.discriminator] + 1
+			if one.discriminator == "changed" then
 				local old, new = "", ""
 				for _, part in ipairs(one.parts) do
-					if part.is ~= "added" then old = old .. part.text end
-					if part.is ~= "removed" then new = new .. part.text end
+					if part.discriminator ~= "added" then old = old .. part.text end
+					if part.discriminator ~= "removed" then new = new .. part.text end
 				end
 				eq(old, one.before.text, "the parts are the old text")
 				eq(new, one.after.text, "and the new one")
@@ -288,7 +288,7 @@ eq(counts.changed .. " " .. counts.added .. " " .. counts.removed, "2 2 2", name
 		-- How a citation is said is calculated in some formats, so nobody can suggest what Markdown has there.
 		local other = change(world, before, new_text(only(before, "a strong word"), "a very strong term"), new_text(only(before, "Quoted words"), "Quoted words, and more"), new_text(only(before, "link"), "")).value
 		differences, whole = comparing.compare(before.blocks, other.blocks), {}
-		for _, one in ipairs(differences) do if one.is == "changed" then whole[#whole + 1] = one.after.text end end
+		for _, one in ipairs(differences) do if one.discriminator == "changed" then whole[#whole + 1] = one.after.text end end
 		eq(#whole, 2, "of the same format")
 		local suggested = world.value(function(told) return before.suggest({ texts = comparing.new_texts(differences), by = "Somebody", at_unix_seconds = 1700000000 }, told) end).value
 		local all = {}

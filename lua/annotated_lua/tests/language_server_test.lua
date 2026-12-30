@@ -14,7 +14,7 @@ local json = outside.library("web.json")
 local language_server = outside.library("writing.language_server")
 local lsp = outside.library("writing.lsp")
 local results = outside.library("results")
-outside.library("writing.helper")
+outside.library("writing.language_assistant")
 
 local seed, count = tonumber(outside.arguments[1]) or 1, tonumber(outside.arguments[2]) or 30
 local random = outside.random(seed)
@@ -37,7 +37,7 @@ end
 
 -- One event loop for all. A clock that a wake has to wait for goes on when nothing else is to do.
 local waiting, now = {}, 0
-local tools = { now_ms = function() return now end, wake = function(f, at) waiting[#waiting + 1] = { f, at or now } end }
+local tools = { now_ms = function() return now end, schedule = function(f, at) waiting[#waiting + 1] = { f, at or now } end }
 local function turn()
 	local first
 	for index, one in ipairs(waiting) do
@@ -103,7 +103,7 @@ local function serve(files, hear, ended)
 	local helper, texts = start(files)
 	return language_server.serve(tools, helper, ROOT, { files_changed = texts.was_changed, send_bytes = hear, editor_left = ended, read_unopened = function(name, told)
 		local text = texts.read(name)
-		return results.later(tools, told, text and results.done(text) or results.failed("cannot read " .. name))
+		return results.deliver_later(tools, told, text and results.success(text) or results.failed("cannot read " .. name))
 	end })
 end
 
@@ -185,24 +185,24 @@ local function to_json(value)
 	if type(value) ~= "table" then
 		return value
 	elseif value == json then
-		return { is = "null" }
+		return { discriminator = "null" }
 	elseif value.n then
 		local items = {}
 		for index = 1, value.n do
 			items[index] = to_json(value[index])
 		end
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end
 	local fields = {}
 	for key, one in pairs(value) do
 		fields[key] = to_json(one)
 	end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function from_json(value)
 	if type(value) ~= "table" then
 		return value
-	elseif value.is == "null" then
+	elseif value.discriminator == "null" then
 		return nil
 	end
 	local made = {}
@@ -477,22 +477,22 @@ end
 local function through_lsp(files)
 	-- path: "" or one that ends in "/"
 	local function folder_at(path)
-		return { is = "folder", find_one = function(name, told)
+		return { discriminator = "folder", find_one = function(name, told)
 			local own = path .. name
 			local content = files[own] or own == LIBRARY.path and LIBRARY.source or nil
 			local is_folder = LIBRARY.path:sub(1, #own + 1) == own .. "/"
-			return results.later(tools, told, results.done(content and { is = "file", file = { read = function(got)
-				return results.later(tools, got, results.done(content))
+			return results.deliver_later(tools, told, results.success(content and { discriminator = "file", file = { read = function(got)
+				return results.deliver_later(tools, got, results.success(content))
 			end } } or is_folder and folder_at(own .. "/") or nil))
 		end }
 	end
 	local folder = folder_at("")
 	local program = { path = "", name = "checker", is_shut_in = true, run = function(_, _, _, on)
-		local say = serve(files, function(bytes) tools.wake(function() on.output(bytes) end, now) end, function() on.ended({}) end)
-		return { write = function(_, bytes) tools.wake(function() say(bytes) end, now) end, finish_input = function() end, waiting = function() return 0 end, hold = function() end,
-			go_on = function() end, stop = function() end }
+		local say = serve(files, function(bytes) tools.schedule(function() on.output(bytes) end, now) end, function() on.on_exit({}) end)
+		return { write = function(_, bytes) tools.schedule(function() say(bytes) end, now) end, finish_input = function() end, get_buffered_byte_count = function() return 0 end, pause_reading = function() end,
+			resume_reading = function() end, stop = function() end }
 	end }
-	return lsp.helper({ tools = tools, program = program, call = { program = "checker", words = {}, places = {} }, folder = folder, place = { path = ROOT, root = ROOT, access = "read" },
+	return lsp.helper({ event_loop = tools, program = program, call = { program = "checker", arguments = {}, path_capabilities = {} }, folder = folder, folder_capability = { path = ROOT, root = ROOT, access = "read" },
 		work = { path = "/work", root = "/work", access = "write" }, languages = { lua = "lua" }, patience_ms = 1000 })
 end
 local function value_of(begin)
@@ -532,10 +532,10 @@ do
 			for _, name in ipairs({ "explain", "find_definitions", "find_uses" }) do
 				local one, other = value_of(function(told) far[name](byte, told) end), value_of(function(told) near[name](byte, told) end)
 				compared = compared + 1
-				if other.is == "done" then
+				if other.discriminator == "done" then
 					same(name == "explain" and one.value or one.value and shown(one.value), name == "explain" and other.value or shown(other.value), name .. " through lsp.lua, step " .. step .. " at " .. byte)
 				else
-					same(one.is, "failed", name .. " through lsp.lua, step " .. step .. " at " .. byte)
+					same(one.discriminator, "failed", name .. " through lsp.lua, step " .. step .. " at " .. byte)
 				end
 			end
 		end

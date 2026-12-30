@@ -8,7 +8,7 @@ local days = require("times.days")
 
 local M = {}
 
---: Clock = { now = Function({}, { Number }), at = Function({ Number }, { days.Day, Number, Number }), from = Function({ days.Day, Number, Number }, { Number }) }
+--: Clock = { now_unix_seconds = Function({}, { Number }), local_time_from_unix_seconds = Function({ Number }, { days.Day, Number, Number }), unix_seconds_from_local_time = Function({ days.Day, Number, Number }, { Number }) }
 --: Names = { write = Function({ days.Day }, { String }), read = Function({ String }, { Optional(days.Day) }) }
 -- sets: which part of the day it says, or ""
 --: Token = { write = Function({ days.Day }, { String }), pattern = String, sets = OneOf("year", "month", "day", ""), of = Map(String, Number) }
@@ -16,10 +16,10 @@ local M = {}
 function M.clock(unix_time, offset_seconds)
 	--: is(unix_time, Function({}, { Number })); is(offset_seconds, Function({ Number }, { Number }))
 	--: returns(Clock)
-	return { now = unix_time, at = function(unix_seconds)
-		local day, hour, minute = days.parts(math.floor(unix_seconds + offset_seconds(unix_seconds)))
+	return { now_unix_seconds = unix_time, local_time_from_unix_seconds = function(unix_seconds)
+		local day, hour, minute = days.date_and_time_from_clock(math.floor(unix_seconds + offset_seconds(unix_seconds)))
 		return day, hour, minute
-	end, from = function(day, hour, minute)
+	end, unix_seconds_from_local_time = function(day, hour, minute)
 		local clock = days.clock(day, hour, minute, 0)
 		-- What it's ahead there is asked at about that time, and then once more.
 		return clock - offset_seconds(clock - offset_seconds(clock))

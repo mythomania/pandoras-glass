@@ -3,14 +3,14 @@
 -- A printer says by itself neither that a job is done nor what became of it, so it is asked. If it doesn't answer for GIVEN_UP_MS, or doesn't know
 -- the job any more, what became of it is unclear. Some printers tell how many pages are done only afterwards, or never.
 local json = require("web.json")
-local outcomes = require("services.outcomes")
+local outcomes = require("services.results_from_responses")
 local printers = require("printers.printer")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
 --: local Fields = schema.Fields
---: local Steps = results.Steps
+--: local Steps = results.OperationSequence
 
 local ASK_AGAIN_MS, GIVEN_UP_MS = 1000, 120000
 -- job-name is a name(MAX), which is 255 bytes (RFC 8011, 5.1.3).
@@ -31,7 +31,7 @@ local function text_list(list)
 	local items = {}
 	--: is(items, List(json.Json))
 	for i, one in ipairs(list) do items[i] = one end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 local function texts(value)
 	--: is(value, Optional(json.Json))
@@ -65,7 +65,7 @@ local function readable(keyword)
 end
 
 return function(tools, connection)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(connection, services.Connection)
 	-- next_(the first of what the answer has in this group)
 	local function ask(steps, name, arguments, group, is_change, fail, next_)
@@ -74,11 +74,11 @@ return function(tools, connection)
 		--: is(arguments, services.Arguments)
 		--: is(group, String)
 		--: is(is_change, Boolean)
-		--: is(fail, Function({ services.Outcome }, {}))
+		--: is(fail, Function({ services.CallOutcome }, {}))
 		--: is(next_, Function({ Fields }, {}))
 		--: returns()
-		steps.now(connection.call(name, arguments, { ended = function(outcome)
-			if outcome.is ~= "answer" then return fail(outcome) end
+		steps.set_current_operation(connection.call(name, arguments, { on_ended = function(outcome)
+			if outcome.discriminator ~= "answer" then return fail(outcome) end
 			local answer = schema.fields(outcome.value)
 			local all = schema.items(answer and answer[group])
 			next_(schema.fields(all and all[1]) or {})
@@ -93,11 +93,11 @@ return function(tools, connection)
 	-- What can be chosen, and how the printer calls it.
 	local function find(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Known }, {}))
 		--: returns()
 		ask(steps, "Get-Printer-Attributes", { ["requested-attributes"] = text_list({ "copies-supported", "sides-supported", "media-supported", "media-ready", "media-source-supported", "page-ranges-supported" }) }, "printer-attributes", false,
-			function(outcome) fail(outcomes.trouble(outcome, false)) end, function(about)
+			function(outcome) fail(outcomes.error_result_from_outcome(outcome, false)) end, function(about)
 				local copies, ready, is_known = schema.fields(about["copies-supported"]), {}, false
 				--: is(ready, Set(String))
 				local known = { choices = { most_copies = schema.number(copies and copies.to) or 1, sides = {}, papers = {}, trays = {}, can_choose_pages = about["page-ranges-supported"] == true }, papers = {}, trays = {}, sides = {} }
@@ -135,34 +135,34 @@ return function(tools, connection)
 			-- `media` and `media-col` exclude each other (PWG 5100.3, 3.13).
 			local own = { ["media-source"] = known.trays[tray.name] }
 			--: is(own, Fields)
-			if paper then own["media-size"] = { is = "object", fields = { ["x-dimension"] = math.floor(paper.width_mm * PER_MM + 0.5), ["y-dimension"] = math.floor(paper.height_mm * PER_MM + 0.5) } } end
-			asks["media-col"] = { is = "object", fields = own }
+			if paper then own["media-size"] = { discriminator = "object", fields = { ["x-dimension"] = math.floor(paper.width_mm * PER_MM + 0.5), ["y-dimension"] = math.floor(paper.height_mm * PER_MM + 0.5) } } end
+			asks["media-col"] = { discriminator = "object", fields = own }
 		elseif paper then asks.media = known.papers[id_of(paper)] end
 		if pages then
 			local items = {}
 			--: is(items, List(json.Json))
-			for i, one in ipairs(pages) do items[i] = { is = "object", fields = { from = one.first, to = one.last } } end
-			asks["page-ranges"] = { is = "list", items = items }
+			for i, one in ipairs(pages) do items[i] = { discriminator = "object", fields = { from = one.first, to = one.last } } end
+			asks["page-ranges"] = { discriminator = "list", items = items }
 		end
 		return asks
 	end
 	local function cancel_job(id, told)
 		--: is(id, Number)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		return connection.call("Cancel-Job", { ["job-id"] = id }, { ended = function(outcome)
-			if outcome.is == "answer" then told(results.nothing) else told(outcomes.trouble(outcome, true)) end
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		return connection.call("Cancel-Job", { ["job-id"] = id }, { on_ended = function(outcome)
+			if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
 		end })
 	end
 
 	return { find_choices = function(told)
-		local steps = results.steps()
-		find(steps, told, function(known) told(results.done(known.choices)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		find(steps, told, function(known) told(results.success(known.choices)) end)
+		return steps.operation
 	end, list_jobs = function(told)
-		--: is(told, results.Told(List(printers.Job)))
-		return connection.call("Get-Jobs", { ["which-jobs"] = "not-completed", ["requested-attributes"] = text_list({ "job-id", "job-name", "job-state", "job-originating-user-name" }) }, { ended = function(outcome)
-			if outcome.is ~= "answer" then return told(outcomes.trouble(outcome, false)) end
+		--: is(told, results.ResultCallback(List(printers.Job)))
+		return connection.call("Get-Jobs", { ["which-jobs"] = "not-completed", ["requested-attributes"] = text_list({ "job-id", "job-name", "job-state", "job-originating-user-name" }) }, { on_ended = function(outcome)
+			if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local answer, all = schema.fields(outcome.value), {}
 			--: is(all, List(printers.Job))
 			for _, one in ipairs(schema.items(answer and answer["job-attributes"]) or {}) do
@@ -173,20 +173,20 @@ return function(tools, connection)
 					all[#all + 1] = { title = schema.text(job["job-name"]) or "", owner_name = schema.text(job["job-originating-user-name"]), state = state, cancel = function(own) return cancel_job(id, own) end }
 				end
 			end
-			told(results.done(all))
+			told(results.success(all))
 		end })
 	end, print_pdf = function(document, told)
 		--: is(document, printers.Pdf)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		-- What is on its way can't be taken back before the printer says what it calls the job. So stop() doesn't pass that on.
 		local own_steps, is_sent, is_stopped, cancel = results.steps_with_progress(), false, false, nil
 		--: is(cancel, Optional(Function({}, {})))
 		local function watch(id)
 			--: is(id, Number)
 			--: returns()
-			local is_over, is_canceling, last_heard, looking = false, false, tools.now_ms(), results.steps()
+			local is_over, is_canceling, last_heard, looking = false, false, tools.now_ms(), results.create_operation_sequence()
 			local function tell(result)
-				--: is(result, results.Result(results.Nothing))
+				--: is(result, results.Result(results.NoValue))
 				--: returns()
 				if is_over then return end
 				is_over = true
@@ -196,15 +196,15 @@ return function(tools, connection)
 				if is_canceling then return end
 				is_canceling = true
 				-- What became of the job is what `look` hears, also if it was done already.
-				ask(results.steps(), "Cancel-Job", { ["job-id"] = id }, "job-attributes", true, function(outcome) is_canceling = outcome.is == "refused" end, function() end)
+				ask(results.create_operation_sequence(), "Cancel-Job", { ["job-id"] = id }, "job-attributes", true, function(outcome) is_canceling = outcome.discriminator == "refused" end, function() end)
 			end
 			local function look()
 				--: returns()
 				if is_over then return end
-				local function again() tools.wake(look, tools.now_ms() + ASK_AGAIN_MS) end
+				local function again() tools.schedule(look, tools.now_ms() + ASK_AGAIN_MS) end
 				ask(looking, "Get-Job-Attributes", { ["job-id"] = id, ["requested-attributes"] = text_list({ "job-state", "job-state-reasons", "job-impressions", "job-impressions-completed" }) }, "job-attributes", false, function(outcome)
-					if outcome.is == "refused" then return tell({ is = "unclear", why = "the printer doesn't tell what became of it: " .. outcome.why }) end
-					if tools.now_ms() - last_heard > GIVEN_UP_MS then return tell({ is = "unclear", why = "the printer has it, but doesn't answer any more" }) end
+					if outcome.discriminator == "refused" then return tell({ discriminator = "unclear", error_message = "the printer doesn't tell what became of it: " .. outcome.error_message }) end
+					if tools.now_ms() - last_heard > GIVEN_UP_MS then return tell({ discriminator = "unclear", error_message = "the printer has it, but doesn't answer any more" }) end
 					again()
 				end, function(job)
 					last_heard = tools.now_ms()
@@ -212,17 +212,17 @@ return function(tools, connection)
 					--: is(reasons, List(String))
 					for i, one in ipairs(texts(job["job-state-reasons"])) do reasons[i] = readable(one) end
 					local pages, all_pages = schema.number(job["job-impressions-completed"]), schema.number(job["job-impressions"])
-					if pages and pages > 0 and not is_over then own_steps.tell_progress({ done = pages, total = all_pages and all_pages > 0 and all_pages or nil, unit = "pages" }) end
+					if pages and pages > 0 and not is_over then own_steps.report_progress({ completed_count = pages, total = all_pages and all_pages > 0 and all_pages or nil, unit = "pages" }) end
 					local why = #reasons > 0 and table.concat(reasons, ", ") or "the printer has given it up"
 					if state == "completed" then
-						tell(results.nothing)
+						tell(results.success_without_value)
 					elseif state == "canceled" then
-						if is_stopped then tell({ is = "stopped" }) else tell(results.failed(why)) end
+						if is_stopped then tell({ discriminator = "stopped" }) else tell(results.failed(why)) end
 					elseif state == "aborted" then tell(results.failed(why))
 					elseif state then
 						if is_stopped then take_back() end
 						again()
-					else tell({ is = "unclear", why = "the printer doesn't tell what became of it" }) end
+					else tell({ discriminator = "unclear", error_message = "the printer doesn't tell what became of it" }) end
 				end)
 			end
 			cancel = take_back
@@ -234,31 +234,31 @@ return function(tools, connection)
 			if problem then return told(results.failed(problem)) end
 			-- Fidelity: rather nothing than something else (RFC 8011, 4.2.1.1).
 			local arguments = { ["job-name"] = printers.shortened(document.title, MOST_TITLE), ["document-format"] = "application/pdf", ["ipp-attribute-fidelity"] = true,
-				["job-attributes"] = { is = "object", fields = wishes(document, known) }, document = document.content }
+				["job-attributes"] = { discriminator = "object", fields = wishes(document, known) }, document = document.content }
 			--: is(arguments, services.Arguments)
 			is_sent = true
-			ask(own_steps, "Print-Job", arguments, "job-attributes", true, function(outcome) told(outcomes.trouble(outcome, true)) end, function(job)
+			ask(own_steps, "Print-Job", arguments, "job-attributes", true, function(outcome) told(outcomes.error_result_from_outcome(outcome, true)) end, function(job)
 				local id = schema.number(job["job-id"])
 				if not id then return told(outcomes.no_answer(true)) end
 				watch(id)
 			end)
 		end)
-		return { follow_progress = own_steps.running.follow_progress, stop = function()
+		return { follow_progress = own_steps.operation.follow_progress, stop = function()
 			if is_stopped then return end
 			is_stopped = true
-			if not is_sent then return own_steps.running.stop() end
+			if not is_sent then return own_steps.operation.cancel() end
 			local own = cancel
 			if own then own() end
 		end }
 	end, list_problems = function(told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		ask(steps, "Get-Printer-Attributes", { ["requested-attributes"] = text_list({ "printer-state-reasons" }) }, "printer-attributes", false,
-			function(outcome) told(outcomes.trouble(outcome, false)) end, function(about)
+			function(outcome) told(outcomes.error_result_from_outcome(outcome, false)) end, function(about)
 				local all = {}
 				--: is(all, List(String))
 				for i, one in ipairs(texts(about["printer-state-reasons"])) do all[i] = readable(one) end
-				told(results.done(all))
+				told(results.success(all))
 			end)
-		return steps.running
+		return steps.operation
 	end }
 end

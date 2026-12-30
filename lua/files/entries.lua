@@ -1,13 +1,13 @@
 -- Random access to the entries of an archive that can only be read sequentially (files.libarchive). All readers share one pass, so reading the files in order needs only one. Going back,
 -- or reading two at the same time, starts again from the beginning.
 --
---   entries(tools, open) -> stream(index) -> a files.unpacked Stream of the content of the index-th entry. open() -> an Archive of files.libarchive at its beginning
+--   entries(tools, open) -> stream(index) -> a files.decompressed_random_access Stream of the content of the index-th entry. open() -> an Archive of files.libarchive at its beginning
 local libarchives = require("files.libarchive")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
 return function(tools, open)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(open, Function({}, { libarchives.Archive }))
 	-- at: the index of the current entry. given: how many bytes of its content were read
 	local archive, at, given = nil, 0, 0
@@ -23,7 +23,7 @@ return function(tools, open)
 		local first = table.remove(queue, 1)
 		if first then
 			is_busy = true
-			tools.wake(first, tools.now_ms())
+			tools.schedule(first, tools.now_ms())
 		end
 	end
 	return function(index)
@@ -31,31 +31,31 @@ return function(tools, open)
 		-- How many bytes this stream has returned.
 		local own_given, is_over = 0, false
 		local stream = { close = function() is_over = true end, read = function(told)
-			local steps = results.steps()
+			local steps = results.create_operation_sequence()
 			local function finish(result)
 				--: is(result, results.Result(String))
 				next_one()
 				told(result)
 			end
-			--: is(finish, results.Told(String))
+			--: is(finish, results.ResultCallback(String))
 			local function go_on()
 				--: returns()
-				if steps.is_stopped() or is_over then return finish({ is = "stopped" }) end
+				if steps.is_stopped() or is_over then return finish({ discriminator = "stopped" }) end
 				if archive and (archive.is_closed() or at > index or at == index and given > own_given) then begin() end
 				local own = archive or open()
 				archive = own
 				if at < index then
-					return steps.now(own.next_entry(function(result)
-						if result.is == "done" and result.value.entry then
+					return steps.set_current_operation(own.next_entry(function(result)
+						if result.discriminator == "done" and result.value.entry then
 							at, given = at + 1, 0
 							return go_on()
 						end
 						begin()
-						if result.is == "done" then finish(results.failed("it's no longer in the archive")) else finish(result) end
+						if result.discriminator == "done" then finish(results.failed("it's no longer in the archive")) else finish(result) end
 					end))
 				end
-				steps.now(own.read(function(result)
-					if result.is ~= "done" then
+				steps.set_current_operation(own.read(function(result)
+					if result.discriminator ~= "done" then
 						begin()
 						return finish(result)
 					end
@@ -64,15 +64,15 @@ return function(tools, open)
 					if result.value ~= "" and given <= own_given then return go_on() end
 					local new = result.value:sub(math.max(0, own_given - before) + 1)
 					own_given = math.max(own_given, given)
-					finish(results.done(new))
+					finish(results.success(new))
 				end))
 			end
 			if is_busy then queue[#queue + 1] = go_on
 			else
 				is_busy = true
-				tools.wake(go_on, tools.now_ms())
+				tools.schedule(go_on, tools.now_ms())
 			end
-			return steps.running
+			return steps.operation
 		end } --: is(stream, unpacked.Stream)
 		return stream
 	end

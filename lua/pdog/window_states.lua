@@ -1,19 +1,19 @@
--- The states that the program's windows are in, for which the settings can say another look (pdog.look_layers): not focused, and over another window. Where the
--- desktop tells where windows are (window.stands), and nowhere else, a window knows that it's over another one, and which of the program's windows are under it.
+-- The states that the program's windows are in, for which the settings can say another look (pdog.appearance_layers): not focused, and over another window. Where the
+-- desktop tells where windows are (window.desktop_window_positions), and nowhere else, a window knows that it's over another one, and which of the program's windows are under it.
 --
 --   window_states.new({ stands, wake, now_ms }) -> States
 --     join(tag, member): the window with that tag (window.window) takes part, with what it shows now. leave(tag, member): no more
 --       member.covers() -> Cover: rects: where it shows something that needs a readable background, in its own logical pixels; fade: how much of the program's windows below is taken
 --         away there, 0 to 1
 --     focus(tag, is_focused): it has the keyboard, or not
---     of(tag) -> State. Who reads it (things.changes) is told when it's another one
+--     of(tag) -> State. Who reads it (object_store.change_tracking) is told when it's another one
 --     look(): windows may be elsewhere now. move(): one may be moving, so it looks again and again until they have been still for STILL_MS
---   State: names: the states it's in, as pdog.declared_settings names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
+--   State: names: the states it's in, as pdog.settings_schema names them, in that order. is_over: another window, of any program, is behind some of it. holes: where it's under a window of the program that takes something away from it, in its own logical pixels
 --
 -- Nothing looks while nothing happens: a look follows what the desktop tells (Stands' `changed`), and what the program's own windows hear.
-local changes = require("things.changes")
-local faded = require("ui.faded")
-local stands = require("window.stands")
+local changes = require("object_store.change_tracking")
+local faded = require("ui.window_fade")
+local stands = require("window.desktop_window_positions")
 
 local M = {}
 
@@ -24,7 +24,7 @@ local max, min = math.max, math.min
 --: Member = { covers = Function({}, { Cover }) }
 --: local Hole = faded.Hole
 --: State = { names = List(String), is_unfocused = Boolean, is_over = Boolean, holes = List(Hole), key = String }
---: Options = { stands = Function({}, { Optional(stands.Stands) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: Options = { stands = Function({}, { Optional(stands.DesktopWindowService) }), wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 --: States = {
 --:     join = Function({ String, Member }, {}),
 --:     leave = Function({ String, Member }, {}),
@@ -59,12 +59,12 @@ function M.new(o)
 		if focused[tag] == false then names[#names + 1] = "unfocused" end
 		if is_over then names[#names + 1] = "over_window" end
 		states[tag] = { names = names, is_unfocused = focused[tag] == false, is_over = is_over, holes = holes, key = key }
-		noted:wrote(tag)
+		noted:record_change(tag)
 	end
 
 	-- Takes the states from where the windows are, and returns that as a text.
 	local function apply(standing)
-		--: is(standing, Optional(stands.Standing))
+		--: is(standing, Optional(stands.DesktopSnapshot))
 		--: returns(String)
 		local windows, places, overs, holes = standing and standing.windows or {}, {}, {}, {}
 		--: is(places, List(String)); is(overs, Set(String)); is(holes, Map(String, List(Hole)))
@@ -107,7 +107,7 @@ function M.new(o)
 		end
 		local desk = o.stands()
 		if not desk then return end
-		local hear = desk.changed
+		local hear = desk.subscribe_to_window_changes
 		if hear and not is_heard then
 			is_heard = true
 			-- What the desktop tells may be the beginning of a move, which it doesn't tell: a window that gets the keyboard by a press is often dragged then.
@@ -117,7 +117,7 @@ function M.new(o)
 			end)
 		end
 		is_looking = true
-		desk.look(function(standing)
+		desk.read_desktop_snapshot(function(standing)
 			is_looking = false
 			local now, places = o.now_ms(), apply(standing)
 			if places ~= last then
@@ -160,7 +160,7 @@ function M.new(o)
 	end, leave = function(tag, member)
 		if members[tag] ~= member then return end
 		members[tag], states[tag] = nil, nil
-		noted:wrote(tag)
+		noted:record_change(tag)
 		look()
 	end, focus = focus, of = function(tag)
 		noted:read(tag)

@@ -1,11 +1,11 @@
--- How wide and high a picture gets (picture.resizing), and the pixels that it then has (picture.resized, through picture.crop_file).
-local crop_files = require("picture.crop_file")
-local flattened_reading = require("picture.flattened_reading")
-local pictures = require("picture.picture")
+-- How wide and high a picture gets (image.resizing), and the pixels that it then has (image.resized, through image.crop_file).
+local crop_files = require("image.crop_file")
+local flattened_reading = require("image.flattened_reading")
+local pictures = require("image.image")
 local png_chunk = require("draw.png_chunk")
 local png_files = require("draw.png_file")
-local readings = require("picture.metadata.reading")
-local resizing = require("picture.resizing")
+local readings = require("image.metadata.image_metadata")
+local resizing = require("image.resizing")
 local support = ...
 local eq, memory = support.eq, support.memory
 local T = {}
@@ -86,8 +86,8 @@ end
 function T.read_and_written()
 	local wanted = { width_limits = exactly(800), shorter_side_limits = { at_most = 500 }, scale_percent = 150, when_misfit = "border" }
 	eq(resizing.label(wanted), "150%, width 800 px, shorter side at most 500 px, white border")
-	eq(resizing.label(assert(resizing.read(resizing.written(wanted)))), resizing.label(wanted))
-	eq(resizing.read({ is = "object", fields = { misfit = "cut" } }), nil)
+	eq(resizing.label(assert(resizing.read(resizing.json_from_dimensions(wanted)))), resizing.label(wanted))
+	eq(resizing.read({ discriminator = "object", fields = { misfit = "cut" } }), nil)
 end
 
 -- Pixels ---------------------------------------------------------------------
@@ -97,8 +97,8 @@ local sockets, _, pair = support.connections(fail)
 local idle, other_end = pair()
 local its = pictures({ files = support.files, memory = memory, root = support.root, socket = sockets, now_ms = support.now_ms, start = (support.locked(sockets, fail)) })
 local chunk = png_chunk(memory)
-local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, wake = sockets.wake, unix_time = function() return 0 end, memory = memory }) })
-local cropping = crop_files.new({ memory = memory, reading = reading, now_ms = support.now_ms, wake = sockets.wake, quality = function() return 97 end, write = nil })
+local reading = readings.new({ memory = memory, open = its.open, chunk = chunk, flattened = flattened_reading.new({ now_ms = support.now_ms, schedule = sockets.schedule, unix_time = function() return 0 end, memory = memory }) })
+local cropping = crop_files.new({ memory = memory, metadata_reader = reading, now_ms = support.now_ms, schedule = sockets.schedule, quality = function() return 97 end, write = nil })
 local function wait(ask)
 	local value, why, is_done
 	ask(function(...)
@@ -115,7 +115,7 @@ end
 local function test_file(name) return assert(support.files.read_file(support.root .. "/data/tests/picture/" .. name)) end
 local function resized(bytes, dimensions, format, more)
 	local picture = assert(wait(function(done) its.open({ bytes = bytes }, done) end))
-	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.look(bytes), part = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, is_bare = false, part_dimensions = dimensions }
+	local wanted = { picture = picture, bytes = bytes, jpeg = cropping.parse_jpeg(bytes), crop_rectangle = { x = 0, y = 0, width = picture.width, height = picture.height }, is_png = format == "png", is_jpeg = format == "jpeg", format = format, should_remove_hidden_data = false, part_dimensions = dimensions }
 	for key, value in pairs(more or {}) do wanted[key] = value end
 	local new = assert(wait(function(done) cropping.crop(wanted, done) end))
 	picture:close()
@@ -185,7 +185,7 @@ function T.a_plain_color_stays_exactly()
 end
 
 function T.what_is_drawn_over_it_is_resized_with_it()
-	local image = resized(png_of(40, 40, function() return 0xff000000 end), { scale_percent = 50 }, "png", { over = function(area)
+	local image = resized(png_of(40, 40, function() return 0xff000000 end), { scale_percent = 50 }, "png", { render_overlay = function(area)
 		local px = memory.UInt32s(area.width * area.height)
 		for y = 0, area.height - 1 do for x = 0, area.width - 1 do px:set(y * area.width + x, x + area.x < 20 and 0xffff0000 or 0) end end
 		return px

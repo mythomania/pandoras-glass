@@ -13,16 +13,16 @@
 --   text_files.reader({ id, is_guess, language }) -> Reader. id: the encoding, or nil to recognize it. is_guess: nobody has said it, so one that is certain counts instead
 --     add(bytes, is_last) -> "more"; or "again": it's in another encoding than its beginning looked like, so it has to be read from the beginning again, by a reader with next_id() as its id; or
 --       "none": it isn't a text
---     finish() -> Read: content (a Version of ui.field), form, written, id, is_guess, sample. After the last part
+--     finish() -> Read: content (a Version of ui.text_field), form, written, id, is_guess, sample. After the last part
 --   text_files.PART: how long the parts are: a file of no more is read and written at once. text_files.is_long(content): whether it's to be written in parts
 --   text_files.writer(content, form, written) -> next() -> the next bytes; nil after the last; or nil and why: as encoded, with the letter "" if there is none to tell of
 --     Form: mark: the byte order mark, or "". ends: "\r\n" if all lines end with it, otherwise "\n"
---   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.pieces, known from then on. text_files.is_of(said, content): whether that is what was said about it: its digest, or its text or another digest, as earlier versions did. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
+--   text_files.digest(text) -> a hash, to recognize the same text. text_files.digest_of(content): the same of text.piece_tree, known from then on. text_files.is_of(said, content): whether that is what was said about it: its digest, or its text or another digest, as earlier versions did. text_files.is_digest_of(said, text): whether it was made from this text, also by an earlier version
 local bit = require("bit")
 local encodings = require("unicode.encodings")
 local hash = require("web.hash")
 local json = require("web.json")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -31,14 +31,14 @@ local byte, min = string.byte, math.min
 
 --: Form = { mark = String, ends = String }
 
---: local Written = encodings.Own
+--: local Written = encodings.EncodingInfo
 --: ToRead = { id = Optional(String), is_guess = Boolean, language = Optional(String) }
---: Read = { content = pieces.Pieces, form = Form, written = Written, id = String, is_guess = Boolean, sample = String }
+--: Read = { content = pieces.PieceTree, form = Form, written = Written, id = String, is_guess = Boolean, sample = String }
 --: Added = OneOf("more", "again", "none")
 --: Reader = { add = Function({ String, Boolean }, { Added }), finish = Function({}, { Read }), next_id = Function({}, { String }) }
 --: Wrong = { letter = String, line = Number }
 
-M.encodings = encodings.all
+M.encodings = encodings.encoding_list
 M.label = encodings.label
 M.unwritten = encodings.new
 
@@ -81,7 +81,7 @@ function M.recognized(bytes, language, most)
 	--: is(bytes, String); is(language, Optional(String)); is(most, Optional(Number))
 	--: returns(Optional(String), Boolean)
 	local is_whole = not most or #bytes < most
-	local marked = encodings.found(bytes)
+	local marked = encodings.detect_byte_order_mark(bytes)
 	local begins = is_whole and bytes or marked and marked ~= "utf-8" and bytes:sub(1, #bytes - #bytes % 2) or bytes:gsub("[\192-\255][\128-\191]*$", "")
 	if is_text(begins) then return "utf-8", false end
 	if marked then return is_text((encodings.decoded(begins, marked))) and marked or nil, false end
@@ -160,7 +160,7 @@ end
 local PART = 8 * 2 ^ 20
 M.PART = PART
 function M.is_long(content)
-	--: is(content, pieces.Pieces)
+	--: is(content, pieces.PieceTree)
 	--: returns(Boolean)
 	return content.bytes > PART
 end
@@ -188,7 +188,7 @@ function M.reader(o)
 	--: is(o, ToRead)
 	--: returns(Reader)
 	local id, is_guess, decoder, next_id = o.id, o.is_guess, nil, "" --: is(decoder, Optional(encodings.Decoder))
-	local rest, held, mark, ends, content, sample = "", "", nil, nil, pieces.of(""), nil
+	local rest, held, mark, ends, content, sample = "", "", nil, nil, pieces.from_text(""), nil
 	--: is(mark, Optional(String)); is(ends, Optional(String)); is(sample, Optional(String))
 	-- text: decoded, and whole characters.
 	local function take(text, is_last)
@@ -206,15 +206,15 @@ function M.reader(o)
 			ends = count(text, "\r\n") == count(text, "\n") and "\r\n" or "\n"
 			if before and ends == "\n" then
 				-- Not all lines end the same way, so all ends stay as they are.
-				local all, at = pieces.of(""), 0
+				local all, at = pieces.from_text(""), 0
 				while at < content.bytes do
-					all, at = pieces.joined(all, pieces.of((pieces.between(content, at, at + PART):gsub("\n", "\r\n")))), at + PART
+					all, at = pieces.concatenate(all, pieces.from_text((pieces.get_text_range(content, at, at + PART):gsub("\n", "\r\n")))), at + PART
 				end
 				content = all
 			end
 		end
 		if ends == "\r\n" then text = text:gsub("\r\n", "\n") end
-		content = pieces.joined(content, pieces.of(text))
+		content = pieces.concatenate(content, pieces.from_text(text))
 		return true
 	end
 	-- What makes nothing of the bytes so far known: the encoding that they look like.
@@ -241,7 +241,7 @@ function M.reader(o)
 		end
 		if not sample or not sample:find("[\128-\255]") then sample = M.sample(bytes) end
 		local own = decoder
-		if own then return take(own.push(bytes, is_last), is_last) and "more" or "none" end
+		if own then return take(own.decode_chunk(bytes, is_last), is_last) and "more" or "none" end
 		local tail = is_last and 0 or cut_letter(bytes)
 		if tail > 0 then bytes, rest = bytes:sub(1, -tail - 1), bytes:sub(-tail) end
 		if is_text(bytes) then return take(bytes, is_last) and "more" or "none" end
@@ -249,7 +249,7 @@ function M.reader(o)
 			-- Somebody has said that it's UTF-8, so what isn't stays as it is.
 			own = encodings.decoder("utf-8")
 			decoder = own
-			return take(own.push(bytes, is_last), is_last) and "more" or "none"
+			return take(own.decode_chunk(bytes, is_last), is_last) and "more" or "none"
 		end
 		local now = M.recognized(bytes, o.language, not is_last and #bytes or nil)
 		if not now then return "none" end
@@ -258,26 +258,26 @@ function M.reader(o)
 	end
 	return { add = add, next_id = function() return next_id end, finish = function()
 		local own = decoder
-		return { content = content, form = { mark = mark or "", ends = ends or "\n" }, written = own and own.own or encodings.new("utf-8"), id = id or "utf-8", is_guess = is_guess, sample = sample or "" }
+		return { content = content, form = { mark = mark or "", ends = ends or "\n" }, written = own and own.encoding_info or encodings.new("utf-8"), id = id or "utf-8", is_guess = is_guess, sample = sample or "" }
 	end }
 end
 
 -- What is typed next to bytes that mean nothing can mean something together with them, but never across the end of a line. So parts end there, if one is near.
 local NEAR = 65536
 function M.writer(content, form, written)
-	--: is(content, pieces.Pieces); is(form, Form); is(written, Written)
+	--: is(content, pieces.PieceTree); is(form, Form); is(written, Written)
 	--: returns(Function({}, { Optional(String), Optional(Wrong) }))
 	local at, lines, is_first = 0, 0, true
 	return function()
 		if at >= content.bytes and not is_first then return nil, nil end
 		local to = min(content.bytes, at + PART)
 		if to < content.bytes then
-			local near = pieces.between(content, to - NEAR, to)
+			local near = pieces.get_text_range(content, to - NEAR, to)
 			local k = #near
 			while k > 0 and byte(near, k) ~= 10 do k = k - 1 end
 			if k > 0 then to = to - #near + k else to = to - cut_letter(near) end
 		end
-		local text = pieces.between(content, at, to)
+		local text = pieces.get_text_range(content, at, to)
 		local before = lines
 		if written.id ~= "utf-8" then lines = lines + count(text, "\n") end
 		at = to
@@ -291,11 +291,11 @@ end
 
 -- How long a digest is.
 local DIGEST = 32
--- How much is hashed at once: a multiple of 16, and long enough that LuaJIT gives its memory back (as in text.pieces).
+-- How much is hashed at once: a multiple of 16, and long enough that LuaJIT gives its memory back (as in text.piece_tree).
 local WINDOW = 262144
 -- 128 bits, of which any change of a single word changes at least one. It's no cryptographic hash: 100 MB take 0.06 s, which would be 2.3 s with SHA-256 in Lua.
 local function hashed(content)
-	--: is(content, pieces.Pieces)
+	--: is(content, pieces.PieceTree)
 	--: returns(String)
 	local count = content.bytes
 	local x, y, z, w = tobit(count), 0x1E3779B1, 0x7F4A7C15, 0x2545F491
@@ -312,15 +312,15 @@ local function hashed(content)
 			w = tobit(rol(bxor(w, (m or 0) + (n or 0) * 0x100 + (o or 0) * 0x10000 + (p or 0) * 0x1000000), 19) * 5 + z)
 		end
 	end
-	for at = 0, count - rest - 1, WINDOW do add(pieces.between(content, at, at + WINDOW), min(WINDOW, count - rest - at)) end
-	if rest > 0 then add(pieces.between(content, count - rest, count) .. ("\0"):rep(16 - rest), 16) end
+	for at = 0, count - rest - 1, WINDOW do add(pieces.get_text_range(content, at, at + WINDOW), min(WINDOW, count - rest - at)) end
+	if rest > 0 then add(pieces.get_text_range(content, count - rest, count) .. ("\0"):rep(16 - rest), 16) end
 	return tohex(x) .. tohex(y) .. tohex(z) .. tohex(w)
 end
 
-local digests = weak_map() --: is(digests, Map(pieces.Pieces, String))
+local digests = weak_map() --: is(digests, Map(pieces.PieceTree, String))
 -- Cached, because it's often called for the same content.
 function M.digest_of(content)
-	--: is(content, pieces.Pieces)
+	--: is(content, pieces.PieceTree)
 	--: returns(String)
 	local known = digests[content]
 	if known then return known end
@@ -332,7 +332,7 @@ end
 function M.digest(text)
 	--: is(text, String)
 	--: returns(String)
-	return hashed(pieces.of(text))
+	return hashed(pieces.from_text(text))
 end
 
 function M.is_digest_of(said, text)
@@ -343,10 +343,10 @@ function M.is_digest_of(said, text)
 end
 
 function M.is_of(said, content)
-	--: is(said, String); is(content, pieces.Pieces)
+	--: is(said, String); is(content, pieces.PieceTree)
 	--: returns(Boolean)
 	if #said == DIGEST then return said == M.digest_of(content) end
-	local text = pieces.whole(content)
+	local text = pieces.get_text(content)
 	return said == text or M.is_digest_of(said, text)
 end
 

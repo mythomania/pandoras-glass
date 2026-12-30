@@ -6,7 +6,7 @@
 -- types: { read(cursor) -> the Type at the cursor, which advances, or nil if there is none; size(type) -> its size in
 --   bytes, or nil; align(type), likewise; constant(name) -> the Value of a name, or nil }
 local integers = require("bind.integers")
-local platforms = require("bind.platforms")
+local platforms = require("bind.c_platform")
 local tokens = require("bind.tokens")
 
 --: local Platform = platforms.Platform

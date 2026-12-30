@@ -7,17 +7,17 @@
 -- It says nothing of what it leaves out. Without a reader that knows both formats, is_checked is false.
 -- A document can name other files and what is on the web, and what LibreOffice does with that depends on its version and settings: 26.8 follows neither when it converts. So the program has to be shut in (linux.commands), or
 -- nothing is converted: it gets no network, and of the files only those in `work`, which should have nothing else in it. What a document needs from elsewhere has to be in the document.
-local commands = require("commands.running")
-local comparing = require("documents.comparing")
-local converters = require("documents.converter")
+local commands = require("commands.process_runner")
+local comparing = require("documents.document_diff")
+local converters = require("documents.document_converter")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local folders = require("folders.folder")
 local made = require("commands.made.soffice")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
-local working = require("documents.working")
+local running = require("repositories.command_queue")
+local working = require("documents.temporary_files")
 
 local soffice = made.itself
 local M = {}
@@ -25,15 +25,15 @@ local M = {}
 -- What these begin with. LibreOffice takes a file that is something else than its name says for a text.
 local BEGINS = { docx = "PK", odt = "PK", xlsx = "PK", ods = "PK", pptx = "PK", odp = "PK", doc = "\208\207\17\224", rtf = "{\\rtf" } --: is(BEGINS, Map(String, String))
 
---: Options = { tools = results.Tools, program = commands.Program, work = working.Work, reader = Optional(documents.Reader) }
+--: Options = { tools = results.EventLoop, program = commands.Program, work = working.Work, reader = Optional(documents.DocumentReader) }
 
 -- How it calls what it makes, where the ending alone isn't enough. CSV: with commas, in quotation marks, UTF-8, from the first row on.
 local FILTERS = { txt = "txt:Text (encoded):UTF8", csv = "csv:Text - txt - csv (StarCalc):44,34,76,1", html = "html:HTML (StarWriter):UTF8" } --: is(FILTERS, Map(String, String))
 
 local function converter(options, sources, targets, how, known_losses)
-	--: is(options, Options); is(sources, List(String)); is(targets, List(String)); is(how, made.OfSoffice); is(known_losses, Map(String, results.Loss))
+	--: is(options, Options); is(sources, List(String)); is(targets, List(String)); is(how, made.OfSoffice); is(known_losses, Map(String, results.DataLoss))
 	--: returns(converters.Converter)
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.work.place, environment = {}, is_busy = function() return false end })
+	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.work.place, environment = {}, is_busy_message = function() return false end })
 	local all, reads = {}, {}
 	--: is(all, List(converters.Target)); is(reads, List(documents.Format))
 	for _, id in ipairs(targets) do
@@ -45,46 +45,46 @@ local function converter(options, sources, targets, how, known_losses)
 	--: is(own, Optional(converters.Converter))
 	local result = { sources = reads, targets = all, convert = function(order, told)
 		--: is(order, converters.Order)
-		--: is(told, results.Told(results.WithLosses(converters.Converted)))
+		--: is(told, results.ResultCallback(results.WithDataLosses(converters.Converted)))
 		local problem = own and converters.problem_of(own, order)
 		if not options.program.is_shut_in then problem = "LibreOffice has to be shut in" end
 		if order.title then problem = problem or "a title can't be given here" end
 		local begins = BEGINS[order.original.format.file_extension]
 		if begins and order.original.content:sub(1, #begins) ~= begins then problem = problem or "this isn't " .. order.original.format.name end
-		if problem then return results.later(options.tools, told, results.failed(problem)) end
+		if problem then return results.deliver_later(options.tools, told, results.failed(problem)) end
 		local original, format = order.original, order.target.format
 		return running.queued(runner, function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(results.WithLosses(converters.Converted)))
+			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(results.WithDataLosses(converters.Converted)))
 			local source_name = "original." .. original.format.file_extension
 			local files = {}
 			--: is(files, Map(String, String))
 			files[source_name] = original.content
 			working.with_files(options.work, files, steps, done, function(folder, place, finish)
-				--: is(folder, folders.Folder); is(place, places.Place); is(finish, Function({ results.Result(results.WithLosses(converters.Converted)) }, {}))
+				--: is(folder, folders.Folder); is(place, places.Place); is(finish, Function({ results.Result(results.WithDataLosses(converters.Converted)) }, {}))
 				local source, made_in = place:child(source_name), place:child("made")
 				if not source or not made_in then return finish(results.failed("this place can't be given to a program")) end
 				local call = soffice.call({ how, soffice.headless(), soffice.norestore(), soffice.nolockcheck(), soffice.env_UserInstallation("file://" .. place.path .. "/settings"), soffice.convert_to_(FILTERS[format.file_extension] or format.file_extension), soffice.outdir(), soffice.path(made_in), soffice.path(source) })
 				-- Its graphics are calculated without the graphics card.
-				running.ask(runner, steps, call, { is_change = false, environment = { "HOME=" .. place.path, "SAL_DISABLE_OPENCL=1", "SAL_USE_VCLPLUGIN=svp" } }, finish, function(_, said)
-					steps.now(folder.list(function(listed)
-						if listed.is ~= "done" then return finish(listed) end
+				running.ask(runner, steps, call, { has_side_effects = false, environment = { "HOME=" .. place.path, "SAL_DISABLE_OPENCL=1", "SAL_USE_VCLPLUGIN=svp" } }, finish, function(_, said)
+					steps.set_current_operation(folder.list(function(listed)
+						if listed.discriminator ~= "done" then return finish(listed) end
 						local into = nil
 						--: is(into, Optional(folders.Folder))
-						for _, entry in ipairs(listed.value.items) do if entry.is == "folder" then if entry.name == "made" then into = entry end else continue end end
+						for _, entry in ipairs(listed.value.items) do if entry.discriminator == "folder" then if entry.name == "made" then into = entry end else continue end end
 						-- It returns 0 also if it couldn't read the file.
 						if not into then return finish(results.failed(said:match("Error: ([^\n]+)") or "LibreOffice made nothing")) end
 						working.read(into, "original." .. format.file_extension, steps, finish, function(content)
 							local converted, losses, reader = { content = content, format = format, is_checked = false }, {}, options.reader
-							--: is(converted, converters.Converted); is(losses, List(results.Loss))
+							--: is(converted, converters.Converted); is(losses, List(results.DataLoss))
 							losses[1] = known_losses[format.file_extension]
 							if not reader or not documents.format(reader.formats, original.format.name) or not documents.format(reader.formats, format.name) then return finish(results.with_losses(converted, losses)) end
-							steps.now(reader.read(original, function(before)
-								if before.is == "stopped" then return finish(before) end
-								if before.is ~= "done" then return finish(results.with_losses(converted, losses)) end
-								steps.now(reader.read({ content = content, format = format }, function(after)
-									if after.is == "stopped" then return finish(after) end
-									if after.is ~= "done" then return finish(results.with_losses(converted, losses)) end
-									for _, one in ipairs(comparing.lost(before.value.value.blocks, after.value.value.blocks)) do losses[#losses + 1] = one end
+							steps.set_current_operation(reader.read(original, function(before)
+								if before.discriminator == "stopped" then return finish(before) end
+								if before.discriminator ~= "done" then return finish(results.with_losses(converted, losses)) end
+								steps.set_current_operation(reader.read({ content = content, format = format }, function(after)
+									if after.discriminator == "stopped" then return finish(after) end
+									if after.discriminator ~= "done" then return finish(results.with_losses(converted, losses)) end
+									for _, one in ipairs(comparing.find_data_losses(before.value.value.blocks, after.value.value.blocks)) do losses[#losses + 1] = one end
 									converted.is_checked = true
 									finish(results.with_losses(converted, losses))
 								end))
@@ -108,7 +108,7 @@ end
 function M.tables(options)
 	--: is(options, Options)
 	--: returns(converters.Converter)
-	return converter(options, { "xlsx", "ods", "csv" }, { "pdf", "xlsx", "ods", "csv" }, soffice.calc(), { csv = { what = "all but the values in the first table", why = "CSV has no more than that" } })
+	return converter(options, { "xlsx", "ods", "csv" }, { "pdf", "xlsx", "ods", "csv" }, soffice.calc(), { csv = { lost_item_description = "all but the values in the first table", reason = "CSV has no more than that" } })
 end
 function M.slides(options)
 	--: is(options, Options)

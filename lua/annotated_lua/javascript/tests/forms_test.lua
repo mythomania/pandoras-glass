@@ -9,7 +9,7 @@ local forms = require("annotated_lua.javascript.tests.forms")
 local show_all = require("annotated_lua.errors").show_all
 local repository = require("pdog.conventions")
 
-local HERE, OTHER, TEXTS, UTF8 = "lua/forms.lua", "lua/two.lua", "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
+local HERE, OTHER, TEXTS, UTF8 = "lua/forms.lua", "lua/two.lua", "lua/unicode/text_operations.lua", "lua/unicode/utf8.lua"
 local part, parts, found = tonumber(outside.arguments[1]), tonumber(outside.arguments[2]), nil
 if part then
 	found = forms()
@@ -20,7 +20,7 @@ else
 end
 local tells_why = outside.arguments[#outside.arguments] == "why"
 -- What a page has in the place of TEXTS, which the compiler holds to it.
-local TEXTS_BY_HAND = "page/unicode/texts.js"
+local TEXTS_BY_HAND = "page/unicode/text_operations.js"
 local kept = { [TEXTS] = outside.read(TEXTS), [TEXTS_BY_HAND] = outside.read(TEXTS_BY_HAND), [UTF8] = outside.read(UTF8) }
 local pieces = {}
 for index, one in ipairs(found) do

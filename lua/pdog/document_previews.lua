@@ -1,6 +1,6 @@
 -- The beginning of a document as it is formatted, for tiles of folders and other previews.
 --
---   previews.small(tools, document) -> a Small of pdog.way. tools: of results
+--   previews.small(tools, document) -> a Small of pdog.viewer. tools: of results
 -- It's still: nothing in it reacts to the pointer or the keyboard. Pictures are only their description, and code has one color.
 
 local bars = require("ui.bar")
@@ -12,9 +12,9 @@ local lists = require("draw.list")
 local page_fonts = require("pages.fonts")
 local from_document = require("pages.from_document")
 local results = require("results")
-local shown = require("ui.shown")
-local viewings = require("pages.viewing")
-local way = require("pdog.way")
+local shown = require("ui.window_renderer")
+local viewings = require("pages.document_view")
+local way = require("pdog.viewer")
 
 local M = {}
 
@@ -33,56 +33,56 @@ local function css(color)
 end
 
 local function new(tools, document, o)
-	--: is(tools, results.Tools); is(document, documents.Document); is(o, way.Drawing)
+	--: is(tools, results.EventLoop); is(document, documents.Document); is(o, way.Drawing)
 	--: returns(Preview)
 	local person = o.person
 	local function style_of(letters)
 		--: is(letters, String)
-		--: returns(layouts.Wanted)
+		--: returns(layouts.TextStyle)
 		local lettered = person.lettered
 		return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.style(TEXT)
 	end
 	local function look()
-		--: returns(from_document.Look)
-		local now = o.seen().document
+		--: returns(from_document.DocumentStyle)
+		local now = o.get_theme().document
 		local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
-		return { text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = o.size,
-			fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = ink, removed = ink, marked = raised }
+		return { text = ink, faint = pale, background_color = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = o.size,
+			fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = ink, removed = ink, comment_highlight_color = raised }
 	end
 	local function halo()
 		--: returns(Optional(lists.Halo))
-		local now = o.seen().document.halo
-		return now and { color = now.color, wide = now.wide } or nil
+		local now = o.get_theme().document.halo
+		return now and { color = now.color, width_em = now.wide } or nil
 	end
-	local function image(_, told) return results.later(tools, told, results.failed("Previews have no images.")) end
+	local function image(_, told) return results.deliver_later(tools, told, results.failed("Previews have no images.")) end
 	--: is(image, viewings.ReadPicture)
-	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, look = look, is_dark = function() return false end, image = image, is_clear = true,
-		colored = function() return nil end, instead = function() return nil end, follow = function() end, halo = halo })
-	viewing:show({ is = "document", document = document }, false)
+	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, image = image, is_clear = true,
+		colored = function() return nil end, instead = function() return nil end, follow = function() end, get_text_halo = halo })
+	viewing:set_source({ discriminator = "document", document = document }, false)
 	local around = o.size * AROUND
-	local fitted = { widths = function() return 0, 600 end, place = function(children, room)
-		--: is(children, elements.Items); is(room, elements.Room)
+	local fitted = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
+		--: is(children, elements.Items); is(room, elements.AvailableSpace)
 		local wide, y = math.max(1, room.w - 2 * around), around
-		viewing:fit(wide, o.high, wide, o.high, 1)
+		viewing:fit(wide, o.height_px, wide, o.height_px, 1)
 		for i, key in ipairs(viewing:keys()) do
 			if i > children.count then break end
-			local child, piece = children.at(i), viewing:piece(key)
+			local child, piece = children.get_child(i), viewing:get_block_layout(key)
 			local high = piece and piece.h or 0
 			-- Without the space above the first one, as a heading has much of it.
-			if i == 1 and piece then y = around - piece.above end
+			if i == 1 and piece then y = around - piece.space_above end
 			child:measure(wide, high)
-			child:put(around, y)
+			child:set_position(around, y)
 			y = y + high
 		end
-		return room.w, o.high
-	end } --: is(fitted, elements.Arrange)
-	local whole = { widths = function() return 0, 600 end, place = function(children, room)
-		--: is(children, elements.Items); is(room, elements.Room)
-		local child = children.at(1)
-		child:measure(room.w, o.high)
-		child:put(0, 0)
-		return room.w, o.high
-	end } --: is(whole, elements.Arrange)
+		return room.w, o.height_px
+	end } --: is(fitted, elements.LayoutManager)
+	local whole = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
+		--: is(children, elements.Items); is(room, elements.AvailableSpace)
+		local child = children.get_child(1)
+		child:measure(room.w, o.height_px)
+		child:set_position(0, 0)
+		return room.w, o.height_px
+	end } --: is(whole, elements.LayoutManager)
 	-- One for each piece, as a drawing is only made again if it has another function.
 	local draws = {} --: is(draws, List(elements.Draw))
 	for i, key in ipairs(viewing:keys()) do
@@ -94,25 +94,25 @@ local function new(tools, document, o)
 	local function make()
 		--: returns(elements.Element)
 		local pieces = {} --: is(pieces, List(elements.Element))
-		for i, draw in ipairs(draws) do pieces[i] = { kind = "drawing", key = "piece " .. i, w = 0, h = 0, draw = draw, args = {} } end
+		for i, draw in ipairs(draws) do pieces[i] = { discriminator = "drawing", key = "piece " .. i, w = 0, h = 0, draw = draw, args = {} } end
 		-- Drawings right in a group aren't cut off by it.
-		return { kind = "group", key = "preview", arrange = whole, clip = { border = 0, round = o.seen().round.control * 0.5 }, children = { { kind = "group", key = "pieces", arrange = fitted, children = pieces } } }
+		return { discriminator = "group", key = "preview", arrange = whole, clip = { border = 0, corner_radius = o.get_theme().corner_radii_px.control * 0.5 }, children = { { discriminator = "group", key = "pieces", arrange = fitted, children = pieces } } }
 	end
-	return setmetatable({ bar = bars.new(), is_still = true, make = make }, Preview)
+	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Preview)
 end
 
 function Preview:element(key)
 	--: is(key, String)
 	--: returns(elements.Element)
-	return elements.part(key, self.make)
+	return elements.create_part(key, self.make)
 end
---: extends(Preview, shown.Shown)
+--: extends(Preview, shown.DocumentView)
 
-function M.small(tools, document)
-	--: is(tools, results.Tools); is(document, documents.Document)
-	--: returns(way.Small)
+function M.create_thumbnail(tools, document)
+	--: is(tools, results.EventLoop); is(document, documents.Document)
+	--: returns(way.Thumbnail)
 	local own = formats.beginning(document)
-	local small = { picture = nil, text = documents.plain(own.blocks), drawn = function(o) return new(tools, own, o) end } --: is(small, way.Small)
+	local small = { picture = nil, text = documents.plain(own.blocks), create_renderer = function(o) return new(tools, own, o) end } --: is(small, way.Thumbnail)
 	return small
 end
 

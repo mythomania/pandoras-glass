@@ -8,7 +8,7 @@
 --     heard(source): something was copied. Remembers it if the rules say so. Never fails, only logs
 --     find(words, told), one(name, told): from both shelves, newest first
 --     on_shelf(told): what the person put on the shelf, newest first. put(source, how, told): puts something there, also while the history is off or paused, as it isn't a copy; told(copy), or told(nil, why)
---       How: name, title: nil: from the content. only_copies: as in clipboard.shelf. at: when it was put there, in Unix time; nil: now
+--       How: name, title: nil: from the content. only_copies: as in clipboard.clipboard_history_store. at: when it was put there, in Unix time; nil: now
 --     set_on_shelf(copies, is_on, told): puts copies there, or removes them; what was only there is gone then, but can be put there again for a day
 --     last(): the copy that is on the clipboard, as far as known, if it's remembered. last_from_before(told): the one that was on it when the program ended last, or told(nil) if that wasn't remembered, or something else has been copied since
 --     put_back(copy): it was put on the clipboard again without anybody copying it
@@ -22,20 +22,20 @@
 --     is_encrypted, is_removable: it's from a file on such a disk
 local formats = require("clipboard.formats")
 local hash = require("web.hash")
-local property = require("finding.property")
+local property = require("search.property")
 local rule_kind = require("clipboard.rule_kind")
 local rules = require("clipboard.rules")
-local shelves = require("clipboard.shelf")
+local shelves = require("clipboard.clipboard_history_store")
 
 local M = {}
 
 --: local Copy = shelves.Copy
---: Source = { types = List(String), read = Function({ String, Function({ Optional(String) }, {}) }, {}), keeps = Optional(List(String)), origin = String, program = Optional(String), is_guess = Boolean, is_encrypted = Boolean, is_removable = Boolean }
+--: Source = { types = List(String), read = Function({ String, Function({ Optional(String) }, {}) }, {}), types_to_store = Optional(List(String)), origin = String, program = Optional(String), is_guess = Boolean, is_encrypted = Boolean, is_removable = Boolean }
 --: Described = { bytes = String, title = String, name = String }
---: Special = Map(String, Function({ String, Optional(String) }, { Optional(Described) }))
---: Options = { disk = Optional(shelves.Shelf), memory = shelves.Shelf, settings = Function({}, { rules.Settings }), special = Special, unix_time = Function({}, { Number }), hour = Function({}, { Number }), now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
---: How = { name = Optional(String), title = Optional(String), only_copies = Boolean, at = Optional(Number) }
---: History = { put = Function({ Source, How, Function({ Optional(Copy), Optional(String) }, {}) }, {}), on_shelf = Function({ Function({ List(Copy) }, {}) }, {}), set_on_shelf = Function({ List(Copy), Boolean, shelves.Ended }, {}), heard = Function({ Source }, {}), find = Function({ String, Function({ List(Copy) }, {}) }, {}), one = Function({ String, Function({ Optional(Copy) }, {}) }, {}), last = Function({}, { Optional(Copy) }), last_from_before = Function({ Function({ Optional(Copy) }, {}) }, {}), put_back = Function({ Copy }, {}),
+--: AppTypeConverters = Map(String, Function({ String, Optional(String) }, { Optional(Described) }))
+--: Options = { disk = Optional(shelves.Shelf), memory = shelves.Shelf, settings = Function({}, { rules.Settings }), special = AppTypeConverters, unix_time = Function({}, { Number }), hour = Function({}, { Number }), now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), log = Function({ String }, {}) }
+--: How = { name = Optional(String), title = Optional(String), only_copies = Boolean, added_at_unix_seconds = Optional(Number) }
+--: History = { add_to_shelf = Function({ Source, How, Function({ Optional(Copy), Optional(String) }, {}) }, {}), list_shelf_copies = Function({ Function({ List(Copy) }, {}) }, {}), set_on_shelf = Function({ List(Copy), Boolean, shelves.Ended }, {}), record_copy = Function({ Source }, {}), find_copies = Function({ String, Function({ List(Copy) }, {}) }, {}), find_copy_by_name = Function({ String, Function({ Optional(Copy) }, {}) }, {}), get_current_copy = Function({}, { Optional(Copy) }), find_previous_session_copy = Function({ Function({ Optional(Copy) }, {}) }, {}), mark_as_current_copy = Function({ Copy }, {}),
 --:   hide = Function({ List(Copy), Boolean, shelves.Ended }, {}), erase = Function({ List(Copy), shelves.Ended }, {}), erase_all = Function({ shelves.Ended }, {}), pause = Function({ Optional(Number) }, {}), paused = Function({}, { Optional(Number) }),
 --:   follow = Function({ Function({ Optional(String) }, {}) }, { Function({}, {}) }), tidy = Function({}, {}), is_last_secret = Function({ String }, { Boolean }) }
 
@@ -80,7 +80,7 @@ function M.new(o)
 		local function go_on()
 			hashing.add(bytes:sub(at + 1, at + PIECE))
 			at = at + PIECE
-			if at < #bytes then return o.wake(go_on, o.now_ms()) end
+			if at < #bytes then return o.schedule(go_on, o.now_ms()) end
 			told(hash.hex(hashing.finish()))
 		end
 		go_on()
@@ -105,9 +105,9 @@ function M.new(o)
 				if not bytes then left_out[#left_out + 1] = type_ .. ": " .. why
 				elseif #bytes > most_bytes then left_out[#left_out + 1] = ("%s: larger than %.0f MiB"):format(type_, most_bytes / 2 ^ 20)
 				elseif #bytes > 0 then out[#out + 1] = { type = type_, bytes = bytes } end
-				o.wake(function() go_on(i + 1) end, o.now_ms())
+				o.schedule(function() go_on(i + 1) end, o.now_ms())
 			end
-			o.wake(function() came(nil, "the app didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
+			o.schedule(function() came(nil, "the app didn't provide it in time") end, o.now_ms() + PATIENCE_MS)
 			source.read(type_, function(bytes) came(bytes, "the app didn't provide it") end)
 		end
 		go_on(1)
@@ -130,7 +130,7 @@ function M.new(o)
 			-- A short text is a field of the copy, where search finds it.
 			if i == 1 and best.type ~= formats.TEXT then kept[#kept + 1] = best elseif one.type ~= formats.TEXT or #one.bytes > shelves.MOST_TEXT then kept[#kept + 1] = one end
 		end
-		local now, title, name = how and how.at or o.unix_time(), nil, nil --: is(title, Optional(String)); is(name, Optional(String))
+		local now, title, name = how and how.added_at_unix_seconds or o.unix_time(), nil, nil --: is(title, Optional(String)); is(name, Optional(String))
 		if described then title, name = described.title, described.name
 		elseif best.type == formats.TEXT or text and not formats.is_picture(best.type) then
 			title = formats.line(text or "", 200)
@@ -141,7 +141,7 @@ function M.new(o)
 		local short = text and text:sub(1, shelves.MOST_TEXT)
 		if short and #short < #(text or "") then short = short:gsub("[\192-\255][\128-\191]*$", "") end
 		hash_of(best.bytes, function(key)
-			told({ key = best.type .. " " .. key, name = name or formats.file_name(label and label:gsub(" %(.*$", "") or "Clipboard item", formats.ending(best.type)), title = title or label or best.type, text = short, formats = kept, copied = now,
+			told({ key = best.type .. " " .. key, name = name or formats.file_name(label and label:gsub(" %(.*$", "") or "Clipboard item", formats.file_extension_from_media_type(best.type)), title = title or label or best.type, text = short, formats = kept, copied = now,
 				is_on_shelf = how ~= nil, only_copies = how ~= nil and how.only_copies, expires = days and now + days * DAY or nil, program = source.program, is_guess = source.is_guess, origin = source.origin, left_out = #left_out > 0 and table.concat(left_out, "\n") or nil })
 		end)
 	end
@@ -176,7 +176,7 @@ function M.new(o)
 		--: is(source, Source)
 		--: returns(Boolean)
 		local settings = o.settings()
-		return settings.is_on and (settings.other_programs or source.origin ~= rules.ANOTHER)
+		return settings.is_enabled and (settings.other_programs or source.origin ~= rules.ANOTHER)
 	end
 	local function heard(source)
 		--: is(source, Source)
@@ -195,7 +195,7 @@ function M.new(o)
 		local rule, settings = rule_for(source, false)
 		if not rule or rule.remember == "no" then return end
 		local own_rule = rule
-		read_all(source, formats.chosen(source.keeps or source.types), settings.most_format_bytes, function(all, left_out)
+		read_all(source, formats.select_media_types_to_read(source.types_to_store or source.types), settings.most_format_bytes, function(all, left_out)
 			-- It may have been turned off meanwhile.
 			if not is_wanted(source) then return end
 			for _, one in ipairs(all) do if one.type == formats.TEXT and secret == hash.sha256(one.bytes) then return end end
@@ -205,7 +205,7 @@ function M.new(o)
 					if not copy then return o.log("A copy couldn't be remembered: " .. (why or "")) end
 					if mine == copied then
 						latest = copy
-						if shelf == lasting then lasting.note("last", copy.copied) end
+						if shelf == lasting then lasting.note("last", copy.copied_at_unix_seconds) end
 					end
 					tell(copy.name)
 					if shelf.bytes() > settings.most_bytes then tidy() end
@@ -252,7 +252,7 @@ function M.new(o)
 				local all = {} --: is(all, List(Copy))
 				for _, one in ipairs(here) do all[#all + 1] = one end
 				for _, one in ipairs(there) do all[#all + 1] = one end
-				table.sort(all, function(a, b) return a.copied > b.copied end)
+				table.sort(all, function(a, b) return a.copied_at_unix_seconds > b.copied_at_unix_seconds end)
 				told(all)
 			end)
 		end)
@@ -260,10 +260,10 @@ function M.new(o)
 
 	local function each_hour()
 		tidy()
-		o.wake(each_hour, o.now_ms() + HOUR_MS)
+		o.schedule(each_hour, o.now_ms() + HOUR_MS)
 	end
 	local before = lasting.noted("last")
-	o.wake(each_hour, o.now_ms())
+	o.schedule(each_hour, o.now_ms())
 	local function on_shelf(told)
 		--: is(told, Function({ List(Copy) }, {}))
 		--: returns()
@@ -273,7 +273,7 @@ function M.new(o)
 				local all = {} --: is(all, List(Copy))
 				for _, one in ipairs(here) do all[#all + 1] = one end
 				for _, one in ipairs(there) do all[#all + 1] = one end
-				table.sort(all, function(a, b) return a.copied > b.copied end)
+				table.sort(all, function(a, b) return a.copied_at_unix_seconds > b.copied_at_unix_seconds end)
 				told(all)
 			end)
 		end)
@@ -281,7 +281,7 @@ function M.new(o)
 	local function put(source, how, told)
 		--: is(source, Source); is(how, How); is(told, Function({ Optional(Copy), Optional(String) }, {}))
 		--: returns()
-		read_all(source, formats.chosen(source.keeps or source.types), o.settings().most_format_bytes, function(all, left_out)
+		read_all(source, formats.select_media_types_to_read(source.types_to_store or source.types), o.settings().most_format_bytes, function(all, left_out)
 			if #all == 0 then return told(nil, left_out[1] or "there is nothing to keep") end
 			new_of(source, all, left_out, nil, how, function(new)
 				-- What may not stay on this disk is only there until the program ends.
@@ -294,19 +294,19 @@ function M.new(o)
 			end)
 		end)
 	end
-	return { on_shelf = on_shelf, put = put, set_on_shelf = function(copies, is_on, told)
+	return { list_shelf_copies = on_shelf, add_to_shelf = put, set_on_shelf = function(copies, is_on, told)
 		on_both(copies, function(shelf, own, ended) shelf.put_on_shelf(own, is_on, o.unix_time() + DAY, ended) end, told)
-	end, heard = heard, find = find, one = function(name, told)
+	end, record_copy = heard, find_copies = find, find_copy_by_name = function(name, told)
 		memory.one(name, function(here) if here or not disk then told(here) else disk.one(name, told) end end)
-	end, last = function() return latest end, last_from_before = function(told)
+	end, get_current_copy = function() return latest end, find_previous_session_copy = function(told)
 		if not before or copied > 0 then return told(nil) end
 		find("", function(all)
 			local first = all[1]
-			told(first and first.copied == before and copied == 0 and first or nil)
+			told(first and first.copied_at_unix_seconds == before and copied == 0 and first or nil)
 		end)
-	end, put_back = function(copy)
+	end, mark_as_current_copy = function(copy)
 		latest = copy
-		lasting.note("last", (not disk or split({ copy })[1] == nil) and copy.copied or nil)
+		lasting.note("last", (not disk or split({ copy })[1] == nil) and copy.copied_at_unix_seconds or nil)
 	end, hide = function(copies, is_hidden, told)
 		if is_hidden then forget(copies) end
 		on_both(copies, function(shelf, own, ended) shelf.hide(own, is_hidden, ended) end, told)

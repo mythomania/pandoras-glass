@@ -19,6 +19,6 @@ return function(outside)
 	end
 	require("annotated_lua.starting")(outside, { program = "language_server.lua", arguments = {}, files = files, root = root, more = {
 		stream = require("linux.standard_streams")(few.c, few.memory, socket), ended = ended,
-		tools = { now_ms = require("linux.processes")(few.c).now_ms, wake = socket.wake } } })
+		tools = { now_ms = require("linux.processes")(few.c).now_ms, schedule = socket.schedule } } })
 	while true do socket.wait(-1) end
 end

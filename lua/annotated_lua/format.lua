@@ -72,7 +72,7 @@ end
 local disk
 local function put(path, known, text)
 	disk = disk or outside.programs().files
-	local own, why = disk.written(path)
+	local own, why = disk.path_from_native_path(path)
 	if not own then
 		return nil, why or "it isn't there"
 	end

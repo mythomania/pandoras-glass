@@ -1,22 +1,22 @@
--- Plays a file's sound for pdog.playing_here with the app's own decoder and sound output, as pdog.ways.film does in a window.
+-- Plays a file's sound for pdog.inline_playback with the app's own decoder and sound output, as pdog.viewers.video does in a window.
 --
 --   sound_voices({ open, play, path_of, facts, first_volume, after }) -> playing_here.Voices
 --     open, play: linux.system's open_film and play_film. path_of(at): pdog.disk's; a file that isn't on a disk isn't played here
---     facts(at, told): told(film.facts' Facts), for the length where the decoder knows none
+--     facts(at, told): told(video.container_metadata' Facts), for the length where the decoder knows none
 --     first_volume(), after(): the settings sound.default_volume_percent, from 0 to 1, and sound.after_playing
 --     peaks: pdog.sound_peaks' wave
---     display(), show(kind): the settings of what moves with the sound (pdog.moving_levels' Display), and writes sound.visualization
-local film_facts = require("film.facts")
-local films = require("film.film")
-local players = require("film.player")
-local playing_here = require("pdog.playing_here")
-local moving_levels = require("pdog.moving_levels")
-local player_look = require("pdog.player_look")
+--     display(), show(kind): the settings of what moves with the sound (pdog.audio_level_animation' Display), and writes sound.visualization
+local film_facts = require("video.container_metadata")
+local films = require("video.video")
+local players = require("video.player")
+local playing_here = require("pdog.inline_playback")
+local moving_levels = require("pdog.audio_level_animation")
+local player_look = require("pdog.player_spectrum")
 local toolbars = require("ui.toolbar")
 
 --: Options = {
---:   open = Function({ films.From, films.Opened }, {}),
---:   play = Function({ films.Film, Optional(players.Wanted) }, { players.Player }),
+--:   open = Function({ films.VideoSource, films.VideoOpenedCallback }, {}),
+--:   play = Function({ films.Film, Optional(players.PlayerOptions) }, { players.Player }),
 --:   path_of = Function({ String }, { Optional(String) }),
 --:   facts = Function({ String, Function({ Optional(film_facts.Facts) }, {}) }, {}),
 --:   first_volume = Function({}, { Number }),
@@ -28,8 +28,8 @@ local toolbars = require("ui.toolbar")
 
 return function(o)
 	--: is(o, Options)
-	local own = { first_volume = o.first_volume, after = o.after, display = o.display, show = o.show, open = function(one, wanted, hear, told)
-		local path = o.path_of(one.at)
+	local own = { first_volume = o.first_volume, get_end_action = o.after, display = o.display, set_visualization_type = o.show, open = function(one, wanted, hear, told)
+		local path = o.path_of(one.address)
 		if not path then return told(nil, "not a file on this computer") end
 		o.open({ path = path, bytes = nil }, function(film, why)
 			if not film then return told(nil, why or "the file can't be read") end
@@ -37,28 +37,28 @@ return function(o)
 				film:close()
 				return told(nil, "no audio track")
 			end
-			local player = o.play(film, { at = wanted.at, volume = wanted.volume, speed = wanted.speed, sound = 1, size = nil, text = nil, takes_planes = nil })
+			local player = o.play(film, { start_seconds = wanted.start_seconds, volume = wanted.volume, speed = wanted.speed, sound = 1, size = nil, text = nil, can_accept_planes = nil })
 				local is_closed, read_length = false, nil --: is(read_length, Optional(Number))
-			player.changed = hear
+			player.on_display_changed = hear
 			o.peaks(path, 0, function()
 				if not is_closed then hear() end
 			end)
 			if not film.length then
-				o.facts(one.at, function(found)
+				o.facts(one.address, function(found)
 					read_length = found and found.length_seconds
 					if not is_closed then hear() end
 				end)
 			end
-			local voice = { play = function() player:play() end, pause = function() player:pause() end, go = function(at, is_dragged) player:go(at, is_dragged) end, set_volume = function(volume) player:set_volume(volume) end,
+			local voice = { play = function() player:play() end, pause = function() player:pause() end, seek = function(at, is_dragged) player:seek(at, is_dragged) end, set_volume = function(volume) player:set_volume(volume) end,
 				close = function()
 					if is_closed then return end
 					is_closed = true
 					player:close()
 					film:close()
-				end, is_playing = function() return player.is_playing end, is_over = function() return player.is_over end, position = function()
-					local _, at = player:now(0)
+				end, is_playing = function() return player.is_playing end, has_playback_ended = function() return player.has_playback_ended end, get_position_seconds = function()
+					local _, at = player:get_current_frame(0)
 					return at
-				end, length = function() return film.length or read_length or 0 end, problem = function() return player.problem end, look = player_look(player), about = function() return film.about end,
+				end, length = function() return film.length or read_length or 0 end, problem = function() return player.problem end, read_audio_analysis = player_look(player), about = function() return film.metadata_tags end,
 				peaks = function() return o.peaks(path, film.length or read_length or 0, nil) end } --: is(voice, playing_here.Voice)
 			told(voice, "")
 		end)

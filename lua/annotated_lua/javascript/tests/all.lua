@@ -160,9 +160,9 @@ function parts.random(first, last)
 		-- build makes.
 		copy(root .. "/page/lua.js", folder .. "/lua.js")
 		make_dirs(folder .. "/unicode")
-		copy(root .. "/page/unicode/texts.js", folder .. "/unicode/texts.js")
+		copy(root .. "/page/unicode/text_operations.js", folder .. "/unicode/texts.js")
 		copy(TESTS .. "/package.json", folder .. "/package.json")
-		if files.kind(folder .. "/expected.txt") then
+		if files.find_file_type(folder .. "/expected.txt") then
 			if not is_expected(folder, "random.js") then programs.fail("seed " .. seed .. ", to look at: bin/pdog start=annotated_lua.run javascript/tests/random_test.lua " .. seed .. " 40") end
 			same = same + 1
 		else skipped = skipped + 1 end
@@ -173,7 +173,7 @@ function parts.random(first, last)
 		else remove_all(folder) end
 	end
 	outside.print(("%d random modules the same in LuaJIT and Node, %d take too long"):format(same, skipped))
-	if files.kind(types) then
+	if files.find_file_type(types) then
 		check_types(types)
 		outside.print(count_of(listed(files, types, function(path) return path:find("/random%.js$") end)) .. " random modules without an error in TypeScript")
 	end

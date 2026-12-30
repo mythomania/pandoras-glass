@@ -2,7 +2,7 @@
 -- tests move. Nothing is heard.
 local folders = require("folders.folder")
 local neighbors = require("pdog_tests.neighbors")
-local own_player = require("media.own_player")
+local own_player = require("media.lua_player")
 local support = ...
 local memory, eq = support.memory, support.eq
 
@@ -10,9 +10,9 @@ local memory, eq = support.memory, support.eq
 local function speakers(world)
 	local speaker = { count = 0 }
 	function speaker:play(sound, options)
-		local from = options.from or 0
+		local from = options.start_sample or 0
 		local one = { sound = sound, volume = options.volume, from = from, place = from, sent = from, samples = {}, is_stopped = false }
-		function one:heard() return self.place end
+		function one:get_position_samples() return self.place end
 		function one:stop() self.is_stopped = true end
 		function one:set_volume(volume) self.volume = volume end
 		self.playing, self.count = one, self.count + 1
@@ -36,11 +36,11 @@ local function speakers(world)
 end
 
 local function own_play(world, film, speaker, painter)
-	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.own_painter")(world.tools, memory, nil), mixer = require("media.own_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
+	return assert(own_player({ tools = world.tools, memory = memory, painter = painter or require("media.lua_renderer")(world.tools, memory, nil), mixer = require("media.lua_mixer")(world.tools, memory), sound = speaker, scale = 1 }, film))
 end
 local function open(world, speaker, name, folder)
-	local opener = world.library_opener(world.directory().path, require("film.player")({ memory = memory, sound = speaker, wake = world.tools.wake, now_ms = support.now_ms }))
-	local file = world.value(function(told) return folders.find(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
+	local opener = world.library_opener(world.directory().path, require("video.player")({ memory = memory, sound = speaker, schedule = world.tools.schedule, now_ms = support.now_ms }))
+	local file = world.value(function(told) return folders.get_entry(world.folder(folder or support.root .. "/data/tests/film"), name, told) end).file
 	return world.value(function(told) return opener.films.open(file, told) end).value
 end
 
@@ -51,7 +51,7 @@ local function impl(play)
 		local speaker = speakers(world)
 		return { speaker = speaker, open = function(name, folder)
 			local opened = open(world, speaker, name, folder)
-			local player = require("media.playing_watched").Player(play(world, opened, speaker), world.watcher)
+			local player = require("media.playing_observer").Player(play(world, opened, speaker), world.watcher)
 			return player, function()
 				player.close()
 				player.close()
@@ -247,9 +247,9 @@ local MADE = {}
 function MADE.what_was_cut_together(world)
 	local speaker = speakers(world)
 	local opened = open(world, speaker, "small.mkv")
-	local films = require("media.films")
-	local film = films.joined({ films.part(opened.film, 1, 1.5), films.part(opened.film, 0, 0.5) }, 0)
-	film.picture = { is = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
+	local films = require("media.videos")
+	local film = films.concatenate_videos({ films.trim_video(opened.film, 1, 1.5), films.trim_video(opened.film, 0, 0.5) }, 0)
+	film.picture = { discriminator = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
 	local player = own_play(world, film, speaker)
 	near(player.seconds, 1, 1e-9)
 	player.play()
@@ -274,8 +274,8 @@ end
 -- What can't be painted or mixed doesn't stop the time.
 function MADE.what_cannot_be_read(world)
 	local speaker = speakers(world)
-	local function broken(told_first) return function(...) local told = select(select("#", ...), ...) return require("results").later(world.tools, told, require("results").failed("it's broken")) end end
-	local film = { seconds = 1, picture = { is = "given", source = { width_px = 4, height_px = 4, seconds = 1, read = broken() } }, pictures_per_second = 10, sounds = { { sound = { is = "given", source = { channels = 1, samples_per_second = 8000, seconds = 1, read = broken() } } } }, subtitles = {}, chapters = {}, about = {} }
+	local function broken(told_first) return function(...) local told = select(select("#", ...), ...) return require("results").deliver_later(world.tools, told, require("results").failed("it's broken")) end end
+	local film = { seconds = 1, picture = { discriminator = "given", source = { width_px = 4, height_px = 4, seconds = 1, read = broken() } }, pictures_per_second = 10, sounds = { { sound = { discriminator = "given", source = { channels = 1, samples_per_second = 8000, seconds = 1, read = broken() } } } }, subtitles = {}, chapters = {}, about = {} }
 	local player = own_play(world, film, speaker)
 	player.play()
 	world.run(function() return speaker.playing end)

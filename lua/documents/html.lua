@@ -3,7 +3,7 @@
 --   html.reader(tools) -> a Reader whose Documents can be changed in place. html.writer(tools) -> a Writer
 --   html.FORMAT
 -- For epub:
---   html.collect(reading, part, text, is_xhtml): adds what is in a page to a Reading (documents.source). Gives why, if it can't be read
+--   html.collect(reading, part, text, is_xhtml): adds what is in a page to a Reading (documents.source_mapped_document). Gives why, if it can't be read
 --   html.language(read) -> the Language, with this function for reading
 --   html.written(blocks, lose, first_note) -> the blocks as HTML; lose(what, why, content): as in a Loss of results; first_note: the number of the first note
 --   html.around(mark, under, lose), html.suggested(place, new_text, suggestion, written): as Markdown needs them, too
@@ -11,19 +11,19 @@
 -- Notes and citations are written as pandoc and ebooks write them: role="doc-noteref" and epub:type, data-cites. <del> is a deletion that somebody can reject, and <s> is a text that is struck.
 -- What scripts add isn't there. Spaces that HTML doesn't show aren't in the texts: a text with two spaces next to each other can't be written, and that is told.
 local documents = require("documents.document")
-local nesting = require("documents.nesting")
+local nesting = require("documents.nested_markup")
 local results = require("results")
-local source = require("documents.source")
-local tags = require("documents.tags")
-local dates = require("documents.dates")
+local source = require("documents.source_mapped_document")
+local tags = require("documents.source_mapped_xml")
+local dates = require("documents.timestamps")
 
 local M = {}
 
 --: local Block = documents.Block
 --: local Mark = documents.Mark
 --: local Element = tags.Element
---: local Reading = source.Reading
---: Lose = Function({ String, String, Optional(String) }, {})
+--: local Reading = source.ParsedDocument
+--: DataLossCallback = Function({ String, String, Optional(String) }, {})
 
 M.FORMAT = { name = "HTML", file_extension = "html" } --: is(M.FORMAT, documents.Format)
 
@@ -91,7 +91,7 @@ function M.collect(reading, part, text, is_xhtml)
 	end
 	look(top)
 	local ids = {} --: is(ids, Map(String, Number))
-	for id, one in pairs(by_id) do ids[id] = one.from end
+	for id, one in pairs(by_id) do ids[id] = one.start_byte end
 	reading.ids[part] = ids
 
 	-- The spaces before it belong to it, so that none are left when it's gone.
@@ -100,7 +100,7 @@ function M.collect(reading, part, text, is_xhtml)
 		--: returns(source.BlockPlace)
 		local start = from
 		while start > 0 and text:find("^%s", start) do start = start - 1 end
-		return { part = part, from_source = start, to_source = to, before = text:sub(start + 1, from):match("\n([ \t]*)$") or "" }
+		return { part = part, source_start_byte = start, source_end_byte = to, line_prefix = text:sub(start + 1, from):match("\n([ \t]*)$") or "" }
 	end
 
 	--: Flow = { own = source.Builder, is_after_space = Boolean, is_code = Boolean }
@@ -156,28 +156,28 @@ function M.collect(reading, part, text, is_xhtml)
 	inline = function(flow, node)
 		--: is(flow, Flow); is(node, tags.Node)
 		--: returns()
-		if node.is == "text" then return say(flow, node.from, node.to, "text") end
+		if node.discriminator == "text" then return say(flow, node.start_byte, node.end_byte, "text") end
 		local name, own, attributes = node.name, flow.own, node.attributes
 		if SKIPPED[name] then return end
 		local from_byte = own.length()
 		local function mark(one)
 			--: is(one, Mark)
 			--: returns()
-			own.mark(one, node.from, node.inner_from, node.inner_to, node.to)
+			own.mark(one, node.start_byte, node.inner_from, node.inner_to, node.end_byte)
 		end
 		if name == "br" then
 			-- Spaces around it aren't shown.
-			own.add("\n", node.from, node.to, false, "text")
+			own.add("\n", node.start_byte, node.end_byte, false, "text")
 			flow.is_after_space = true
 		elseif name == "img" then
-			local from, to = text:sub(node.from + 1, node.to):match("%s[aA][lL][tT]%s*=%s*[\"']()[^\"']*()")
-			if from and to then say(flow, node.from + from - 1, node.from + to - 1, "attribute") end
-			own.mark({ is = "picture", from_byte = from_byte, to_byte = own.length(), address = attributes.src or "", title = attributes.title }, node.from, node.to, node.to, node.to)
+			local from, to = text:sub(node.start_byte + 1, node.end_byte):match("%s[aA][lL][tT]%s*=%s*[\"']()[^\"']*()")
+			if from and to then say(flow, node.start_byte + from - 1, node.start_byte + to - 1, "attribute") end
+			own.mark({ discriminator = "picture", from_byte = from_byte, to_byte = own.length(), address = attributes.src or "", title = attributes.title }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
 			flow.is_after_space = false
-		elseif STRANGE[name] then own.mark({ is = "unknown", from_byte = from_byte, to_byte = from_byte, what = name }, node.from, node.to, node.to, node.to)
+		elseif STRANGE[name] then own.mark({ discriminator = "unknown", from_byte = from_byte, to_byte = from_byte, description = name }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
 		elseif name == "math" then
-			own.add(tags.plain(text, node, true):gsub("%s+", " "), node.from, node.to, false, "formula")
-			own.mark({ is = "formula", from_byte = from_byte, to_byte = own.length(), notation = "MathML", source = text:sub(node.from + 1, node.to), is_alone = attributes.display == "block" }, node.from, node.to, node.to, node.to)
+			own.add(tags.plain(text, node, true):gsub("%s+", " "), node.start_byte, node.end_byte, false, "formula")
+			own.mark({ discriminator = "formula", from_byte = from_byte, to_byte = own.length(), notation = "MathML", source = text:sub(node.start_byte + 1, node.end_byte), is_display = attributes.display == "block" }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
 			flow.is_after_space = false
 		elseif has_role(node, "noteref") and by_id[(attributes.href or ""):match("^#(.+)$") or ""] then
 			local target = by_id[(attributes.href or ""):match("^#(.+)$") or ""]
@@ -188,34 +188,34 @@ function M.collect(reading, part, text, is_xhtml)
 			if target and go and not is_used[target] then
 				is_used[target] = true
 				go(target, noted)
-				local at = place(target.from, target.to)
-				local one = { is = "note", from_byte = from_byte, to_byte = from_byte, blocks = noted }
+				local at = place(target.start_byte, target.end_byte)
+				local one = { discriminator = "note", from_byte = from_byte, to_byte = from_byte, blocks = noted }
 				--: is(one, Mark)
-				own.mark(one, node.from, node.to, node.to, node.to)
-				reading.goes_with[one] = { { part = part, from_source = at.from_source, inner_from = at.from_source, inner_to = at.to_source, to_source = at.to_source } }
+				own.mark(one, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
+				reading.goes_with[one] = { { part = part, source_start_byte = at.source_start_byte, inner_from = at.source_start_byte, inner_to = at.source_end_byte, source_end_byte = at.source_end_byte } }
 			end
 		elseif has_role(node, "backlink") then return
 		else
 			local class = " " .. (attributes.class or "") .. " "
 			if name == "span" and class:find(" math ", 1, true) then
 				local said = tags.plain(text, node, true):gsub("^%s*\\[%(%[]", ""):gsub("\\[%)%]]%s*$", "")
-				own.add(said, node.from, node.to, false, "formula")
+				own.add(said, node.start_byte, node.end_byte, false, "formula")
 				flow.is_after_space = false
-				return own.mark({ is = "formula", from_byte = from_byte, to_byte = own.length(), notation = "TeX", source = said, is_alone = class:find(" display ", 1, true) ~= nil }, node.from, node.to, node.to, node.to)
+				return own.mark({ discriminator = "formula", from_byte = from_byte, to_byte = own.length(), notation = "TeX", source = said, is_display = class:find(" display ", 1, true) ~= nil }, node.start_byte, node.end_byte, node.end_byte, node.end_byte)
 			end
 			each(flow, node)
 			local to_byte = own.length()
 			local look = LOOKS[name]
-			if look then mark({ is = "look", from_byte = from_byte, to_byte = to_byte, look = look })
-			elseif CODES[name] then mark({ is = "code", from_byte = from_byte, to_byte = to_byte })
-			elseif name == "a" and attributes.href then mark({ is = "link", from_byte = from_byte, to_byte = to_byte, address = attributes.href, title = attributes.title })
-			elseif name == "ins" then mark({ is = "insertion", from_byte = from_byte, to_byte = to_byte, by = attributes["data-by"], at_unix_seconds = dates.read(attributes.datetime or "") })
-			elseif name == "del" then mark({ is = "deletion", from_byte = from_byte, to_byte = to_byte, by = attributes["data-by"], at_unix_seconds = dates.read(attributes.datetime or "") })
+			if look then mark({ discriminator = "look", from_byte = from_byte, to_byte = to_byte, text_style = look })
+			elseif CODES[name] then mark({ discriminator = "code", from_byte = from_byte, to_byte = to_byte })
+			elseif name == "a" and attributes.href then mark({ discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = attributes.href, title = attributes.title })
+			elseif name == "ins" then mark({ discriminator = "insertion", from_byte = from_byte, to_byte = to_byte, by = attributes["data-by"], at_unix_seconds = dates.read(attributes.datetime or "") })
+			elseif name == "del" then mark({ discriminator = "deletion", from_byte = from_byte, to_byte = to_byte, by = attributes["data-by"], at_unix_seconds = dates.read(attributes.datetime or "") })
 			elseif name == "span" and attributes["data-cites"] then
 				local cited = {}
 				--: is(cited, List(documents.Cited))
-				for key in (attributes["data-cites"] or ""):gmatch("%S+") do cited[#cited + 1] = { key = key, before = "", after = "" } end
-				mark({ is = "citation", from_byte = from_byte, to_byte = to_byte, cited = cited })
+				for key in (attributes["data-cites"] or ""):gmatch("%S+") do cited[#cited + 1] = { key = key, prefix = "", suffix = "" } end
+				mark({ discriminator = "citation", from_byte = from_byte, to_byte = to_byte, cited = cited })
 			end
 		end
 	end
@@ -231,7 +231,7 @@ function M.collect(reading, part, text, is_xhtml)
 	local function paragraph(said, marks)
 		--: is(said, String); is(marks, List(Mark))
 		--: returns(documents.TextBlock)
-		return { is = "paragraph", text = said, marks = marks }
+		return { discriminator = "paragraph", text = said, marks = marks }
 	end
 	local function put(out, block, at)
 		--: is(out, List(Block)); is(block, Block); is(at, source.BlockPlace)
@@ -272,7 +272,7 @@ function M.collect(reading, part, text, is_xhtml)
 	local function one_block(element, out)
 		--: is(element, Element); is(out, List(Block))
 		--: returns()
-		local name, at, go = element.name, place(element.from, element.to), blocks_in
+		local name, at, go = element.name, place(element.start_byte, element.end_byte), blocks_in
 		if not go or is_note[element] and refers[element.attributes.id or ""] then return end
 		if has_role(element, "endnotes") or has_role(element, "footnotes") then
 			local is_all = true
@@ -300,13 +300,13 @@ function M.collect(reading, part, text, is_xhtml)
 				if #element.nodes == 1 and first and first.name == "code" then inside = first end
 				language = (" " .. (inside.attributes.class or "") .. " " .. (element.attributes.class or "")):match("[ %-]language%-([^%s]+)") or (element.attributes.class or ""):match("^sourceCode ([^%s]+)")
 				-- A line break right after the tag isn't there (13.1.2.5).
-				local is_text = begin ~= nil and begin.is == "text"
-				if begin and is_text and text:find("^\r?\n", begin.from + 1) then begin.from = (text:find("\n", begin.from + 1, true) or 1) end
+				local is_text = begin ~= nil and begin.discriminator == "text"
+				if begin and is_text and text:find("^\r?\n", begin.start_byte + 1) then begin.start_byte = (text:find("\n", begin.start_byte + 1, true) or 1) end
 			end
 			each(flow, inside)
 			local block = finish(flow, function(said, marks)
-				if name == "pre" then return { is = "code", text = said, marks = marks, language = language } end
-				if level then return { is = "heading", text = said, marks = marks, level = tonumber(level) or 1, name = element.attributes.id } end
+				if name == "pre" then return { discriminator = "code", text = said, marks = marks, language = language } end
+				if level then return { discriminator = "heading", text = said, marks = marks, level = tonumber(level) or 1, name = element.attributes.id } end
 				return paragraph(said, marks)
 			end, at, name == "pre" and "code" or "text", inside.inner_from)
 			-- An empty paragraph, as many programs leave them, is one that is there.
@@ -322,13 +322,13 @@ function M.collect(reading, part, text, is_xhtml)
 						--: is(own, Element); is(deep, Number)
 						--: returns()
 						for i, node in ipairs(own.nodes) do
-							if node.is == "element" then
+							if node.discriminator == "element" then
 								if node.name == "input" and node.attributes.type == "checkbox" then
 									is_checked = node.attributes.checked ~= nil
 									table.remove(own.nodes, i)
 								elseif deep < 2 then box(node, deep + 1) end
 								return
-							elseif text:find("^%s*%S", node.from + 1) and (text:find("%S", node.from + 1) or 0) <= node.to then return end
+							elseif text:find("^%s*%S", node.start_byte + 1) and (text:find("%S", node.start_byte + 1) or 0) <= node.end_byte then return end
 						end
 					end
 					box(one, 0)
@@ -336,24 +336,24 @@ function M.collect(reading, part, text, is_xhtml)
 					items[#items + 1] = { blocks = inner, is_checked = is_checked }
 				end
 			end
-			if #items > 0 then put(out, { is = "list", items = items, is_numbered = name == "ol", first_number = tonumber(element.attributes.start or "") or 1 }, at) end
+			if #items > 0 then put(out, { discriminator = "list", items = items, is_numbered = name == "ol", first_number = tonumber(element.attributes.start or "") or 1 }, at) end
 		elseif name == "blockquote" then
 			local inner = {}
 			--: is(inner, List(Block))
 			go(element, inner)
-			put(out, { is = "quote", blocks = inner }, at)
+			put(out, { discriminator = "quote", blocks = inner }, at)
 		elseif name == "table" then
 			local rows, caption = {}, tags.child(element, "caption")
 			--: is(rows, List(List(documents.Cell)))
 			if caption then one_block(caption, out) end
 			rows_of(element, rows)
-			put(out, { is = "table", rows = rows }, at)
-		elseif name == "hr" then put(out, { is = "line" }, at)
+			put(out, { discriminator = "table", rows = rows }, at)
+		elseif name == "hr" then put(out, { discriminator = "line" }, at)
 		elseif GROUPS[name] then
 			local inner = {}
 			--: is(inner, List(Block))
 			go(element, inner)
-			put(out, { is = "group", what = GROUPS[name] or name, blocks = inner }, at)
+			put(out, { discriminator = "group", group_role = GROUPS[name] or name, blocks = inner }, at)
 		else go(element, out) end
 	end
 
@@ -373,22 +373,22 @@ function M.collect(reading, part, text, is_xhtml)
 			put(out, block, at)
 		end
 		for _, node in ipairs(element.nodes) do
-			if node.is == "element" and (is_block(node.name) or not SKIPPED[node.name] and holds_blocks(node)) then
+			if node.discriminator == "element" and (is_block(node.name) or not SKIPPED[node.name] and holds_blocks(node)) then
 				flush()
 				one_block(node, out)
 			else
 				local own = flow or flow_of(false)
-				if not flow then flow, first = own, node.from end
+				if not flow then flow, first = own, node.start_byte end
 				local before = own.own.length()
 				local go = inline
 				if go then go(own, node) end
-				local is_element = node.is == "element"
-				if own.own.length() > before or is_element then last = node.to end
+				local is_element = node.discriminator == "element"
+				if own.own.length() > before or is_element then last = node.end_byte end
 			end
 		end
 		flush()
 	end
-	if not reading.begin_at then reading.begin_at = { part = part, from_source = body.inner_from, to_source = body.inner_from, before = "" } end
+	if not reading.begin_at then reading.begin_at = { part = part, source_start_byte = body.inner_from, source_end_byte = body.inner_from, line_prefix = "" } end
 	local go = blocks_in
 	if go then go(body, reading.blocks) end
 	return nil
@@ -405,7 +405,7 @@ local function person(mark)
 	--: returns(String)
 	local by, at = nil, nil
 	--: is(by, Optional(String)); is(at, Optional(Number))
-	if mark.is == "insertion" then by, at = mark.by, mark.at_unix_seconds elseif mark.is == "deletion" then by, at = mark.by, mark.at_unix_seconds else return "" end
+	if mark.discriminator == "insertion" then by, at = mark.by, mark.at_unix_seconds elseif mark.discriminator == "deletion" then by, at = mark.by, mark.at_unix_seconds else return "" end
 	return (by and ' data-by="' .. tags.escaped(by) .. '"' or "") .. (at and ' datetime="' .. dates.write(at) .. '"' or "")
 end
 
@@ -416,39 +416,39 @@ local function titled(title)
 end
 
 -- What stands around a text for a mark, but not for notes. nil: HTML has nothing for that.
-function M.around(mark, under, lose)
-	--: is(mark, Mark); is(under, String); is(lose, Lose)
+function M.serialize_mark(mark, under, lose)
+	--: is(mark, Mark); is(under, String); is(lose, DataLossCallback)
 	--: returns(Optional(nesting.Written))
 	local function both(name, attributes)
 		--: is(name, String); is(attributes, Optional(String))
 		--: returns(nesting.Written)
 		return { opening = "<" .. name .. (attributes or "") .. ">", closing = "</" .. name .. ">", instead = nil }
 	end
-	if mark.is == "look" then return both(TAGS[mark.look] or "span")
-	elseif mark.is == "code" then return both("code")
-	elseif mark.is == "link" then return both("a", ' href="' .. tags.escaped(mark.address) .. '"' .. titled(mark.title))
-	elseif mark.is == "picture" then return { opening = '<img src="' .. tags.escaped(mark.address) .. '" alt="', closing = '"' .. titled(mark.title) .. "/>", instead = tags.escaped(under) }
-	elseif mark.is == "formula" then
+	if mark.discriminator == "look" then return both(TAGS[mark.text_style] or "span")
+	elseif mark.discriminator == "code" then return both("code")
+	elseif mark.discriminator == "link" then return both("a", ' href="' .. tags.escaped(mark.address) .. '"' .. titled(mark.title))
+	elseif mark.discriminator == "picture" then return { opening = '<img src="' .. tags.escaped(mark.address) .. '" alt="', closing = '"' .. titled(mark.title) .. "/>", instead = tags.escaped(under) }
+	elseif mark.discriminator == "formula" then
 		if mark.notation == "MathML" then return { opening = "", closing = "", instead = mark.source } end
 		if mark.notation == "Office" then
 			lose("a formula", "HTML has no such formulas", under)
 			return nil
 		end
-		return { opening = '<span class="math ' .. (mark.is_alone and "display" or "inline") .. '">', closing = "</span>", instead = tags.escaped((mark.is_alone and "\\[" or "\\(") .. mark.source .. (mark.is_alone and "\\]" or "\\)")) }
-	elseif mark.is == "citation" then
+		return { opening = '<span class="math ' .. (mark.is_display and "display" or "inline") .. '">', closing = "</span>", instead = tags.escaped((mark.is_display and "\\[" or "\\(") .. mark.source .. (mark.is_display and "\\]" or "\\)")) }
+	elseif mark.discriminator == "citation" then
 		local keys = {}
 		--: is(keys, List(String))
 		for _, one in ipairs(mark.cited) do
 			keys[#keys + 1] = one.key
-			if one.before .. one.after ~= "" and not under:find(one.after, 1, true) then lose("what is said with a citation", "HTML only has what is cited", one.key) end
+			if one.prefix .. one.suffix ~= "" and not under:find(one.suffix, 1, true) then lose("what is said with a citation", "HTML only has what is cited", one.key) end
 		end
 		return both("span", ' class="citation" data-cites="' .. tags.escaped(table.concat(keys, " ")) .. '"')
-	elseif mark.is == "insertion" then return both("ins", person(mark))
-	elseif mark.is == "deletion" then return both("del", person(mark))
-	elseif mark.is == "comment" then lose("a comment", "HTML has no comments for readers", mark.text)
-	elseif mark.is == "tag" then lose("that something is a tag", "HTML has none", mark.name)
-	elseif mark.is == "embedded" then lose("embedded content", "it can't be found without the original location", mark.address)
-	elseif mark.is == "unknown" then lose("something", "it wasn't understood when it was read", mark.what)
+	elseif mark.discriminator == "insertion" then return both("ins", person(mark))
+	elseif mark.discriminator == "deletion" then return both("del", person(mark))
+	elseif mark.discriminator == "comment" then lose("a comment", "HTML has no comments for readers", mark.text)
+	elseif mark.discriminator == "tag" then lose("that something is a tag", "HTML has none", mark.name)
+	elseif mark.discriminator == "embedded" then lose("embedded content", "it can't be found without the original location", mark.address)
+	elseif mark.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", mark.description)
 	else return nil end
 	return nil
 end
@@ -459,8 +459,8 @@ local function reference(name)
 	return '<a href="#' .. name .. '" role="doc-noteref"><sup>' .. (name:match("%d+$") or "*") .. "</sup></a>"
 end
 
-function M.written(blocks, lose, first_note)
-	--: is(blocks, List(Block)); is(lose, Lose); is(first_note, Number)
+function M.serialize(blocks, lose, first_note)
+	--: is(blocks, List(Block)); is(lose, DataLossCallback); is(first_note, Number)
 	--: returns(String)
 	local out, count = {}, first_note - 1
 	--: is(out, List(String))
@@ -477,26 +477,26 @@ function M.written(blocks, lose, first_note)
 			if own then
 				local notes = {}
 				--: is(notes, List({ name = String, blocks = List(Block) }))
-				local text = nesting.nested(own.text, own.marks, own.is == "code" and tags.escaped or escape, function(mark, under)
-					if mark.is == "note" then
+				local text = nesting.nested(own.text, own.marks, own.discriminator == "code" and tags.escaped or escape, function(mark, under)
+					if mark.discriminator == "note" then
 						count = count + 1
 						local name = "note-" .. count
 						notes[#notes + 1] = { name = name, blocks = mark.blocks }
 						return { opening = reference(name), closing = "", instead = nil }
-					else return M.around(mark, under, lose) end
+					else return M.serialize_mark(mark, under, lose) end
 				end)
-				if own.is == "heading" then
+				if own.discriminator == "heading" then
 					local level = math.min(own.level, 6)
 					if own.level > 6 then lose(("level %d of a heading"):format(own.level), "HTML has six", own.text) end
 					put(indent .. "<h" .. level .. (own.name and ' id="' .. tags.escaped(own.name) .. '"' or "") .. ">" .. text .. "</h" .. level .. ">\n")
-				elseif own.is == "code" then put(indent .. "<pre><code" .. (own.language and ' class="language-' .. tags.escaped(own.language) .. '"' or "") .. ">" .. text .. (own.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n")
+				elseif own.discriminator == "code" then put(indent .. "<pre><code" .. (own.language and ' class="language-' .. tags.escaped(own.language) .. '"' or "") .. ">" .. text .. (own.text:sub(-1) == "\n" and "\n" or "") .. "</code></pre>\n")
 				else put(indent .. "<p>" .. text .. "</p>\n") end
 				for _, note in ipairs(notes) do
 					put(indent .. '<aside id="' .. note.name .. '" role="doc-footnote">\n')
 					inner(note.blocks, indent .. "\t")
 					put(indent .. "</aside>\n")
 				end
-			elseif block.is == "list" then
+			elseif block.discriminator == "list" then
 				local name = block.is_numbered and "ol" or "ul"
 				put(indent .. "<" .. name .. (block.is_numbered and block.first_number ~= 1 and ' start="' .. block.first_number .. '"' or "") .. ">\n")
 				for _, item in ipairs(block.items) do
@@ -505,19 +505,19 @@ function M.written(blocks, lose, first_note)
 					put(indent .. "</li>\n")
 				end
 				put(indent .. "</" .. name .. ">\n")
-			elseif block.is == "quote" then
+			elseif block.discriminator == "quote" then
 				put(indent .. "<blockquote>\n")
 				inner(block.blocks, indent .. "\t")
 				put(indent .. "</blockquote>\n")
-			elseif block.is == "group" then
+			elseif block.discriminator == "group" then
 				local name = nil
 				--: is(name, Optional(String))
-				for tag, what in pairs(GROUPS) do if what == block.what and (not name or tag < name) then name = tag end end
+				for tag, what in pairs(GROUPS) do if what == block.group_role and (not name or tag < name) then name = tag end end
 				if name == "caption" then name = "figcaption" end
 				put(indent .. "<" .. (name or "div") .. ">\n")
 				inner(block.blocks, indent .. "\t")
 				put(indent .. "</" .. (name or "div") .. ">\n")
-			elseif block.is == "table" then
+			elseif block.discriminator == "table" then
 				put(indent .. "<table>\n")
 				for _, row in ipairs(block.rows) do
 					put(indent .. "<tr>\n")
@@ -530,8 +530,8 @@ function M.written(blocks, lose, first_note)
 					put(indent .. "</tr>\n")
 				end
 				put(indent .. "</table>\n")
-			elseif block.is == "line" then put(indent .. "<hr/>\n")
-			elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.what)
+			elseif block.discriminator == "line" then put(indent .. "<hr/>\n")
+			elseif block.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
 			else continue end
 		end
 	end
@@ -556,10 +556,10 @@ function M.suggested(place, new, suggestion, written)
 	local inserted, edits = "<ins" .. who .. ">" .. written .. "</ins>", {}
 	--: is(edits, List(source.Edit))
 	if new.from_byte == new.to_byte then
-		local at, piece = source.where(place, new.from_byte)
+		local at, piece = source.find_source_position(place, new.from_byte)
 		at = at or place.empty_at
 		if not at or piece and piece.run ~= "text" then return nil, "suggestions can't be added there" end
-		return { { part = place.part, from_source = at, to_source = at, text = inserted } }, nil
+		return { { part_index = place.part, source_start_byte = at, source_end_byte = at, text = inserted } }, nil
 	end
 	local pieces = source.covered(place, new.from_byte, new.to_byte)
 	for i, piece in ipairs(pieces) do
@@ -567,9 +567,9 @@ function M.suggested(place, new, suggestion, written)
 		local is_first, is_last = i == 1, i == #pieces
 		local previous, following = pieces[i - 1], pieces[i + 1]
 		-- What follows without a tag in between is one deletion.
-		if is_first or previous and previous.to_source ~= piece.from_source then edits[#edits + 1] = { part = piece.part, from_source = piece.from_source, to_source = piece.from_source, text = "<del" .. who .. ">" } end
-		if is_last or following and following.from_source ~= piece.to_source then
-			edits[#edits + 1] = { part = piece.part, from_source = piece.to_source, to_source = piece.to_source, text = "</del>" .. (is_last and new.text ~= "" and inserted or "") }
+		if is_first or previous and previous.source_end_byte ~= piece.source_start_byte then edits[#edits + 1] = { part_index = piece.part, source_start_byte = piece.source_start_byte, source_end_byte = piece.source_start_byte, text = "<del" .. who .. ">" } end
+		if is_last or following and following.source_start_byte ~= piece.source_end_byte then
+			edits[#edits + 1] = { part_index = piece.part, source_start_byte = piece.source_end_byte, source_end_byte = piece.source_end_byte, text = "</del>" .. (is_last and new.text ~= "" and inserted or "") }
 		end
 	end
 	return edits, nil
@@ -584,7 +584,7 @@ function M.language(read)
 		--: returns(Optional(String), Optional(String))
 		local lost = nil
 		--: is(lost, Optional(String))
-		local text = M.written(blocks, function(what, why) lost = lost or what .. ": " .. why end, first)
+		local text = M.serialize(blocks, function(what, why) lost = lost or what .. ": " .. why end, first)
 		if lost then return nil, lost end
 		return text, nil
 	end
@@ -596,49 +596,49 @@ function M.language(read)
 		escape = function(text, place, piece)
 			--: is(text, String)
 			if piece.run == "formula" then return nil, "a formula is changed as a whole: take it away and add another" end
-			if place.kind == "code" then return tags.escaped(text), nil end
+			if place.syntax_context == "code" then return tags.escaped(text), nil end
 			if piece.run == "attribute" then return tags.escaped(text), nil end
 			return escape(text), nil
 		end,
 		fresh = function(text, place)
 			--: is(text, String)
-			if place.kind == "code" then return tags.escaped(text), nil end
+			if place.syntax_context == "code" then return tags.escaped(text), nil end
 			return escape(text), nil
 		end,
 		mark = function(parts, block, place, mark, reading)
-			if mark.is == "note" then
+			if mark.discriminator == "note" then
 				local at = reading.blocks_at[block]
 				if not at then return nil, "no note can be put here" end
 				local number = free_note(parts)
 				local name = "note-" .. number
 				local text, why = strict(mark.blocks, number + 1)
 				if not text then return nil, why end
-				local edits = source.around(parts, block, place, mark, reading, reference(name), "")
+				local edits = source.create_wrapping_edits(parts, block, place, mark, reading, reference(name), "")
 				if not edits then return nil, "a note is at a place, and not on a text" end
-				edits[#edits + 1] = { part = at.part, from_source = at.to_source, to_source = at.to_source, text = "\n" .. at.before .. '<aside id="' .. name .. '" role="doc-footnote">\n' .. text .. "</aside>" }
+				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.source_end_byte, source_end_byte = at.source_end_byte, text = "\n" .. at.line_prefix .. '<aside id="' .. name .. '" role="doc-footnote">\n' .. text .. "</aside>" }
 				return edits, nil
 			end
 			local lost = nil
 			--: is(lost, Optional(String))
 			local under = block.text:sub(mark.from_byte + 1, mark.to_byte)
-			local own = M.around(mark, under, function(what, why) lost = lost or what .. ": " .. why end)
+			local own = M.serialize_mark(mark, under, function(what, why) lost = lost or what .. ": " .. why end)
 			if not own or lost then return nil, lost or "HTML has nothing for this" end
 			local instead = own.instead
-			if not instead then return source.around(parts, block, place, mark, reading, own.opening, own.closing) end
+			if not instead then return source.create_wrapping_edits(parts, block, place, mark, reading, own.opening, own.closing) end
 			return source.instead(parts, block, place, mark, reading, own.opening .. instead .. own.closing)
 		end,
 		unmark = function(parts, block, place, mark, reading, has_text_kept)
 			local at = reading.marks[mark]
 			if at and has_text_kept and at.inner_from == at.inner_to and mark.from_byte < mark.to_byte then
 				-- Its text is in an attribute, or was made of what is inside.
-				return { { part = at.part, from_source = at.from_source, to_source = at.to_source, text = escape(block.text:sub(mark.from_byte + 1, mark.to_byte)) } }, nil
+				return { { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = escape(block.text:sub(mark.from_byte + 1, mark.to_byte)) } }, nil
 			end
 			return source.unwrapped(parts, block, place, mark, reading, has_text_kept)
 		end,
 		blocks = function(blocks, at)
 			local text, why = strict(blocks, notes)
 			if not text then return nil, why end
-			local before = at and at.before or ""
+			local before = at and at.line_prefix or ""
 			-- Line breaks inside of <pre> belong to the text, so only what begins a line of ours is moved in.
 			return "\n" .. before .. text:gsub("\n$", ""), nil
 		end,
@@ -650,36 +650,36 @@ end
 local function read(parts)
 	--: is(parts, List(String))
 	--: returns(Optional(Reading), Optional(String))
-	local reading, text = source.reading(), parts[1] or ""
+	local reading, text = source.create_parsed_document(), parts[1] or ""
 	local why = M.collect(reading, 1, text, text:find("^%s*<%?xml") ~= nil)
 	if why then return nil, why end
 	return reading, nil
 end
 
 function M.reader(tools)
-	--: is(tools, results.Tools)
-	--: returns(documents.Reader)
+	--: is(tools, results.EventLoop)
+	--: returns(documents.DocumentReader)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original)
-		--: is(told, results.Told(results.WithLosses(documents.Document)))
+		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local language, none = M.language(read), {}
-		--: is(none, List(results.Loss))
+		--: is(none, List(results.DataLoss))
 		local reading, why = language.read({ original.content })
-		if not reading then return results.later(tools, told, results.failed(why or "")) end
-		return results.later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, parts = { original.content }, reading = reading, pack = source.pack_text(tools), finish = function(document, its) document.leads_to = source.leads_to(its, source.place_here) end, is_text = true }), none))
+		if not reading then return results.deliver_later(tools, told, results.failed(why or "")) end
+		return results.deliver_later(tools, told, results.with_losses(source.document(tools, M.FORMAT, language, { content = original.content, part_texts = { original.content }, parsed_document = reading, pack = source.pack_text(tools), finish = function(document, its) document.link_targets = source.find_link_targets(its, source.place_here) end, is_text = true }), none))
 	end }
 end
 
 function M.writer(tools)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: returns(documents.Writer)
 	return { formats = { M.FORMAT }, write = function(new, told)
 		--: is(new, documents.New)
-		--: is(told, results.Told(results.WithLosses(String)))
+		--: is(told, results.ResultCallback(results.WithDataLosses(String)))
 		local losses = {}
-		--: is(losses, List(results.Loss))
-		local text = M.written(new.blocks, function(what, why, content) losses[#losses + 1] = { what = what, content = content, why = why } end, 1)
-		return results.later(tools, told, results.with_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
+		--: is(losses, List(results.DataLoss))
+		local text = M.serialize(new.blocks, function(what, why, content) losses[#losses + 1] = { lost_item_description = what, content = content, reason = why } end, 1)
+		return results.deliver_later(tools, told, results.with_losses("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" .. tags.escaped(new.title or "") .. "</title>\n</head>\n<body>\n" .. text .. "</body>\n</html>\n", losses))
 	end }
 end
 

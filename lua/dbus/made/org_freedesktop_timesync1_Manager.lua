@@ -1,16 +1,16 @@
--- org.freedesktop.timesync1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.timesync1.Manager.xml. Changes belong there.
+-- org.freedesktop.timesync1.Manager, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.timesync1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: ServerName ServerAddress PollIntervalUSec Frequency
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.timesync1.Manager"
 
 --: Struct_iay = { item1 = Number, item2 = String }
---: Struct_uuuuittayttttbtt = { item1 = Number, item2 = Number, item3 = Number, item4 = Number, item5 = Number, item6 = wire.Whole, item7 = wire.Whole, item8 = String, item9 = wire.Whole, item10 = wire.Whole, item11 = wire.Whole, item12 = wire.Whole, item13 = Boolean, item14 = wire.Whole, item15 = wire.Whole }
+--: Struct_uuuuittayttttbtt = { item1 = Number, item2 = Number, item3 = Number, item4 = Number, item5 = Number, item6 = wire.Integer64, item7 = wire.Integer64, item8 = String, item9 = wire.Integer64, item10 = wire.Integer64, item11 = wire.Integer64, item12 = wire.Integer64, item13 = Boolean, item14 = wire.Integer64, item15 = wire.Integer64 }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { LinkNTPServers = Optional(List(String)),
 --:     SystemNTPServers = Optional(List(String)),
@@ -18,12 +18,12 @@ local NAME = "org.freedesktop.timesync1.Manager"
 --:     FallbackNTPServers = Optional(List(String)),
 --:     ServerName = Optional(String),
 --:     ServerAddress = Optional(Struct_iay),
---:     RootDistanceMaxUSec = Optional(wire.Whole),
---:     PollIntervalMinUSec = Optional(wire.Whole),
---:     PollIntervalMaxUSec = Optional(wire.Whole),
---:     PollIntervalUSec = Optional(wire.Whole),
+--:     RootDistanceMaxUSec = Optional(wire.Integer64),
+--:     PollIntervalMinUSec = Optional(wire.Integer64),
+--:     PollIntervalMaxUSec = Optional(wire.Integer64),
+--:     PollIntervalUSec = Optional(wire.Integer64),
 --:     NTPMessage = Optional(Struct_uuuuittayttttbtt),
---:     Frequency = Optional(wire.Whole) }
+--:     Frequency = Optional(wire.Integer64) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
 local call = {}
@@ -34,7 +34,7 @@ local writing = {}
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -65,112 +65,112 @@ function writing.as(to, value)
 end
 
 function call.SetRuntimeNTPServers(object, runtime_servers, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(runtime_servers, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetRuntimeNTPServers", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetRuntimeNTPServers", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, runtime_servers)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.LinkNTPServers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LinkNTPServers", "as", reading.as, options, done)
 end
 
 function read.SystemNTPServers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SystemNTPServers", "as", reading.as, options, done)
 end
 
 function read.RuntimeNTPServers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RuntimeNTPServers", "as", reading.as, options, done)
 end
 
 function read.FallbackNTPServers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "FallbackNTPServers", "as", reading.as, options, done)
 end
 
 function read.ServerName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ServerName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ServerName", "s", calls.readers.s, options, done)
 end
 
 function read.ServerAddress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_iay), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ServerAddress", "(iay)", reading.SiayE, options, done)
 end
 
 function read.RootDistanceMaxUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootDistanceMaxUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RootDistanceMaxUSec", "t", calls.readers.t, options, done)
 end
 
 function read.PollIntervalMinUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PollIntervalMinUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PollIntervalMinUSec", "t", calls.readers.t, options, done)
 end
 
 function read.PollIntervalMaxUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PollIntervalMaxUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PollIntervalMaxUSec", "t", calls.readers.t, options, done)
 end
 
 function read.PollIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PollIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PollIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.NTPMessage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_uuuuittayttttbtt), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NTPMessage", "(uuuuittayttttbtt)", reading.SuuuuittayttttbttE, options, done)
 end
 
 function read.Frequency(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Frequency", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "Frequency", "x", calls.readers.x, options, done)
 end
 
 local ROWS = {
@@ -265,15 +265,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

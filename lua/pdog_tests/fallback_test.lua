@@ -30,12 +30,12 @@ local function itemize(list, text, lang)
 	local cps = cps_of(text)
 	local n = #cps
 	local scripts = {}
-	for _, r in ipairs(script.runs(cps, 1, n)) do
+	for _, r in ipairs(script.split_into_runs(cps, 1, n)) do
 		for k = r.first, r.last do scripts[k] = r.script end
 	end
 	local faces = {}
 	for _, one in ipairs(list:itemize(cps, scripts, segment.grapheme_breaks(cps), lang)) do
-		for k = one.first, one.last do faces[k] = one.face end
+		for k = one.first_code_point_index, one.last_code_point_index do faces[k] = one.face end
 	end
 	return faces
 end
@@ -130,7 +130,7 @@ end
 function T.last_resort_and_missing()
 	local fonts = support.fonts()
 	local primary, bundled = assert(fonts.face(test_font("cff.otf"))), assert(fonts.face(support.BUNDLED))
-	local list = fonts.list({ primary }, { last = bundled })
+	local list = fonts.list({ primary }, { last_resort_face = bundled })
 	assert(itemize(list, "あ", nil)[1] == bundled, "the last resort draws what nothing else has")
 	assert(itemize(list, "\u{10ffff}", nil)[1] == primary, "nothing has it: the primary face's missing glyph")
 end

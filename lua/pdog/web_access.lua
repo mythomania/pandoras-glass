@@ -10,13 +10,13 @@
 --     has_own(path): whether there are rules for this file or a folder that it's in. forget(path, done): removes these
 --     changes: a reader is told of any change
 -- Files and folders are known by their identity on the disk, and by their last path if that doesn't exist any more, as many programs save a file by replacing it.
-local addresses = require("net.addresses")
-local changes = require("things.changes")
+local addresses = require("net.urls")
+local changes = require("object_store.change_tracking")
 local json = require("web.json")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local rules = require("pdog.web_rules")
-local savings = require("files.saving")
-local property = require("finding.property")
+local savings = require("files.save_queue")
+local property = require("search.property")
 local scopes = require("pdog.web_scopes")
 
 local M = {}
@@ -40,7 +40,7 @@ function M.properties(text, kind)
 	local function add(name, value)
 		--: is(name, String); is(value, String)
 		--: returns()
-		out[#out + 1] = { is = "text", name = name, text = value }
+		out[#out + 1] = { discriminator = "text", name = name, text = value }
 	end
 	add("scheme", address.scheme)
 	add("host", address.host)
@@ -61,7 +61,7 @@ function M.fits(rule, properties)
 	--: is(rule, Rule); is(properties, List(property.Property))
 	--: returns(Boolean)
 	local conditions = {} --: is(conditions, List(property.Condition))
-	for name, text in pairs(rule) do conditions[#conditions + 1] = { is = "text is", name = name, text = text } end
+	for name, text in pairs(rule) do conditions[#conditions + 1] = { discriminator = "text is", name = name, text = text } end
 	return property.fits(properties, conditions, nil) == true
 end
 
@@ -89,9 +89,9 @@ function M.new(o)
 	local entries, noted = {}, changes.new() --: is(entries, List(Entry))
 	local text = o.saving.read(o.path)
 	local value = text and json.read_any(text)
-	if type(value) == "table" and value.is == "list" then
+	if type(value) == "table" and value.discriminator == "list" then
 		for _, one in ipairs(value.items) do
-			if type(one) ~= "table" or one.is ~= "object" then continue end
+			if type(one) ~= "table" or one.discriminator ~= "object" then continue end
 			local f = one.fields
 			local path, device, number, born = text_of(f.path), number_of(f.device), number_of(f.number), text_of(f.born)
 			local function wrong(why)
@@ -108,9 +108,9 @@ function M.new(o)
 		--: returns()
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(entries) do
-			items[i] = { is = "object", fields = { is_folder = one.is_folder, path = one.path, device = one.device, number = one.number, born = one.born, allow = rules.rules_json(one.allow), block = one.written_block or rules.rules_json(one.block) } }
+			items[i] = { discriminator = "object", fields = { is_folder = one.is_folder, path = one.path, device = one.device, number = one.number, born = one.born, allow = rules.rules_json(one.allow), block = one.written_block or rules.rules_json(one.block) } }
 		end
-		local all = { is = "list", items = items } --: is(all, Json)
+		local all = { discriminator = "list", items = items } --: is(all, Json)
 		o.saving.replace(o.path, json.write_any(all), function(ok, why) done(not ok and (why or "it can't be written") or nil) end)
 	end
 	local function log_failure(why) if why then o.log("can't save what may be loaded from the web: " .. why) end end
@@ -180,7 +180,7 @@ function M.new(o)
 				rule.host = read.host
 			end
 			local why = o.allow(rule)
-			noted:wrote("*")
+			noted:record_change("*")
 			return done(why)
 		end
 		if not given then return done("it isn't a file on this computer") end
@@ -197,7 +197,7 @@ function M.new(o)
 			entries[#entries + 1] = new
 		end
 		save(done)
-		noted:wrote("*")
+		noted:record_change("*")
 	end, has_own = function(path)
 		noted:read("*")
 		return #all_for(path) > 0
@@ -207,7 +207,7 @@ function M.new(o)
 		for _, one in ipairs(entries) do if not gone[one] then left[#left + 1] = one end end
 		entries = left
 		save(done)
-		noted:wrote("*")
+		noted:record_change("*")
 	end, changes = noted } --: is(own, Access)
 	return own
 end

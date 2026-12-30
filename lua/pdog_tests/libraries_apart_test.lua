@@ -1,8 +1,8 @@
--- Libraries in processes of their own (apart.libraries), called by their headers alone (apart.headers, bind.conventions). The libraries are the repository's
+-- Libraries in processes of their own (library_process.libraries), called by their headers alone (library_process.headers, bind.conventions). The libraries are the repository's
 -- HarfBuzz, and with it the C library, of which a header made here tells some truths and some lies.
 local support = ...
 local eq, c = support.eq, support.libc
-local libraries = require("apart.libraries")
+local libraries = require("library_process.libraries")
 local ROOT = assert(support.files.realpath(support.root))
 local HARFBUZZ = assert(support.files.realpath(support.HARFBUZZ))
 
@@ -32,8 +32,8 @@ int clock_gettime(int clock, struct moment *moment);
 ]]
 
 local function harfbuzz(headers, directories, may)
-	local library = assert(start({ how = "headers", name = "harfbuzz", version = "", path = HARFBUZZ, directories = directories, library = HARFBUZZ,
-		may = may or libraries.nothing(), more = { headers = headers, where = { "hb-", "lies" } } }))
+	local library = assert(start({ adapter_name = "headers", name = "harfbuzz", version = "", path = HARFBUZZ, directories = directories, library = HARFBUZZ,
+		permissions = may or libraries.no_permissions(), adapter_options = { headers = headers, where = { "hb-", "lies" } } }))
 	wait_for(function() return library:state() ~= "starting" end)
 	local state, why = library:state()
 	eq(state, "there", why)
@@ -64,7 +64,7 @@ function tests.calls_by_the_headers_alone()
 	local library = harfbuzz({ "hb.h" }, { ROOT .. "/data/c/harfbuzz" })
 	eq(call(library, "hb_version_string")[1]:match("^%d+%.%d+%.%d+$") ~= nil, true)
 	local buffer = call(library, "hb_buffer_create")[1]
-	eq(buffer.kind, "thing")
+	eq(buffer.discriminator, "thing")
 	assert(call(library, "hb_buffer_add_utf8", buffer, "hello", 0, 5))
 	eq(call(library, "hb_buffer_get_length", buffer)[1], 5)
 	library:close()
@@ -79,7 +79,7 @@ function tests.nonsense_is_refused_and_nothing_ends()
 		-- HarfBuzz is told no length of the text's memory by its header.
 		if not wrong[4] then
 			eq(results, nil, wrong[1])
-			eq(trouble.kind, "wrong", wrong[1])
+			eq(trouble.discriminator, "wrong", wrong[1])
 		end
 		eq(library:state(), "there", wrong[1])
 	end
@@ -94,9 +94,9 @@ function tests.a_crash_is_a_trouble_and_it_can_start_again()
 			local first = call(library, "getpid")[1]
 			local results, trouble = call(library, unpack(crash))
 			eq(results, nil)
-			eq(trouble.kind, "gone")
+			eq(trouble.discriminator, "gone")
 			eq(library:state(), "gone")
-			eq(select(2, call(library, "getpid")).kind, "gone")
+			eq(select(2, call(library, "getpid")).discriminator, "gone")
 			library:start_again()
 			wait_for(function() return library:state() == "there" end)
 			eq(call(library, "getpid")[1] ~= first, true)
@@ -114,7 +114,7 @@ function tests.what_was_made_before_it_ended_is_gone()
 	library:start_again()
 	wait_for(function() return library:state() == "there" end)
 	local _, trouble = call(library, "hb_buffer_get_length", buffer)
-	eq(trouble and trouble.kind, "gone")
+	eq(trouble and trouble.discriminator, "gone")
 	library:close()
 	directory.remove()
 end
@@ -129,14 +129,14 @@ function tests.one_that_never_answers_can_be_ended()
 		eq(trouble, nil)
 		library:close()
 		wait_for(function() return trouble end)
-		eq(trouble.kind, "gone")
+		eq(trouble.discriminator, "gone")
 	end)
 end
 
 function tests.it_reaches_only_what_it_was_given()
 	local readable = support.directory()
 	readable.write("file", "x")
-	local may = libraries.nothing()
+	local may = libraries.no_permissions()
 	may.read = { readable.path }
 	with_lies(function(library, directory)
 		local function opens(path) return (call(library, "open", path, c.O_RDONLY) or { -1 })[1] >= 0 end
@@ -155,21 +155,21 @@ end
 function tests.a_place_for_a_result_can_be_left_out()
 	with_lies(function(library)
 		local results = assert(call(library, "clock_gettime", 0))
-		eq(results[#results].kind, "fields")
+		eq(results[#results].discriminator, "fields")
 		eq(results[#results].fields.seconds ~= nil, true)
 	end)
 end
 
 function tests.a_function_that_never_returns_is_not_called()
 	with_lies(function(library)
-		eq(select(2, call(library, "abort")).kind, "impossible")
+		eq(select(2, call(library, "abort")).discriminator, "impossible")
 		eq(library:state(), "there")
 	end)
 end
 
 function tests.a_library_that_is_not_there()
-	local library, why = start({ how = "headers", name = "none", version = "", path = "/nonexistent/libnone.so", directories = {}, library = "/nonexistent/libnone.so",
-		may = libraries.nothing(), more = { headers = { "none.h" } } })
+	local library, why = start({ adapter_name = "headers", name = "none", version = "", path = "/nonexistent/libnone.so", directories = {}, library = "/nonexistent/libnone.so",
+		permissions = libraries.no_permissions(), adapter_options = { headers = { "none.h" } } })
 	if library then
 		wait_for(function() return library:state() ~= "starting" end)
 		local results, trouble = call(library, "none")

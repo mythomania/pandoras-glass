@@ -11,13 +11,13 @@ The view of what was done and can be undone. The user's words: "lack of history"
 - **Opening a row** shows its properties in a window, as for a running program.
 - **In the search,** `history WORDS` (also `steps`, `undone`) finds steps by their names; Enter opens the row.
 
-It is a list like "Running programs": `pdog/history_rows.lua` is its interface, `list_kinds.history` its columns, sort and filter, `starting/lists.lua` gives it the address `history`, and the list Way and the row Way show it. Its sort, filter and view are settings (`lists.history`).
+It is a list like "Running programs": `pdog/history_rows.lua` is its interface, `list_kinds.history` its columns, sort and filter, `startup/lists.lua` gives it the address `history`, and the list Way and the row Way show it. Its sort, filter and view are settings (`lists.history`).
 
 ## Where the steps are
 
 Nothing was moved. A step lives where it lived before (program.md, "Undo"):
 
-- a window's own changes, `done` and `undone` in `pdog/thing_window.lua`: file operations, image edits, board edits, sound connections, settings, the shelf;
+- a window's own changes, `done` and `undone` in `pdog/resource_window.lua`: file operations, image edits, board edits, sound connections, settings, the shelf;
 - a view's own history (`way.History`): the edits of a text, shared by all windows of its file.
 
 `pdog/history.lua` is the record. A window registers with it (`pdog/window_history.lua`) and says when its steps changed; the record reads a window's steps only when the list is listed, and while it's followed, for the windows that changed. It keeps no copy.
@@ -40,7 +40,7 @@ Nothing was moved. A step lives where it lived before (program.md, "Undo"):
 
 "history is just a graph of values": today a step is two closures in a window, or an edit in a text's list. Neither is a value that could stay when another step takes its place.
 
-1. **Steps as values in a store.** `lua/things/store.lua` already keeps every change with its number, time, author, words and the things it wrote to; `at(change)` reads an earlier state and `put_back` writes one as a new change, so nothing is ever cut: going back is a step forward in a line, and any earlier state stays reachable. That is a graph of values with one path. Branches as such would be `put_back` naming the change it returned to, which the store doesn't record.
+1. **Steps as values in a store.** `lua/object_store/store.lua` already keeps every change with its number, time, author, words and the things it wrote to; `at(change)` reads an earlier state and `put_back` writes one as a new change, so nothing is ever cut: going back is a step forward in a line, and any earlier state stays reachable. That is a graph of values with one path. Branches as such would be `put_back` naming the change it returned to, which the store doesn't record.
 2. **What is in the store.** Notes, collections and the shelf's contents. Files, images, texts and settings are not: their steps would need `take_back` (program.md, "Planned"), a function that the change returns, which doesn't survive a restart unless the implementation can rebuild it from data, as `kept` and `again` do today.
 3. **A record that outlives windows.** The list reads windows. A log of what a person did, for searching later, is the planned log (program.md): entries written when a function is called, with the function, its object and the result. The rows here have the shape such entries would be read as (name, thing, time, state as properties), and the search source reads the same rows, but nothing is written down.
 
@@ -49,6 +49,6 @@ Nothing was moved. A step lives where it lived before (program.md, "Undo"):
 Today "Show history" on a file is a filter by name, and a rename done in a folder's window is the folder window's step. For the step to be the file's:
 
 1. **A step says what it changed, by address.** `way.Change` gets a list of the things it wrote to, each with the address before and after (a rename and a move change it). File operations know this already (`brought`, and the paths in what `kept` gives); image, board and settings steps change the window's own thing; a setting changes the settings file.
-2. **Steps are kept by thing, not by window.** One store of steps, each filed under every address it touched, as a text's edits are filed by its file today (`pdog/written.lua`). A window then shows the steps of its thing and of what is in it, and closing the window loses nothing. The list would filter by address, which needs the list's filter to take a condition on a property instead of words.
+2. **Steps are kept by thing, not by window.** One store of steps, each filed under every address it touched, as a text's edits are filed by its file today (`pdog/edited_texts.lua`). A window then shows the steps of its thing and of what is in it, and closing the window loses nothing. The list would filter by address, which needs the list's filter to take a condition on a property instead of words.
 3. **Undo order has to be decided.** A step that touched two things (a move from one folder to another) is in both histories; undoing it from one changes the other. And a thing's steps from different windows interleave, so Undo in a window can no longer mean "the last thing done here" without saying which of the two it follows: the user's words are that it "depends on ***INTENT***".
 4. **Steps have to survive without their window.** That is `kept` and `again` for every step, where sound connections and an image's "save" have none now, or the store's own undo for what lives in a store.

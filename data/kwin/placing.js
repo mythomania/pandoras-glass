@@ -1,4 +1,4 @@
-// Runs inside KWin (5.24 and later), once for each request of lua/wayland/scripted.lua: lua/linux/kwin_desktop.lua puts `const asked = {pid, id, to, request}` before it, and takes the answer over D-Bus. Of windows of
+// Runs inside KWin (5.24 and later), once for each request of lua/wayland/desktop_script_positions.lua: lua/linux/kwin_desktop.lua puts `const asked = {pid, id, to, request}` before it, and takes the answer over D-Bus. Of windows of
 // processes other than `pid` only the places are told, and none is moved.
 (function () {
 	// KWin 5 has other names for the same, and numbers desktops and screens.

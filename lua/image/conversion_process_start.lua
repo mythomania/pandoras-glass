@@ -1,0 +1,9 @@
+-- The entry point of a process that converts pictures (image.batch_conversion), a new LuaJIT process. It runs outside of the sandbox (sandbox.lua) and isn't type-checked, so it should only connect other modules:
+--
+--   conversion_process_start.lua ROOT PARENT WORD..., as described in worker_process.lua. WORD...: image.conversion_worker's
+local root, parent = ...
+
+local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
+modules.install()
+local sys = dofile(root .. "/lua/platform.lua")({ root = root, libraries = { "harfbuzz" }, companion_of = parent, process_name = require("pdog.startup.process_names").name("image/conversion_process_start") })
+if sys and sys.open_pictures then require("image.conversion_worker").run(sys, sys.open_pictures, { select(3, ...) }) end

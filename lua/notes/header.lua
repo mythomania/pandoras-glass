@@ -4,7 +4,7 @@
 --   header.written(properties, body) -> the content. header.read(content) -> the properties, and how many bytes come before the body. header.title(properties)
 --   header.name: "title", which is always there, and only once
 local json = require("web.json")
-local property = require("finding.property")
+local property = require("search.property")
 local schema = require("net.schema")
 
 local M = {}
@@ -16,11 +16,11 @@ local function line_of(one)
 	--: is(one, property.Property)
 	--: returns(String)
 	local value = ""
-	if one.is == "text" then value = json.write(one.text) elseif one.is == "number" then value = json.write(one.number) elseif one.is == "yes or no" then value = one.is_so and "true" or "false" else value = '{ "' .. TIME .. '": ' .. json.write(one.unix_seconds) .. " }" end
+	if one.discriminator == "text" then value = json.write(one.text) elseif one.discriminator == "number" then value = json.write(one.number) elseif one.discriminator == "yes or no" then value = one.is_true and "true" or "false" else value = '{ "' .. TIME .. '": ' .. json.write(one.unix_seconds) .. " }" end
 	return json.write(one.name) .. ": " .. value
 end
 
-function M.written(properties, body)
+function M.serialize_note(properties, body)
 	--: is(properties, List(property.Property)); is(body, String)
 	--: returns(String)
 	local first, lines = {}, {}
@@ -49,13 +49,13 @@ function M.read(content)
 		local own = schema.text(name)
 		if own and value ~= nil then
 			local text, number = schema.text(value), schema.number(value)
-			if text then all[#all + 1] = { is = "text", name = own, text = text }
-			elseif number then all[#all + 1] = { is = "number", name = own, number = number }
-			elseif value == true or value == false then all[#all + 1] = { is = "yes or no", name = own, is_so = value == true }
+			if text then all[#all + 1] = { discriminator = "text", name = own, text = text }
+			elseif number then all[#all + 1] = { discriminator = "number", name = own, number = number }
+			elseif value == true or value == false then all[#all + 1] = { discriminator = "yes or no", name = own, is_true = value == true }
 			else
 				local fields = schema.fields(value)
 				local seconds = fields and schema.number(fields[TIME])
-				if seconds then all[#all + 1] = { is = "time", name = own, unix_seconds = seconds } end
+				if seconds then all[#all + 1] = { discriminator = "time", name = own, unix_seconds = seconds } end
 			end
 		end
 	end

@@ -7,7 +7,7 @@ local syntax = require("annotated_lua.syntax")
 local source_edits = outside.library("text.source_edits")
 local top_signatures = require("annotated_lua.top_signatures")
 outside.library("results")
-outside.library("writing.helper")
+outside.library("writing.language_assistant")
 
 -- { what it is about, before, after }; without `after` nothing is wrong with it
 local MOVED = {
@@ -72,12 +72,12 @@ end
 -- The text after the fix that the editor gets with the first problem which has one
 local function fixed(source)
 	local waiting = {}
-	local tools = { now_ms = function() return 0 end, wake = function(f) waiting[#waiting + 1] = f end }
+	local tools = { now_ms = function() return 0 end, schedule = function(f) waiting[#waiting + 1] = f end }
 	local function wait_for(begin)
 		local answer
 		begin(function(result) answer = result end)
 		while not answer do table.remove(waiting, 1)() end
-		return assert(answer.value, answer.why)
+		return assert(answer.value, answer.error_message)
 	end
 	local helper = new_helper(own, { tools = tools, read = function(path) return path == "main.lua" and source or nil end, list = function() return { "main.lua" } end })
 	local open = wait_for(function(told) helper.open({ name = "main.lua", content = source }, told) end)

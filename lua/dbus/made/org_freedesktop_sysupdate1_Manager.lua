@@ -1,18 +1,18 @@
--- org.freedesktop.sysupdate1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.sysupdate1.Manager.xml. Changes belong there.
+-- org.freedesktop.sysupdate1.Manager, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.sysupdate1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.sysupdate1.Manager"
 
 --: Struct_sso = { item1 = String, item2 = String, item3 = String }
 --: ListTargetsAnswer = { targets = List(Struct_sso) }
---: Struct_tsuo = { item1 = wire.Whole, item2 = String, item3 = Number, item4 = String }
+--: Struct_tsuo = { item1 = wire.Integer64, item2 = String, item3 = Number, item4 = String }
 --: ListJobsAnswer = { jobs = List(Struct_tsuo) }
 --: ListAppStreamAnswer = { urls = List(String) }
---: JobRemovedSignal = { id = wire.Whole, path = String, status = Number }
+--: JobRemovedSignal = { id = wire.Integer64, path = String, status = Number }
 
 local call = {}
 local hear = {}
@@ -55,17 +55,17 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
 
 function call.ListTargets(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListTargetsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListTargets", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListTargets", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(sso)", function(from)
 		--: is(from, wire.Reader)
 		local all = { targets = reading.aSssoE(from) }
@@ -75,11 +75,11 @@ function call.ListTargets(object, options, done)
 end
 
 function call.ListJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListJobsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListJobs", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListJobs", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(tsuo)", function(from)
 		--: is(from, wire.Reader)
 		local all = { jobs = reading.aStsuoE(from) }
@@ -89,11 +89,11 @@ function call.ListJobs(object, options, done)
 end
 
 function call.ListAppStream(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListAppStreamAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListAppStream", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListAppStream", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "as", function(from)
 		--: is(from, wire.Reader)
 		local all = { urls = reading.as(from) }
@@ -103,10 +103,10 @@ function call.ListAppStream(object, options, done)
 end
 
 function hear.JobRemoved(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(JobRemovedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "JobRemoved", "toi", function(from)
+	return calls.subscribe_to_signal(object, NAME, "JobRemoved", "toi", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:t(), path = from:o(), status = from:i() }
 		--: is(all, JobRemovedSignal)

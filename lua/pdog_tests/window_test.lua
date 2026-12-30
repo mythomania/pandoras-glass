@@ -5,7 +5,7 @@ local lists = require("draw.list")
 local raster = require("draw.raster")
 local support = ...
 local xkb = require("input.xkb")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick
@@ -70,7 +70,7 @@ function T.a_buffer_shows_the_picture()
 		end
 		eq(before and before:bytes():text(0, before:size() * 4), was, "what is shown while frame " .. i .. " is drawn")
 		list:replay(s, 0, 0, 1, support.glyphs())
-		win:show(list, rects)
+		win:present_frame(list, rects)
 		local shown = comp:shown()
 		assert(shown ~= before, "another buffer")
 		eq(shown:bytes():text(0, s.w * s.h * 4), s.px:bytes():text(0, s.w * s.h * 4), "frame " .. i)
@@ -88,7 +88,7 @@ function T.a_buffer_holds_the_last_frame()
 		more:group(list, {})
 		more:fill(i - 1, 0, 1, 1, 0xff000000 + i)
 		list = more
-		win:show(list, { { i - 1, 0, i, 1 } })
+		win:present_frame(list, { { i - 1, 0, i, 1 } })
 		for x = 0, i - 1 do eq(comp:shown():get(x) % 2 ^ 24, x + 1, "pixel " .. x .. " of frame " .. i) end
 		comp:frame()
 		comp:release()
@@ -217,7 +217,7 @@ function T.a_wheel_scrolls_both_ways_in_steps()
 	while #events == 0 do events = win:poll(-1) end
 	eq(#events, 1, "one event per frame")
 	local e = events[1]
-	eq(e.type, "scroll") eq(e.source, "wheel")
+	eq(e.discriminator, "scroll") eq(e.source, "wheel")
 	eq(e.dx, 30) eq(e.dy, -7.5) eq(e.steps_x, 2) eq(e.steps_y, -0.5)
 	eq(e.x, 5) eq(e.y, 6)
 	-- Before version 8 whole steps come as axis_discrete.
@@ -397,7 +397,7 @@ function T.a_keyboard_that_comes_and_goes_in_one_go()
 	local function leave() comp:event(kb, 2, u32(5) .. u32(surface)) comp:event(seat, 0, u32(0)) end
 	local function keys()
 		local all = {}
-		for _, e in ipairs(win:poll(0)) do if e.type == "key" then all[#all + 1] = e.key end end
+		for _, e in ipairs(win:poll(0)) do if e.discriminator == "key" then all[#all + 1] = e.key end end
 		return table.concat(all, " ")
 	end
 	press(38, true) press(38, false) press(9, true) press(9, false) leave()
@@ -432,7 +432,7 @@ function T.a_key_has_its_place()
 		key(code, false)
 		local up = win:poll(-1)
 		eq(#down, 1) eq(down[1].kernel_number, code - 8)
-		eq(#up, 1) eq(up[1].type, "key_up") eq(up[1].kernel_number, code - 8)
+		eq(#up, 1) eq(up[1].discriminator, "key_up") eq(up[1].kernel_number, code - 8)
 	end
 end
 
@@ -446,7 +446,7 @@ function T.a_key_that_waited_has_the_time_of_its_press()
 	comp.now = 2000
 	local times = {}
 	for _, e in ipairs(win:poll(-1)) do
-		if e.type == "key" then times[#times + 1] = e.time end
+		if e.discriminator == "key" then times[#times + 1] = e.time end
 	end
 	eq(table.concat(times, " "), "710 1530 1570", "when each was due, without those that nobody read in time")
 end
@@ -463,7 +463,7 @@ function T.a_held_key_repeats()
 	key(38, false)
 	local after = win:poll(5000)
 	eq(#after, 1, "events after the release")
-	eq(after[1].type, "key_up")
+	eq(after[1].discriminator, "key_up")
 end
 
 function T.the_connection_ending_closes_the_window()

@@ -1,4 +1,4 @@
--- From steam-store.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From steam-store.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -21,7 +21,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -63,7 +63,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -86,7 +86,7 @@ function M.write_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.description
 	if v1 ~= nil then fields.description = M.write_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(value, Optional(Json))
@@ -104,7 +104,7 @@ function M.write_List_of_GetAppDetails_gives_value_data_genres_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_GetAppDetails_gives_value_data_genres_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_GetAppDetails_gives_value_data_genres_item(value)
 	--: is(value, Optional(Json))
@@ -128,7 +128,7 @@ function M.write_GetAppDetails_gives_value_data_price_overview(value)
 	fields.currency = M.write_text(value.currency)
 	fields.final = M.write_number(value.final)
 	fields.initial = M.write_number(value.initial)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetAppDetails_gives_value_data_price_overview(value)
 	--: is(value, Optional(Json))
@@ -153,7 +153,7 @@ function M.write_GetAppDetails_gives_value_data_release_date(value)
 	if v1 ~= nil then fields.coming_soon = M.write_boolean(v1) end
 	local v2 = value.date
 	if v2 ~= nil then fields.date = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetAppDetails_gives_value_data_release_date(value)
 	--: is(value, Optional(Json))
@@ -192,7 +192,7 @@ function M.write_GetAppDetails_gives_value_data(value)
 	if v9 ~= nil then fields.release_date = M.write_GetAppDetails_gives_value_data_release_date(v9) end
 	local v10 = value.short_description
 	if v10 ~= nil then fields.short_description = M.write_text(v10) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetAppDetails_gives_value_data(value)
 	--: is(value, Optional(Json))
@@ -230,7 +230,7 @@ function M.write_GetAppDetails_gives_value(value)
 	local v1 = value.data
 	if v1 ~= nil then fields.data = M.write_GetAppDetails_gives_value_data(v1) end
 	fields.success = M.write_boolean(value.success)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetAppDetails_gives_value(value)
 	--: is(value, Optional(Json))
@@ -250,7 +250,7 @@ function M.write_Map_of_GetAppDetails_gives_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_GetAppDetails_gives_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_GetAppDetails_gives_value(value)
 	--: is(value, Optional(Json))
@@ -274,7 +274,7 @@ function M.write_SearchStore_gives_items_item_price(value)
 	fields.currency = M.write_text(value.currency)
 	fields.final = M.write_number(value.final)
 	fields.initial = M.write_number(value.initial)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_SearchStore_gives_items_item_price(value)
 	--: is(value, Optional(Json))
@@ -303,7 +303,7 @@ function M.write_SearchStore_gives_items_item(value)
 	if v4 ~= nil then fields.tiny_image = M.write_text(v4) end
 	local v5 = value.type
 	if v5 ~= nil then fields.type = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_SearchStore_gives_items_item(value)
 	--: is(value, Optional(Json))
@@ -329,7 +329,7 @@ function M.write_List_of_SearchStore_gives_items_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_SearchStore_gives_items_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_SearchStore_gives_items_item(value)
 	--: is(value, Optional(Json))
@@ -352,7 +352,7 @@ function M.write_SearchStore_gives(value)
 	--: is(fields, schema.Fields)
 	fields.items = M.write_List_of_SearchStore_gives_items_item(value.items)
 	fields.total = M.write_number(value.total)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_SearchStore_gives(value)
 	--: is(value, Optional(Json))
@@ -369,7 +369,7 @@ end
 function M.getAppDetails(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetAppDetails_takes)
-	--: is(done, Function({ Optional(Map(String, GetAppDetails_gives_value)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, GetAppDetails_gives_value)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -379,15 +379,15 @@ function M.getAppDetails(connection, arguments, done, hearing)
 	if v2 ~= nil then own.l = M.write_text(v2) end
 	local v3 = arguments.cc
 	if v3 ~= nil then own.cc = M.write_text(v3) end
-	return connection.call("getAppDetails", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Map_of_GetAppDetails_gives_value(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getAppDetails", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Map_of_GetAppDetails_gives_value(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.searchStore(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, SearchStore_takes)
-	--: is(done, Function({ Optional(SearchStore_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(SearchStore_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -397,8 +397,8 @@ function M.searchStore(connection, arguments, done, hearing)
 	if v2 ~= nil then own.l = M.write_text(v2) end
 	local v3 = arguments.cc
 	if v3 ~= nil then own.cc = M.write_text(v3) end
-	return connection.call("searchStore", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_SearchStore_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("searchStore", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_SearchStore_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

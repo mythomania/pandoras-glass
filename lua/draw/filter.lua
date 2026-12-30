@@ -10,11 +10,11 @@ local ceil, floor, max, min, sqrt = math.ceil, math.floor, math.max, math.min, m
 local M = {}
 
 -- radius: the deviation, as in CSS's blur(). method: "gaussian", "box" (`passes` box filters after each other) or "dual" (halved `passes` times and enlarged again); passes nil: as many as fit the radius
---: Blur = { kind = "blur", radius = Number, method = String, passes = Optional(Number) }
+--: Blur = { discriminator = "blur", radius = Number, method = String, pass_count = Optional(Number) }
 -- 1: unchanged, as CSS's functions of these names, in this order
---: Color = { kind = "color", brightness = Number, contrast = Number, saturation = Number }
+--: Color = { discriminator = "color", brightness = Number, contrast = Number, saturation = Number }
 -- amount: how far apart the lightest and the darkest change are
---: Noise = { kind = "noise", amount = Number }
+--: Noise = { discriminator = "noise", peak_to_peak_amplitude = Number }
 --: Filter = OneOf(Blur, Color, Noise)
 --: Edge = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 -- x, y: its first pixel on the grid; w, h: how many it has
@@ -110,13 +110,13 @@ local function dual_of(deviation, passes)
 	return count, offset(count)
 end
 
-function M.reach(what)
+function M.get_kernel_radius(what)
 	--: is(what, Filter)
 	--: returns(Number)
-	if what.kind ~= "blur" then return 0 end
-	if what.method == "box" then return what.radius * sqrt(3 * (what.passes or 3)) end
+	if what.discriminator ~= "blur" then return 0 end
+	if what.method == "box" then return what.radius * sqrt(3 * (what.pass_count or 3)) end
 	if what.method ~= "dual" then return what.radius * 3 end
-	local count, offset = dual_of(what.radius, what.passes)
+	local count, offset = dual_of(what.radius, what.pass_count)
 	return 3 * offset * (2 ^ count - 1)
 end
 
@@ -143,23 +143,23 @@ function M.plan(what, scale, x0, y0, x1, y1, edge, left, top)
 	--: returns(Plan)
 	local target = { x = x0, y = y0, w = x1 - x0, h = y1 - y0 } --: is(target, Picture)
 	local plan = { by = 1, first = target, passes = {}, color = nil, noise = nil, left = left, top = top } --: is(plan, Plan)
-	local deviation = what.kind == "blur" and what.radius * scale or 0
-	if what.kind == "color" then plan.color = what
-	elseif what.kind == "noise" then plan.noise = what
+	local deviation = what.discriminator == "blur" and what.radius * scale or 0
+	if what.discriminator == "color" then plan.color = what
+	elseif what.discriminator == "noise" then plan.noise = what
 	else plan.noise = nil end
-	if what.kind ~= "blur" or deviation < 0.2 then
+	if what.discriminator ~= "blur" or deviation < 0.2 then
 		plan.passes[#plan.passes + 1] = { to = target, by = 1, taps = ONE, edge = edge }
 		return plan
 	end
 	if what.method == "dual" then
-		dual(plan, target, deviation, what.passes, edge)
+		dual(plan, target, deviation, what.pass_count, edge)
 		return plan
 	end
 	local halved = max(0, floor(math.log(deviation / 2) / math.log(2)))
 	local by = 0.5 ^ halved
 	-- Making it smaller and interpolating blurs a little as well.
 	local own = halved > 0 and sqrt(deviation * deviation * by * by - 0.25) or deviation
-	local weights = what.method == "box" and boxes_of(own, what.passes or 3) or weights_of(own)
+	local weights = what.method == "box" and boxes_of(own, what.pass_count or 3) or weights_of(own)
 	local across, down = taps_of(weights, true), taps_of(weights, false)
 	local more = -(across[1] or 0)
 	local inner, there = halved > 0 and before(target, by, 1) or target, scaled(edge, by)

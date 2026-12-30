@@ -282,7 +282,7 @@ function M.box(path)
 	return x0, y0, x1, y1
 end
 
-function M.moved(path, by)
+function M.transform_path(path, by)
 	--: is(path, Path); is(by, Affine)
 	--: returns(Path)
 	local out, at, a, b, c, d, e, f = {}, 1, by.a, by.b, by.c, by.d, by.e, by.f --: is(out, Path)

@@ -23,20 +23,20 @@
 --   Wanted: size_bytes: nil for all that is left, at most once. keeps: the volume that stays as it is, with its place and its files; label, format and size_bytes are its own then
 --     All volumes that nothing keeps are lost. Their order is that on the disk. format: nil for an empty one
 --
---   What takes up the space is asked of a Folder, whatever it's on: disks.space_use
+--   What takes up the space is asked of a Folder, whatever it's on: disks.disk_usage
 --
 --   disk.written(disks) -> a text that is the same if nothing changed that a person could see. For impls
 local folders = require("folders.folder")
-local plans = require("plans.plan")
+local plans = require("change_plans.change_plan")
 local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Space = { total_bytes = Number, free_bytes = Number }
---: IsOpen = { is = "open", folder = folders.Folder, place = Optional(String) }
---: NeedsPassword = { is = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.Told(Opened) }, { Running }) }
+--: IsOpen = { discriminator = "open", folder = folders.Folder, place = Optional(String) }
+--: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.ResultCallback(Opened) }, { Running }) }
 --: Opened = OneOf(IsOpen, NeedsPassword)
 --: Volume = {
 --:   id = String,
@@ -47,9 +47,9 @@ local M = {}
 --:   size_bytes = Number,
 --:   place = Optional(String),
 --:   folder = Optional(folders.Folder),
---:   find_space = Optional(results.ReadOnly(Function({ results.Told(Space) }, { Running }))),
---:   open = Optional(results.Idempotent(Function({ results.Told(Opened) }, { Running }))),
---:   close = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   find_space = Optional(results.ReadOnly(Function({ results.ResultCallback(Space) }, { Running }))),
+--:   open = Optional(results.Idempotent(Function({ results.ResultCallback(Opened) }, { Running }))),
+--:   close = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
 --: }
 --: Wanted = { size_bytes = Optional(Number), label = Optional(String), format = Optional(String), keeps = Optional(Volume) }
 --: Kind = OneOf("internal", "removable", "optical", "image")
@@ -60,16 +60,16 @@ local M = {}
 --:   size_bytes = Number,
 --:   is_removable = Boolean,
 --:   volumes = List(Volume),
---:   plan_division = Optional(Function({ List(Wanted), results.Told(plans.Plan) }, { Running })),
---:   take_out = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   plan_division = Optional(Function({ List(Wanted), results.ResultCallback(plans.Plan) }, { Running })),
+--:   take_out = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
 --: }
 --: Disks = {
---:   list = results.ReadOnly(Function({ results.Told(List(Disk)) }, { Running })),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(List(Disk)) }, { Running })),
 --:   follow = Optional(results.ReadOnly(Function({ results.Follower(List(Disk)) }, { Running }))),
---:   add_image = Optional(Function({ String, results.Told(String) }, { Running })),
+--:   add_image = Optional(Function({ String, results.ResultCallback(String) }, { Running })),
 --: }
 
-function M.written(all)
+function M.fingerprint_from_disks(all)
 	--: is(all, List(Disk))
 	--: returns(String)
 	local parts = {} --: is(parts, List(String))

@@ -1,12 +1,12 @@
--- org.freedesktop.portal.Flatpak, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.portal.Flatpak.xml. Changes belong there.
+-- org.freedesktop.portal.Flatpak, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.portal.Flatpak.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.portal.Flatpak"
 
@@ -53,17 +53,17 @@ function writing.aDsvE(to, value)
 end
 
 function call.Spawn(object, cwd_path, argv, fds, envs, flags, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(cwd_path, String)
 	--: is(argv, List(String))
 	--: is(fds, Map(Number, libc.Descriptor))
 	--: is(envs, Map(String, String))
 	--: is(flags, Number)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SpawnAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Spawn", signature = "ayaaya{uh}a{ss}ua{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Spawn", signature = "ayaaya{uh}a{ss}ua{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:ay(cwd_path)
@@ -81,29 +81,29 @@ function call.Spawn(object, cwd_path, argv, fds, envs, flags, options_, options,
 end
 
 function call.SpawnSignal(object, pid, signal, to_process_group, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(pid, Number)
 	--: is(signal, Number)
 	--: is(to_process_group, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SpawnSignal", signature = "uub", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SpawnSignal", signature = "uub", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(pid)
 		to:u(signal)
 		to:b(to_process_group)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CreateUpdateMonitor(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateUpdateMonitorAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateUpdateMonitor", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateUpdateMonitor", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -116,10 +116,10 @@ function call.CreateUpdateMonitor(object, options_, options, done)
 end
 
 function hear.SpawnStarted(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(SpawnStartedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "SpawnStarted", "uu", function(from)
+	return calls.subscribe_to_signal(object, NAME, "SpawnStarted", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { pid = from:u(), relpid = from:u() }
 		--: is(all, SpawnStartedSignal)
@@ -128,10 +128,10 @@ function hear.SpawnStarted(object, heard)
 end
 
 function hear.SpawnExited(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(SpawnExitedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "SpawnExited", "uu", function(from)
+	return calls.subscribe_to_signal(object, NAME, "SpawnExited", "uu", function(from)
 		--: is(from, wire.Reader)
 		local all = { pid = from:u(), exit_status = from:u() }
 		--: is(all, SpawnExitedSignal)
@@ -140,19 +140,19 @@ function hear.SpawnExited(object, heard)
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 function read.supports(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "supports", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "supports", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -187,15 +187,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

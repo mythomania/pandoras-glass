@@ -8,15 +8,15 @@ local folders = require("folders.folder")
 local http = require("net.http")
 local local_times = require("schedules.local_times")
 local logs = require("logs.log")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local times = require("services.times")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, folder = folders.Folder, name = String, zone = local_times.Zone, decompress = Optional(Function({ String }, { Optional(String), Optional(String) })) }
 -- One of the files. read(steps, from, to, fail, next): the bytes after `from` up to `to`
---: Source = { size = Number, read = Function({ results.Steps, Number, Number, Function({ results.Trouble }, {}), Function({ String }, {}) }, {}) }
+--: Source = { size = Number, read = Function({ results.OperationSequence, Number, Number, Function({ results.ErrorResult }, {}), Function({ String }, {}) }, {}) }
 -- Where in it: `at` bytes after its beginning. head: how it begins, by which it's found again under another name
 --: Position = { head = String, at = Number }
 
@@ -118,16 +118,16 @@ return function(options)
 
 	-- The current one first, then the older ones.
 	local function open_all(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
-		--: is(next_, Function({ List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})) }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
+		--: is(next_, Function({ List(Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ Source }, {}) }, {})) }, {}))
 		--: returns()
-		steps.now(results.list_all(folder.list, function(listed)
+		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
+			if listed.discriminator ~= "done" then return fail(listed) end
 			local found = {} --: is(found, List({ age = Number, file = folders.PlacedFile, is_gz = Boolean }))
 			for _, one in ipairs(listed.value) do
-				if one.is == "file" then
+				if one.discriminator == "file" then
 					if one.name == name then found[#found + 1] = { age = -math.huge, file = one, is_gz = false }
 					elseif one.name:sub(1, #name) == name then
 						local plain, zipped = one.name:sub(#name + 1):gsub("%.gz$", "")
@@ -138,15 +138,15 @@ return function(options)
 				else end
 			end
 			table.sort(found, function(a, b) return a.age < b.age end)
-			local all = {} --: is(all, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})))
+			local all = {} --: is(all, List(Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ Source }, {}) }, {})))
 			for _, one in ipairs(found) do
 				local file, own_name = one.file.file, one.file.name
 				if one.is_gz then
 					local unzip = decompress
 					if not unzip then break end
 					all[#all + 1] = function(own_steps, failed, hear)
-						own_steps.now(file.read(function(read)
-							if read.is ~= "done" then return failed(read) end
+						own_steps.set_current_operation(file.read(function(read)
+							if read.discriminator ~= "done" then return failed(read) end
 							local content, why = unzip(read.value)
 							if not content then return failed(results.failed(own_name .. ": " .. (why or "it can't be read"))) end
 							local whole = content
@@ -155,11 +155,11 @@ return function(options)
 					end
 				else
 					all[#all + 1] = function(size_steps, size_failed, hear)
-						size_steps.now(files.find_size(file, function(size)
-							if size.is ~= "done" then return size_failed(size) end
+						size_steps.set_current_operation(files.find_size(file, function(size)
+							if size.discriminator ~= "done" then return size_failed(size) end
 							hear({ size = size.value, read = function(own_steps, from, to, failed, done)
 								if to <= from then return done("") end
-								own_steps.now(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.is == "done" then done(read.value) else failed(read) end end))
+								own_steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.discriminator == "done" then done(read.value) else failed(read) end end))
 							end })
 						end))
 					end
@@ -171,10 +171,10 @@ return function(options)
 
 	-- next(which of all, the Source, the head). Without a position the current one. next(nil) if it's gone
 	local function locate(steps, all, position, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(all, List(Function({ results.Steps, Function({ results.Trouble }, {}), Function({ Source }, {}) }, {})))
+		--: is(steps, results.OperationSequence)
+		--: is(all, List(Function({ results.OperationSequence, Function({ results.ErrorResult }, {}), Function({ Source }, {}) }, {})))
 		--: is(position, Optional(Position))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(Number), Optional(Source), String }, {}))
 		--: returns()
 		local function try(i)
@@ -194,17 +194,17 @@ return function(options)
 
 	-- Files that are written to all the time change between two steps.
 	local function persistent(steps, attempt, fail)
-		--: is(steps, results.Steps)
-		--: is(attempt, Function({ Function({ results.Trouble }, {}) }, {}))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(attempt, Function({ Function({ results.ErrorResult }, {}) }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: returns()
 		local tries = 0
 		local function again()
 			--: returns()
 			tries = tries + 1
 			attempt(function(trouble)
-				--: is(trouble, results.Trouble)
-				if trouble.is ~= "failed" or tries >= TRIES or steps.is_stopped() then return fail(trouble) end
+				--: is(trouble, results.ErrorResult)
+				if trouble.discriminator ~= "failed" or tries >= TRIES or steps.is_stopped() then return fail(trouble) end
 				again()
 			end)
 		end
@@ -213,16 +213,16 @@ return function(options)
 
 	local function find(conditions, told)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.Told(results.Part(logs.Entry)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.ListPage(logs.Entry)))
+		--: returns(results.Operation)
 		local oldest = logs.span(conditions)
 		-- following: when the entry after this position was.
 		local function part(position, following, hear)
 			--: is(position, Optional(Position))
 			--: is(following, Number)
-			--: is(hear, results.Told(results.Part(logs.Entry)))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(hear, results.ResultCallback(results.ListPage(logs.Entry)))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			persistent(steps, function(fail)
 				local entries, after, lines = {}, following, {}
 				--: is(entries, List(logs.Entry)); is(lines, List(String))
@@ -235,7 +235,7 @@ return function(options)
 						--: returns()
 						local function older()
 							local open = all[i + 1]
-							if not open then return hear(results.part(entries, nil)) end
+							if not open then return hear(results.list_page_result(entries, nil)) end
 							open(steps, fail, function(following_source)
 								following_source.read(steps, 0, math.min(HEAD, following_source.size), fail, function(its_head) read_file(i + 1, following_source, its_head, following_source.size) end)
 							end)
@@ -268,12 +268,12 @@ return function(options)
 										local whole = { entry.text } --: is(whole, List(String))
 										for k = #lines, 1, -1 do whole[#whole + 1] = lines[k] end
 										entry.text, lines = table.concat(whole, "\n"), {}
-										if oldest and after < oldest - DAY then return hear(results.part(entries, nil)) end
+										if oldest and after < oldest - DAY then return hear(results.list_page_result(entries, nil)) end
 										if property.fits(logs.properties_of(entry), conditions) then entries[#entries + 1] = entry end
 										if #entries >= PAGE then
 											local next_position, before = { head = head, at = from + begins - 1 }, after
 											--: is(next_position, Position)
-											return hear(results.part(entries, function(more) return part(next_position, before, more) end))
+											return hear(results.list_page_result(entries, function(more) return part(next_position, before, more) end))
 										end
 									end
 									ends = begins - 2
@@ -293,28 +293,28 @@ return function(options)
 					end)
 				end)
 			end, hear)
-			return steps.running
+			return steps.operation
 		end
 		return part(nil, tools.unix_time(), told)
 	end
 
 	local function follow(follower)
 		--: is(follower, results.Follower(logs.Entry))
-		--: returns(results.Running)
-		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.steady(follower), results.steps(), false, false, false, false
+		--: returns(results.Operation)
+		local steady, steps, is_stopped, is_looking, is_wanted, is_gap = results.steady(follower), results.create_operation_sequence(), false, false, false, false
 		local position = nil --: is(position, Optional(Position))
 		local look = function() end
 		local function rest()
 			is_looking = false
 			if is_stopped then return end
-			tools.wake(look, tools.now_ms() + (is_wanted and 0 or AGAIN_MS))
+			tools.schedule(look, tools.now_ms() + (is_wanted and 0 or AGAIN_MS))
 			is_wanted = false
 		end
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(results.why(trouble))
+			steady.interrupted(results.error_message_from_result(trouble))
 			rest()
 		end
 		-- Only whole lines: the rest is still being written.
@@ -325,11 +325,11 @@ return function(options)
 			for line in bytes:gmatch("([^\n]*)\n") do
 				local entry, before = entry_of(line, tools.unix_time()), current
 				if entry then
-					if before then steady.heard(before) end
+					if before then steady.on_event(before) end
 					current = entry
 				elseif before then before.text = before.text .. "\n" .. line end
 			end
-			if current then steady.heard(current) end
+			if current then steady.on_event(current) end
 		end
 		look = function()
 			if is_stopped or is_looking then
@@ -346,7 +346,7 @@ return function(options)
 							if not known then
 								-- What is written once it's there is all new.
 								position = { head = "", at = 0 }
-								steady.started({ can_have_missed_some = is_gap })
+								steady.started({ can_have_missed_events = is_gap })
 								is_gap = false
 								return rest()
 							end
@@ -358,11 +358,11 @@ return function(options)
 						end
 						if not known then
 							position = { head = head, at = source.size }
-							steady.started({ can_have_missed_some = is_gap })
+							steady.started({ can_have_missed_events = is_gap })
 							is_gap = false
 							return rest()
 						end
-						steady.started({ can_have_missed_some = is_gap })
+						steady.started({ can_have_missed_events = is_gap })
 						is_gap = false
 						source.read(steps, known.at, source.size, failed, function(bytes)
 							if is_stopped then return end
@@ -385,20 +385,20 @@ return function(options)
 			end, fail)
 		end
 		local follow_changes = folder.follow_changes
-		local changes = follow_changes and follow_changes({ started = function() end, interrupted = function() end, heard = function(changed)
+		local changes = follow_changes and follow_changes({ started = function() end, interrupted = function() end, on_event = function(changed)
 			if changed ~= name or is_stopped then return end
-			if is_looking then is_wanted = true else tools.wake(look, tools.now_ms()) end
+			if is_looking then is_wanted = true else tools.schedule(look, tools.now_ms()) end
 		end })
-		tools.wake(look, tools.now_ms())
-		return { stop = function()
+		tools.schedule(look, tools.now_ms())
+		return { cancel = function()
 			is_stopped = true
-			tools.wake(look, nil)
-			steps.running.stop()
-			if changes then changes.stop() end
+			tools.schedule(look, nil)
+			steps.operation.cancel()
+			if changes then changes.cancel() end
 		end }
 	end
 
-	local log = { find = find, follow = follow }
+	local log = { find_entries = find, follow = follow }
 	--: is(log, logs.Log)
 	return log
 end

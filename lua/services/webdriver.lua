@@ -1,4 +1,4 @@
--- From webdriver.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From webdriver.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -25,7 +25,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -67,7 +67,7 @@ function M.write_NewSession_body(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.capabilities = M.write_any(value.capabilities)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_NewSession_body(value)
 	--: is(value, Optional(Json))
@@ -85,7 +85,7 @@ function M.write_NewSession_gives_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.sessionId = M.write_text(value.sessionId)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_NewSession_gives_value(value)
 	--: is(value, Optional(Json))
@@ -103,7 +103,7 @@ function M.write_NewSession_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.value = M.write_NewSession_gives_value(value.value)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_NewSession_gives(value)
 	--: is(value, Optional(Json))
@@ -121,7 +121,7 @@ function M.write_List_of_any(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
@@ -144,7 +144,7 @@ function M.write_ExecuteScript_body(value)
 	--: is(fields, schema.Fields)
 	fields.args = M.write_List_of_any(value.args)
 	fields.script = M.write_text(value.script)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_ExecuteScript_body(value)
 	--: is(value, Optional(Json))
@@ -165,7 +165,7 @@ function M.write_ExecuteScript_gives(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.value
 	if v1 ~= nil then fields.value = M.write_any(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_ExecuteScript_gives(value)
 	--: is(value, Optional(Json))
@@ -183,7 +183,7 @@ function M.write_GetPageSource_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.value = M.write_text(value.value)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetPageSource_gives(value)
 	--: is(value, Optional(Json))
@@ -201,7 +201,7 @@ function M.write_GetCurrentUrl_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.value = M.write_text(value.value)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetCurrentUrl_gives(value)
 	--: is(value, Optional(Json))
@@ -219,7 +219,7 @@ function M.write_NavigateTo_body(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.url = M.write_text(value.url)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_NavigateTo_body(value)
 	--: is(value, Optional(Json))
@@ -234,86 +234,86 @@ end
 function M.newSession(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, NewSession_takes)
-	--: is(done, Function({ Optional(NewSession_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(NewSession_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_NewSession_body(arguments.body)
-	return connection.call("newSession", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_NewSession_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("newSession", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_NewSession_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.deleteSession(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, DeleteSession_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
-	return connection.call("deleteSession", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("deleteSession", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.executeScript(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, ExecuteScript_takes)
-	--: is(done, Function({ Optional(ExecuteScript_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(ExecuteScript_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
 	own.body = M.write_ExecuteScript_body(arguments.body)
-	return connection.call("executeScript", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_ExecuteScript_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("executeScript", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_ExecuteScript_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.getPageSource(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetPageSource_takes)
-	--: is(done, Function({ Optional(GetPageSource_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetPageSource_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
-	return connection.call("getPageSource", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetPageSource_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getPageSource", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetPageSource_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.getCurrentUrl(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetCurrentUrl_takes)
-	--: is(done, Function({ Optional(GetCurrentUrl_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetCurrentUrl_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
-	return connection.call("getCurrentUrl", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetCurrentUrl_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getCurrentUrl", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetCurrentUrl_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.navigateTo(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, NavigateTo_takes)
-	--: is(done, Function({ Optional(Json), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Json), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.session = M.write_text(arguments.session)
 	own.body = M.write_NavigateTo_body(arguments.body)
-	return connection.call("navigateTo", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("navigateTo", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

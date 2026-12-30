@@ -1,23 +1,23 @@
--- Opens models for pdog.ways.model in a window. in_page.opening_models is the one for a web page, which gets the frames from the computer.
+-- Opens models for pdog.viewers.model in a window. browser_client.opening_models is the one for a web page, which gets the frames from the computer.
 --
---   opening_models({ path_of, opening, files, set_of }) -> an Opener. path_of(at): pdog.disk's. opening: model.opening's. files: pdog.model_files'
---     A file without a path, such as one in an archive, is read through pdog.reach, and what it names from beside it there
+--   opening_models({ path_of, opening, files, set_of }) -> an Opener. path_of(at): pdog.disk's. opening: model_3d.open_model's. files: pdog.model_files'
+--     A file without a path, such as one in an archive, is read through pdog.resource_client, and what it names from beside it there
 local bars = require("ui.bar")
-local cameras = require("model.camera")
-local changes = require("things.changes")
+local cameras = require("model_3d.camera")
+local changes = require("object_store.change_tracking")
 local display = require("draw.list")
 local elements = require("ui.elements")
-local model_opening = require("model.opening")
+local model_opening = require("model_3d.open_model")
 local model_files = require("pdog.model_files")
-local file_at = require("pdog.file_at")
-local reaching = require("pdog.reach")
-local described = require("web.described")
-local thing = require("pdog.thing")
-local model_way = require("pdog.ways.model")
-local declared_settings = require("pdog.declared_settings")
+local file_at = require("pdog.resource_file")
+local reaching = require("pdog.resource_client")
+local described = require("web.type_descriptions")
+local thing = require("pdog.resource")
+local model_way = require("pdog.viewers.model")
+local declared_settings = require("pdog.settings_schema")
 local raster = require("draw.raster")
-local scenes = require("model.scene")
-local shown = require("ui.shown")
+local scenes = require("model_3d.scene")
+local shown = require("ui.window_renderer")
 
 local floor, max, min = math.floor, math.max, math.min
 
@@ -37,53 +37,53 @@ function Document:element(key)
 	--: returns(elements.Element)
 	return self.make(key)
 end
---: extends(Document, shown.Shown)
+--: extends(Document, shown.DocumentView)
 
 local function lacks_of(all)
-	--: is(all, List(scenes.Lack))
-	--: returns(List(model_way.Lack))
-	local out = {} --: is(out, List(model_way.Lack))
-	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor, is_mark = one.kind == "texture size" } end
+	--: is(all, List(scenes.SceneWarning))
+	--: returns(List(model_way.ModelWarning))
+	local out = {} --: is(out, List(model_way.ModelWarning))
+	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor, is_mark = one.warning_category == "texture size" } end
 	return out
 end
 
 return function(o)
 	--: is(o, Options)
 	local function file_of(reach, types, at, part)
-		--: is(reach, reaching.Reach); is(types, described.Types); is(at, String); is(part, thing.Thing)
+		--: is(reach, reaching.ResourceClient); is(types, described.Types); is(at, String); is(part, thing.Resource)
 		--: returns(model_opening.File)
 		local path = o.path_of(at)
 		if path then return o.files.on_disk(path) end
-		return o.files.reached(file_at.of(reach, types, part), function(names, told) file_at.beside(reach, types, at, names, told) end)
+		return o.files.reached(file_at.file_from_resource(reach, types, part), function(names, told) file_at.find_file_by_relative_path(reach, types, at, names, told) end)
 	end
 	local opener = { open = function(around, told)
-		local path = o.path_of(around.at()) or around.at()
-		o.opening.open(file_of(around.reach, around.types, around.at(), around.part), false, function(model, why)
+		local path = o.path_of(around.get_address()) or around.get_address()
+		o.opening.open(file_of(around.resource_client, around.types, around.get_address(), around.viewed_part), false, function(model, why)
 			if not model then return told(nil, why or "Can't read this model.") end
 			local frames, frame, noted, timers = {}, 0, changes.new(), around.kept:timers() --: is(frames, List(raster.Image))
 			local function show(done)
-				--: is(done, Function({ Optional(model_way.Shown), Optional(String) }, {}))
+				--: is(done, Function({ Optional(model_way.ModelRenderer), Optional(String) }, {}))
 				--: returns()
-				model.show(function(now, trouble)
+				model.prepare_rendering(function(now, trouble)
 					if not now then return done(nil, trouble) end
-					local out = { least = now.least, most = now.most, lacks = lacks_of(now.lacks), changed = now.changed, load = nil, draw = function(projection, w, h, drawn)
+					local out = { bounds_min = now.bounds_min, bounds_max = now.bounds_max, warnings = lacks_of(now.warnings), subscribe_to_changes = now.subscribe_to_changes, load = nil, draw = function(projection, w, h, drawn)
 						--: is(projection, cameras.Projection); is(w, Number); is(h, Number); is(drawn, Function({ Boolean, Optional(String) }, {}))
 						now.draw(projection, w, h, function(image, stops)
 							if image then
 								frames[#frames + 1] = image
 								if #frames > KEPT then table.remove(frames, 1) end
 								frame = frame + 1
-								noted:wrote("frame")
+								noted:record_change("frame")
 							end
 							drawn(image ~= nil, stops)
 						end)
-					end } --: is(out, model_way.Shown)
+					end } --: is(out, model_way.ModelRenderer)
 					-- Textures that arrive bring what is missing of them.
-					now.changed(function() out.lacks = lacks_of(now.lacks) end)
+					now.subscribe_to_changes(function() out.warnings = lacks_of(now.warnings) end)
 					done(out, nil)
 				end)
 			end
-			told({ cameras = model.cameras, front = model.scene.front, lacks = lacks_of(model.lacks), show = show, surface = function(is, wants)
+			told({ cameras = model.cameras, front = model.scene.front, warnings = lacks_of(model.warnings), create_renderer = show, surface = function(is, wants)
 				local wanted_w, wanted_h = 0, 0
 				local draw = function(list, w, h, _, status)
 					noted:read("frame")
@@ -92,7 +92,7 @@ return function(o)
 					if device_w ~= wanted_w or device_h ~= wanted_h then
 						wanted_w, wanted_h = device_w, device_h
 						-- Not while the page is drawn.
-						timers:after(0, function() wants(device_w, device_h) end)
+						timers:schedule_after(0, function() wants(device_w, device_h) end)
 					end
 					local last = frames[#frames]
 					if last and last.w == device_w and last.h == device_h then
@@ -105,9 +105,9 @@ return function(o)
 					end
 				end
 				--: is(draw, elements.Draw)
-				local document = setmetatable({ bar = bars.new(), is_still = true, searched = nil, make = function(key)
+				local document = setmetatable({ bar = bars.new(), has_fixed_size = true, searched = nil, make = function(key)
 					noted:read("frame")
-					local one = { kind = "drawing", key = key, draw = draw, args = { frame }, w = 0, h = 0, is = is() }
+					local one = { discriminator = "drawing", key = key, draw = draw, args = { frame }, w = 0, h = 0, is = is() }
 					--: is(one, elements.Element)
 					return one
 				end }, Document)
@@ -115,10 +115,10 @@ return function(o)
 				return document
 			end, close = model.close }, nil)
 		end)
-	end, small = function(side, told, of)
-		local path, size = o.path_of(of.at) or of.at, of.part.value.size_bytes
+	end, create_thumbnail = function(side, told, of)
+		local path, size = o.path_of(of.at) or of.at, of.viewed_part.value.size_bytes
 		if type(size) ~= "number" or size > MOST_SMALL then return told(nil) end
-		o.opening.small(file_of(of.reach, of.types, of.at, of.part), side, false, model_way.opens(o.set_of(path)), function(image) told(image and { picture = image, is_shaped = true } or nil) end)
+		o.opening.create_thumbnail(file_of(of.reach, of.types, of.at, of.viewed_part), side, false, model_way.camera_options_from_settings(o.set_of(path)), function(image) told(image and { picture = image, is_shaped = true } or nil) end)
 	end } --: is(opener, model_way.Opener)
 	return opener
 end

@@ -2,7 +2,7 @@
 -- tests/vm/screen_light_test.lua.
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local support = ...
 
 -- --terse --bus N getvcp CODE ... | --bus N setvcp CODE VALUE
@@ -47,9 +47,9 @@ local function monitors(world)
 	assert(support.run(10, "chmod", "+x", own.path .. "/ddcutil"))
 	-- For what the stand-in itself starts.
 	local _, path = support.run(10, "printenv", "PATH")
-	local runner = running.new({ tools = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), place = world.commands.place(own.path, "write"), environment = { "PATH=" .. path }, is_busy = function() return false end })
+	local runner = running.new({ event_loop = world.tools, program = assert(world.commands.open(own.path .. "/ddcutil")), working_directory = world.commands.create_path_capability(own.path, "write"), environment = { "PATH=" .. path }, is_busy_message = function() return false end })
 	local cables = { { plug_name = "DP-1", screen_name = "Deaf", bus = 6 }, { plug_name = "DP-2", screen_name = "Made up", bus = 7 } }
-	return { lights = require("screens.cable_lights")(runner, function(told) return results.later(world.tools, told, results.done(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
+	return { lights = require("screens.cable_lights")(runner, function(told) return results.deliver_later(world.tools, told, results.success(cables)) end), plug_name = "DP-2", count = 2, find = function(all)
 		for _, one in ipairs(all) do if one.plug_name == "DP-2" then return one end end
 	end, set = function(level) own.write("10", tostring(level)) end, own = own }
 end
@@ -57,7 +57,7 @@ end
 local IMPLS, CHECKS = { monitors = monitors }, {}
 function IMPLS.monitors_watched(world)
 	local own = monitors(world)
-	own.lights = require("screens.screen_light_watched").ScreenLights(own.lights, world.watcher)
+	own.lights = require("screens.screen_light_observer").ScreenLights(own.lights, world.watcher)
 	return own
 end
 for name, check in pairs(require("pdog_tests.screen_light_checks")) do CHECKS[name] = check end
@@ -69,8 +69,8 @@ function CHECKS.listing_speaks_to_none(world, own, eq)
 	-- The one that doesn't listen.
 	local deaf = all[1]
 	eq(deaf.screen_name, "Deaf")
-	eq(world.ask(deaf.find_brightness).is, "failed")
-	eq(world.ask(function(told) return deaf.change_brightness(0.5, told) end).is, "failed")
+	eq(world.ask(deaf.find_brightness).discriminator, "failed")
+	eq(world.ask(function(told) return deaf.change_brightness(0.5, told) end).discriminator, "failed")
 	-- Nobody else was spoken to for that.
 	eq(support.files.read_file(own.own.path .. "/said"):find("7 ", 1, true), nil)
 end
@@ -85,7 +85,7 @@ function CHECKS.one_at_a_time(world, own, eq)
 	local light = own.find(world.value(own.lights.list))
 	local count = 0
 	for i = 1, 5 do light.change_brightness(i / 10, function(result)
-		eq(result.is, "done")
+		eq(result.discriminator, "done")
 		count = count + 1
 	end) end
 	world.run(function() return count == 5 end)

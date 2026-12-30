@@ -1,13 +1,13 @@
--- What is only in a stand-in gets into the folder that it stands for (pdog.starting.taking_over, files.stand_ins): read again as the program reads it, also after an attempt that failed or was killed at any point.
+-- What is only in a stand-in gets into the folder that it stands for (pdog.startup.fallback_folder_migration, files.fallback_folders): read again as the program reads it, also after an attempt that failed or was killed at any point.
 local journals = require("pdog.journal")
 local json = require("web.json")
-local own_places = require("files.own_places")
-local pieces = require("text.pieces")
-local rows = require("things.rows")
-local stand_ins = require("files.stand_ins")
-local taking_over = require("pdog.starting.taking_over")
-local values = require("web.values")
-local writtens = require("pdog.written")
+local own_places = require("files.app_folders")
+local pieces = require("text.piece_tree")
+local rows = require("object_store.sqlite_database")
+local stand_ins = require("files.fallback_folders")
+local taking_over = require("pdog.startup.fallback_folder_migration")
+local values = require("web.argument_validation")
+local writtens = require("pdog.edited_texts")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -25,15 +25,15 @@ do
 	end
 end
 local function written_in(folder)
-	return { read = function(name) return disk.kind(folder .. "/" .. name) and disk.read_file(folder .. "/" .. name) or nil end, replace = function(name, bytes, done)
+	return { read = function(name) return disk.find_file_type(folder .. "/" .. name) and disk.read_file(folder .. "/" .. name) or nil end, replace = function(name, bytes, done)
 		assert(disk.replace_file(folder .. "/" .. name, bytes))
 		done(true)
 	end, begin = function(name)
 		local all = ""
-		return { add = function(text)
+		return { append = function(text)
 			all = all .. text
 			assert(disk.replace_file(folder .. "/" .. name, all))
-		end, settled = function(done) done(true) end, close = function() end }
+		end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) disk.remove(folder .. "/" .. name) end, list = function()
 		local out = {}
 		for i, one in ipairs(disk.list(folder)) do out[i] = one.name end
@@ -51,13 +51,13 @@ local function run_in(folder, typed, stored, windows, records)
 	local state = journal:load()
 	local written = writtens.new({ journal = journal, saved = state and values.fields(state).written, unix_time = function() return 0 end, now_ms = function() return 0 end, wake = function() end, changed = function() end, trouble = error })
 	for key, text in pairs(typed) do
-		written.adopt(key, "text", { content = pieces.of(text), anchor = 0, caret = 0, affinity = "before", done = {}, undone = {} })
+		written.adopt(key, "text", { content = pieces.from_text(text), anchor = 0, caret = 0, affinity = "before", undo_stack = {}, redo_stack = {} })
 		written.closed(key, json_of('{"done":[],"undone":[],"view":{"caret":0}}'), true, true)
 	end
 	written.settle()
 	local all = {}
 	for i, at in ipairs(windows) do all[i] = '{"at":"' .. at .. '"}' end
-	journal:keep({ is = "object", fields = { written = written.out(), windows = json_of("[" .. table.concat(all, ",") .. "]"), closed = json_of("[]"), recent = json_of("[]") } }, function() end)
+	journal:keep({ discriminator = "object", fields = { written = written.out(), windows = json_of("[" .. table.concat(all, ",") .. "]"), closed = json_of("[]"), recent = json_of("[]") } }, function() end)
 	assert(disk.replace_file(folder .. "/kept.json", '{"version":1,"maker":"abcdef00000000000000000000000000","records":[' .. table.concat(records, ",") .. ']}'))
 	if stored then
 		assert(disk.make_private(folder .. "/stores"))
@@ -76,7 +76,7 @@ local function seen_in(folder)
 	for _, item in ipairs(values.items(values.fields(json_of(disk.read_file(folder .. "/kept.json"))).records)) do out.paths["kept/" .. values.fields(item).id] = values.fields(item).path end
 	for _, key in ipairs(written.unsaved()) do
 		assert(next(written.texts(key)), "unsaved changes of " .. key .. " without a text")
-		for _, one in pairs(written.texts(key)) do out.typed[pieces.whole(one.content)] = out.paths[key] or key end
+		for _, one in pairs(written.texts(key)) do out.typed[pieces.get_text(one.content)] = out.paths[key] or key end
 	end
 	for i, one in ipairs(values.items(state.windows)) do out.windows[i] = values.fields(one).at end
 	table.sort(out.windows)
@@ -85,7 +85,7 @@ local function seen_in(folder)
 		local database = assert(rows.open(support.sqlite, folder .. "/stores/" .. one.name))
 		local texts = {}
 		local all = database:query("select text from copied order by rowid")
-		all:each({}, function() texts[#texts + 1] = all:text(1) end)
+		all:for_each_row({}, function() texts[#texts + 1] = all:text(1) end)
 		out.stores[one.name] = table.concat(texts, " ")
 		database:close()
 	end
@@ -97,11 +97,11 @@ local function draft(folder, name, text)
 end
 local function contents(folder)
 	local out = {}
-	for _, one in ipairs(disk.list(folder) or {}) do if one.kind ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
+	for _, one in ipairs(disk.list(folder) or {}) do if one.file_type ~= "dir" then out[disk.read_file(folder .. "/" .. one.name)] = one.name end end
 	return out
 end
 local function computer(files)
-	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, move_database = function(from, to, coming) return require("things.moved_store")(support.sqlite, files, from, to, coming) end, memory = support.memory }
+	return { files = files, random = support.files.random, unix_time = function() return 86400 * 20000 end, move_database = function(from, to, coming) return require("object_store.replace_database_file")(support.sqlite, files, from, to, coming) end, memory = support.memory }
 end
 
 -- A folder, the stand-in that was filled from it, and what each of the two had since.
@@ -141,7 +141,7 @@ local function after_both(folder, stand_in)
 	local seen, drafts = seen_in(folder), contents(folder .. "/drafts")
 	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.typed["another one"], "/two.txt")
 	local path = assert(seen.typed["typed in memory"], "the text typed in memory")
-	eq(path:sub(1, #folder + 8), folder .. "/drafts/") eq(disk.kind(path), "file")
+	eq(path:sub(1, #folder + 8), folder .. "/drafts/") eq(disk.find_file_type(path), "file")
 	-- Each once, also after an attempt that had written the session already.
 	eq(seen.count, 3)
 	eq(table.concat(seen.windows, " "), KEY.a .. " " .. KEY.b)
@@ -151,16 +151,16 @@ local function after_both(folder, stand_in)
 	assert(others["of memory"] and others["of the disk"], "both of a file that can't be joined")
 	local apart = false
 	for name, texts in pairs(seen.stores) do apart = apart or name ~= "pdog" and texts == "first second" end
-	eq(apart, true) eq(disk.kind(stand_in), nil)
+	eq(apart, true) eq(disk.find_file_type(stand_in), nil)
 end
 
 function T.what_was_only_in_memory_comes_after_what_nobody_changed()
 	local own, folder, stand_in = begun(here)
 	local places = { { moved_from = stand_in, moved_to = folder } }
-	local tells = assert(taking_over.take(computer(disk), folder, stand_in, places))
-	eq(#tells, 0) eq(disk.kind(stand_in), nil)
+	local tells = assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, places))
+	eq(#tells, 0) eq(disk.find_file_type(stand_in), nil)
 	after_one(folder)
-	local place = own_places.here(disk, folder)
+	local place = own_places.app_folder_from_path(disk, folder)
 	place.possible_paths = function() return { folder, stand_in } end
 	taking_over.lead_on(disk, stand_ins.new(disk, support.memory.view), folder, { place }, {})
 	eq(seen_in(folder).paths[KEY.d], folder .. "/drafts/new.txt")
@@ -182,16 +182,16 @@ end
 
 function T.what_was_only_read_in_memory_leaves_the_folder_alone()
 	local own, folder, stand_in = begun(function() end, there)
-	eq(#assert(taking_over.take(computer(disk), folder, stand_in, {})), 0)
+	eq(#assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, {})), 0)
 	local seen = seen_in(folder)
-	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.kind(stand_in), nil)
+	eq(seen.typed["typed on the disk"], "/one.txt") eq(seen.stores.pdog, "first third") eq(disk.find_file_type(stand_in), nil)
 	eq(#disk.list(folder .. "/drafts"), 2)
 	own.remove()
 end
 
 function T.of_two_versions_both_stay_and_the_person_is_told()
 	local own, folder, stand_in = begun(here, there)
-	local tells = assert(taking_over.take(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
+	local tells = assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, { { moved_from = stand_in, moved_to = folder } }))
 	after_both(folder, stand_in)
 	local all = table.concat(tells, "\n")
 	for _, what in ipairs({ "devices.json", "clipboard history", "“both.txt”", "“one.txt”" }) do assert(all:find(what, 1, true), what .. ": " .. all) end
@@ -220,14 +220,14 @@ local function stopped_anywhere(change_there, check)
 			local own, folder, stand_in = begun(here, change_there)
 			local places = { { moved_from = stand_in, moved_to = folder } }
 			local files, is_stopped = stopped_at(count, is_killed, folder)
-			local tells = taking_over.take(computer(files), folder, stand_in, places)
+			local tells = taking_over.migrate_fallback_folder(computer(files), folder, stand_in, places)
 			is_over = not is_stopped()
 			if not tells then
 				-- The program goes on there.
 				local seen = seen_in(stand_in)
 				assert(seen.typed["typed in memory"] and seen.typed["another one"] and seen.stores.pdog == "first second", "the stand-in is whole")
 			end
-			if disk.kind(stand_in) then assert(taking_over.take(computer(disk), folder, stand_in, places)) end
+			if disk.find_file_type(stand_in) then assert(taking_over.migrate_fallback_folder(computer(disk), folder, stand_in, places)) end
 			local ok, why = pcall(check, folder, stand_in)
 			assert(ok, (is_killed and "killed" or "full") .. " at " .. count .. ": " .. tostring(why))
 			own.remove()

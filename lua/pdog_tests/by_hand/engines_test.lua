@@ -1,4 +1,4 @@
--- Chromium as a web engine (pages.engine), without any window: what it shows, and that nothing of a page from strangers gets out.
+-- Chromium as a web engine (pages.web_engine), without any window: what it shows, and that nothing of a page from strangers gets out.
 local M = {}
 local support = ...
 local neighbors = require("pdog_tests.neighbors")
@@ -284,9 +284,9 @@ function CHECKS.loads_what_it_is_handed(world, engine, eq)
 	local results = require("results")
 	local function load(address, told)
 		asked[#asked + 1] = address
-		if address == "slow.png" then return { stop = function() stopped = stopped + 1 end } end
+		if address == "slow.png" then return { cancel = function() stopped = stopped + 1 end } end
 		local content = ({ ["style.css"] = { "body{background:#0000ff url(../up.svg)}", "text/css" }, ["../up.svg"] = { "<svg xmlns='http://www.w3.org/2000/svg' width='50' height='50'><rect width='50' height='50' fill='#00ff00'/></svg>", "image/svg+xml" } })[address]
-		return results.later(world.tools, told, content and results.done({ content = content[1], media_type = content[2] }) or results.failed("it isn't there"))
+		return results.deliver_later(world.tools, told, content and results.success({ content = content[1], media_type = content[2] }) or results.failed("it isn't there"))
 	end
 	local own = show(world, engine, "<!doctype html><link rel=stylesheet href=style.css><body><img src=missing.png><img src=slow.png>", { load = load })
 	world.run(function() return color(own, 5, 5) == "00ff00" end, function() return table.concat(asked, " ") .. " " .. color(own, 5, 5) end)
@@ -325,7 +325,7 @@ function CHECKS.says_when_it_is_gone(world, engine, eq)
 	assert(own.why:find("signal 9", 1, true), own.why)
 	local pictures = own.pictures
 	own.view.resize(SIZE)
-	eq(world.ask(function(told) return own.view.copy(told) end).is, "failed")
+	eq(world.ask(function(told) return own.view.copy(told) end).discriminator, "failed")
 	eq(own.pictures, pictures)
 	-- And if it was closed by us, nothing is said.
 	own = show(world, engine, "<!doctype html><p>text")
@@ -339,9 +339,9 @@ function CHECKS.can_be_stopped(world, engine, eq)
 	local told
 	running = engine.open({ html = "<p>x", size = SIZE, text_px = 16, load = nil, runs_scripts = false }, { drew = function() end, asked_for = function() end, changed = function() end, ended = function() error("it wasn't there") end }, function(result) told = result end)
 	wait(world, 50)
-	running.stop()
+	running.cancel()
 	world.run(function() return told end)
-	eq(told.is, "stopped")
+	eq(told.discriminator, "stopped")
 	wait(world, 300)
 end
 
@@ -350,7 +350,7 @@ function CHECKS.works_in_a_wall(world, _, eq, impl)
 	local wall = support.program("BWRAP", "bwrap")
 	local shut = require("linux.commands")({ c = support.libc, memory = support.memory, socket = world.sockets, now_ms = world.tools.now_ms, environment = { "LC_ALL=C.UTF-8", "PATH=/nonexistent" },
 		shut_in = { path = wall, reads = { "/nix/store", "/usr", "/lib", "/lib64", "/bin", "/etc", "/run/opengl-driver" } } })
-	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.place(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
+	local engine = impl.make(world, assert(shut.open(world.need(impl.program, impl.variable))), shut.create_path_capability(world.directory().path, "write"), impl.in_a_wall, world.need(impl.program, impl.variable))
 	local own = show(world, engine, "<!doctype html><body style='background:#00f'><a href=x>link</a>")
 	eq(color(own, 300, 200), "0000ff")
 	own.view.press(the(read(world, own), "link"))
@@ -373,7 +373,7 @@ for name, impl in pairs(IMPLS) do
 					return own, why, refusal
 				end }
 				function world.last_pid() return last.pid end
-				run(world, impl.make(world, watched, world.commands.place(world.directory().path, "write"), {}, world.need(impl.program, impl.variable)), support.eq, impl)
+				run(world, impl.make(world, watched, world.commands.create_path_capability(world.directory().path, "write"), {}, world.need(impl.program, impl.variable)), support.eq, impl)
 			end, where)
 			-- Its folder can only be removed once it writes there no more.
 			for _, own in ipairs(world.open_runs or {}) do
@@ -389,10 +389,10 @@ for name, impl in pairs(IMPLS) do
 	end
 end
 
--- A page in a frame of a page of ours (pages.framed), in a browser that nothing else keeps from the network: Chromium, asked directly.
+-- A page in a frame of a page of ours (pages.sandboxed_iframe), in a browser that nothing else keeps from the network: Chromium, asked directly.
 function M.lets_nothing_out_of_a_frame()
 	local eq, world = support.eq, neighbors.new(support)
-	local asking, framed, html = require("pages.asking"), require("pages.framed"), require("pages.html")
+	local asking, framed, html = require("pages.json_pipe"), require("pages.sandboxed_iframe"), require("pages.html")
 	local hostile_server, asked = counting(world), {}
 	local source, links = framed.html((html.read((hostile(hostile_server.at):gsub("<h1>", "<p style='margin:0;position:absolute;left:0;top:0;font:20px/30px monospace'><a href='../a b?c#d'>first</a> <a href='#far'>within</a></p><p id=far style='position:absolute;top:3000px'>needle</p><h1>", 1)))), "/pressed/")
 	local ours = assert(require("linux.listeners")(support.libc, support.memory, world.sockets, function() end)(0, function(connection)
@@ -411,7 +411,7 @@ function M.lets_nothing_out_of_a_frame()
 	local ok, trouble = xpcall(function()
 		local path, place, is_over = world.need("chromium", "CHROMIUM"), world.directory().path, false
 		local program, run = assert(world.commands.open(path)), nil
-		local browser = assert(asking.start({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, place = world.commands.place(place, "write"), environment = {} },
+		local browser = assert(asking.start({ program = { name = program.name, run = function(_, ...) run = program:run(...) return run end }, place = world.commands.create_path_capability(place, "write"), environment = {} },
 			{ "--headless", "--remote-debugging-pipe", "--user-data-dir=" .. place, "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update", "about:blank" },
 			{ heard = function() end, ended = function() is_over = true end }))
 		local session
@@ -421,7 +421,7 @@ function M.lets_nothing_out_of_a_frame()
 			world.run(function() return got ~= nil end)
 			return got or error(method .. ": " .. why, 2)
 		end
-		local function evaluate(script) return asking.at(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
+		local function evaluate(script) return asking.find_nested_value(ask("Runtime.evaluate", { expression = script, returnByValue = true }), "result", "value") end
 		session = asking.text(ask("Target.attachToTarget", { targetId = asking.text(ask("Target.createTarget", { url = "about:blank" }), "targetId"), flatten = true }), "sessionId")
 		ask("Emulation.setDeviceMetricsOverride", { width = 600, height = 400, deviceScaleFactor = 1, mobile = false })
 		ask("Page.navigate", { url = "http://127.0.0.1:" .. ours.port .. "/" })

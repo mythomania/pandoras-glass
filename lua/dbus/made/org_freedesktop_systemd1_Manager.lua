@@ -1,13 +1,13 @@
--- org.freedesktop.systemd1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.systemd1.Manager.xml. Changes belong there.
+-- org.freedesktop.systemd1.Manager, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.systemd1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: LogLevel LogTarget NNames NJobs NInstalledJobs NFailedJobs TransactionsWithOrderingCycle Progress Environment ShowStatus WatchdogLastPingTimestamp WatchdogLastPingTimestampMonotonic RuntimeWatchdogUSec RuntimeWatchdogPreUSec RuntimeWatchdogPreGovernor RebootWatchdogUSec KExecWatchdogUSec ServiceWatchdogs ControlGroup SystemState ExitCode DefaultTimeoutAbortUSec DefaultTasksMax DefaultMemoryPressureThresholdUSec DefaultMemoryPressureWatch DefaultCPUPressureThresholdUSec DefaultCPUPressureWatch DefaultIOPressureThresholdUSec DefaultIOPressureWatch ReloadCount
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.systemd1.Manager"
 
@@ -75,13 +75,13 @@ local NAME = "org.freedesktop.systemd1.Manager"
 --: LookupDynamicUserByUIDAnswer = { name = String }
 --: Struct_us = { item1 = Number, item2 = String }
 --: GetDynamicUsersAnswer = { users = List(Struct_us) }
---: Struct_suuutuusu = { item1 = String, item2 = Number, item3 = Number, item4 = Number, item5 = wire.Whole, item6 = Number, item7 = Number, item8 = String, item9 = Number }
+--: Struct_suuutuusu = { item1 = String, item2 = Number, item3 = Number, item4 = Number, item5 = wire.Integer64, item6 = Number, item7 = Number, item8 = String, item9 = Number }
 --: DumpUnitFileDescriptorStoreAnswer = { entries = List(Struct_suuutuusu) }
 --: UnitNewSignal = { id = String, unit = String }
 --: UnitRemovedSignal = { id = String, unit = String }
 --: JobNewSignal = { id = Number, job = String, unit = String }
 --: JobRemovedSignal = { id = Number, job = String, unit = String, result = String }
---: StartupFinishedSignal = { firmware = wire.Whole, loader = wire.Whole, kernel = wire.Whole, initrd = wire.Whole, userspace = wire.Whole, total = wire.Whole }
+--: StartupFinishedSignal = { firmware = wire.Integer64, loader = wire.Integer64, kernel = wire.Integer64, initrd = wire.Integer64, userspace = wire.Integer64, total = wire.Integer64 }
 --: ReloadingSignal = { active = Boolean }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { Version = Optional(String),
@@ -90,56 +90,56 @@ local NAME = "org.freedesktop.systemd1.Manager"
 --:     ConfidentialVirtualization = Optional(String),
 --:     Architecture = Optional(String),
 --:     Tainted = Optional(String),
---:     FirmwareTimestamp = Optional(wire.Whole),
---:     FirmwareTimestampMonotonic = Optional(wire.Whole),
---:     LoaderTimestamp = Optional(wire.Whole),
---:     LoaderTimestampMonotonic = Optional(wire.Whole),
---:     KernelTimestamp = Optional(wire.Whole),
---:     KernelTimestampMonotonic = Optional(wire.Whole),
---:     InitRDTimestamp = Optional(wire.Whole),
---:     InitRDTimestampMonotonic = Optional(wire.Whole),
---:     UserspaceTimestamp = Optional(wire.Whole),
---:     UserspaceTimestampMonotonic = Optional(wire.Whole),
---:     FinishTimestamp = Optional(wire.Whole),
---:     FinishTimestampMonotonic = Optional(wire.Whole),
---:     ShutdownStartTimestamp = Optional(wire.Whole),
---:     ShutdownStartTimestampMonotonic = Optional(wire.Whole),
---:     ShutdownFinishTimestamp = Optional(wire.Whole),
---:     ShutdownFinishTimestampMonotonic = Optional(wire.Whole),
---:     PreviousShutdownStartTimestamp = Optional(wire.Whole),
---:     PreviousShutdownStartTimestampMonotonic = Optional(wire.Whole),
---:     PreviousShutdownFinishTimestamp = Optional(wire.Whole),
---:     PreviousShutdownFinishTimestampMonotonic = Optional(wire.Whole),
---:     PreviousShutdownLateStartTimestamp = Optional(wire.Whole),
---:     PreviousShutdownLateStartTimestampMonotonic = Optional(wire.Whole),
---:     PreviousShutdownLateFinishTimestamp = Optional(wire.Whole),
---:     PreviousShutdownLateFinishTimestampMonotonic = Optional(wire.Whole),
---:     SecurityStartTimestamp = Optional(wire.Whole),
---:     SecurityStartTimestampMonotonic = Optional(wire.Whole),
---:     SecurityFinishTimestamp = Optional(wire.Whole),
---:     SecurityFinishTimestampMonotonic = Optional(wire.Whole),
---:     GeneratorsStartTimestamp = Optional(wire.Whole),
---:     GeneratorsStartTimestampMonotonic = Optional(wire.Whole),
---:     GeneratorsFinishTimestamp = Optional(wire.Whole),
---:     GeneratorsFinishTimestampMonotonic = Optional(wire.Whole),
---:     UnitsLoadStartTimestamp = Optional(wire.Whole),
---:     UnitsLoadStartTimestampMonotonic = Optional(wire.Whole),
---:     UnitsLoadFinishTimestamp = Optional(wire.Whole),
---:     UnitsLoadFinishTimestampMonotonic = Optional(wire.Whole),
---:     UnitsLoadTimestamp = Optional(wire.Whole),
---:     UnitsLoadTimestampMonotonic = Optional(wire.Whole),
---:     InitRDSecurityStartTimestamp = Optional(wire.Whole),
---:     InitRDSecurityStartTimestampMonotonic = Optional(wire.Whole),
---:     InitRDSecurityFinishTimestamp = Optional(wire.Whole),
---:     InitRDSecurityFinishTimestampMonotonic = Optional(wire.Whole),
---:     InitRDGeneratorsStartTimestamp = Optional(wire.Whole),
---:     InitRDGeneratorsStartTimestampMonotonic = Optional(wire.Whole),
---:     InitRDGeneratorsFinishTimestamp = Optional(wire.Whole),
---:     InitRDGeneratorsFinishTimestampMonotonic = Optional(wire.Whole),
---:     InitRDUnitsLoadStartTimestamp = Optional(wire.Whole),
---:     InitRDUnitsLoadStartTimestampMonotonic = Optional(wire.Whole),
---:     InitRDUnitsLoadFinishTimestamp = Optional(wire.Whole),
---:     InitRDUnitsLoadFinishTimestampMonotonic = Optional(wire.Whole),
+--:     FirmwareTimestamp = Optional(wire.Integer64),
+--:     FirmwareTimestampMonotonic = Optional(wire.Integer64),
+--:     LoaderTimestamp = Optional(wire.Integer64),
+--:     LoaderTimestampMonotonic = Optional(wire.Integer64),
+--:     KernelTimestamp = Optional(wire.Integer64),
+--:     KernelTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDTimestamp = Optional(wire.Integer64),
+--:     InitRDTimestampMonotonic = Optional(wire.Integer64),
+--:     UserspaceTimestamp = Optional(wire.Integer64),
+--:     UserspaceTimestampMonotonic = Optional(wire.Integer64),
+--:     FinishTimestamp = Optional(wire.Integer64),
+--:     FinishTimestampMonotonic = Optional(wire.Integer64),
+--:     ShutdownStartTimestamp = Optional(wire.Integer64),
+--:     ShutdownStartTimestampMonotonic = Optional(wire.Integer64),
+--:     ShutdownFinishTimestamp = Optional(wire.Integer64),
+--:     ShutdownFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     PreviousShutdownStartTimestamp = Optional(wire.Integer64),
+--:     PreviousShutdownStartTimestampMonotonic = Optional(wire.Integer64),
+--:     PreviousShutdownFinishTimestamp = Optional(wire.Integer64),
+--:     PreviousShutdownFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     PreviousShutdownLateStartTimestamp = Optional(wire.Integer64),
+--:     PreviousShutdownLateStartTimestampMonotonic = Optional(wire.Integer64),
+--:     PreviousShutdownLateFinishTimestamp = Optional(wire.Integer64),
+--:     PreviousShutdownLateFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     SecurityStartTimestamp = Optional(wire.Integer64),
+--:     SecurityStartTimestampMonotonic = Optional(wire.Integer64),
+--:     SecurityFinishTimestamp = Optional(wire.Integer64),
+--:     SecurityFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     GeneratorsStartTimestamp = Optional(wire.Integer64),
+--:     GeneratorsStartTimestampMonotonic = Optional(wire.Integer64),
+--:     GeneratorsFinishTimestamp = Optional(wire.Integer64),
+--:     GeneratorsFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     UnitsLoadStartTimestamp = Optional(wire.Integer64),
+--:     UnitsLoadStartTimestampMonotonic = Optional(wire.Integer64),
+--:     UnitsLoadFinishTimestamp = Optional(wire.Integer64),
+--:     UnitsLoadFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     UnitsLoadTimestamp = Optional(wire.Integer64),
+--:     UnitsLoadTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDSecurityStartTimestamp = Optional(wire.Integer64),
+--:     InitRDSecurityStartTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDSecurityFinishTimestamp = Optional(wire.Integer64),
+--:     InitRDSecurityFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDGeneratorsStartTimestamp = Optional(wire.Integer64),
+--:     InitRDGeneratorsStartTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDGeneratorsFinishTimestamp = Optional(wire.Integer64),
+--:     InitRDGeneratorsFinishTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDUnitsLoadStartTimestamp = Optional(wire.Integer64),
+--:     InitRDUnitsLoadStartTimestampMonotonic = Optional(wire.Integer64),
+--:     InitRDUnitsLoadFinishTimestamp = Optional(wire.Integer64),
+--:     InitRDUnitsLoadFinishTimestampMonotonic = Optional(wire.Integer64),
 --:     LogLevel = Optional(String),
 --:     LogTarget = Optional(String),
 --:     NNames = Optional(Number),
@@ -147,7 +147,7 @@ local NAME = "org.freedesktop.systemd1.Manager"
 --:     NJobs = Optional(Number),
 --:     NInstalledJobs = Optional(Number),
 --:     NFailedJobs = Optional(Number),
---:     TransactionsWithOrderingCycle = Optional(List(wire.Whole)),
+--:     TransactionsWithOrderingCycle = Optional(List(wire.Integer64)),
 --:     Progress = Optional(Number),
 --:     Environment = Optional(List(String)),
 --:     ConfirmSpawn = Optional(Boolean),
@@ -156,78 +156,78 @@ local NAME = "org.freedesktop.systemd1.Manager"
 --:     DefaultStandardOutput = Optional(String),
 --:     DefaultStandardError = Optional(String),
 --:     WatchdogDevice = Optional(String),
---:     WatchdogLastPingTimestamp = Optional(wire.Whole),
---:     WatchdogLastPingTimestampMonotonic = Optional(wire.Whole),
---:     RuntimeWatchdogUSec = Optional(wire.Whole),
---:     RuntimeWatchdogPreUSec = Optional(wire.Whole),
+--:     WatchdogLastPingTimestamp = Optional(wire.Integer64),
+--:     WatchdogLastPingTimestampMonotonic = Optional(wire.Integer64),
+--:     RuntimeWatchdogUSec = Optional(wire.Integer64),
+--:     RuntimeWatchdogPreUSec = Optional(wire.Integer64),
 --:     RuntimeWatchdogPreGovernor = Optional(String),
---:     RebootWatchdogUSec = Optional(wire.Whole),
---:     KExecWatchdogUSec = Optional(wire.Whole),
+--:     RebootWatchdogUSec = Optional(wire.Integer64),
+--:     KExecWatchdogUSec = Optional(wire.Integer64),
 --:     ServiceWatchdogs = Optional(Boolean),
 --:     ControlGroup = Optional(String),
 --:     SystemState = Optional(String),
 --:     ExitCode = Optional(Number),
---:     DefaultTimerAccuracyUSec = Optional(wire.Whole),
---:     DefaultTimeoutStartUSec = Optional(wire.Whole),
---:     DefaultTimeoutStopUSec = Optional(wire.Whole),
---:     DefaultTimeoutAbortUSec = Optional(wire.Whole),
---:     DefaultDeviceTimeoutUSec = Optional(wire.Whole),
---:     DefaultRestartUSec = Optional(wire.Whole),
---:     DefaultStartLimitIntervalUSec = Optional(wire.Whole),
+--:     DefaultTimerAccuracyUSec = Optional(wire.Integer64),
+--:     DefaultTimeoutStartUSec = Optional(wire.Integer64),
+--:     DefaultTimeoutStopUSec = Optional(wire.Integer64),
+--:     DefaultTimeoutAbortUSec = Optional(wire.Integer64),
+--:     DefaultDeviceTimeoutUSec = Optional(wire.Integer64),
+--:     DefaultRestartUSec = Optional(wire.Integer64),
+--:     DefaultStartLimitIntervalUSec = Optional(wire.Integer64),
 --:     DefaultStartLimitBurst = Optional(Number),
---:     EventLoopRateLimitIntervalUSec = Optional(wire.Whole),
+--:     EventLoopRateLimitIntervalUSec = Optional(wire.Integer64),
 --:     EventLoopRateLimitBurst = Optional(Number),
 --:     DefaultIOAccounting = Optional(Boolean),
 --:     DefaultIPAccounting = Optional(Boolean),
 --:     DefaultMemoryAccounting = Optional(Boolean),
 --:     DefaultTasksAccounting = Optional(Boolean),
---:     DefaultLimitCPU = Optional(wire.Whole),
---:     DefaultLimitCPUSoft = Optional(wire.Whole),
---:     DefaultLimitFSIZE = Optional(wire.Whole),
---:     DefaultLimitFSIZESoft = Optional(wire.Whole),
---:     DefaultLimitDATA = Optional(wire.Whole),
---:     DefaultLimitDATASoft = Optional(wire.Whole),
---:     DefaultLimitSTACK = Optional(wire.Whole),
---:     DefaultLimitSTACKSoft = Optional(wire.Whole),
---:     DefaultLimitCORE = Optional(wire.Whole),
---:     DefaultLimitCORESoft = Optional(wire.Whole),
---:     DefaultLimitRSS = Optional(wire.Whole),
---:     DefaultLimitRSSSoft = Optional(wire.Whole),
---:     DefaultLimitNOFILE = Optional(wire.Whole),
---:     DefaultLimitNOFILESoft = Optional(wire.Whole),
---:     DefaultLimitAS = Optional(wire.Whole),
---:     DefaultLimitASSoft = Optional(wire.Whole),
---:     DefaultLimitNPROC = Optional(wire.Whole),
---:     DefaultLimitNPROCSoft = Optional(wire.Whole),
---:     DefaultLimitMEMLOCK = Optional(wire.Whole),
---:     DefaultLimitMEMLOCKSoft = Optional(wire.Whole),
---:     DefaultLimitLOCKS = Optional(wire.Whole),
---:     DefaultLimitLOCKSSoft = Optional(wire.Whole),
---:     DefaultLimitSIGPENDING = Optional(wire.Whole),
---:     DefaultLimitSIGPENDINGSoft = Optional(wire.Whole),
---:     DefaultLimitMSGQUEUE = Optional(wire.Whole),
---:     DefaultLimitMSGQUEUESoft = Optional(wire.Whole),
---:     DefaultLimitNICE = Optional(wire.Whole),
---:     DefaultLimitNICESoft = Optional(wire.Whole),
---:     DefaultLimitRTPRIO = Optional(wire.Whole),
---:     DefaultLimitRTPRIOSoft = Optional(wire.Whole),
---:     DefaultLimitRTTIME = Optional(wire.Whole),
---:     DefaultLimitRTTIMESoft = Optional(wire.Whole),
---:     DefaultTasksMax = Optional(wire.Whole),
---:     DefaultMemoryPressureThresholdUSec = Optional(wire.Whole),
+--:     DefaultLimitCPU = Optional(wire.Integer64),
+--:     DefaultLimitCPUSoft = Optional(wire.Integer64),
+--:     DefaultLimitFSIZE = Optional(wire.Integer64),
+--:     DefaultLimitFSIZESoft = Optional(wire.Integer64),
+--:     DefaultLimitDATA = Optional(wire.Integer64),
+--:     DefaultLimitDATASoft = Optional(wire.Integer64),
+--:     DefaultLimitSTACK = Optional(wire.Integer64),
+--:     DefaultLimitSTACKSoft = Optional(wire.Integer64),
+--:     DefaultLimitCORE = Optional(wire.Integer64),
+--:     DefaultLimitCORESoft = Optional(wire.Integer64),
+--:     DefaultLimitRSS = Optional(wire.Integer64),
+--:     DefaultLimitRSSSoft = Optional(wire.Integer64),
+--:     DefaultLimitNOFILE = Optional(wire.Integer64),
+--:     DefaultLimitNOFILESoft = Optional(wire.Integer64),
+--:     DefaultLimitAS = Optional(wire.Integer64),
+--:     DefaultLimitASSoft = Optional(wire.Integer64),
+--:     DefaultLimitNPROC = Optional(wire.Integer64),
+--:     DefaultLimitNPROCSoft = Optional(wire.Integer64),
+--:     DefaultLimitMEMLOCK = Optional(wire.Integer64),
+--:     DefaultLimitMEMLOCKSoft = Optional(wire.Integer64),
+--:     DefaultLimitLOCKS = Optional(wire.Integer64),
+--:     DefaultLimitLOCKSSoft = Optional(wire.Integer64),
+--:     DefaultLimitSIGPENDING = Optional(wire.Integer64),
+--:     DefaultLimitSIGPENDINGSoft = Optional(wire.Integer64),
+--:     DefaultLimitMSGQUEUE = Optional(wire.Integer64),
+--:     DefaultLimitMSGQUEUESoft = Optional(wire.Integer64),
+--:     DefaultLimitNICE = Optional(wire.Integer64),
+--:     DefaultLimitNICESoft = Optional(wire.Integer64),
+--:     DefaultLimitRTPRIO = Optional(wire.Integer64),
+--:     DefaultLimitRTPRIOSoft = Optional(wire.Integer64),
+--:     DefaultLimitRTTIME = Optional(wire.Integer64),
+--:     DefaultLimitRTTIMESoft = Optional(wire.Integer64),
+--:     DefaultTasksMax = Optional(wire.Integer64),
+--:     DefaultMemoryPressureThresholdUSec = Optional(wire.Integer64),
 --:     DefaultMemoryPressureWatch = Optional(String),
---:     DefaultCPUPressureThresholdUSec = Optional(wire.Whole),
+--:     DefaultCPUPressureThresholdUSec = Optional(wire.Integer64),
 --:     DefaultCPUPressureWatch = Optional(String),
---:     DefaultIOPressureThresholdUSec = Optional(wire.Whole),
+--:     DefaultIOPressureThresholdUSec = Optional(wire.Integer64),
 --:     DefaultIOPressureWatch = Optional(String),
---:     TimerSlackNSec = Optional(wire.Whole),
+--:     TimerSlackNSec = Optional(wire.Integer64),
 --:     DefaultOOMPolicy = Optional(String),
 --:     DefaultOOMScoreAdjust = Optional(Number),
 --:     DefaultRestrictSUIDSGID = Optional(Boolean),
 --:     CtrlAltDelBurstAction = Optional(String),
 --:     SoftRebootsCount = Optional(Number),
 --:     KExecCount = Optional(Number),
---:     ReloadCount = Optional(wire.Whole),
+--:     ReloadCount = Optional(wire.Integer64),
 --:     DefaultMemoryZSwapWriteback = Optional(Boolean) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
@@ -309,7 +309,7 @@ end
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
@@ -351,7 +351,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -392,9 +392,9 @@ end
 
 function reading.at(from)
 	--: is(from, wire.Reader)
-	--: returns(List(wire.Whole))
-	local list = wire.items(from, 8, calls.reading.t)
-	--: is(list, List(wire.Whole))
+	--: returns(List(wire.Integer64))
+	local list = wire.items(from, 8, calls.readers.t)
+	--: is(list, List(wire.Integer64))
 	return list
 end
 
@@ -461,12 +461,12 @@ function writing.au(to, value)
 end
 
 function call.GetUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -479,12 +479,12 @@ function call.GetUnit(object, name, options, done)
 end
 
 function call.GetUnitByPID(object, pid, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(pid, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitByPIDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitByPID", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitByPID", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(pid)
@@ -497,12 +497,12 @@ function call.GetUnitByPID(object, pid, options, done)
 end
 
 function call.GetUnitByInvocationID(object, invocation_id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(invocation_id, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitByInvocationIDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitByInvocationID", signature = "ay", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitByInvocationID", signature = "ay", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:ay(invocation_id)
@@ -515,12 +515,12 @@ function call.GetUnitByInvocationID(object, invocation_id, options, done)
 end
 
 function call.GetUnitByControlGroup(object, cgroup, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(cgroup, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitByControlGroupAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitByControlGroup", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitByControlGroup", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(cgroup)
@@ -533,12 +533,12 @@ function call.GetUnitByControlGroup(object, cgroup, options, done)
 end
 
 function call.GetUnitByPIDFD(object, pidfd, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(pidfd, libc.Descriptor)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitByPIDFDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitByPIDFD", signature = "h", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitByPIDFD", signature = "h", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:h(pidfd)
@@ -551,12 +551,12 @@ function call.GetUnitByPIDFD(object, pidfd, options, done)
 end
 
 function call.LoadUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(LoadUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "LoadUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "LoadUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -569,13 +569,13 @@ function call.LoadUnit(object, name, options, done)
 end
 
 function call.StartUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StartUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "StartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "StartUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -589,14 +589,14 @@ function call.StartUnit(object, name, mode, options, done)
 end
 
 function call.StartUnitWithFlags(object, name, mode, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StartUnitWithFlagsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "StartUnitWithFlags", signature = "sst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "StartUnitWithFlags", signature = "sst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -611,14 +611,14 @@ function call.StartUnitWithFlags(object, name, mode, flags, options, done)
 end
 
 function call.StartUnitReplace(object, old_unit, new_unit, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(old_unit, String)
 	--: is(new_unit, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StartUnitReplaceAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "StartUnitReplace", signature = "sss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "StartUnitReplace", signature = "sss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(old_unit)
@@ -633,13 +633,13 @@ function call.StartUnitReplace(object, old_unit, new_unit, mode, options, done)
 end
 
 function call.StopUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StopUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "StopUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "StopUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -653,13 +653,13 @@ function call.StopUnit(object, name, mode, options, done)
 end
 
 function call.ReloadUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReloadUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReloadUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReloadUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -673,13 +673,13 @@ function call.ReloadUnit(object, name, mode, options, done)
 end
 
 function call.RestartUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RestartUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RestartUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -693,13 +693,13 @@ function call.RestartUnit(object, name, mode, options, done)
 end
 
 function call.TryRestartUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(TryRestartUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "TryRestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "TryRestartUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -713,13 +713,13 @@ function call.TryRestartUnit(object, name, mode, options, done)
 end
 
 function call.ReloadOrRestartUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReloadOrRestartUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReloadOrRestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReloadOrRestartUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -733,13 +733,13 @@ function call.ReloadOrRestartUnit(object, name, mode, options, done)
 end
 
 function call.ReloadOrTryRestartUnit(object, name, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReloadOrTryRestartUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReloadOrTryRestartUnit", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReloadOrTryRestartUnit", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -753,14 +753,14 @@ function call.ReloadOrTryRestartUnit(object, name, mode, options, done)
 end
 
 function call.EnqueueUnitJob(object, name, job_type, job_mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(job_type, String)
 	--: is(job_mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnqueueUnitJobAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnqueueUnitJob", signature = "sss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnqueueUnitJob", signature = "sss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -775,15 +775,15 @@ function call.EnqueueUnitJob(object, name, job_type, job_mode, options, done)
 end
 
 function call.EnqueueUnitJobMany(object, units, job_type, job_mode, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(units, List(String))
 	--: is(job_type, String)
 	--: is(job_mode, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnqueueUnitJobManyAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnqueueUnitJobMany", signature = "assst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnqueueUnitJobMany", signature = "assst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, units)
@@ -799,142 +799,142 @@ function call.EnqueueUnitJobMany(object, units, job_type, job_mode, flags, optio
 end
 
 function call.KillUnit(object, name, whom, signal, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(whom, String)
 	--: is(signal, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "KillUnit", signature = "ssi", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "KillUnit", signature = "ssi", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(whom)
 		to:i(signal)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.KillUnitSubgroup(object, name, whom, subgroup, signal, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(whom, String)
 	--: is(subgroup, String)
 	--: is(signal, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "KillUnitSubgroup", signature = "sssi", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "KillUnitSubgroup", signature = "sssi", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(whom)
 		to:s(subgroup)
 		to:i(signal)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.QueueSignalUnit(object, name, whom, signal, value, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(whom, String)
 	--: is(signal, Number)
 	--: is(value, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "QueueSignalUnit", signature = "ssii", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "QueueSignalUnit", signature = "ssii", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:s(whom)
 		to:i(signal)
 		to:i(value)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.CleanUnit(object, name, mask, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mask, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CleanUnit", signature = "sas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CleanUnit", signature = "sas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		writing.as(to, mask)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.FreezeUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "FreezeUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "FreezeUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ThawUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ThawUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ThawUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ResetFailedUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResetFailedUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ResetFailedUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetUnitProperties(object, name, runtime, properties, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(runtime, Boolean)
 	--: is(properties, List(Struct_sv))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetUnitProperties", signature = "sba(sv)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetUnitProperties", signature = "sba(sv)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:b(runtime)
 		writing.aSsvE(to, properties)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.BindMountUnit(object, name, source, destination, read_only, mkdir, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
 	--: is(read_only, Boolean)
 	--: is(mkdir, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "BindMountUnit", signature = "sssbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "BindMountUnit", signature = "sssbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -942,21 +942,21 @@ function call.BindMountUnit(object, name, source, destination, read_only, mkdir,
 		to:s(destination)
 		to:b(read_only)
 		to:b(mkdir)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MountImageUnit(object, name, source, destination, read_only, mkdir, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(source, String)
 	--: is(destination, String)
 	--: is(read_only, Boolean)
 	--: is(mkdir, Boolean)
 	--: is(options_, List(Struct_ss))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MountImageUnit", signature = "sssbba(ss)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MountImageUnit", signature = "sssbba(ss)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -965,45 +965,45 @@ function call.MountImageUnit(object, name, source, destination, read_only, mkdir
 		to:b(read_only)
 		to:b(mkdir)
 		writing.aSssE(to, options_)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RefUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RefUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RefUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UnrefUnit(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UnrefUnit", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UnrefUnit", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.StartTransientUnit(object, name, mode, properties, aux, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(mode, String)
 	--: is(properties, List(Struct_sv))
 	--: is(aux, List(Struct_saSsvE))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StartTransientUnitAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "StartTransientUnit", signature = "ssa(sv)a(sa(sv))", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "StartTransientUnit", signature = "ssa(sv)a(sa(sv))", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -1019,12 +1019,12 @@ function call.StartTransientUnit(object, name, mode, properties, aux, options, d
 end
 
 function call.GetUnitProcesses(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitProcessesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitProcesses", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitProcesses", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -1037,59 +1037,59 @@ function call.GetUnitProcesses(object, name, options, done)
 end
 
 function call.AttachProcessesToUnit(object, unit_name, subcgroup, pids, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(unit_name, String)
 	--: is(subcgroup, String)
 	--: is(pids, List(Number))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AttachProcessesToUnit", signature = "ssau", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AttachProcessesToUnit", signature = "ssau", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(unit_name)
 		to:s(subcgroup)
 		writing.au(to, pids)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RemoveSubgroupFromUnit(object, unit_name, subcgroup, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(unit_name, String)
 	--: is(subcgroup, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RemoveSubgroupFromUnit", signature = "sst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RemoveSubgroupFromUnit", signature = "sst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(unit_name)
 		to:s(subcgroup)
 		to:t(flags)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.AbandonScope(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AbandonScope", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AbandonScope", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.GetJob(object, id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(id, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetJobAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetJob", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetJob", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(id)
@@ -1102,12 +1102,12 @@ function call.GetJob(object, id, options, done)
 end
 
 function call.GetJobAfter(object, id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(id, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetJobAfterAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetJobAfter", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetJobAfter", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(id)
@@ -1120,12 +1120,12 @@ function call.GetJobAfter(object, id, options, done)
 end
 
 function call.GetJobBefore(object, id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(id, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetJobBeforeAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetJobBefore", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetJobBefore", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(id)
@@ -1138,55 +1138,55 @@ function call.GetJobBefore(object, id, options, done)
 end
 
 function call.CancelJob(object, id, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(id, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CancelJob", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CancelJob", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(id)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ClearJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ClearJobs", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "ClearJobs", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.ResetFailed(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ResetFailed", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "ResetFailed", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.SetShowStatus(object, mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(mode, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetShowStatus", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetShowStatus", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(mode)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ListUnits(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListUnitsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListUnits", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListUnits", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(ssssssouso)", function(from)
 		--: is(from, wire.Reader)
 		local all = { units = reading.aSssssssousoE(from) }
@@ -1196,12 +1196,12 @@ function call.ListUnits(object, options, done)
 end
 
 function call.ListUnitsFiltered(object, states, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(states, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListUnitsFilteredAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListUnitsFiltered", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListUnitsFiltered", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, states)
@@ -1214,13 +1214,13 @@ function call.ListUnitsFiltered(object, states, options, done)
 end
 
 function call.ListUnitsByPatterns(object, states, patterns, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(states, List(String))
 	--: is(patterns, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListUnitsByPatternsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListUnitsByPatterns", signature = "asas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListUnitsByPatterns", signature = "asas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, states)
@@ -1234,12 +1234,12 @@ function call.ListUnitsByPatterns(object, states, patterns, options, done)
 end
 
 function call.ListUnitsByNames(object, names, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(names, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListUnitsByNamesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListUnitsByNames", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListUnitsByNames", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, names)
@@ -1252,11 +1252,11 @@ function call.ListUnitsByNames(object, names, options, done)
 end
 
 function call.ListJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListJobsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListJobs", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListJobs", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(usssoo)", function(from)
 		--: is(from, wire.Reader)
 		local all = { jobs = reading.aSusssooE(from) }
@@ -1266,29 +1266,29 @@ function call.ListJobs(object, options, done)
 end
 
 function call.Subscribe(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Subscribe", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Subscribe", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Unsubscribe(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Unsubscribe", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Unsubscribe", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Dump(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DumpAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Dump", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Dump", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { output = from:s() }
@@ -1298,12 +1298,12 @@ function call.Dump(object, options, done)
 end
 
 function call.DumpUnitsMatchingPatterns(object, patterns, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(patterns, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DumpUnitsMatchingPatternsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DumpUnitsMatchingPatterns", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DumpUnitsMatchingPatterns", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, patterns)
@@ -1316,11 +1316,11 @@ function call.DumpUnitsMatchingPatterns(object, patterns, options, done)
 end
 
 function call.DumpByFileDescriptor(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DumpByFileDescriptorAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DumpByFileDescriptor", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DumpByFileDescriptor", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "h", function(from)
 		--: is(from, wire.Reader)
 		local all = { fd = from:h() }
@@ -1330,12 +1330,12 @@ function call.DumpByFileDescriptor(object, options, done)
 end
 
 function call.DumpUnitsMatchingPatternsByFileDescriptor(object, patterns, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(patterns, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DumpUnitsMatchingPatternsByFileDescriptorAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DumpUnitsMatchingPatternsByFileDescriptor", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DumpUnitsMatchingPatternsByFileDescriptor", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, patterns)
@@ -1348,143 +1348,143 @@ function call.DumpUnitsMatchingPatternsByFileDescriptor(object, patterns, option
 end
 
 function call.Reload(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Reload", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Reload", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Reexecute(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Reexecute", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, silent = true, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Reexecute", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, silent = true, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Exit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Exit", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Exit", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Reboot(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Reboot", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Reboot", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.SoftReboot(object, new_root, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(new_root, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SoftReboot", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SoftReboot", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(new_root)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.PowerOff(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PowerOff", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "PowerOff", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.Halt(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Halt", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Halt", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.KExec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "KExec", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "KExec", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.SwitchRoot(object, new_root, init, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(new_root, String)
 	--: is(init, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SwitchRoot", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SwitchRoot", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(new_root)
 		to:s(init)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetEnvironment(object, assignments, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(assignments, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetEnvironment", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetEnvironment", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, assignments)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UnsetEnvironment(object, names, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(names, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UnsetEnvironment", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UnsetEnvironment", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, names)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.UnsetAndSetEnvironment(object, names, assignments, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(names, List(String))
 	--: is(assignments, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UnsetAndSetEnvironment", signature = "asas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UnsetAndSetEnvironment", signature = "asas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, names)
 		writing.as(to, assignments)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.EnqueueMarkedJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnqueueMarkedJobsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnqueueMarkedJobs", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnqueueMarkedJobs", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
 		local all = { jobs = reading.ao(from) }
@@ -1494,11 +1494,11 @@ function call.EnqueueMarkedJobs(object, options, done)
 end
 
 function call.ListUnitFiles(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListUnitFiles", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListUnitFiles", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(ss)", function(from)
 		--: is(from, wire.Reader)
 		local all = { unit_files = reading.aSssE(from) }
@@ -1508,13 +1508,13 @@ function call.ListUnitFiles(object, options, done)
 end
 
 function call.ListUnitFilesByPatterns(object, states, patterns, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(states, List(String))
 	--: is(patterns, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListUnitFilesByPatternsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListUnitFilesByPatterns", signature = "asas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListUnitFilesByPatterns", signature = "asas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, states)
@@ -1528,12 +1528,12 @@ function call.ListUnitFilesByPatterns(object, states, patterns, options, done)
 end
 
 function call.GetUnitFileState(object, file, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(file, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitFileStateAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitFileState", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitFileState", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(file)
@@ -1546,14 +1546,14 @@ function call.GetUnitFileState(object, file, options, done)
 end
 
 function call.EnableUnitFiles(object, files, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnableUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnableUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnableUnitFiles", signature = "asbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1568,13 +1568,13 @@ function call.EnableUnitFiles(object, files, runtime, force, options, done)
 end
 
 function call.DisableUnitFiles(object, files, runtime, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DisableUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DisableUnitFiles", signature = "asb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DisableUnitFiles", signature = "asb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1588,13 +1588,13 @@ function call.DisableUnitFiles(object, files, runtime, options, done)
 end
 
 function call.EnableUnitFilesWithFlags(object, files, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(EnableUnitFilesWithFlagsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnableUnitFilesWithFlags", signature = "ast", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnableUnitFilesWithFlags", signature = "ast", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1608,13 +1608,13 @@ function call.EnableUnitFilesWithFlags(object, files, flags, options, done)
 end
 
 function call.DisableUnitFilesWithFlags(object, files, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DisableUnitFilesWithFlagsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DisableUnitFilesWithFlags", signature = "ast", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DisableUnitFilesWithFlags", signature = "ast", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1628,13 +1628,13 @@ function call.DisableUnitFilesWithFlags(object, files, flags, options, done)
 end
 
 function call.DisableUnitFilesWithFlagsAndInstallInfo(object, files, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DisableUnitFilesWithFlagsAndInstallInfoAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DisableUnitFilesWithFlagsAndInstallInfo", signature = "ast", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DisableUnitFilesWithFlagsAndInstallInfo", signature = "ast", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1648,14 +1648,14 @@ function call.DisableUnitFilesWithFlagsAndInstallInfo(object, files, flags, opti
 end
 
 function call.ReenableUnitFiles(object, files, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReenableUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReenableUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReenableUnitFiles", signature = "asbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1670,14 +1670,14 @@ function call.ReenableUnitFiles(object, files, runtime, force, options, done)
 end
 
 function call.LinkUnitFiles(object, files, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(LinkUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "LinkUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "LinkUnitFiles", signature = "asbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1692,14 +1692,14 @@ function call.LinkUnitFiles(object, files, runtime, force, options, done)
 end
 
 function call.PresetUnitFiles(object, files, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PresetUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PresetUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PresetUnitFiles", signature = "asbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1714,15 +1714,15 @@ function call.PresetUnitFiles(object, files, runtime, force, options, done)
 end
 
 function call.PresetUnitFilesWithMode(object, files, mode, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(mode, String)
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PresetUnitFilesWithModeAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PresetUnitFilesWithMode", signature = "assbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PresetUnitFilesWithMode", signature = "assbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1738,14 +1738,14 @@ function call.PresetUnitFilesWithMode(object, files, mode, runtime, force, optio
 end
 
 function call.MaskUnitFiles(object, files, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(MaskUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MaskUnitFiles", signature = "asbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MaskUnitFiles", signature = "asbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1760,13 +1760,13 @@ function call.MaskUnitFiles(object, files, runtime, force, options, done)
 end
 
 function call.UnmaskUnitFiles(object, files, runtime, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(runtime, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(UnmaskUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UnmaskUnitFiles", signature = "asb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UnmaskUnitFiles", signature = "asb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1780,12 +1780,12 @@ function call.UnmaskUnitFiles(object, files, runtime, options, done)
 end
 
 function call.RevertUnitFiles(object, files, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(RevertUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RevertUnitFiles", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RevertUnitFiles", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1798,13 +1798,13 @@ function call.RevertUnitFiles(object, files, options, done)
 end
 
 function call.SetDefaultTarget(object, name, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SetDefaultTargetAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetDefaultTarget", signature = "sb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetDefaultTarget", signature = "sb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -1818,11 +1818,11 @@ function call.SetDefaultTarget(object, name, force, options, done)
 end
 
 function call.GetDefaultTarget(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetDefaultTargetAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetDefaultTarget", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetDefaultTarget", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "s", function(from)
 		--: is(from, wire.Reader)
 		local all = { name = from:s() }
@@ -1832,14 +1832,14 @@ function call.GetDefaultTarget(object, options, done)
 end
 
 function call.PresetAllUnitFiles(object, mode, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(mode, String)
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(PresetAllUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "PresetAllUnitFiles", signature = "sbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "PresetAllUnitFiles", signature = "sbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(mode)
@@ -1854,16 +1854,16 @@ function call.PresetAllUnitFiles(object, mode, runtime, force, options, done)
 end
 
 function call.AddDependencyUnitFiles(object, files, target, type_, runtime, force, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(files, List(String))
 	--: is(target, String)
 	--: is(type_, String)
 	--: is(runtime, Boolean)
 	--: is(force, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AddDependencyUnitFilesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AddDependencyUnitFiles", signature = "asssbb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AddDependencyUnitFiles", signature = "asssbb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, files)
@@ -1880,13 +1880,13 @@ function call.AddDependencyUnitFiles(object, files, target, type_, runtime, forc
 end
 
 function call.GetUnitFileLinks(object, name, runtime, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(runtime, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetUnitFileLinksAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetUnitFileLinks", signature = "sb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetUnitFileLinks", signature = "sb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -1900,25 +1900,25 @@ function call.GetUnitFileLinks(object, name, runtime, options, done)
 end
 
 function call.SetExitCode(object, number, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(number, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetExitCode", signature = "y", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetExitCode", signature = "y", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:y(number)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.LookupDynamicUserByName(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(LookupDynamicUserByNameAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "LookupDynamicUserByName", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "LookupDynamicUserByName", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -1931,12 +1931,12 @@ function call.LookupDynamicUserByName(object, name, options, done)
 end
 
 function call.LookupDynamicUserByUID(object, uid, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(uid, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(LookupDynamicUserByUIDAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "LookupDynamicUserByUID", signature = "u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "LookupDynamicUserByUID", signature = "u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:u(uid)
@@ -1949,11 +1949,11 @@ function call.LookupDynamicUserByUID(object, uid, options, done)
 end
 
 function call.GetDynamicUsers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetDynamicUsersAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetDynamicUsers", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetDynamicUsers", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(us)", function(from)
 		--: is(from, wire.Reader)
 		local all = { users = reading.aSusE(from) }
@@ -1963,12 +1963,12 @@ function call.GetDynamicUsers(object, options, done)
 end
 
 function call.DumpUnitFileDescriptorStore(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DumpUnitFileDescriptorStoreAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DumpUnitFileDescriptorStore", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DumpUnitFileDescriptorStore", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -1981,10 +1981,10 @@ function call.DumpUnitFileDescriptorStore(object, name, options, done)
 end
 
 function hear.UnitNew(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(UnitNewSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "UnitNew", "so", function(from)
+	return calls.subscribe_to_signal(object, NAME, "UnitNew", "so", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:s(), unit = from:o() }
 		--: is(all, UnitNewSignal)
@@ -1993,10 +1993,10 @@ function hear.UnitNew(object, heard)
 end
 
 function hear.UnitRemoved(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(UnitRemovedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "UnitRemoved", "so", function(from)
+	return calls.subscribe_to_signal(object, NAME, "UnitRemoved", "so", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:s(), unit = from:o() }
 		--: is(all, UnitRemovedSignal)
@@ -2005,10 +2005,10 @@ function hear.UnitRemoved(object, heard)
 end
 
 function hear.JobNew(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(JobNewSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "JobNew", "uos", function(from)
+	return calls.subscribe_to_signal(object, NAME, "JobNew", "uos", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), job = from:o(), unit = from:s() }
 		--: is(all, JobNewSignal)
@@ -2017,10 +2017,10 @@ function hear.JobNew(object, heard)
 end
 
 function hear.JobRemoved(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(JobRemovedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "JobRemoved", "uoss", function(from)
+	return calls.subscribe_to_signal(object, NAME, "JobRemoved", "uoss", function(from)
 		--: is(from, wire.Reader)
 		local all = { id = from:u(), job = from:o(), unit = from:s(), result = from:s() }
 		--: is(all, JobRemovedSignal)
@@ -2029,10 +2029,10 @@ function hear.JobRemoved(object, heard)
 end
 
 function hear.StartupFinished(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(StartupFinishedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "StartupFinished", "tttttt", function(from)
+	return calls.subscribe_to_signal(object, NAME, "StartupFinished", "tttttt", function(from)
 		--: is(from, wire.Reader)
 		local all = { firmware = from:t(), loader = from:t(), kernel = from:t(), initrd = from:t(), userspace = from:t(), total = from:t() }
 		--: is(all, StartupFinishedSignal)
@@ -2041,17 +2041,17 @@ function hear.StartupFinished(object, heard)
 end
 
 function hear.UnitFilesChanged(object, heard)
-	--: is(object, services.Object)
-	--: is(heard, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(heard, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "UnitFilesChanged", "", calls.nothing, heard)
+	return calls.subscribe_to_signal(object, NAME, "UnitFilesChanged", "", calls.read_empty_reply, heard)
 end
 
 function hear.Reloading(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(ReloadingSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "Reloading", "b", function(from)
+	return calls.subscribe_to_signal(object, NAME, "Reloading", "b", function(from)
 		--: is(from, wire.Reader)
 		local all = { active = from:b() }
 		--: is(all, ReloadingSignal)
@@ -2060,466 +2060,466 @@ function hear.Reloading(object, heard)
 end
 
 function read.Version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Version", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Version", "s", calls.readers.s, options, done)
 end
 
 function read.Features(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Features", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Features", "s", calls.readers.s, options, done)
 end
 
 function read.Virtualization(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Virtualization", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Virtualization", "s", calls.readers.s, options, done)
 end
 
 function read.ConfidentialVirtualization(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ConfidentialVirtualization", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ConfidentialVirtualization", "s", calls.readers.s, options, done)
 end
 
 function read.Architecture(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Architecture", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Architecture", "s", calls.readers.s, options, done)
 end
 
 function read.Tainted(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Tainted", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Tainted", "s", calls.readers.s, options, done)
 end
 
 function read.FirmwareTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FirmwareTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "FirmwareTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.FirmwareTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FirmwareTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "FirmwareTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.LoaderTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LoaderTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LoaderTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.LoaderTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LoaderTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LoaderTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.KernelTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KernelTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "KernelTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.KernelTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KernelTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "KernelTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.UserspaceTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UserspaceTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UserspaceTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.UserspaceTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UserspaceTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UserspaceTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.FinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "FinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.FinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "FinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.ShutdownStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ShutdownStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ShutdownStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.ShutdownStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ShutdownStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ShutdownStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.ShutdownFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ShutdownFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ShutdownFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.ShutdownFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ShutdownFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ShutdownFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownLateStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownLateStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownLateStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownLateStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownLateStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownLateStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownLateFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownLateFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownLateFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.PreviousShutdownLateFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PreviousShutdownLateFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PreviousShutdownLateFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.SecurityStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SecurityStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SecurityStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.SecurityStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SecurityStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SecurityStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.SecurityFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SecurityFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SecurityFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.SecurityFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SecurityFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SecurityFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.GeneratorsStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "GeneratorsStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "GeneratorsStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.GeneratorsStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "GeneratorsStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "GeneratorsStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.GeneratorsFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "GeneratorsFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "GeneratorsFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.GeneratorsFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "GeneratorsFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "GeneratorsFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.UnitsLoadStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnitsLoadStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnitsLoadStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.UnitsLoadStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnitsLoadStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnitsLoadStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.UnitsLoadFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnitsLoadFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnitsLoadFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.UnitsLoadFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnitsLoadFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnitsLoadFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.UnitsLoadTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnitsLoadTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnitsLoadTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.UnitsLoadTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UnitsLoadTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UnitsLoadTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDSecurityStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDSecurityStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDSecurityStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDSecurityStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDSecurityStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDSecurityStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDSecurityFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDSecurityFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDSecurityFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDSecurityFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDSecurityFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDSecurityFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDGeneratorsStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDGeneratorsStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDGeneratorsStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDGeneratorsStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDGeneratorsStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDGeneratorsStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDGeneratorsFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDGeneratorsFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDGeneratorsFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDGeneratorsFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDGeneratorsFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDGeneratorsFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDUnitsLoadStartTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDUnitsLoadStartTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDUnitsLoadStartTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDUnitsLoadStartTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDUnitsLoadStartTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDUnitsLoadStartTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDUnitsLoadFinishTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDUnitsLoadFinishTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDUnitsLoadFinishTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.InitRDUnitsLoadFinishTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InitRDUnitsLoadFinishTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "InitRDUnitsLoadFinishTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.LogLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogLevel", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "LogLevel", "s", calls.readers.s, options, done)
 end
 
 function write.LogLevel(object, value, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(value, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "LogLevel", "s", function(to)
 		--: is(to, wire.Writer)
@@ -2528,18 +2528,18 @@ function write.LogLevel(object, value, options, done)
 end
 
 function read.LogTarget(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogTarget", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "LogTarget", "s", calls.readers.s, options, done)
 end
 
 function write.LogTarget(object, value, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(value, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "LogTarget", "s", function(to)
 		--: is(to, wire.Writer)
@@ -2548,146 +2548,146 @@ function write.LogTarget(object, value, options, done)
 end
 
 function read.NNames(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NNames", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NNames", "u", calls.readers.u, options, done)
 end
 
 function read.NFailedUnits(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NFailedUnits", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NFailedUnits", "u", calls.readers.u, options, done)
 end
 
 function read.NJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NJobs", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NJobs", "u", calls.readers.u, options, done)
 end
 
 function read.NInstalledJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NInstalledJobs", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NInstalledJobs", "u", calls.readers.u, options, done)
 end
 
 function read.NFailedJobs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NFailedJobs", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NFailedJobs", "u", calls.readers.u, options, done)
 end
 
 function read.TransactionsWithOrderingCycle(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(List(wire.Whole)), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(List(wire.Integer64)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TransactionsWithOrderingCycle", "at", reading.at, options, done)
 end
 
 function read.Progress(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Progress", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Progress", "d", calls.readers.d, options, done)
 end
 
 function read.Environment(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Environment", "as", reading.as, options, done)
 end
 
 function read.ConfirmSpawn(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ConfirmSpawn", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ConfirmSpawn", "b", calls.readers.b, options, done)
 end
 
 function read.ShowStatus(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ShowStatus", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ShowStatus", "b", calls.readers.b, options, done)
 end
 
 function read.UnitPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UnitPath", "as", reading.as, options, done)
 end
 
 function read.DefaultStandardOutput(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultStandardOutput", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DefaultStandardOutput", "s", calls.readers.s, options, done)
 end
 
 function read.DefaultStandardError(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultStandardError", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DefaultStandardError", "s", calls.readers.s, options, done)
 end
 
 function read.WatchdogDevice(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WatchdogDevice", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "WatchdogDevice", "s", calls.readers.s, options, done)
 end
 
 function read.WatchdogLastPingTimestamp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WatchdogLastPingTimestamp", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "WatchdogLastPingTimestamp", "t", calls.readers.t, options, done)
 end
 
 function read.WatchdogLastPingTimestampMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WatchdogLastPingTimestampMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "WatchdogLastPingTimestampMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.RuntimeWatchdogUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RuntimeWatchdogUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RuntimeWatchdogUSec", "t", calls.readers.t, options, done)
 end
 
 function write.RuntimeWatchdogUSec(object, value, options, done)
-	--: is(object, services.Object)
-	--: is(value, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(value, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "RuntimeWatchdogUSec", "t", function(to)
 		--: is(to, wire.Writer)
@@ -2696,18 +2696,18 @@ function write.RuntimeWatchdogUSec(object, value, options, done)
 end
 
 function read.RuntimeWatchdogPreUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RuntimeWatchdogPreUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RuntimeWatchdogPreUSec", "t", calls.readers.t, options, done)
 end
 
 function write.RuntimeWatchdogPreUSec(object, value, options, done)
-	--: is(object, services.Object)
-	--: is(value, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(value, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "RuntimeWatchdogPreUSec", "t", function(to)
 		--: is(to, wire.Writer)
@@ -2716,18 +2716,18 @@ function write.RuntimeWatchdogPreUSec(object, value, options, done)
 end
 
 function read.RuntimeWatchdogPreGovernor(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RuntimeWatchdogPreGovernor", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RuntimeWatchdogPreGovernor", "s", calls.readers.s, options, done)
 end
 
 function write.RuntimeWatchdogPreGovernor(object, value, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(value, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "RuntimeWatchdogPreGovernor", "s", function(to)
 		--: is(to, wire.Writer)
@@ -2736,18 +2736,18 @@ function write.RuntimeWatchdogPreGovernor(object, value, options, done)
 end
 
 function read.RebootWatchdogUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RebootWatchdogUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RebootWatchdogUSec", "t", calls.readers.t, options, done)
 end
 
 function write.RebootWatchdogUSec(object, value, options, done)
-	--: is(object, services.Object)
-	--: is(value, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(value, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "RebootWatchdogUSec", "t", function(to)
 		--: is(to, wire.Writer)
@@ -2756,18 +2756,18 @@ function write.RebootWatchdogUSec(object, value, options, done)
 end
 
 function read.KExecWatchdogUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KExecWatchdogUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "KExecWatchdogUSec", "t", calls.readers.t, options, done)
 end
 
 function write.KExecWatchdogUSec(object, value, options, done)
-	--: is(object, services.Object)
-	--: is(value, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(value, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "KExecWatchdogUSec", "t", function(to)
 		--: is(to, wire.Writer)
@@ -2776,18 +2776,18 @@ function write.KExecWatchdogUSec(object, value, options, done)
 end
 
 function read.ServiceWatchdogs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ServiceWatchdogs", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ServiceWatchdogs", "b", calls.readers.b, options, done)
 end
 
 function write.ServiceWatchdogs(object, value, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(value, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.write(object, NAME, "ServiceWatchdogs", "b", function(to)
 		--: is(to, wire.Writer)
@@ -2796,523 +2796,523 @@ function write.ServiceWatchdogs(object, value, options, done)
 end
 
 function read.ControlGroup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ControlGroup", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ControlGroup", "s", calls.readers.s, options, done)
 end
 
 function read.SystemState(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SystemState", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SystemState", "s", calls.readers.s, options, done)
 end
 
 function read.ExitCode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ExitCode", "y", calls.reading.y, options, done)
+	return calls.read(object, NAME, "ExitCode", "y", calls.readers.y, options, done)
 end
 
 function read.DefaultTimerAccuracyUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultTimerAccuracyUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultTimerAccuracyUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultTimeoutStartUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultTimeoutStartUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultTimeoutStartUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultTimeoutStopUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultTimeoutStopUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultTimeoutStopUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultTimeoutAbortUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultTimeoutAbortUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultTimeoutAbortUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultDeviceTimeoutUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultDeviceTimeoutUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultDeviceTimeoutUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultRestartUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultRestartUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultRestartUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultStartLimitIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultStartLimitIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultStartLimitIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultStartLimitBurst(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultStartLimitBurst", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "DefaultStartLimitBurst", "u", calls.readers.u, options, done)
 end
 
 function read.EventLoopRateLimitIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EventLoopRateLimitIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "EventLoopRateLimitIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.EventLoopRateLimitBurst(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EventLoopRateLimitBurst", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "EventLoopRateLimitBurst", "u", calls.readers.u, options, done)
 end
 
 function read.DefaultIOAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultIOAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DefaultIOAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.DefaultIPAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultIPAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DefaultIPAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.DefaultMemoryAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultMemoryAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DefaultMemoryAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.DefaultTasksAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultTasksAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DefaultTasksAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.DefaultLimitCPU(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitCPU", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitCPU", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitCPUSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitCPUSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitCPUSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitFSIZE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitFSIZE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitFSIZE", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitFSIZESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitFSIZESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitFSIZESoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitDATA(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitDATA", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitDATA", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitDATASoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitDATASoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitDATASoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitSTACK(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitSTACK", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitSTACK", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitSTACKSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitSTACKSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitSTACKSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitCORE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitCORE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitCORE", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitCORESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitCORESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitCORESoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitRSS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitRSS", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitRSS", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitRSSSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitRSSSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitRSSSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitNOFILE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitNOFILE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitNOFILE", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitNOFILESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitNOFILESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitNOFILESoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitAS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitAS", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitAS", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitASSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitASSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitASSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitNPROC(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitNPROC", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitNPROC", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitNPROCSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitNPROCSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitNPROCSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitMEMLOCK(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitMEMLOCK", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitMEMLOCK", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitMEMLOCKSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitMEMLOCKSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitMEMLOCKSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitLOCKS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitLOCKS", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitLOCKS", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitLOCKSSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitLOCKSSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitLOCKSSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitSIGPENDING(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitSIGPENDING", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitSIGPENDING", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitSIGPENDINGSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitSIGPENDINGSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitSIGPENDINGSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitMSGQUEUE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitMSGQUEUE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitMSGQUEUE", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitMSGQUEUESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitMSGQUEUESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitMSGQUEUESoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitNICE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitNICE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitNICE", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitNICESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitNICESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitNICESoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitRTPRIO(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitRTPRIO", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitRTPRIO", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitRTPRIOSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitRTPRIOSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitRTPRIOSoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitRTTIME(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitRTTIME", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitRTTIME", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultLimitRTTIMESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultLimitRTTIMESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultLimitRTTIMESoft", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultTasksMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultTasksMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultTasksMax", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultMemoryPressureThresholdUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultMemoryPressureThresholdUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultMemoryPressureThresholdUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultMemoryPressureWatch(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultMemoryPressureWatch", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DefaultMemoryPressureWatch", "s", calls.readers.s, options, done)
 end
 
 function read.DefaultCPUPressureThresholdUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultCPUPressureThresholdUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultCPUPressureThresholdUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultCPUPressureWatch(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultCPUPressureWatch", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DefaultCPUPressureWatch", "s", calls.readers.s, options, done)
 end
 
 function read.DefaultIOPressureThresholdUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultIOPressureThresholdUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DefaultIOPressureThresholdUSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultIOPressureWatch(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultIOPressureWatch", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DefaultIOPressureWatch", "s", calls.readers.s, options, done)
 end
 
 function read.TimerSlackNSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimerSlackNSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TimerSlackNSec", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultOOMPolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultOOMPolicy", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DefaultOOMPolicy", "s", calls.readers.s, options, done)
 end
 
 function read.DefaultOOMScoreAdjust(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultOOMScoreAdjust", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "DefaultOOMScoreAdjust", "i", calls.readers.i, options, done)
 end
 
 function read.DefaultRestrictSUIDSGID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultRestrictSUIDSGID", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DefaultRestrictSUIDSGID", "b", calls.readers.b, options, done)
 end
 
 function read.CtrlAltDelBurstAction(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CtrlAltDelBurstAction", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "CtrlAltDelBurstAction", "s", calls.readers.s, options, done)
 end
 
 function read.SoftRebootsCount(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SoftRebootsCount", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "SoftRebootsCount", "u", calls.readers.u, options, done)
 end
 
 function read.KExecCount(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KExecCount", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "KExecCount", "u", calls.readers.u, options, done)
 end
 
 function read.ReloadCount(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ReloadCount", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ReloadCount", "t", calls.readers.t, options, done)
 end
 
 function read.DefaultMemoryZSwapWriteback(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DefaultMemoryZSwapWriteback", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DefaultMemoryZSwapWriteback", "b", calls.readers.b, options, done)
 end
 
 local ROWS = {
@@ -4205,15 +4205,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, write = write, hear = hear, NAME = NAME, follow = follow }

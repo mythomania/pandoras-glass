@@ -1,7 +1,7 @@
 -- Reads what a file had in the last commit out of the files of a Git repository: gitrepository-layout(5), gitformat-pack(5). Nothing is written, and no `git` runs.
 --
 --   git_objects.committed(source, decoder, path, known, most) -> found, or raises why it can't be read. path: of the file in the repository, with "/". known: the id that was found before, or ""
---     found: { is = "text", id, bytes }, { is = "same" } if the id is the known one, or { is = "none", why }
+--     found: { discriminator = "text", id, bytes }, { discriminator = "same" } if the id is the known one, or { discriminator = "none", why }
 --     decoder() -> push(data, emit), of a new decoder of inflate. most: how many bytes an object may have
 --   Source: read(name, from, count) -> fewer bytes than count only at the end; nil if there is no such file. list(name) -> the names in a folder, or nil. name: in the repository's folder, such as
 --     "objects/pack/pack-1.idx". Both only return once it's there
@@ -15,7 +15,7 @@ local M = {}
 --: Source = { read = Function({ String, Number, Number }, { Optional(String) }), list = Function({ String }, { Optional(List(String)) }) }
 --: Push = Function({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) })
 --: Decoder = Function({}, { Push })
---: Found = OneOf({ is = "text", id = String, bytes = String }, { is = "same" }, { is = "none", why = String })
+--: Found = OneOf({ discriminator = "text", id = String, bytes = String }, { discriminator = "same" }, { discriminator = "none", why = String })
 --: Object = { kind = String, bytes = String }
 -- fan: how many objects have an id that begins with at most that byte. count: of all.
 --: Pack = { name = String, fan = String, count = Number }
@@ -276,7 +276,7 @@ function M.committed(source, decoder, path, known, most)
 	end
 
 	local commit = head()
-	if not commit then return { is = "none", why = "there is no commit" } end
+	if not commit then return { discriminator = "none", why = "there is no commit" } end
 	local id = object(commit, "commit"):match("^tree (%x+)\n")
 	if not id or not is_id(id) then error("a commit is broken", 0) end
 	local wide, names = #id / 2, {} --: is(names, List(String))
@@ -292,14 +292,14 @@ function M.committed(source, decoder, path, known, most)
 		end
 		-- 100: of a file. Links and other repositories (120, 160) aren't followed.
 		local is_right = i == #names and mode:sub(1, 3) == "100" or i < #names and mode == "40000"
-		if not found or not is_right then return { is = "none", why = "it isn't in the last commit" } end
+		if not found or not is_right then return { discriminator = "none", why = "it isn't in the last commit" } end
 		id = hex(found)
 	end
-	if id == known then return { is = "same" } end
+	if id == known then return { discriminator = "same" } end
 	local bytes = object(id, "blob")
 	-- Git LFS keeps only a note about the file there.
-	if #bytes < 1024 and bytes:find("version https://git-lfs", 1, true) == 1 then return { is = "none", why = "Git LFS keeps its content elsewhere" } end
-	return { is = "text", id = id, bytes = bytes }
+	if #bytes < 1024 and bytes:find("version https://git-lfs", 1, true) == 1 then return { discriminator = "none", why = "Git LFS keeps its content elsewhere" } end
+	return { discriminator = "text", id = id, bytes = bytes }
 end
 
 return M

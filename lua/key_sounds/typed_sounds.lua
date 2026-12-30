@@ -1,97 +1,100 @@
--- Plays the sounds of a pack's keys as they are pressed and let go. Fast typing plays them over each other.
+-- Plays the sounds of a sound pack when keys are pressed and released. Sounds can overlap.
 --
---   typed_sounds.new(output, pack, decoded, draw) -> a TypedSounds
---     output: a sounds.sound_output.SoundOutput. pack: a mechvibes_pack.KeySoundPack. decoded: a decoded_sounds.DecodedSounds
---     draw(count) -> a random whole number from 1 to count.
---   TypedSounds:
---     press_key(code_name) -> whether it sounds. One that is down already does nothing. release_key(code_name). forget_keys(): without a sound, as when the window loses the keyboard
---     is_key_down(code_name). silence(): ends all that sounds
---     why_silent(): why nothing can be heard at the moment, or nil
+--   typed_sounds.new(output, pack, decoded_pack, random_integer) -> KeySoundPlayer
+--     output: audio_io.sound_output.SoundOutput. pack: mechvibes_pack.KeySoundPack. decoded_pack: decoded_sounds.DecodedSounds
+--     random_integer(count) -> random integer from 1 to count
+--   KeySoundPlayer:
+--     press_key(w3c_code) -> whether a sound is played. Ignored if the key is already down
+--     release_key(w3c_code)
+--     release_keys_silently(): marks all keys as released without playing sounds, for example when the window loses the keyboard focus
+--     is_key_down(w3c_code)
+--     stop_all_sounds()
+--     output_error_message() -> why the sound output doesn't work at the moment, or nil
 --
--- Of several recordings of a key, none is heard twice in a row, and of four or more none of the last two, as Mechvibes has it (src/libs/audio/key_playback.rs in its repository, KeyPlayback.event).
+-- The variant of a key is random, but never the same twice in a row. With four or more variants, the last two aren't repeated. Same behavior as in Mechvibes (KeyPlayback.event in src/libs/audio/key_playback.rs).
 local decoded_sounds = require("key_sounds.decoded_sounds")
 local mechvibes_pack = require("key_sounds.mechvibes_pack")
-local sound_outputs = require("sounds.sound_output")
+local sound_outputs = require("audio_io.sound_output")
 
 local M = {}
 
---: TypedSounds = {
+--: KeySoundPlayer = {
 --:   press_key = Function({ String }, { Boolean }),
 --:   release_key = Function({ String }, {}),
---:   forget_keys = Function({}, {}),
+--:   release_keys_silently = Function({}, {}),
 --:   is_key_down = Function({ String }, { Boolean }),
---:   silence = Function({}, {}),
---:   why_silent = Function({}, { Optional(String) }),
+--:   stop_all_sounds = Function({}, {}),
+--:   output_error_message = Function({}, { Optional(String) }),
 --: }
---: RecentTakes = {
---:   last_take = Number,
---:   take_before = Number,
+--: RecentVariants = {
+--:   last_variant_index = Number,
+--:   previous_variant_index = Number,
 --: }
 
--- So many sounds at once; another one ends the oldest.
-M.MOST_AT_ONCE = 32
+-- If this many sounds are playing, a new one stops the oldest.
+M.MAX_SIMULTANEOUS_SOUNDS = 32
 
-function M.new(output, pack, decoded, draw)
-	--: is(output, sound_outputs.SoundOutput); is(pack, mechvibes_pack.KeySoundPack); is(decoded, decoded_sounds.DecodedSounds); is(draw, Function({ Number }, { Number }))
-	--: returns(TypedSounds)
-	local playing, down, recent = {}, {}, {} --: is(playing, List(sound_outputs.Playing)); is(down, Map(String, Number)); is(recent, Map(String, RecentTakes))
-	-- The output takes at most 1. What is louder is in the samples already (key_sounds.decoded_sounds).
+function M.new(output, pack, decoded_pack, random_integer)
+	--: is(output, sound_outputs.SoundOutput); is(pack, mechvibes_pack.KeySoundPack); is(decoded_pack, decoded_sounds.DecodedSounds); is(random_integer, Function({ Number }, { Number }))
+	--: returns(KeySoundPlayer)
+	local playing_sounds, pressed_variants, recent_variants = {}, {}, {} --: is(playing_sounds, List(sound_outputs.Playing)); is(pressed_variants, Map(String, Number)); is(recent_variants, Map(String, RecentVariants))
+	-- The maximum of the output is 1. Higher volumes are already applied to the samples (key_sounds.decoded_sounds).
 	local volume = math.min(1, pack.recommended_volume)
 
-	local function play(sound_path, span)
-		--: is(sound_path, String); is(span, Optional(mechvibes_pack.SoundSpan))
+	local function play(audio_path, segment)
+		--: is(audio_path, String); is(segment, Optional(mechvibes_pack.AudioSegment))
 		--: returns(Boolean)
-		local sound = span and decoded.sound_of(sound_path, span)
-		if not sound then return false end
-		local left = {} --: is(left, List(sound_outputs.Playing))
-		for _, one in ipairs(playing) do if not one.is_over then left[#left + 1] = one end end
-		if #left >= M.MOST_AT_ONCE then
-			local oldest = table.remove(left, 1)
-			if oldest then oldest:stop() end
+		local decoded_sound = segment and decoded_pack.find_sound(audio_path, segment)
+		if not decoded_sound then return false end
+		local still_playing = {} --: is(still_playing, List(sound_outputs.Playing))
+		for _, playing_sound in ipairs(playing_sounds) do if not playing_sound.has_playback_ended then still_playing[#still_playing + 1] = playing_sound end end
+		if #still_playing >= M.MAX_SIMULTANEOUS_SOUNDS then
+			local oldest_sound = table.remove(still_playing, 1)
+			if oldest_sound then oldest_sound:stop() end
 		end
-		local samples, channels = sound.all_samples, sound.channel_count
-		left[#left + 1] = output:play({ rate = sound.sample_rate, channels = channels, count = sound.sample_count, read = function(from, count) return samples:part(from * channels, count * channels) end }, { volume = volume, from = 0 })
-		playing = left
+		local samples, channel_count = decoded_sound.interleaved_samples, decoded_sound.channel_count
+		still_playing[#still_playing + 1] = output:play({ rate = decoded_sound.sample_rate, channels = channel_count, count = decoded_sound.sample_count, read = function(start_frame, frame_count) return samples:subarray(start_frame * channel_count, frame_count * channel_count) end }, { volume = volume, start_sample = 0 })
+		playing_sounds = still_playing
 		return true
 	end
 
-	local function next_take(code_name, count)
-		--: is(code_name, String); is(count, Number)
+	local function choose_variant(w3c_code, variant_count)
+		--: is(w3c_code, String); is(variant_count, Number)
 		--: returns(Number)
-		local before = recent[code_name]
-		local chosen = 1
-		if count > 1 and not before then chosen = draw(count) elseif count > 1 and before then
-			local a, b = before.last_take, before.take_before
-			if count >= 4 and b > 0 and a ~= b then
-				chosen = draw(count - 2)
-				if chosen >= math.min(a, b) then chosen = chosen + 1 end
-				if chosen >= math.max(a, b) then chosen = chosen + 1 end
+		local recent_choice = recent_variants[w3c_code]
+		local variant_index = 1
+		if variant_count > 1 and not recent_choice then variant_index = random_integer(variant_count) elseif variant_count > 1 and recent_choice then
+			local last_index, previous_index = recent_choice.last_variant_index, recent_choice.previous_variant_index
+			if variant_count >= 4 and previous_index > 0 and last_index ~= previous_index then
+				variant_index = random_integer(variant_count - 2)
+				if variant_index >= math.min(last_index, previous_index) then variant_index = variant_index + 1 end
+				if variant_index >= math.max(last_index, previous_index) then variant_index = variant_index + 1 end
 			else
-				chosen = draw(count - 1)
-				if chosen >= a then chosen = chosen + 1 end
+				variant_index = random_integer(variant_count - 1)
+				if variant_index >= last_index then variant_index = variant_index + 1 end
 			end
 		end
-		recent[code_name] = { last_take = chosen, take_before = before and before.last_take or 0 }
-		return chosen
+		recent_variants[w3c_code] = { last_variant_index = variant_index, previous_variant_index = recent_choice and recent_choice.last_variant_index or 0 }
+		return variant_index
 	end
 
-	local own = { press_key = function(code_name)
-		local keyed = pack.sounds_of_keys[code_name]
-		if down[code_name] then return false end
-		local chosen = keyed and next_take(code_name, #keyed.key_takes) or 0
-		down[code_name] = chosen
-		local take = keyed and keyed.key_takes[chosen]
-		return keyed ~= nil and take ~= nil and play(keyed.sound_path, take.press_span)
-	end, release_key = function(code_name)
-		local keyed, chosen = pack.sounds_of_keys[code_name], down[code_name]
-		down[code_name] = nil
-		local take = keyed and chosen and keyed.key_takes[chosen]
-		if keyed and take then play(keyed.sound_path, take.release_span) end
-	end, forget_keys = function() down = {} end, is_key_down = function(code_name) return down[code_name] ~= nil end, silence = function()
-		for _, one in ipairs(playing) do one:stop() end
-		playing = {}
-	end, why_silent = function() return output.problem end } --: is(own, TypedSounds)
-	return own
+	local player = { press_key = function(w3c_code)
+		local key_sound = pack.key_sounds_by_code[w3c_code]
+		if pressed_variants[w3c_code] then return false end
+		local variant_index = key_sound and choose_variant(w3c_code, #key_sound.sound_variants) or 0
+		pressed_variants[w3c_code] = variant_index
+		local variant = key_sound and key_sound.sound_variants[variant_index]
+		return key_sound ~= nil and variant ~= nil and play(key_sound.audio_path, variant.press_segment)
+	end, release_key = function(w3c_code)
+		local key_sound, variant_index = pack.key_sounds_by_code[w3c_code], pressed_variants[w3c_code]
+		pressed_variants[w3c_code] = nil
+		local variant = key_sound and variant_index and key_sound.sound_variants[variant_index]
+		if key_sound and variant then play(key_sound.audio_path, variant.release_segment) end
+	end, release_keys_silently = function() pressed_variants = {} end, is_key_down = function(w3c_code) return pressed_variants[w3c_code] ~= nil end, stop_all_sounds = function()
+		for _, playing_sound in ipairs(playing_sounds) do playing_sound:stop() end
+		playing_sounds = {}
+	end, output_error_message = function() return output.problem end } --: is(player, KeySoundPlayer)
+	return player
 end
 
 return M

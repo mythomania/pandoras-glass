@@ -13,11 +13,11 @@
 --     nil if nobody says so
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Phase = OneOf("playing", "paused", "stopped")
 --: Playing = { is_now = Phase, title = Optional(String), artist_names = List(String), album = Optional(String), address = Optional(String), length_seconds = Optional(Number), at_seconds = Optional(Number), volume = Optional(Number) }
---: Player = { name = String, find_playing = results.ReadOnly(Function({ results.Told(Playing) }, { Running })), play = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), pause = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), stop = results.Idempotent(Function({ results.Told(Nothing) }, { Running })), skip = Optional(Function({ results.Told(Nothing) }, { Running })), skip_back = Optional(Function({ results.Told(Nothing) }, { Running })), jump_to = Optional(results.Idempotent(Function({ Number, results.Told(Nothing) }, { Running }))), change_volume = Optional(results.Idempotent(Function({ Number, results.Told(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Playing) }, { Running }))) }
---: Players = { list = results.ReadOnly(Function({ results.Told(List(Player)) }, { Running })) }
+--: Player = { name = String, find_playing = results.ReadOnly(Function({ results.ResultCallback(Playing) }, { Running })), play = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), stop = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), skip = Optional(Function({ results.ResultCallback(Nothing) }, { Running })), skip_back = Optional(Function({ results.ResultCallback(Nothing) }, { Running })), jump_to = Optional(results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running }))), change_volume = Optional(results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Playing) }, { Running }))) }
+--: Players = { list = results.ReadOnly(Function({ results.ResultCallback(List(Player)) }, { Running })) }
 
 return {}

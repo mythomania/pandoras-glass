@@ -45,7 +45,7 @@ function tests.nonsense_from_the_kernel_is_not_believed()
 		local bytes = {}
 		for index = 1, length do bytes[index] = string.char(random_byte()) end
 		-- RTM_NEWLINK
-		family:answer(16, table.concat(bytes), length % 2 == 0)
+		family:decode_message(16, table.concat(bytes), length % 2 == 0)
 		codec.split(table.concat(bytes))
 	end
 end
@@ -71,7 +71,7 @@ function tests.the_kernel_answers_and_refuses()
 end
 
 function tests.facts_of_files()
-	local facts = require("kernel.facts")(data("facts.tsv"))
+	local facts = require("kernel.sysfs_documentation")(data("facts.tsv"))
 	local temperature = assert(facts.of("/sys/class/hwmon/hwmon12/temp3_input"))
 	eq(temperature.factor, 0.001)
 	eq(temperature.unit, "degree Celsius")
@@ -82,7 +82,7 @@ function tests.facts_of_files()
 end
 
 function tests.a_process_is_what_it_is()
-	local machine = require("linux.machine")({ c = c, memory = support.memory, facts = data("facts.tsv") })
+	local machine = require("linux.proc_and_sys")({ c = c, memory = support.memory, facts = data("facts.tsv") })
 	local own = assert(machine.process(c.getpid()))
 	eq(own.fields.pid, c.getpid())
 	eq(own.fields.num_threads, 1)
@@ -98,7 +98,7 @@ end
 
 function tests.files_that_change_are_heard_of()
 	local sockets = support.connections(function() end)
-	local watching = require("linux.watching")({ c = c, memory = support.memory, socket = sockets })
+	local watching = require("linux.watcher")({ c = c, memory = support.memory, socket = sockets })
 	local directory = support.directory()
 	local heard, second = {}, 0
 	local stop = assert(watching.file(directory.path, function(what, name) heard[#heard + 1] = what .. " " .. name end))

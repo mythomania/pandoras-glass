@@ -14,15 +14,15 @@
 -- extension as pulled in if something installed here needs it; of the others nobody says. Since when: the time of the commit's folder.
 -- An app here can use a runtime of another installation, which this doesn't see.
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disk = sources.Disk,
 --:   id = String,
 --:   name = String,
---:   place = String,
---:   home = Optional(String),
+--:   installation_folder_path = String,
+--:   home_folder_path = Optional(String),
 --:   is_system = Boolean,
 --: }
 --: Deployed = {
@@ -112,7 +112,7 @@ end
 
 return function(o)
 	--: is(o, Options)
-	local disk, place = o.disk, o.place
+	local disk, place = o.disk, o.installation_folder_path
 	-- By the folder of a commit: the key of what is deployed there.
 	local owners = {} --: is(owners, Map(String, String))
 
@@ -135,12 +135,12 @@ return function(o)
 						local said, data = keys_of(disk.read_file(folder .. "/metadata") or ""), deployed(disk.read_file(folder .. "/deploy") or "")
 						local origin = data.origin
 						local address = origin and remotes['remote "' .. origin .. '".url']
-						local settings = kind == "app" and o.home and o.home .. "/.var/app/" .. id or nil
+						local settings = kind == "app" and o.home_folder_path and o.home_folder_path .. "/.var/app/" .. id or nil
 						local is_requested = nil --: is(is_requested, Optional(Boolean))
 						if kind == "app" then is_requested = true end
 						local new = { key = key, name = id, version = data.named["appdata-version"] or branch, about = data.named["appdata-summary"] or data.named["appdata-name"], size_bytes = data.size_bytes,
-							installed_unix_seconds = disk.changed(folder), is_requested = is_requested, is_request_guessed = nil, origin = origin and (address and origin .. " (" .. address .. ")" or origin) or nil,
-							folders = { folder }, settings = settings and disk.kind(settings) == "dir" and settings or nil, needs = {}, program = nil, entry = nil } --: is(new, sources.Package)
+							installed_unix_seconds = disk.read_modified_unix_seconds(folder), is_requested = is_requested, is_request_guessed = nil, origin = origin and (address and origin .. " (" .. address .. ")" or origin) or nil,
+							folders = { folder }, settings = settings and disk.find_file_type(settings) == "dir" and settings or nil, needs = {}, program = nil, entry = nil } --: is(new, sources.Package)
 						all[#all + 1], has[key], owners[folder] = new, new, key
 						needed[#all] = "runtime/" .. (said["Application.runtime"] or said["Runtime.runtime"] or "")
 						extends[#all] = said["ExtensionOf.ref"] or ""
@@ -165,11 +165,11 @@ return function(o)
 	end
 
 	-- The system's installation is changed through flatpak's helper, which asks polkit; a person's own needs nothing. A running app keeps its version until it's started again.
-	local need = { privileges = o.is_system, declaration = nil, restart = "program" } --: is(need, sources.Need)
+	local need = { privileges = o.is_system, declaration = nil, restart = "program" } --: is(need, sources.ChangeRequirements)
 	local own = { id = o.id, name = o.name, list = function(told)
-		--: is(told, results.Told(results.WithLosses(List(sources.Package))))
-		if disk.kind(place) ~= "dir" then return results.later(o.tools, told, results.failed("no Flatpak installation at " .. place)) end
-		return results.later(o.tools, told, results.with_losses(read(), {}))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
+		if disk.find_file_type(place) ~= "dir" then return results.deliver_later(o.event_loop, told, results.failed("no Flatpak installation at " .. place)) end
+		return results.deliver_later(o.event_loop, told, results.with_losses(read(), {}))
 	end, find_owner = function(path)
 		--: is(path, String)
 		-- place/KIND/ID/ARCH/BRANCH/COMMIT, and what is in it.

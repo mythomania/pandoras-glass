@@ -67,7 +67,7 @@ Later ones take pages as well: converting them to images (converting.md), printi
 | pages of any PDF file | what is dropped or pasted: pages, or a file, which stands for all its pages |
 | one of a few values | a menu, or a key for each value |
 
-So a new function that takes pages appears there without a change to the view. `actions/invoking.lua` already has the parts: a `Param` says what kind of value it `wants`, and an `Ask` gets it from the person. What is new is two kinds of values, "pages" and "page gap", and the Ask for them. Making a control for *every* parameter of *every* function is the larger idea in the backlog and isn't designed here.
+So a new function that takes pages appears there without a change to the view. `actions/action.lua` already has the parts: a `Param` says what kind of value it `wants`, and an `Ask` gets it from the person. What is new is two kinds of values, "pages" and "page gap", and the Ask for them. Making a control for *every* parameter of *every* function is the larger idea in the backlog and isn't designed here.
 
 **Not a sidebar with pages and a separate dialog for merging:** that would be two ways to do the same thing.
 
@@ -113,8 +113,8 @@ A plan is a list of pieces, each either bytes or a range of an origin. The conte
 
 ### Where it runs
 
-- **PDFium stays in its locked process per file** (`pdf/work.lua`). It gets one more question: a plain copy of the whole file, repaired and without encryption (`FPDF_SaveAsCopy`), for files that `structure.lua` can't read. That function and its callback need claims in `lua/bind`.
-- **The writer gets a locked process of its own,** in Lua without a C library, which may compile (`limits.compiles`, as `lua/svg/drawings.lua` has it). It needs all origins of one result, and `locked/process.lua` says of `readable`: "Not a user's files: whatever takes the process over can put what is in them into its answers". Here the answer is a file made of just these files, except for pages that were removed. Whoever builds it has to settle this exception with whoever answers for that rule. The alternative is a process per origin and joining the parts outside.
+- **PDFium stays in its locked process per file** (`pdf/sandboxed_pdf_reader.lua`). It gets one more question: a plain copy of the whole file, repaired and without encryption (`FPDF_SaveAsCopy`), for files that `data_outline.lua` can't read. That function and its callback need claims in `lua/bind`.
+- **The writer gets a locked process of its own,** in Lua without a C library, which may compile (`limits.compiles`, as `lua/svg/drawings.lua` has it). It needs all origins of one result, and `sandboxed_process/process.lua` says of `readable`: "Not a user's files: whatever takes the process over can put what is in them into its answers". Here the answer is a file made of just these files, except for pages that were removed. Whoever builds it has to settle this exception with whoever answers for that rule. The alternative is a process per origin and joining the parts outside.
 
 ### Showing it
 
@@ -210,7 +210,7 @@ A file that was made for viewing over the web while it loads ("linearized") lose
 
 **A damaged file.** Tried: with a wrong pointer to the table, and with something before its header, PDFium opened the file with all pages, and its whole save was a sound file that the prototype read. So such a file is repaired that way, never appended to, and the window says so. A file that was cut off at 60 % couldn't be opened by PDFium either; that stays the message of today.
 
-**A file that `structure.lua` can't read but PDFium can** takes the same way through PDFium's plain copy.
+**A file that `data_outline.lua` can't read but PDFium can** takes the same way through PDFium's plain copy.
 
 **The file changes on the disk meanwhile.** Page numbers of the old content mean nothing in the new one, so nothing is carried over by guessing.
 
@@ -225,7 +225,7 @@ Today the browser's own viewer shows the file, and nothing of the app can reach 
 
 - **The same list** (`pdog/list_view.lua` runs in the page already), with the same functions, keys and undo. Dropping a file from the device uploads it first, as in a folder.
 - **The computer draws the pages,** so PDFium has to be there. If it's missing, the page offers the download as the window does. A small page is an image with an address that has the file's version, so the browser keeps it.
-- **The arrangement travels, not the file.** The page sends it, the computer plans and writes, as with `pdog/picture_edits.lua`. For a phone with 100 MB on the computer that is some kB.
+- **The arrangement travels, not the file.** The page sends it, the computer plans and writes, as with `pdog/remote_image_edits.lua`. For a phone with 100 MB on the computer that is some kB.
 - **"Show document" with unsaved changes** shows what would be saved: the computer writes it into memory, and the browser's viewer gets that address.
 - **Unsaved changes** are in the browser's `localStorage`, as texts are. A password is sent with the arrangement and kept in memory on both sides.
 - **Whether browsers leave Alt+Shift+arrows to the page** isn't known.
@@ -237,7 +237,7 @@ Nothing of this section was tried.
 Each step is useful by itself.
 
 1. **"Show pages", for looking.** The list, its own order, small pages, opening at a page, "Select pages…". In windows.
-2. **Taking pages out,** by dragging, Ctrl+C or "Save pages as…". Brings `structure.lua`, `assembled.lua` with page labels, the locked process and PDFium's plain copy. No existing file is changed yet, so the writer can prove itself on copies.
+2. **Taking pages out,** by dragging, Ctrl+C or "Save pages as…". Brings `data_outline.lua`, `assembled.lua` with page labels, the locked process and PDFium's plain copy. No existing file is changed yet, so the writer can prove itself on copies.
 3. **Edit: reorder, turn, remove, undo, save.** Brings `arrangement.lua`, `arranged_document.lua`, `appended.lua`, the drop between two items, and what is said before a loss. Signatures are asked about from here on.
 4. **Putting files together:** "Combine PDF files", dropping and pasting files and pages. This is the need named first, but it needs everything above.
 5. **Keeping passwords:** RC4, AES and SHA-512 in Lua, or in a C library that is there already.

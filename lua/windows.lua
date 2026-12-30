@@ -1,4 +1,4 @@
--- What linux.lua does, for Windows (computer.lua loads it): the one file that takes the FFI, files and the environment from LuaJIT's outside. It is outside (sandbox.lua) and
+-- What linux.lua does, for Windows (platform.lua loads it): the one file that takes the FFI, files and the environment from LuaJIT's outside. It is outside (sandbox.lua) and
 -- nothing checks it.
 --
 --   open(opts) -> as linux.lua's, with windows.system
@@ -26,7 +26,7 @@ return function(opts)
 		if not library then error(problems[1].file .. ": " .. problems[1].message, 0) end
 		return library
 	end
-	-- A process that is shut in (windows.locked_inside) can't load what needs windows.
+	-- A process that is shut in (windows.sandboxed_process_child) can't load what needs windows.
 	if opts.only_c then
 		local own = {}
 		for _, one in ipairs(opts.libraries or {}) do
@@ -40,11 +40,11 @@ return function(opts)
 	local own = {}
 	for _, name in ipairs(opts.libraries or {}) do own[name] = all(name) end
 	if opts.companion_of then
-		local inside = require("windows.companions").inside(given.c, given.memory, assert(require("windows.texts")(given.c, given.memory).take(function(room) return given.c.win_written(opts.root, room) end)))
+		local inside = require("windows.worker_process").inside(given.c, given.memory, assert(require("windows.buffer_strings")(given.c, given.memory).take(function(room) return given.c.win_written(opts.root, room) end)))
 		if inside then inside.libraries = own end
 		return inside
 	end
-	local texts = require("windows.texts")(given.c, given.memory)
+	local texts = require("windows.buffer_strings")(given.c, given.memory)
 	for key, value in pairs(opts) do given[key] = value end
 	given.sqlite, given.tls = own.sqlite, own.tls
 	given.root = assert(texts.take(function(room) return given.c.win_written(opts.root, room) end))

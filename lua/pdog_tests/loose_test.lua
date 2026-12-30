@@ -1,10 +1,10 @@
--- What comes from other programs (loose.taking) and what other programs get (loose.handing, files.passing). No program is needed for that: each part is
+-- What comes from other programs (data_transfer.received_data) and what other programs get (data_transfer.offered_data, files.temporary_files). No program is needed for that: each part is
 -- handed what it uses.
 local handed = require("pdog_tests.handed")
-local handing = require("loose.handing")
-local passing = require("files.passing")
-local selections = require("window.selections")
-local taking = require("loose.taking")
+local handing = require("data_transfer.offered_data")
+local passing = require("files.temporary_files")
+local selections = require("window.data_exchange")
+local taking = require("data_transfer.received_data")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 
@@ -22,15 +22,15 @@ end
 local function given(all)
 	local types, over = {}, { count = 0 }
 	for mime in pairs(all) do types[mime] = true end
-	local from = { types = types, read = function(mime, fn) fn(all[mime]) end, take = function() end, done = function() over.count = over.count + 1 end }
-	--: is(from, selections.Given)
+	local from = { types = types, read = function(mime, fn) fn(all[mime]) end, accept_type = function() end, finish_reading = function() over.count = over.count + 1 end }
+	--: is(from, selections.DataOffer)
 	return from, over
 end
 
 local function taken(all)
 	local from, over = given(all)
-	local out, why = nil, nil --: is(out, Optional(List(taking.Came))); is(why, Optional(String))
-	taking.take(from, { is_there = function(path) return path:find("^/there/") ~= nil end, later = function() end }, function(came, problem) out, why = came, problem end)
+	local out, why = nil, nil --: is(out, Optional(List(taking.ReceivedItem))); is(why, Optional(String))
+	taking.read_items(from, { path_exists = function(path) return path:find("^/there/") ~= nil end, schedule_timeout = function() end }, function(came, problem) out, why = came, problem end)
 	eq(over.count, 1)
 	return assert(out), why
 end
@@ -41,10 +41,10 @@ function T.a_file_goes_before_its_bytes_and_these_before_words()
 	eq(first({ ["text/uri-list"] = "file:///there/a%20b.png" }).path, "/there/a b.png")
 	-- A browser: the address of a picture beside the picture.
 	local one = first({ ["text/uri-list"] = "https://example.org/a.png", ["image/png"] = "P", ["image/jpeg"] = "J", ["text/plain"] = "https://example.org/a.png" })
-	eq(one.bytes, "P") eq(one.type, "image/png")
+	eq(one.bytes, "P") eq(one.media_type, "image/png")
 	eq(first({ ["application/octet-stream"] = "?", ["text/plain"] = "https://example.org/a.png" }).bytes, "?")
 	local two = first({ ['application/octet-stream;name="a b.png"'] = "?", ["text/plain"] = "https://example.org/a.png" })
-	eq(two.bytes, "?") eq(two.name, "a b.png") eq(two.type, nil)
+	eq(two.bytes, "?") eq(two.name, "a b.png") eq(two.media_type, nil)
 	-- An office program: words, and a picture of them.
 	eq(first({ ["text/rtf"] = "{", ["text/plain"] = "words", ["image/png"] = "P" }).text, "words")
 	eq(first({ ["text/uri-list"] = "https://example.org/" }).link, "https://example.org/")
@@ -57,10 +57,10 @@ function T.a_file_goes_before_its_bytes_and_these_before_words()
 end
 
 function T.names_of_files_for_others()
-	eq(passing.name_for("../../etc/passwd"), "etc passwd")
-	eq(passing.name_for(" .hidden\n"), "hidden")
-	eq(passing.name_for("..."), "Untitled")
-	local long = passing.name_for(("é"):rep(200) .. ".png")
+	eq(passing.sanitize_file_name("../../etc/passwd"), "etc passwd")
+	eq(passing.sanitize_file_name(" .hidden\n"), "hidden")
+	eq(passing.sanitize_file_name("..."), "Untitled")
+	local long = passing.sanitize_file_name(("é"):rep(200) .. ".png")
 	assert(#long <= 200 and long:find("é%.png$"))
 end
 

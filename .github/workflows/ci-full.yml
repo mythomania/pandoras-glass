@@ -32,7 +32,7 @@ jobs:
       - name: Test
         run: bin/pdog start=annotated_lua.run all.lua --check
       - name: Test (what is kept of the libraries is what would be derived)
-        run: bin/luajit lua/bind/from_headers/keep.lua compare
+        run: bin/luajit lua/bind/from_headers/write_bindings.lua compare
 
   # The checker's guard collection.
   guard:

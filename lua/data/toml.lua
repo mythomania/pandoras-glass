@@ -5,25 +5,25 @@
 --   toml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't TOML; and the text that its places are of
 --
 -- What TOML decides itself: the lines of a table come before those of what is in it, and a list of tables or an implied table is only there as long as something is in it, so it goes with the last one.
-local cuts = require("data.cuts")
+local cuts = require("data.safe_split_points")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
-local parts = require("data.parts")
-local split = require("data.split")
+local parts = require("data.edit_parts")
+local split = require("data.incremental_tree")
 local reader = require("data.toml_read")
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 
 local M = {}
 
 --: local Entry = language.Entry
 --: local New = language.New
 --: local Node = tree.Node
---: local Part = edits.Part
+--: local Part = edits.TextReplacement
 --: local Span = tree.Span
 
 local find, max, sub = string.find, math.max, string.sub
-local part, FAILED = parts.part, parts.FAILED
+local part, FAILED = parts.create_part, parts.FAILED
 local TABLES_LAST = "Keys must come before tables."
 
 -- Writing ------------------------------------------------------------------------------------------
@@ -63,25 +63,25 @@ end
 local function inline(node)
 	--: is(node, Node)
 	local out = {} --: is(out, List(String))
-	if node.kind == "record" or node.kind == "list" then
+	if node.node_type == "record" or node.node_type == "list" then
 		for i, one in ipairs(node.items) do
 			local own, why = inline(one)
 			if not own then return nil, why end
-			out[i] = node.kind == "record" and name_source(one.entry.name or "") .. " = " .. own or own
+			out[i] = node.node_type == "record" and name_source(one.entry.name or "") .. " = " .. own or own
 		end
-		if node.kind == "list" then return "[" .. table.concat(out, ", ") .. "]", nil end
+		if node.node_type == "list" then return "[" .. table.concat(out, ", ") .. "]", nil end
 		return #out == 0 and "{}" or "{ " .. table.concat(out, ", ") .. " }", nil
-	elseif node.kind == "text" then return text_source(node.value, node.style == "'" and "'" or '"')
-	elseif node.kind == "nothing" then return nil, "TOML has no null."
-	elseif node.kind == "same" then
-		local other = node.same
+	elseif node.node_type == "text" then return text_source(node.value, node.style == "'" and "'" or '"')
+	elseif node.node_type == "nothing" then return nil, "TOML has no null."
+	elseif node.node_type == "same" then
+		local other = node.alias_target
 		if not other then return nil, "TOML has no aliases: *" .. node.value .. "." end
 		return inline(other)
-	elseif node.kind == "yes or no" then return node.value:lower(), nil
-	elseif node.kind == "number" then
+	elseif node.node_type == "yes or no" then return node.value:lower(), nil
+	elseif node.node_type == "number" then
 		local own = number_source(node.value)
 		return own, not own and "TOML has no number like " .. node.value .. "." or nil
-	elseif node.kind == "mistake" then return nil, node.entry.why or FAILED end
+	elseif node.node_type == "mistake" then return nil, node.entry.error_message or FAILED end
 	return node.value, nil
 end
 --: is(inline, tree.Inline)
@@ -94,7 +94,7 @@ local function value(source)
 	local top = read.root.items[1]
 	local one = top and top.items[1]
 	local wrong = read.mistakes[1]
-	if wrong then return nil, wrong.why, 0 end
+	if wrong then return nil, wrong.error_message, 0 end
 	if not top or not one or #top.items ~= 1 then return nil, "Only one value is allowed here.", 0 end
 	return one, nil, #read.comments
 end
@@ -104,10 +104,10 @@ local function fitted(source, holder, old)
 	--: returns(Optional(String), Optional(String))
 	local new, why = value(source)
 	if not new then return nil, why end
-	if new.kind ~= "text" then return source, nil end
-	local like = old and old.kind == "text" and old.style or new.style == "'" and "'" or '"'
+	if new.node_type ~= "text" then return source, nil end
+	local like = old and old.node_type == "text" and old.style or new.style == "'" and "'" or '"'
 	if not old then for _, one in ipairs(holder.items) do
-		if one.kind == "text" and #one.style == 1 then
+		if one.node_type == "text" and #one.style == 1 then
 			like = one.style
 			break
 		end
@@ -173,7 +173,7 @@ local function tables_of(path, node)
 	--: returns(Optional(String), Optional(String))
 	local lines, inner, last = {}, {}, 0
 	--: is(lines, List(String)); is(inner, List(String)); is(last, Number)
-	for i, one in ipairs(node.items) do if one.kind ~= "record" or #one.items == 0 then last = i end end
+	for i, one in ipairs(node.items) do if one.node_type ~= "record" or #one.items == 0 then last = i end end
 	for i, one in ipairs(node.items) do
 		local name = name_source(one.entry.name or "")
 		if i > last then
@@ -227,7 +227,7 @@ end, remove = function(text, holder, gone)
 	local out = parts.comments_gone(text, inside, gone)
 	for _, one in ipairs(holder.items) do
 		if not gone[one.entry.key] then continue end
-		if #one.spans == 0 then out[#out + 1] = parts.gone_from(text, one.entry.first, one.entry.last) end
+		if #one.spans == 0 then out[#out + 1] = parts.gone_from(text, one.entry.first, one.entry.full_end_byte) end
 		for _, span in ipairs(one.spans) do
 			local cut = parts.gone_from(text, span.from, span.to)
 			if HEADED[one.style] then
@@ -251,7 +251,7 @@ end, remove = function(text, holder, gone)
 end, add = function(text, holder, after, new)
 	--: is(text, String); is(holder, Node); is(after, Number); is(new, List(New))
 	local inside = holder.inside
-	if not inside or holder.kind == "file" then return nil, after, FAILED end
+	if not inside or holder.node_type == "file" then return nil, after, FAILED end
 	-- In brackets --------------------------------------------------------------------------------
 	if in_flow(holder) then
 		if not is_flow(holder) then return nil, after, FAILED end
@@ -262,11 +262,11 @@ end, add = function(text, holder, after, new)
 			if not fit then return nil, after, why end
 			sources[i] = one.name and name_source(one.name) .. " = " .. fit or fit
 		end
-		if holder.kind == "record" and not first then
+		if holder.node_type == "record" and not first then
 			sources[1] = " " .. (sources[1] or "")
 			sources[#sources] = (sources[#sources] or "") .. " "
 		end
-		return parts.add(text, inside, after, sources, first and (parts.margin(text, first.entry.first)) or "", first ~= nil and parts.are_in_lines(text, inside)), after, nil
+		return parts.add_entries(text, inside, after, sources, first and (parts.margin(text, first.entry.first)) or "", first ~= nil and parts.are_in_lines(text, inside)), after, nil
 	end
 	local path = path_of(holder)
 	-- Of what is there, how many begin before a place.
@@ -290,7 +290,7 @@ end, add = function(text, holder, after, new)
 		local blocks = {} --: is(blocks, List(String))
 		for i, one in ipairs(new) do
 			local node = value(one.source)
-			if not node or node.kind ~= "record" then return nil, after, "Items here must be tables: { key = \"…\" }." end
+			if not node or node.node_type ~= "record" then return nil, after, "Items here must be tables: { key = \"…\" }." end
 			local lines, why = lines_of(node)
 			if not lines then return nil, after, why end
 			blocks[i] = "[[" .. path .. "]]" .. (lines ~= "" and "\n" .. lines or "")
@@ -324,7 +324,7 @@ end, add = function(text, holder, after, new)
 		local node, why = value(one.source)
 		if not node then return nil, after, why end
 		local name = name_source(one.name or "")
-		if node.kind == "record" and #node.items > 0 and prefix == "" then
+		if node.node_type == "record" and #node.items > 0 and prefix == "" then
 			local own, no = tables_of((path ~= "" and path .. "." or "") .. name, node)
 			if not own then return nil, after, no end
 			tables[#tables + 1] = own
@@ -363,7 +363,7 @@ end, add = function(text, holder, after, new)
 	end
 	if holder.style == "header" or holder.style == "table" then
 		-- Behind the line in brackets.
-		local last = whole_line(holder.style == "header" and (holder.spots[#holder.spots] or { from = 0, to = 0 }).to or holder.entry.to)
+		local last = whole_line(holder.style == "header" and (holder.spots[#holder.spots] or { from = 0, to = 0 }).to or holder.entry.end_byte)
 		for _, one in ipairs(holder.spots) do if find(text, "^[ \t]*%]", one.to + 1) then last = whole_line(one.to) end end
 		return { part(text, last, last, "\n" .. all) }, before(last), nil
 	elseif holder.style == "implied" then
@@ -395,14 +395,14 @@ end, source_of = function(typed, kind)
 	end
 	if bare == "null" then return nil, "TOML has no null. Delete the key instead." end
 	local new, why, comments = value(bare)
-	if bare ~= "" and new and comments == 0 then return bare, new.kind end
+	if bare ~= "" and new and comments == 0 then return bare, new.node_type end
 	-- What looks like more than a text was meant as more.
 	if find(bare, "^[%[{\"']") then return nil, why or "Invalid TOML." end
 	return as_text, as_text and "text" or no
 end, typed_of = function(text, entry)
 	--: is(text, String); is(entry, Entry)
 	local source = sub(text, entry.value_from + 1, entry.value_to)
-	if entry.kind ~= "text" then return source, true end
+	if entry.node_type ~= "text" then return source, true end
 	local node = value(source)
 	if not node then return source, true end
 	if find(node.value, "[%z\1-\31]") then return parts.quoted(node.value), true, node.value end
@@ -416,7 +416,7 @@ end, copied = function(_, nodes)
 	for _, one in ipairs(nodes) do have_names = have_names and one.entry.name ~= nil end
 	for _, one in ipairs(nodes) do
 		local name, own = name_source(one.entry.name or ""), inline(one) or ""
-		if have_names and one.kind == "record" and not is_flow(one) and #one.items > 0 then tables[#tables + 1] = "[" .. name .. "]\n" .. (lines_of(one) or "")
+		if have_names and one.node_type == "record" and not is_flow(one) and #one.items > 0 then tables[#tables + 1] = "[" .. name .. "]\n" .. (lines_of(one) or "")
 		else out[#out + 1] = have_names and name .. " = " .. own or own end
 	end
 	if not have_names then return "[" .. table.concat(out, ", ") .. "]" end
@@ -433,7 +433,7 @@ end, pieces = function(given, needs_names)
 	local read = reader.read(pasted, nil)
 	local top = alone or read.root.items[1]
 	if not top or not alone and #read.mistakes > 0 then return nil, "Can't paste: this isn't TOML." end
-	if needs_names and top.kind ~= "record" then return nil, "Can't paste here: items need a key." end
+	if needs_names and top.node_type ~= "record" then return nil, "Can't paste here: items need a key." end
 	for _, one in ipairs(needs_names and top.items or { top }) do
 		local own, why = inline(one)
 		if not own then return nil, why end

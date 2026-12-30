@@ -1,4 +1,4 @@
--- gzip files (RFC 1952): a Format of lua/files/inside.lua. There is one content in it, and nothing about what that is: a tar.gz is a tar in this.
+-- gzip files (RFC 1952): a Format of lua/files/container_formats.lua. There is one content in it, and nothing about what that is: a tar.gz is a tar in this.
 --
 --   gzip(tools) -> the Format. tools: { now_ms, wake, unix_time(), memory: bind.memory }
 --
@@ -9,16 +9,16 @@ local gzip_packer = require("files.formats.gzip_packer")
 local files = require("files.file")
 local inflates = require("inflate")
 local memories = require("bind.memory")
-local property = require("finding.property")
-local property = require("finding.property")
+local property = require("search.property")
+local property = require("search.property")
 local results = require("results")
-local one_content = require("files.one_content")
-local unpacked = require("files.unpacked")
+local one_content = require("files.single_file_compression")
+local unpacked = require("files.decompressed_random_access")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
---: extends(Tools, unpacked.Tools)
---: extends(Tools, results.Tools)
---: extends(Tools, gzip_packer.Tools)
+--: GzipFormatDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }), memory = memories.Memory }
+--: extends(GzipFormatDependencies, unpacked.Tools)
+--: extends(GzipFormatDependencies, results.EventLoop)
+--: extends(GzipFormatDependencies, gzip_packer.Tools)
 --: Head = { flags = Number, seconds = Number, name = Optional(String), comment = Optional(String) }
 
 -- A head is read as far as this: names and comments of strangers have no limit.
@@ -47,29 +47,29 @@ local function read_head(text)
 end
 
 return function(tools)
-	--: is(tools, Tools)
+	--: is(tools, GzipFormatDependencies)
 	local deflate, inflate = deflates(tools.memory), inflates(tools.memory)
 
 	local function look(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ one_content.Seen }, {}))
 		--: returns()
-		steps.now(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
-			if got.is ~= "done" then return fail(got) end
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
+			if got.discriminator ~= "done" then return fail(got) end
 			local head = read_head(got.value)
 			if not head then return fail(results.failed("it isn't gzip data")) end
 			local properties = {}
 			--: is(properties, List(property.Property))
 			local name, comment = head.name, head.comment
-			if name then properties[#properties + 1] = { is = "text", name = "name", text = name } end
-			if comment then properties[#properties + 1] = { is = "text", name = "comment", text = comment } end
+			if name then properties[#properties + 1] = { discriminator = "text", name = "name", text = name } end
+			if comment then properties[#properties + 1] = { discriminator = "text", name = "comment", text = comment } end
 			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.pack, inflate.crc32, name, comment) end })
 		end))
 	end
 
 	return one_content({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.is == "done" then told(results.done(got.value == "\31\139\8")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.discriminator == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
 	end })
 end

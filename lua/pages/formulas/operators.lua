@@ -85,13 +85,13 @@ function M.properties(text, form, is_said)
 	return one or NONE
 end
 
-function M.known(text, form)
+function M.find_properties(text, form)
 	--: is(text, String); is(form, String)
 	--: returns(Optional(Properties))
 	return found[form .. " " .. text]
 end
 
-function M.is_across(cp)
+function M.is_horizontally_stretchy(cp)
 	--: is(cp, Number)
 	--: returns(Boolean)
 	return across[cp] or false

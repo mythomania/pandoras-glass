@@ -6,7 +6,7 @@
 --       with it. The row can be used for something else afterwards
 --     take_back() -> the last one, which isn't in it any more, or nil
 --     get(number), clear(), has_open()
-local rows = require("terminals.rows")
+local rows = require("terminals.cell_rows")
 
 local M = {}
 

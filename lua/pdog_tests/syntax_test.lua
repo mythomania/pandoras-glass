@@ -25,24 +25,24 @@ function CHECKS.what_is_where(world, own, eq)
 	local text = own.sample.text
 	local read = world.value(function(told) return own.reader.read(text, told) end)
 	eq(#read.problems, 0, "no mistakes")
-	eq(read.tree.what .. read.tree.from_byte .. "-" .. read.tree.to_byte, "file0-" .. #text, "all of it")
+	eq(read.tree.node_type .. read.tree.from_byte .. "-" .. read.tree.to_byte, "file0-" .. #text, "all of it")
 	local names = {}
-	for i, one in ipairs(syntax.all(read.tree, "function")) do names[i] = one.name or "-" end
+	for i, one in ipairs(syntax.list_nodes_of_type(read.tree, "function")) do names[i] = one.name or "-" end
 	eq(table.concat(names, " "), own.sample.functions, "functions")
-	eq(#syntax.all(read.tree, "call"), 2, "calls")
-	eq(#syntax.all(read.tree, "comment"), 2, "comments")
-	eq(#syntax.all(read.tree, "condition") .. #syntax.all(read.tree, "loop") .. #syntax.all(read.tree, "result"), own.sample.counts, "conditions, loops and results")
-	eq(syntax.all(read.tree, "variable")[1].name, "count", "a variable")
+	eq(#syntax.list_nodes_of_type(read.tree, "call"), 2, "calls")
+	eq(#syntax.list_nodes_of_type(read.tree, "comment"), 2, "comments")
+	eq(#syntax.list_nodes_of_type(read.tree, "condition") .. #syntax.list_nodes_of_type(read.tree, "loop") .. #syntax.list_nodes_of_type(read.tree, "result"), own.sample.counts, "conditions, loops and results")
+	eq(syntax.list_nodes_of_type(read.tree, "variable")[1].name, "count", "a variable")
 	local at = assert(text:find("text", 1, true)) - 1
-	local path = syntax.at(read.tree, at)
+	local path = syntax.find_path_at_byte(read.tree, at)
 	local around = nil
-	for _, one in ipairs(path) do if one.what == "function" then around = one end end
+	for _, one in ipairs(path) do if one.node_type == "function" then around = one end end
 	eq(around.name, own.sample.inside, "the function around it")
 	eq(syntax.is_text(read.tree, at), true, "in a text")
 	eq(syntax.is_text(read.tree, assert(text:find("sum", 1, true)) - 1), true, "in a comment")
 	eq(syntax.is_text(read.tree, assert(text:find("return", 1, true)) - 1), false, "not in a text")
 	-- Bytes, not letters, and each node is in the one around it.
-	local texts = syntax.all(read.tree, "text")
+	local texts = syntax.list_nodes_of_type(read.tree, "text")
 	eq(text:sub(texts[2].from_byte + 1, texts[2].to_byte), '"é"', "bytes")
 	local function look(node)
 		local last = node.from_byte
@@ -66,6 +66,6 @@ function CHECKS.nothing_and_a_lot(world, own, eq)
 	-- A function in Lua can have only 200 variables.
 	local many = (own.sample.before or "") .. own.sample.text
 	many = (many .. (own.sample.after or "")):rep(300)
-	eq(#syntax.all(world.value(function(told) return own.reader.read(many, told) end).tree, "function"), 900, "many")
+	eq(#syntax.list_nodes_of_type(world.value(function(told) return own.reader.read(many, told) end).tree, "function"), 900, "many")
 end
 return neighbors.each(support, IMPLS, CHECKS)

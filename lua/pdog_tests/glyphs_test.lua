@@ -96,7 +96,7 @@ function T.colrv1_paints()
 	assert(f.color, "color face")
 	local fg = 0xff336699
 	local function glyph(ch)
-		local g = glyphs.get(f, glyph_of(f, ch:byte()), 100, 0, fg)
+		local g = glyphs.get_glyph_image(f, glyph_of(f, ch:byte()), 100, 0, fg)
 		assert(g.px, ch .. " is drawn in color")
 		return g
 	end
@@ -127,12 +127,12 @@ function T.colrv1_paints()
 	eq(select(4, at(F, 50, 70)), 255, "blue over nothing stays blue")
 	local _, gr = at(glyph("G"), 50, 40)
 	eq(gr, 127, "black at alpha 128 over the nested red square")
-	local H = glyphs.get(f, glyph_of(f, 0x48), 100, 0, fg)
+	local H = glyphs.get_glyph_image(f, glyph_of(f, 0x48), 100, 0, fg)
 	local ha, hr, hg, hb = at(H, 50, 40)
 	eq(ha, 255); eq(hr, 0x33); eq(hg, 0x66); eq(hb, 0x99)
-	local H2 = glyphs.get(f, glyph_of(f, 0x48), 100, 0, 0xff000000)
+	local H2 = glyphs.get_glyph_image(f, glyph_of(f, 0x48), 100, 0, 0xff000000)
 	assert(H2 ~= H, "a glyph in the text color is kept per color")
-	assert(glyphs.get(f, glyph_of(f, 0x41), 100, 0, 0xff000000) == glyphs.get(f, glyph_of(f, 0x41), 100, 0, fg),
+	assert(glyphs.get_glyph_image(f, glyph_of(f, 0x41), 100, 0, 0xff000000) == glyphs.get_glyph_image(f, glyph_of(f, 0x41), 100, 0, fg),
 		"a glyph without the text color is kept once")
 end
 
@@ -143,12 +143,12 @@ function T.fractional_sizes_have_their_own_images()
 	local cache = support.glyphs()
 	for quarters = 40, 60 do
 		local px = quarters / 4
-		for sub = 0, 3 do cache.get(f, g, px, sub / 4, 0) end
+		for sub = 0, 3 do cache.get_glyph_image(f, g, px, sub / 4, 0) end
 	end
 	for quarters = 40, 60 do
 		local px = quarters / 4
 		for sub = 0, 3 do
-			local got, want = cache.get(f, g, px, sub / 4, 0), outline.mask(f, g, px, sub / 4)
+			local got, want = cache.get_glyph_image(f, g, px, sub / 4, 0), outline.mask(f, g, px, sub / 4)
 			eq(got.w .. "x" .. got.h, want.w .. "x" .. want.h, "size at " .. px .. " px, " .. sub .. "/4")
 			eq(got.alpha:text(0, got.w * got.h), want.alpha:text(0, want.w * want.h), "mask at " .. px .. " px")
 		end
@@ -160,11 +160,11 @@ function T.images_not_used_lately_are_dropped()
 	local kept = setmetatable({}, { __mode = "k" })
 	local cache = support.glyphs(200000)
 	local g = glyph_of(f, 0x48)
-	local used = cache.get(f, g, 20, 0, 0)
+	local used = cache.get_glyph_image(f, g, 20, 0, 0)
 	for cp = 0x4e00, 0x4e00 + 1500 do
 		local gid = f.font:glyph(cp)
-		if gid then kept[cache.get(f, gid, 40, 0, 0)] = true end
-		assert(cache.get(f, g, 20, 0, 0) == used, "an image in use is kept")
+		if gid then kept[cache.get_glyph_image(f, gid, 40, 0, 0)] = true end
+		assert(cache.get_glyph_image(f, g, 20, 0, 0) == used, "an image in use is kept")
 	end
 	support.collectgarbage()
 	support.collectgarbage()

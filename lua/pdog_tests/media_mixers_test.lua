@@ -1,5 +1,5 @@
--- The mixers: the same tests for each impl of media.mixing's Mixer. What is meant is calculated here; docs/making.md says why it is that.
-local mixing = require("media.mixing")
+-- The mixers: the same tests for each impl of media.audio_mixing's Mixer. What is meant is calculated here; docs/making.md says why it is that.
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
 local results = require("results")
 local sounds = require("media.sounds")
@@ -9,18 +9,18 @@ local memory = support.memory
 local sin, pi = math.sin, math.pi
 
 local IMPLS, CHECKS = {}, {}
-function IMPLS.of_our_own(world) return require("media.own_mixer")(world.tools, memory) end
+function IMPLS.of_our_own(world) return require("media.lua_mixer")(world.tools, memory) end
 local RATE = 48000
 -- A given sound whose sample n in each channel is at(n / rate, channel), channel from 1.
 local function given(world, rate, channels, seconds, at)
-	return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = seconds, read = function(stretch, told)
+	return { discriminator = "given", source = { channels = channels, samples_per_second = rate, seconds = seconds, read = function(stretch, told)
 		local from, count = stretch.first, stretch.count
 		assert(from >= 0 and from % 1 == 0 and count % 1 == 0, "a source is asked for what it can't have")
 		local out = mixing.new(memory, rate, channels, count)
 		for n = 0, count - 1 do
 			for channel = 1, channels do if (from + n) / rate < seconds then out.values:set(n * channels + channel - 1, at((from + n) / rate, channel)) end end
 		end
-		return results.later(world.tools, told, results.done(out))
+		return results.deliver_later(world.tools, told, results.success(out))
 	end } }
 end
 local function mix(world, mixer, sound, from, count, channels, rate)
@@ -43,18 +43,18 @@ local function compare(world, mixer, name, sound, options, at)
 	if most > limit then error(("%s: %s is %.8f off at sample %d, and may be %.8f"):format(name, mixer.name, most, where, limit), 2) end
 	return samples
 end
-local function tone(hz) return { is = "tone", hz = hz } end
+local function tone(hz) return { discriminator = "tone", hz = hz } end
 
 function CHECKS.made_from_nothing(world, mixer)
 	compare(world, mixer, "a tone", tone(440), {}, function(t) return sin(2 * pi * 440 * t) end)
 	compare(world, mixer, "a tone after an hour", tone(440), { from = 3600.5, channels = 2 }, function(t) return sin(2 * pi * ((440 * t) % 1)) end)
-	compare(world, mixer, "silence", { is = "silence" }, {}, function() return 0 end)
-	local noise = { is = "noise", seed = 4, standard_deviation = 0.1 }
+	compare(world, mixer, "silence", { discriminator = "silence" }, {}, function() return 0 end)
+	local noise = { discriminator = "noise", seed = 4, standard_deviation = 0.1 }
 	local one = mix(world, mixer, noise, 0, 70000)
 	-- A piece of it is the same as that piece, across the border of what is made at once.
 	local part = mix(world, mixer, noise, 65000 / RATE, 1000)
 	for n = 0, 999 do support.eq(part.values:get(n), one.values:get(65000 + n)) end
-	local other = mix(world, mixer, { is = "noise", seed = 5, standard_deviation = 0.1 }, 0, 70000)
+	local other = mix(world, mixer, { discriminator = "noise", seed = 5, standard_deviation = 0.1 }, 0, 70000)
 	local sum, squares, beside, both = 0, 0, 0, 0
 	for n = 0, 69999 do
 		local value = one.values:get(n)
@@ -71,10 +71,10 @@ end
 
 function CHECKS.louder_and_together(world, mixer)
 	local stereo = given(world, RATE, 2, 10, function(t, channel) return channel == 1 and sin(300 * t) or 0.5 * sin(700 * t) end)
-	compare(world, mixer, "half", { is = "louder", sound = stereo, times = 0.5 }, { channels = 2 }, function(t, channel) return channel == 1 and 0.5 * sin(300 * t) or 0.25 * sin(700 * t) end)
+	compare(world, mixer, "half", { discriminator = "louder", sound = stereo, times = 0.5 }, { channels = 2 }, function(t, channel) return channel == 1 and 0.5 * sin(300 * t) or 0.25 * sin(700 * t) end)
 	compare(world, mixer, "its mean", stereo, {}, function(t) return 0.5 * sin(300 * t) + 0.25 * sin(700 * t) end)
-	local fade = { is = "moving", points = { { at_seconds = 0.02, value = 0, to_next = "smooth" }, { at_seconds = 0.05, value = 1, to_next = "held" }, { at_seconds = 0.08, value = -0.5, to_next = "straight" }, { at_seconds = 0.1, value = 2, to_next = "straight" } } }
-	compare(world, mixer, "a fade", { is = "louder", sound = tone(100), times = fade }, { from = 0.01 }, function(t)
+	local fade = { discriminator = "moving", points = { { at_seconds = 0.02, value = 0, to_next = "smooth" }, { at_seconds = 0.05, value = 1, to_next = "held" }, { at_seconds = 0.08, value = -0.5, to_next = "straight" }, { at_seconds = 0.1, value = 2, to_next = "straight" } } }
+	compare(world, mixer, "a fade", { discriminator = "louder", sound = tone(100), times = fade }, { from = 0.01 }, function(t)
 		-- Which side of a jump a sample is on depends on the last bit of its time.
 		local s = (t - 0.02) / 0.03
 		local times = t < 0.02 and 0 or t < 0.05 and s * s * (3 - 2 * s) or t < 0.08 - 1e-9 and 1 or t < 0.1 and -0.5 + 2.5 * (t - 0.08) / 0.02 or 2
@@ -82,10 +82,10 @@ function CHECKS.louder_and_together(world, mixer)
 	end)
 	-- Nothing is made quieter or cut off, and a short one is followed by silence.
 	local short = given(world, RATE, 1, 0.05, function() return 0.9 end)
-	compare(world, mixer, "added up", { is = "mixed", sounds = { tone(200), short, stereo } }, { channels = 2 }, function(t, channel)
+	compare(world, mixer, "added up", { discriminator = "mixed", sounds = { tone(200), short, stereo } }, { channels = 2 }, function(t, channel)
 		return sin(2 * pi * 200 * t) + (t < 0.05 - 1e-9 and 0.9 or 0) + (channel == 1 and sin(300 * t) or 0.5 * sin(700 * t))
 	end)
-	compare(world, mixer, "exchanged", { is = "rearranged", sound = stereo, channels = { { 0, 1 }, { 1, 0 }, { 0.5, -0.5 } } }, { channels = 3 }, function(t, channel)
+	compare(world, mixer, "exchanged", { discriminator = "rearranged", sound = stereo, channels = { { 0, 1 }, { 1, 0 }, { 0.5, -0.5 } } }, { channels = 3 }, function(t, channel)
 		local a, b = sin(300 * t), 0.5 * sin(700 * t)
 		return channel == 1 and b or channel == 2 and a or 0.5 * a - 0.5 * b
 	end)
@@ -93,7 +93,7 @@ end
 
 function CHECKS.in_order(world, mixer)
 	local ramp = given(world, RATE, 1, 1, function(t) return t end)
-	local sequence = { is = "sequence", parts = { { sound = ramp, seconds = 0.03 }, { sound = { is = "in time", sound = ramp, from_seconds = 0.5 }, seconds = 0.04 }, { sound = { is = "in time", sound = ramp, from_seconds = 0.3, speed = -1 }, seconds = nil } } }
+	local sequence = { discriminator = "sequence", parts = { { sound = ramp, seconds = 0.03 }, { sound = { discriminator = "in time", sound = ramp, from_seconds = 0.5 }, seconds = 0.04 }, { sound = { discriminator = "in time", sound = ramp, from_seconds = 0.3, speed = -1 }, seconds = nil } } }
 	local function at(t)
 		if t < 0.03 - 1e-9 then return t elseif t < 0.07 - 1e-9 then return t - 0.03 + 0.5 end
 		return t - 0.07 <= 0.3 + 1e-9 and 0.3 - (t - 0.07) or 0
@@ -102,12 +102,12 @@ function CHECKS.in_order(world, mixer)
 	support.eq(sounds.seconds_of(sequence), 0.03 + 0.04 + 0.3)
 	compare(world, mixer, "one after the other", sequence, { count = 20000 }, at)
 	compare(world, mixer, "from the middle", sequence, { from = 0.05, count = 3000 }, at)
-	local changed = sounds.changed_only(ramp, { is = "louder", sound = ramp, times = 0 }, 0.01, 0.02)
+	local changed = sounds.changed_only(ramp, { discriminator = "louder", sound = ramp, times = 0 }, 0.01, 0.02)
 	compare(world, mixer, "only then", changed, {}, function(t) return (t < 0.01 - 1e-9 or t >= 0.02 - 1e-9) and t or 0 end)
 	-- Both shares squared are 1 together, up to the straight lines between the points.
 	local one = given(world, RATE, 1, 1, function() return 1 end)
-	compare(world, mixer, "a crossfade", sounds.crossfaded(one, 0.1, { is = "silence" }, 0.05), { most = 1e-4 }, function(t) return t < 0.05 and 1 or t < 0.1 and math.cos((t - 0.05) / 0.05 * pi / 2) or 0 end)
-	compare(world, mixer, "the other side of it", sounds.crossfaded({ is = "silence" }, 0.1, one, 0.05), { most = 1e-4 }, function(t) return t < 0.05 and 0 or t < 0.1 and sin((t - 0.05) / 0.05 * pi / 2) or 1 end)
+	compare(world, mixer, "a crossfade", sounds.crossfaded(one, 0.1, { discriminator = "silence" }, 0.05), { most = 1e-4 }, function(t) return t < 0.05 and 1 or t < 0.1 and math.cos((t - 0.05) / 0.05 * pi / 2) or 0 end)
+	compare(world, mixer, "the other side of it", sounds.crossfaded({ discriminator = "silence" }, 0.1, one, 0.05), { most = 1e-4 }, function(t) return t < 0.05 and 0 or t < 0.1 and sin((t - 0.05) / 0.05 * pi / 2) or 1 end)
 end
 
 -- How strong this frequency is, by correlation with it over a whole number of its waves.
@@ -125,7 +125,7 @@ function CHECKS.filtering(world, mixer)
 	-- Butterworth's own curve, bent by the bilinear transform: 1 / sqrt(1 + (tan(pi f / rate) / tan(pi hz / rate))^4).
 	for _, kept in ipairs({ "lower", "higher" }) do
 		for _, hz in ipairs({ 100, 1000, 3000, 15000 }) do
-			local samples = mix(world, mixer, { is = "filtered", sound = tone(hz), kept = kept, hz = 1000 }, 1, 9600)
+			local samples = mix(world, mixer, { discriminator = "filtered", sound = tone(hz), kept = kept, hz = 1000 }, 1, 9600)
 			local far = (math.tan(pi * hz / RATE) / math.tan(pi * 1000 / RATE)) ^ (kept == "lower" and 4 or -4)
 			local wanted = 1 / math.sqrt(1 + far)
 			local got = strength(samples, hz, 0, 9600)
@@ -133,7 +133,7 @@ function CHECKS.filtering(world, mixer)
 		end
 	end
 	-- It begins with silence, sample by sample as the equations say, and is the same in pieces.
-	local step = { is = "filtered", sound = given(world, RATE, 2, 1, function(_, channel) return channel == 1 and 1 or -0.5 end), kept = "lower", hz = 500 }
+	local step = { discriminator = "filtered", sound = given(world, RATE, 2, 1, function(_, channel) return channel == 1 and 1 or -0.5 end), kept = "lower", hz = 500 }
 	local angle = 2 * pi * 500 / RATE
 	local alpha, cos = sin(angle) / math.sqrt(2), math.cos(angle)
 	local b = (1 - cos) / 2 / (1 + alpha)
@@ -165,9 +165,9 @@ function CHECKS.other_rates(world, mixer)
 		end
 	end
 	-- Faster, and so higher. This needs a place between two samples.
-	local faster = { is = "in time", sound = given(world, RATE, 1, 10, function(t) return sin(2 * pi * ((300 * t) % 1)) end), from_seconds = 0.70003, speed = 1.5 }
+	local faster = { discriminator = "in time", sound = given(world, RATE, 1, 10, function(t) return sin(2 * pi * ((300 * t) % 1)) end), from_seconds = 0.70003, speed = 1.5 }
 	local result = world.ask(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = mixer }, { sound = faster, samples_per_second = RATE, channels = 1, first = 0, count = 3000 }, told) end)
-	if result.is == "failed" then return assert(result.why:match("^FFmpeg can only resample"), result.why) end
+	if result.discriminator == "failed" then return assert(result.why:match("^FFmpeg can only resample"), result.why) end
 	for n = 0, 2999 do assert(math.abs(result.value.values:get(n) - sin(2 * pi * ((300 * (0.70003 + 1.5 * n / RATE)) % 1))) < 0.001, "it's elsewhere") end
 end
 
@@ -175,7 +175,7 @@ function CHECKS.stretching(world, mixer)
 	-- 0.2 s of 400 Hz in each second.
 	local beeps = given(world, RATE, 1, 40, function(t) return t % 1 < 0.2 and 0.5 * sin(2 * pi * 400 * t) or 0 end)
 	for _, speed in ipairs({ 0.4, 0.8, 1.7 }) do
-		local sound = { is = "stretched", sound = beeps, speed = speed }
+		local sound = { discriminator = "stretched", sound = beeps, speed = speed }
 		support.eq(sounds.seconds_of(sound), 40 / speed)
 		-- Across the border of what is stretched at once, at 10 s.
 		local from = 8
@@ -199,16 +199,16 @@ function CHECKS.stretching(world, mixer)
 end
 
 function CHECKS.what_makes_no_sense(world, mixer)
-	for _, wrong in ipairs({ { is = "tone", hz = 0 }, { is = "sequence", parts = {} }, { is = "sequence", parts = { { sound = { is = "silence" } }, { sound = tone(3), seconds = 1 } } }, { is = "stretched", sound = tone(5), speed = 0 }, { is = "rearranged", sound = tone(5), channels = { { 1, 1 } } },
-		{ is = "louder", sound = { is = "louder", sound = tone(1), times = 0 / 0 }, times = 1 } }) do
-		support.eq(world.ask(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = mixer }, { sound = wrong, samples_per_second = RATE, channels = 1, first = 0, count = 10 }, told) end).is, "failed")
+	for _, wrong in ipairs({ { discriminator = "tone", hz = 0 }, { discriminator = "sequence", parts = {} }, { discriminator = "sequence", parts = { { sound = { discriminator = "silence" } }, { sound = tone(3), seconds = 1 } } }, { discriminator = "stretched", sound = tone(5), speed = 0 }, { discriminator = "rearranged", sound = tone(5), channels = { { 1, 1 } } },
+		{ discriminator = "louder", sound = { discriminator = "louder", sound = tone(1), times = 0 / 0 }, times = 1 } }) do
+		support.eq(world.ask(function(told) return mixing.mix({ tools = world.tools, memory = memory, mixer = mixer }, { sound = wrong, samples_per_second = RATE, channels = 1, first = 0, count = 10 }, told) end).discriminator, "failed")
 	end
 	local running
 	local result = world.ask(function(told)
-		running = mixing.mix({ tools = world.tools, memory = memory, mixer = mixer }, { sound = { is = "filtered", sound = { is = "noise", seed = 1, standard_deviation = 1 }, kept = "lower", hz = 100 }, samples_per_second = RATE, channels = 1, first = 0, count = 5000000 }, told)
-		world.tools.wake(function() running.stop() end, world.tools.now_ms() + 20)
+		running = mixing.mix({ tools = world.tools, memory = memory, mixer = mixer }, { sound = { discriminator = "filtered", sound = { discriminator = "noise", seed = 1, standard_deviation = 1 }, kept = "lower", hz = 100 }, samples_per_second = RATE, channels = 1, first = 0, count = 5000000 }, told)
+		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 20)
 	end)
-	support.eq(result.is, "stopped", result.why)
+	support.eq(result.discriminator, "stopped", result.why)
 end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.mixing_watched").Mixer), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.audio_mixing_observer").Mixer), CHECKS)

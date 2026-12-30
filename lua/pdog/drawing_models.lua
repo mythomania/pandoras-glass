@@ -1,22 +1,22 @@
 -- Has the ModelViews (pdog.model_views) for the models of this computer: what a browser draws them from, and previews.
 --
---   drawing_models.new({ tools, memory, opening, on_disk, written, path_of, is_alone, kept, most_bytes, set_of, opens }) -> a ModelViews. opening: model.opening's. on_disk: pdog.model_files'. written: picture.written's
+--   drawing_models.new({ tools, memory, opening, on_disk, written, path_of, is_alone, kept, most_bytes, set_of, opens }) -> a ModelViews. opening: model_3d.open_model's. on_disk: pdog.model_files'. written: image.encoded_image_cache's
 --     path_of(file): where one of the files that the device got is, or nil. is_alone: only that file is shared with it, and not those that it names
 --     kept: of M.kept(), what this device's models are sent from: it stays when the page is loaded again
 --     most_bytes(): of the buffers of one model, which are in memory while it's sent
 --     page_limits(): what the settings say a web page loads and holds of one model
---     set_of(path), opens(set): the settings of a model, and how it opens with them (pdog.ways.model), for previews
-local cameras = require("model.camera")
+--     set_of(path), opens(set): the settings of a model, and how it opens with them (pdog.viewers.model), for previews
+local cameras = require("model_3d.camera")
 local memories = require("bind.memory")
-local model_opening = require("model.opening")
-local declared_settings = require("pdog.declared_settings")
+local model_opening = require("model_3d.open_model")
+local declared_settings = require("pdog.settings_schema")
 local raster = require("draw.raster")
 local results = require("results")
-local scenes = require("model.scene")
-local sent = require("model.sent")
-local smaller = require("model.smaller")
+local scenes = require("model_3d.scene")
+local sent = require("model_3d.sent")
+local smaller = require("model_3d.texture_downscaling")
 local views = require("pdog.model_views")
-local written_of = require("picture.written")
+local written_of = require("image.encoded_image_cache")
 local files = require("files.file")
 
 local M = {}
@@ -28,13 +28,13 @@ local LARGEST, MOST_SIDE = 8192, 1024
 local UNREAD = "Can't read this model."
 
 -- One that a browser draws itself: what it is sent from. waits: who asked while it was read. key: its path, size and time.
---: Held = { key = String, opened = Optional(model_opening.Opened), sent = Optional(sent.Sent), waits = List(Function({ Optional(Held), Optional(String) }, {})), used_ms = Number }
+--: Held = { key = String, opened = Optional(model_opening.OpenedModel), sent = Optional(sent.WebGlModel), waits = List(Function({ Optional(Held), Optional(String) }, {})), used_ms = Number }
 --: All = { held = List(Held), is_watching = Boolean }
---: Options = { tools = results.Tools, memory = memories.Memory, opening = model_opening.Opening, on_disk = Function({ String }, { model_opening.File }), written = written_of.Written, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
+--: Options = { tools = results.EventLoop, memory = memories.Memory, opening = model_opening.Opening, on_disk = Function({ String }, { model_opening.File }), written = written_of.EncodedImageCache, path_of = Function({ files.File }, { Optional(String) }), is_alone = Boolean, kept = All,
 --:     most_bytes = Function({}, { Number }), page_limits = Function({}, { views.Limits }),
---:     set_of = Function({ String }, { declared_settings.Model }), opens = Function({ declared_settings.Model }, { cameras.How }) }
+--:     set_of = Function({ String }, { declared_settings.Model }), opens = Function({ declared_settings.Model }, { cameras.InitialViewOptions }) }
 
-function M.kept()
+function M.create_model_cache()
 	--: returns(All)
 	return { held = {}, is_watching = false }
 end
@@ -65,7 +65,7 @@ local function multiplied(memory, image)
 end
 
 local function lacks_of(all)
-	--: is(all, List(scenes.Lack))
+	--: is(all, List(scenes.SceneWarning))
 	--: returns(List(views.Lack))
 	local out = {} --: is(out, List(views.Lack))
 	for i, one in ipairs(all) do out[i] = { text = one.text, is_minor = one.is_minor } end
@@ -76,7 +76,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(views.ModelViews)
 	local kept, tools = o.kept, o.tools
-	local sending = sent.new({ memory = o.memory, wake = tools.wake, now_ms = tools.now_ms, most_bytes = o.most_bytes })
+	local sending = sent.new({ memory = o.memory, schedule = tools.schedule, now_ms = tools.now_ms, most_bytes = o.most_bytes })
 	local function drop(one)
 		--: is(one, Held)
 		--: returns()
@@ -90,7 +90,7 @@ function M.new(o)
 		--: returns()
 		if kept.is_watching then return end
 		kept.is_watching = true
-		tools.wake(function()
+		tools.schedule(function()
 			kept.is_watching = false
 			for i = #kept.held, 1, -1 do
 				local one = kept.held[i]
@@ -104,12 +104,12 @@ function M.new(o)
 		--: is(file, files.File); is(then_, Function({ Optional(Held), Optional(String) }, {}))
 		--: returns()
 		local path = o.path_of(file)
-		if not path then return tools.wake(function() then_(nil, "This model can't be read here.") end, 0) end
+		if not path then return tools.schedule(function() then_(nil, "This model can't be read here.") end, 0) end
 		local key = ("%s %d %.17g"):format(path, file.size_bytes or -1, file.changed_at_unix_seconds or -1)
 		for _, one in ipairs(kept.held) do
 			if one.key == key then
 				one.used_ms = tools.now_ms()
-				if one.sent then return tools.wake(function() then_(one, nil) end, 0) end
+				if one.sent then return tools.schedule(function() then_(one, nil) end, 0) end
 				one.waits[#one.waits + 1] = then_
 				return
 			end
@@ -134,17 +134,17 @@ function M.new(o)
 		o.opening.open(o.on_disk(path), o.is_alone, function(opened, why)
 			if not opened then return answer(why or "Can't read this model.") end
 			one.opened = opened
-			sending.send(opened.scene, opened.source, function(now, trouble)
+			sending.convert_scene(opened.scene, opened.source, function(now, trouble)
 				one.sent = now
 				answer(not now and "Can't show this model: " .. (trouble or "it can't be read") .. "." or nil)
 			end)
 		end)
 	end
 	local function run_of(view)
-		--: is(view, Optional(sent.Run))
-		--: returns(Optional(views.Run))
+		--: is(view, Optional(sent.Accessor))
+		--: returns(Optional(views.BufferAccessor))
 		if not view then return nil end
-		local out = { at = view.at, stride = view.stride, kind = view.kind, parts = view.parts, is_normalized = view.is_normalized } --: is(out, views.Run)
+		local out = { byte_offset = view.byte_offset, stride = view.stride, component_type = view.component_type, component_count = view.component_count, is_normalized = view.is_normalized } --: is(out, views.BufferAccessor)
 		return out
 	end
 	local function described(one)
@@ -153,19 +153,19 @@ function M.new(o)
 		local now, opened = one.sent, one.opened
 		if not now or not opened then return nil end
 		local from, parts, draws, all = now.description, {}, {}, {}
-		--: is(parts, List(views.Part)); is(draws, List(views.Draw)); is(all, List(views.Camera))
-		for i, part in ipairs(from.parts) do
+		--: is(parts, List(views.MeshPrimitive)); is(draws, List(views.Draw)); is(all, List(views.Camera))
+		for i, part in ipairs(from.mesh_primitives) do
 			local position = part.position
 			parts[i] = { mode = part.mode, count = part.count, indices = run_of(part.indices), normal = run_of(part.normal), color = run_of(part.color), uv = run_of(part.uv),
-				position = { at = position.at, stride = position.stride, kind = position.kind, parts = position.parts, is_normalized = position.is_normalized },
+				position = { byte_offset = position.byte_offset, stride = position.stride, component_type = position.component_type, component_count = position.component_count, is_normalized = position.is_normalized },
 				vertex_end = part.vertex_end, index_end = part.index_end, base_color = part.base_color, alpha_mode = part.alpha_mode, alpha_cutoff = part.alpha_cutoff,
 				is_double_sided = part.is_double_sided, is_unlit = part.is_unlit, image = part.image, wrap_u = part.wrap_u, wrap_v = part.wrap_v, uv_transform = part.uv_transform,
 				magnify = part.magnify, minify = part.minify, between_levels = part.between_levels }
 		end
-		for i, draw in ipairs(from.draws) do draws[i] = { part = draw.part, matrix = draw.matrix, is_mirrored = draw.is_mirrored } end
-		for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, half = camera.half } end
-		local out = { least = from.least, most = from.most, scale = from.scale, center = from.center, vertex_bytes = from.vertex_bytes, index_bytes = from.index_bytes,
-			parts = parts, draws = draws, images = from.images, lacks = lacks_of(from.lacks), cameras = all, front = opened.scene.front }
+		for i, draw in ipairs(from.draw_calls) do draws[i] = { primitive_index = draw.primitive_index, matrix = draw.matrix, is_mirrored = draw.is_mirrored } end
+		for i, camera in ipairs(opened.cameras) do all[i] = { name = camera.name, field = camera.field, pose = camera.pose, orthographic_half_height = camera.orthographic_half_height } end
+		local out = { bounds_min = from.bounds_min, bounds_max = from.bounds_max, scale = from.scale, center = from.center, vertex_bytes = from.vertex_bytes, index_bytes = from.index_bytes,
+			mesh_primitives = parts, draw_calls = draws, images = from.images, warnings = lacks_of(from.warnings), cameras = all, front = opened.scene.front }
 		--: is(out, views.Described)
 		return out
 	end
@@ -174,18 +174,18 @@ function M.new(o)
 		--: is(file, files.File); is(one, Held); is(image, Number); is(size, Number); is(then_, Function({ String, Number, Number }, {}))
 		--: returns()
 		local what = ("model texture %d %d"):format(image, size)
-		local known, measured = o.written.find(file, what), o.written.find(file, ("model texture %d size"):format(image))
+		local known, measured = o.written.find_bytes(file, what), o.written.find_bytes(file, ("model texture %d size"):format(image))
 		local w, h = (measured or ""):match("^(%d+) (%d+)$")
-		if known and w and h then return tools.wake(function() then_(known, tonumber(w) or 0, tonumber(h) or 0) end, 0) end
+		if known and w and h then return tools.schedule(function() then_(known, tonumber(w) or 0, tonumber(h) or 0) end, 0) end
 		local opened = one.opened
-		if not opened then return tools.wake(function() then_("", 0, 0) end, 0) end
+		if not opened then return tools.schedule(function() then_("", 0, 0) end, 0) end
 		opened.source.picture(image, function(full)
 			if not full then return then_("", 0, 0) end
 			local fitted = multiplied(o.memory, smaller.fit(o.memory, full, size))
 			o.written.write(fitted, function(there)
-				if there.is ~= "done" then return then_("", 0, 0) end
-				o.written.keep(file, what, there.value)
-				o.written.keep(file, ("model texture %d size"):format(image), ("%d %d"):format(full.w, full.h))
+				if there.discriminator ~= "done" then return then_("", 0, 0) end
+				o.written.store_bytes(file, what, there.value)
+				o.written.store_bytes(file, ("model texture %d size"):format(image), ("%d %d"):format(full.w, full.h))
 				then_(there.value, full.w, full.h)
 			end)
 		end)
@@ -199,20 +199,20 @@ function M.new(o)
 	end
 
 	local own = { limits = function(told)
-		return results.later(tools, told, results.done(o.page_limits()))
+		return results.deliver_later(tools, told, results.success(o.page_limits()))
 	end, describe = function(file, told)
 		hold(file, function(one, why)
 			local out = one and described(one)
-			told(out and results.done(out) or results.failed(why or UNREAD))
+			told(out and results.success(out) or results.failed(why or UNREAD))
 		end)
-		return { stop = function() end }
+		return { cancel = function() end }
 	end, geometry = function(wanted, told)
 		hold(wanted.file, function(one, why)
 			local now = one and one.sent
 			if not now then return told(results.failed(why or UNREAD)) end
-			told(results.done(now.read(wanted.is_indices, wanted.at)))
+			told(results.success(now.read(wanted.is_indices, wanted.start_byte)))
 		end)
-		return { stop = function() end }
+		return { cancel = function() end }
 	end, small_textures = function(file, told)
 		hold(file, function(one, why)
 			local now = one and one.sent
@@ -224,7 +224,7 @@ function M.new(o)
 				--: is(at, Number)
 				--: returns()
 				local image = images[at]
-				if not image then return told(results.done(table.concat(head) .. table.concat(bodies))) end
+				if not image then return told(results.success(table.concat(head) .. table.concat(bodies))) end
 				one.used_ms = tools.now_ms()
 				write_texture(file, one, image, views.SMALL, function(bytes, w, h)
 					head[#head + 1], bodies[#bodies + 1] = u32(image) .. u32(w) .. u32(h) .. u32(#bytes), bytes
@@ -233,28 +233,28 @@ function M.new(o)
 			end
 			next_one(1)
 		end)
-		return { stop = function() end }
+		return { cancel = function() end }
 	end, texture = function(wanted, told)
 		local image, size = wanted.image, wanted.size
-		if not (size >= 1 and size <= LARGEST and size % 1 == 0) then return results.later(tools, told, results.failed("No such texture.")) end
+		if not (size >= 1 and size <= LARGEST and size % 1 == 0) then return results.deliver_later(tools, told, results.failed("No such texture.")) end
 		hold(wanted.file, function(one, why)
 			if not one then return told(results.failed(why or UNREAD)) end
 			if not names(one, image) then return told(results.failed("No such texture.")) end
 			write_texture(wanted.file, one, image, size, function(bytes)
-				told(bytes ~= "" and results.done(bytes) or results.failed("Can't read this texture."))
+				told(bytes ~= "" and results.success(bytes) or results.failed("Can't read this texture."))
 			end)
 		end)
-		return { stop = function() end }
-	end, small = function(wanted, told)
-		local path, side, steps = o.path_of(wanted.file), wanted.side, results.steps()
-		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.later(tools, told, results.failed("No preview.")) end
+		return { cancel = function() end }
+	end, render_thumbnail = function(wanted, told)
+		local path, side, steps = o.path_of(wanted.file), wanted.max_size_px, results.create_operation_sequence()
+		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.deliver_later(tools, told, results.failed("No preview.")) end
 		-- With this computer's settings: what a browser changed for itself isn't known here.
-		o.opening.small(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+		o.opening.create_thumbnail(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
-			steps.now(o.written.write(image, told, true))
+			steps.set_current_operation(o.written.write(image, told, true))
 		end)
-		return steps.running
+		return steps.operation
 	end } --: is(own, views.ModelViews)
 	return own
 end

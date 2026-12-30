@@ -10,10 +10,10 @@
 --     hear_mode(answer, message): what a session's beginning says about how much the agent asks for
 local acp_items = require("agent_sessions.acp_items")
 local json = require("web.json")
-local kept_programs = require("kept_programs.kept_program")
+local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
-local rpc_talking = require("kept_programs.rpc_talking")
-local running = require("agent_sessions.running")
+local rpc_talking = require("persistent_processes.json_rpc_client")
+local running = require("agent_sessions.running_session")
 local schema = require("net.schema")
 local sessions = require("agent_sessions.session")
 
@@ -46,7 +46,7 @@ local HOW = { pending = "running", in_progress = "running", completed = "done", 
 local function is_there(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 
 function M.new(live, known, session_id, uses)
@@ -71,7 +71,7 @@ function M.new(live, known, session_id, uses)
 		--: is(numbers, List(Number)); is(update, Fields)
 		--: returns()
 		if #numbers < 2 then return end
-		uses.drop_updates(numbers, rpc_talking.note("session/update", { sessionId = session_id, update = { is = "object", fields = update } }))
+		uses.drop_updates(numbers, rpc_talking.serialize_notification("session/update", { sessionId = session_id, update = { discriminator = "object", fields = update } }))
 	end
 
 	-- What was written since the last time, in one message. Each has messages of its own, so nothing is there twice if one of them can't be.
@@ -79,7 +79,7 @@ function M.new(live, known, session_id, uses)
 		--: is(own, WrittenSoFar)
 		--: returns()
 		local first = own.joined_count + 1
-		if own.is_all_text then stand_in(own.chunk_numbers, { sessionUpdate = own.chunk_kind, messageId = own.chunk_message_id, content = { is = "object", fields = { type = "text", text = table.concat(own.chunk_texts, "", first) } } }) end
+		if own.is_all_text then stand_in(own.chunk_numbers, { sessionUpdate = own.chunk_kind, messageId = own.chunk_message_id, content = { discriminator = "object", fields = { type = "text", text = table.concat(own.chunk_texts, "", first) } } }) end
 		own.joined_count, own.chunk_numbers, own.is_all_text = #own.chunk_texts, {}, true
 	end
 	local function finish_writing()
@@ -109,7 +109,7 @@ function M.new(live, known, session_id, uses)
 			own = { chunk_kind = kind, chunk_message_id = message_id, chunk_id = id_of(message, "message"), chunk_texts = {}, chunk_bytes = 0, chunk_numbers = {}, is_all_text = true, joined_count = 0 } --: is(own, WrittenSoFar)
 			writing = own
 		end
-		local text = acp_items.text_of(content)
+		local text = acp_items.text_from_content_block(content)
 		own.chunk_texts[#own.chunk_texts + 1], own.chunk_bytes = text, own.chunk_bytes + #text
 		own.chunk_numbers[#own.chunk_numbers + 1] = message.message_number
 		if not acp_items.is_text(content) then own.is_all_text = false end
@@ -130,7 +130,7 @@ function M.new(live, known, session_id, uses)
 	local function entry_of(own)
 		--: is(own, ToolSoFar)
 		--: returns(sessions.Entry)
-		return known.action(own.tool_entry_id, acp_items.doing(own.tool_fields), own.tool_how, own.tool_how ~= "running" and acp_items.result(own.tool_fields) or nil)
+		return known.action(own.tool_entry_id, acp_items.parse_tool_call(own.tool_fields), own.tool_how, own.tool_how ~= "running" and acp_items.output_text_from_tool_call(own.tool_fields) or nil)
 	end
 
 	local function hear_tool(update, message)
@@ -226,7 +226,7 @@ function M.new(live, known, session_id, uses)
 			lose(message)
 			return true
 		end
-		live.add(known.unknown(id_of(message, "update"), kind, json.write({ is = "object", fields = update })))
+		live.add(known.unknown(id_of(message, "update"), kind, json.write({ discriminator = "object", fields = update })))
 		lose(message)
 		return true
 	end

@@ -2,7 +2,7 @@
 -- refuses what the text of xdg-shell calls an error.
 local list = require("draw.list")
 local support = ...
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
 local eq, draw, pick = support.eq, compositor.draw, compositor.pick
@@ -15,7 +15,7 @@ local T = {}
 local function below(o)
 	o = o or {}
 	return { rect = o.rect or { x = 10, y = 5, w = 30, h = 20 }, w = o.w or 60, h = o.h or 200, anchor = "bottom_left",
-		gravity = "bottom_right", adjust = { "flip_y", "slide_x", "resize_y" }, grab = o.grab, dx = o.dx, dy = o.dy }
+		gravity = "bottom_right", constraint_adjustments = { "flip_y", "slide_x", "resize_y" }, grab = o.grab, dx = o.dx, dy = o.dy }
 end
 
 -- A window that is shown, with a pointer whose left button was pressed on it.
@@ -42,7 +42,7 @@ end
 
 local function types(events)
 	local out = {}
-	for i, e in ipairs(events) do out[i] = e.type end
+	for i, e in ipairs(events) do out[i] = e.discriminator end
 	return table.concat(out, " ")
 end
 
@@ -60,7 +60,7 @@ function T.opens_where_the_compositor_puts_it()
 	eq(popup:ready(), true)
 	local l = list.new()
 	l:fill(0, 0, 60, 200, 0xff123456)
-	popup:show(l, { { 0, 0, 60, 200 } })
+	popup:present_frame(l, { { 0, 0, 60, 200 } })
 	eq(p.shown:get(5) % 2 ^ 32, 0xff123456)
 	assert(p.shown ~= comp:shown(), "a picture of its own")
 	eq(popup:ready(), false) eq(win:ready(), false)
@@ -82,7 +82,7 @@ function T.the_compositor_moves_and_shrinks_it()
 	comp:place(p, -20, 25, 60, 200)
 	eq(types(win:poll(0)), "", "nothing to draw anew")
 	eq(p.commits, commits + 1, "or the new place would never take effect")
-	local x, y = popup:position()
+	local x, y = popup:get_position()
 	eq(x, -20) eq(y, 25)
 	comp:place(p, -20, 25, 60, 90)
 	eq(pick(win:poll(-1), "resize").h, 90)
@@ -99,7 +99,7 @@ function T.a_margin_for_a_shadow()
 	eq(ints(p.placed[1]), "60 200", "placed without it") eq(ints(p.placed[2]), "10 5 30 20")
 	eq(pick(win:poll(-1), "resize").w, 80)
 	eq(popup.w, 80) eq(popup.h, 224) eq(popup.margin.left, 8) eq(popup.margin.bottom, 20)
-	popup:show(list.new(), { { 0, 0, 80, 224 } })
+	popup:present_frame(list.new(), { { 0, 0, 80, 224 } })
 	eq(p.shown:get(0), 0, "nothing of it is there yet")
 	eq(read_u32(comp:find("wl_shm_pool", 0).payload, 20), 0, "ARGB8888")
 	eq(ints(comp:find("xdg_surface", 3).payload), "8 4 60 200") eq(ints(comp:find("wl_region", 1).payload), "8 4 60 200")
@@ -108,7 +108,7 @@ function T.a_margin_for_a_shadow()
 	win:poll(-1)
 	comp:place(p, 30, 40, 60, 200)
 	win:poll(0)
-	local x, y = popup:position()
+	local x, y = popup:get_position()
 	eq(x, 22) eq(y, 36)
 	-- What belongs to it is counted from it without its margin.
 	place = below({ grab = true, rect = { x = 18, y = 14, w = 30, h = 20 } })
@@ -160,7 +160,7 @@ function T.a_scale()
 	eq(pick(win:poll(-1), "resize").w, 101)
 	comp:place(comp.popups[1], 20, 48, 81, 100)
 	win:poll(0)
-	local x, y = popup:position()
+	local x, y = popup:get_position()
 	eq(x, 25) eq(y, 60)
 	comp:event(comp:id("wp_fractional_scale_v1"), 0, u32(240))
 	local events = win:poll(-1)
@@ -203,7 +203,7 @@ function T.a_popup_in_a_popup()
 	comp:place(comp.popups[2], 60, 150, 50, 50)
 	win:poll(0)
 	draw(sub)
-	local x, y = sub:position()
+	local x, y = sub:get_position()
 	eq(x, 70) eq(y, 175)
 	assert(not pcall(win.open_popup, win, below({ grab = true })), "while another has the grab")
 	-- Without a grab it may, and doesn't go with the menu.

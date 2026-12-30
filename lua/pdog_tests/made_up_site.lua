@@ -25,7 +25,7 @@ return function(world, answer, port)
 				-- Others get their turn.
 				if rate then
 					stream:watch(nil)
-					return world.tools.wake(write, world.tools.now_ms() + 5)
+					return world.tools.schedule(write, world.tools.now_ms() + 5)
 				end
 			end
 		end

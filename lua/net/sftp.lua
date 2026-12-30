@@ -3,23 +3,23 @@
 --
 --   sftp.service(text) -> a Read: what data/net/sftp.packets says
 --   sftp.connect(tools, reach, read) -> a Connection (net.service), which opens its session by itself, and again after it has ended. reach: something
---     that speaks it, such as linux.speaking's of `ssh -s <host> sftp`, whose keys and settings are then the user's own
+--     that speaks it, such as linux.stdio_stream's of `ssh -s <host> sftp`, whose keys and settings are then the user's own
 --
 -- Its requests are operations under their own names. By hand there are "get", "put" and "list" besides, as a server gives and takes only a
 -- piece at a time, and "rename-over", which only servers with posix-rename@openssh.com have. Handles belong to a session, so they are gone with it. Names and contents are bytes.
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local packets = require("net.packets")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
---: local Tools = keeping.Tools
---: Read = { about = services.Service, description = packets.Description, others = packets.Others, answers = Map(String, String) }
+--: local Tools = keeping.EventLoop
+--: ProtocolDescription = { service_description = services.Service, description = packets.Description, others = packets.Others, answers = Map(String, String) }
 
 local MARK = "SSH_FXP_"
 -- What a server has to take at least (section 3, "at least 34000 bytes"), without the header; and how many requests are under way at once.
@@ -28,9 +28,9 @@ local PIECE, AT_ONCE = 32768, 16
 local LONGEST = 1024 * 1024
 local SILENT_MS = 60000
 
-local BYTES, NOTHING, NUMBER = { is = "bytes" }, { is = "null" }, { is = "number", is_whole = true, least = 0 }
+local BYTES, NOTHING, NUMBER = { discriminator = "bytes" }, { discriminator = "null" }, { discriminator = "number", is_integer = true, min_value = 0 }
 --: is(BYTES, types.Type); is(NOTHING, types.Type); is(NUMBER, types.Type)
-local NONE, NULL = {}, { is = "null" }
+local NONE, NULL = {}, { discriminator = "null" }
 --: is(NONE, packets.Values); is(NULL, Json)
 -- "each": a second time it fails, or does something else. A handle is used up when it's closed.
 local EFFECTS = { open = "each", close = "once", read = "none", write = "once", lstat = "none", fstat = "none", stat = "none", setstat = "once", fsetstat = "once", opendir = "none", readdir = "each",
@@ -39,7 +39,7 @@ local EFFECTS = { open = "each", close = "once", read = "none", write = "once", 
 
 function M.service(text)
 	--: is(text, String)
-	--: returns(Read)
+	--: returns(ProtocolDescription)
 	local description = packets.read(text)
 	local numbers = description.numbers
 	-- The fields of a file, for which the draft has no name but where it uses them: the ones with "flags" first.
@@ -61,8 +61,8 @@ function M.service(text)
 		return one > 0 and math.floor(flags / one) % 2 == 1
 	end
 	local EXTENDED = numbers.SSH_FILEXFER_ATTR_EXTENDED or 0
-	local fields = packets.type(attributes, {}).fields
-	local others = { ATTRS = { type = { is = "named", name = "ATTRS" }, write = function(value)
+	local fields = packets.record_type_from_fields(attributes, {}).fields
+	local others = { ATTRS = { type = { discriminator = "named", name = "ATTRS" }, write = function(value)
 		local own, flags = schema.fields(value) or NONE, 0
 		local there = {}
 		--: is(there, List(packets.Field))
@@ -70,7 +70,7 @@ function M.service(text)
 		for _, field in ipairs(attributes) do if has(flags, bit_of(field)) then there[#there + 1] = field end end
 		return packets.number(flags, 4) .. packets.write(there, own, {})
 	end, take = function(bytes, at)
-		local flags = packets.number_at(bytes, at, 4)
+		local flags = packets.decode_integer(bytes, at, 4)
 		if not flags then return nil, at end
 		at = at + 4
 		local own = {}
@@ -83,7 +83,7 @@ function M.service(text)
 			end
 		end
 		if has(flags, EXTENDED) then
-			local count = packets.number_at(bytes, at, 4) or 0
+			local count = packets.decode_integer(bytes, at, 4) or 0
 			at = at + 4
 			for _ = 1, count * 2 do
 				local value, stop = packets.take_one("string", bytes, at, {})
@@ -91,7 +91,7 @@ function M.service(text)
 				at = stop
 			end
 		end
-		return { is = "object", fields = own }, at
+		return { discriminator = "object", fields = own }, at
 	end } }
 	--: is(others, packets.Others)
 
@@ -99,12 +99,12 @@ function M.service(text)
 	--: is(flags, List(String))
 	for name in pairs(numbers) do if name:find("^SSH_FXF_") then flags[#flags + 1] = name:sub(9):lower() end end
 	table.sort(flags)
-	local names = { ATTRS = { is = "record", fields = fields, others = nil }, Flags = { is = "list", of = { is = "text", choices = flags } } }
+	local names = { ATTRS = { discriminator = "record", fields = fields, additional_fields_type = nil }, Flags = { discriminator = "list", element_type = { discriminator = "text", choices = flags } } }
 	--: is(names, types.Names)
 	local entry_fields = description.packets[MARK .. "NAME"]
-	local entries = { is = "list", of = packets.type(entry_fields and entry_fields.each or {}, others) }
+	local entries = { discriminator = "list", element_type = packets.record_type_from_fields(entry_fields and entry_fields.each or {}, others) }
 	--: is(entries, types.Type)
-	local gives = { HANDLE = BYTES, DATA = BYTES, NAME = entries, ATTRS = { is = "named", name = "ATTRS" }, STATUS = NOTHING }
+	local gives = { HANDLE = BYTES, DATA = BYTES, NAME = entries, ATTRS = { discriminator = "named", name = "ATTRS" }, STATUS = NOTHING }
 	--: is(gives, Map(String, types.Type))
 	local operations, answers = {}, {}
 	--: is(operations, List(services.Operation)); is(answers, Map(String, String))
@@ -123,16 +123,16 @@ function M.service(text)
 			local called = name:lower()
 			local takes = {}
 			--: is(takes, List(types.Field))
-			for _, field in ipairs(packets.type(own.all, others).fields) do
-				if field.name == "pflags" then takes[#takes + 1] = { name = field.name, type = { is = "named", name = "Flags" }, is_required = field.is_required }
+			for _, field in ipairs(packets.record_type_from_fields(own.all, others).fields) do
+				if field.name == "pflags" then takes[#takes + 1] = { name = field.name, data_type = { discriminator = "named", name = "Flags" }, is_required = field.is_required }
 				elseif field.name ~= "id" then takes[#takes + 1] = field end
 			end
 			answers[called] = answer or "STATUS"
-			operations[#operations + 1] = { name = called, about = "", takes = { is = "record", fields = takes, others = nil }, gives = gives[answer or "STATUS"] or NOTHING, effect = EFFECTS[called] or "unknown", is_in_parts = false, is_old = false }
+			operations[#operations + 1] = { name = called, about = "", takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = gives[answer or "STATUS"] or NOTHING, effect = EFFECTS[called] or "unknown", is_in_parts = false, is_old = false }
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
-	local path = { name = "path", type = BYTES, is_required = true }
+	local path = { name = "path", data_type = BYTES, is_required = true }
 	--: is(path, types.Field)
 	local function add(name, about, takes, own_gives, effect, is_in_parts)
 		--: is(name, String)
@@ -142,25 +142,25 @@ function M.service(text)
 		--: is(effect, OneOf("none", "once", "each", "unknown"))
 		--: is(is_in_parts, Boolean)
 		--: returns()
-		operations[#operations + 1] = { name = name, about = about, takes = { is = "record", fields = takes, others = nil }, gives = own_gives, effect = effect, is_in_parts = is_in_parts, is_old = false }
+		operations[#operations + 1] = { name = name, about = about, takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = own_gives, effect = effect, is_in_parts = is_in_parts, is_old = false }
 	end
-	add("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path, { name = "offset", type = NUMBER, is_required = false }, { name = "count", type = NUMBER, is_required = false } }, BYTES, "none", true)
-	add("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path, { name = "content", type = BYTES, is_required = true }, { name = "offset", type = NUMBER, is_required = false }, { name = "attrs", type = { is = "named", name = "ATTRS" }, is_required = false } }, NOTHING, "once", false)
-	add("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", type = BYTES, is_required = true }, { name = "newpath", type = BYTES, is_required = true } }, NOTHING, "each", false)
+	add("get", "A whole file, or from `offset` on, and at most `count` bytes.", { path, { name = "offset", data_type = NUMBER, is_required = false }, { name = "count", data_type = NUMBER, is_required = false } }, BYTES, "none", true)
+	add("put", "Replaces a file, or makes it. With an `offset` it writes into one that is there. If it's stopped or fails on the way, a part of it is there.", { path, { name = "content", data_type = BYTES, is_required = true }, { name = "offset", data_type = NUMBER, is_required = false }, { name = "attrs", data_type = { discriminator = "named", name = "ATTRS" }, is_required = false } }, NOTHING, "once", false)
+	add("rename-over", "Renames, and in the same step replaces what has the new name. Refused as OP_UNSUPPORTED where the server doesn't have it.", { { name = "oldpath", data_type = BYTES, is_required = true }, { name = "newpath", data_type = BYTES, is_required = true } }, NOTHING, "each", false)
 	add("list", "All that is in a directory.", { path }, entries, "none", true)
-	return { about = { name = "SFTP", about = "", operations = operations, names = names, gaps = {} }, description = description, others = others, answers = answers }
+	return { service_description = { name = "SFTP", description = "", operations = operations, names = names, gaps = {} }, description = description, others = others, answers = answers }
 end
 
---: Reply = { is = String, values = packets.Values }
---: Then = Function({ Optional(services.Outcome), Json }, {})
+--: Reply = { discriminator = String, values = packets.Values }
+--: Then = Function({ Optional(services.CallOutcome), Json }, {})
 --: Question = { name = String, next = Then }
 --: Session = { ask = Function({ String, packets.Values, Then }, {}), can = Function({ String }, { Boolean }), close = Function({}, {}) }
---: Opened = Function({ Optional(Session), Optional(String), Optional(services.Outcome) }, {})
+--: Opened = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
 
 local function open(tools, reach, read)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
-	--: is(read, Read)
+	--: is(reach, streams.Connector)
+	--: is(read, ProtocolDescription)
 	--: returns(Function({ Opened, Function({ String }, {}) }, { Function({}, {}) }))
 	local description, others = read.description, read.others
 	local numbers, kinds, codes = description.numbers, {}, {}
@@ -181,12 +181,12 @@ local function open(tools, reach, read)
 			--: returns()
 			if is_over then return end
 			is_over = true
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 			local own = link
 			if own then own:close() end
 			local all = waiting
 			waiting = {}
-			for _, one in pairs(all) do one.next({ is = "unclear", why = why }, NULL) end
+			for _, one in pairs(all) do one.next({ discriminator = "unclear", error_message = why }, NULL) end
 			if is_open then lost(why) else done(nil, why, nil) end
 		end
 		function give_up() finish("no answer for " .. SILENT_MS / 1000 .. " s") end
@@ -203,7 +203,7 @@ local function open(tools, reach, read)
 			--: is(next_, Then)
 			--: returns()
 			local fields = description.packets[MARK .. name:upper()]
-			if is_over or not fields then return next_({ is = "not now", why = "the session has ended", after_ms = nil }, NULL) end
+			if is_over or not fields then return next_({ discriminator = "not now", error_message = "the session has ended", after_ms = nil }, NULL) end
 			last = last % 2 ^ 31 + 1
 			local own = { id = last }
 			--: is(own, packets.Values)
@@ -223,7 +223,7 @@ local function open(tools, reach, read)
 			--: is(question, Question)
 			waiting[last] = question
 			send(name:upper(), packets.write(fields.all, own, others) .. (type(more) == "string" and more or ""))
-			tools.wake(give_up, tools.now_ms() + SILENT_MS)
+			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
 		end
 		local function heard(kind, body)
 			--: is(kind, String)
@@ -231,33 +231,33 @@ local function open(tools, reach, read)
 			if kind == "VERSION" then
 				is_theirs, extensions = body:find("@openssh.com", 1, true) ~= nil, body
 				is_open = true
-				tools.wake(give_up, nil)
+				tools.schedule(give_up, nil)
 				return done({ ask = ask, can = function(extension) return extensions:find(packets.number(#extension, 4) .. extension, 1, true) ~= nil end, close = function() finish("closed") end }, nil, nil)
 			end
 			local fields = description.packets[MARK .. kind]
-			local values = fields and packets.take(fields, body, others)
+			local values = fields and packets.decode_fields(fields, body, others)
 			local id = values and values.id
 			local one = type(id) == "number" and waiting[id]
 			if not values or type(id) ~= "number" or not one then return finish("an answer that isn't one: " .. kind) end
 			waiting[id] = nil
-			tools.wake(give_up, next(waiting) ~= nil and tools.now_ms() + SILENT_MS or nil)
+			tools.schedule(give_up, next(waiting) ~= nil and tools.now_ms() + SILENT_MS or nil)
 			if kind == "STATUS" then
 				local number, why = values["error-status-code"], values["error-message"]
 				local code, text = codes[type(number) == "number" and number or 4] or "FAILURE", type(why) == "string" and why or ""
 				if code == "OK" then return one.next(nil, NULL) end
-				if code == "NO_CONNECTION" or code == "CONNECTION_LOST" then return one.next({ is = "not now", why = text, after_ms = nil }, NULL) end
-				return one.next({ is = "refused", code = code, why = text, value = NULL }, NULL)
+				if code == "NO_CONNECTION" or code == "CONNECTION_LOST" then return one.next({ discriminator = "not now", error_message = text, after_ms = nil }, NULL) end
+				return one.next({ discriminator = "refused", code = code, error_message = text, value = NULL }, NULL)
 			end
 			if kind ~= read.answers[one.name] then return finish(one.name .. " was answered with " .. kind) end
 			one.next(nil, values.each or values.handle or values.data or values.attrs or NULL)
 		end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { got = function(piece)
+			link = streams.link(stream, { on_data = function(piece)
 				--: is(piece, String)
 				buffer = buffer .. piece
 				while not is_over do
-					local length = packets.number_at(buffer, 1, 4)
+					local length = packets.decode_integer(buffer, 1, 4)
 					if not length then return end
 					if length == 0 or length > LONGEST then return finish("it isn't SFTP that is spoken there") end
 					if #buffer < 4 + length then return end
@@ -265,15 +265,15 @@ local function open(tools, reach, read)
 					buffer = buffer:sub(5 + length)
 					heard(kind or "?", body)
 				end
-			end, ended = function(reason) finish(reason == "closed" and "the other side has ended it" or reason) end, sent = function()
-				if next(waiting) ~= nil then tools.wake(give_up, tools.now_ms() + SILENT_MS) end
+			end, on_ended = function(reason) finish(reason == "closed" and "the other side has ended it" or reason) end, on_bytes_sent = function()
+				if next(waiting) ~= nil then tools.schedule(give_up, tools.now_ms() + SILENT_MS) end
 			end })
 			send("INIT", packets.number(3, 4))
-			tools.wake(give_up, tools.now_ms() + SILENT_MS)
+			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
 		end)
 		return function()
 			is_over = true
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 			cancel()
 			local own = link
 			if own then own:close() end
@@ -281,19 +281,19 @@ local function open(tools, reach, read)
 	end
 end
 
---: Job = { session = Session, arguments = services.Arguments, hearing = services.Hearing, ended = Function({ services.Outcome }, {}), is_over = Function({}, { Boolean }) }
+--: Job = { session = Session, arguments = services.Arguments, hearing = services.Hearing, ended = Function({ services.CallOutcome }, {}), is_over = Function({}, { Boolean }) }
 -- Whether it's only the end of what is read.
 local function is_end(trouble)
-	--: is(trouble, Optional(services.Outcome))
+	--: is(trouble, Optional(services.CallOutcome))
 	--: returns(Boolean)
-	return trouble ~= nil and trouble.is == "refused" and trouble.code == "EOF"
+	return trouble ~= nil and trouble.discriminator == "refused" and trouble.code == "EOF"
 end
 
 local function get(job)
 	--: is(job, Job)
 	--: returns()
-	local session, part, progress = job.session, job.hearing.part, job.hearing.progress
-	session.ask("open", { filename = job.arguments.path, pflags = { is = "list", items = { "read" } } }, function(trouble, handle)
+	local session, part, progress = job.session, job.hearing.on_partial_result, job.hearing.progress
+	session.ask("open", { filename = job.arguments.path, pflags = { discriminator = "list", items = { "read" } } }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
 		local from, most = job.arguments.offset, job.arguments.count
 		local asked, told, stop_at, size = type(from) == "number" and from or 0, 1, nil, nil
@@ -302,7 +302,7 @@ local function get(job)
 		local pieces, whole, count, is_done, done_bytes = {}, {}, 0, false, 0
 		--: is(pieces, Map(Number, String)); is(whole, List(String))
 		local function finish(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
 			if is_done then return end
 			is_done = true
@@ -319,7 +319,7 @@ local function get(job)
 			--: returns()
 			session.ask("read", { handle = handle, offset = offset, len = wanted - #before }, function(failure, data)
 				if is_done then return end
-				if job.is_over() then return finish({ is = "stopped", was_sent = true }) end
+				if job.is_over() then return finish({ discriminator = "stopped", was_sent = true }) end
 				local own = type(data) == "string" and data or ""
 				if failure and not is_end(failure) then return finish(failure) end
 				before = before .. own
@@ -333,7 +333,7 @@ local function get(job)
 					done_bytes = done_bytes + #piece
 					if piece ~= "" then if part then part(piece) else whole[#whole + 1] = piece end end
 					if progress then progress(done_bytes, size) end
-					if stop_at and told >= stop_at then return finish({ is = "answer", value = table.concat(whole), notes = {} }) end
+					if stop_at and told >= stop_at then return finish({ discriminator = "answer", value = table.concat(whole), notes = {} }) end
 					told = told + 1
 				end
 				more()
@@ -348,7 +348,7 @@ local function get(job)
 				fill(count, offset, "", wanted)
 			end
 		end
-		if limit == asked then return finish({ is = "answer", value = "", notes = {} }) end
+		if limit == asked then return finish({ discriminator = "answer", value = "", notes = {} }) end
 		session.ask("fstat", { handle = handle }, function(_, attributes)
 			local own = (schema.fields(attributes) or NONE).size
 			size = type(own) == "number" and math.max(0, math.min(own, limit or own) - asked) or nil
@@ -367,16 +367,16 @@ local function put(job)
 	local base, flags = 0, { "write", "creat", "trunc" }
 	--: is(flags, List(Json))
 	if type(from) == "number" then base, flags = from, { "write" } end
-	session.ask("open", { filename = job.arguments.path, pflags = { is = "list", items = flags }, attrs = job.arguments.attrs or { is = "object", fields = {} } }, function(trouble, handle)
+	session.ask("open", { filename = job.arguments.path, pflags = { discriminator = "list", items = flags }, attrs = job.arguments.attrs or { discriminator = "object", fields = {} } }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
 		local at, left, is_done, written = 1, 0, false, 0
 		local function finish(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
 			if is_done then return end
 			is_done = true
 			-- Some errors come only now.
-			session.ask("close", { handle = handle }, function(failure) job.ended(outcome.is == "answer" and failure or outcome) end)
+			session.ask("close", { handle = handle }, function(failure) job.ended(outcome.discriminator == "answer" and failure or outcome) end)
 		end
 		local function more()
 			while not is_done and left < AT_ONCE and at <= #text do
@@ -386,12 +386,12 @@ local function put(job)
 				session.ask("write", { handle = handle, offset = offset, data = piece }, function(failure)
 					left, written = left - 1, written + #piece
 					if failure then return finish(failure) end
-					if job.is_over() then return finish({ is = "stopped", was_sent = true }) end
+					if job.is_over() then return finish({ discriminator = "stopped", was_sent = true }) end
 					if progress then progress(written, #text) end
 					more()
 				end)
 			end
-			if left == 0 and at > #text then finish({ is = "answer", value = NULL, notes = {} }) end
+			if left == 0 and at > #text then finish({ discriminator = "answer", value = NULL, notes = {} }) end
 		end
 		more()
 	end)
@@ -400,13 +400,13 @@ end
 local function list(job)
 	--: is(job, Job)
 	--: returns()
-	local session, part = job.session, job.hearing.part
+	local session, part = job.session, job.hearing.on_partial_result
 	session.ask("opendir", { path = job.arguments.path }, function(trouble, handle)
 		if trouble then return job.ended(trouble) end
 		local all = {}
 		--: is(all, List(Json))
 		local function finish(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
 			session.ask("close", { handle = handle }, function() end)
 			job.ended(outcome)
@@ -414,8 +414,8 @@ local function list(job)
 		local function step()
 			--: returns()
 			session.ask("readdir", { handle = handle }, function(failure, entries)
-				if job.is_over() then return finish({ is = "stopped", was_sent = true }) end
-				if is_end(failure) then return finish({ is = "answer", value = { is = "list", items = all }, notes = {} }) end
+				if job.is_over() then return finish({ discriminator = "stopped", was_sent = true }) end
+				if is_end(failure) then return finish({ discriminator = "answer", value = { discriminator = "list", items = all }, notes = {} }) end
 				if failure then return finish(failure) end
 				local own = {}
 				--: is(own, List(Json))
@@ -423,7 +423,7 @@ local function list(job)
 					local name = (schema.fields(one) or NONE).filename
 					if name ~= "." and name ~= ".." then own[#own + 1] = one end
 				end
-				if part then part({ is = "list", items = own }) else for _, one in ipairs(own) do all[#all + 1] = one end end
+				if part then part({ discriminator = "list", items = own }) else for _, one in ipairs(own) do all[#all + 1] = one end end
 				step()
 			end)
 		end
@@ -437,9 +437,9 @@ local function rename_over(job)
 	--: returns()
 	local session, from, to = job.session, job.arguments.oldpath, job.arguments.newpath
 	if type(from) ~= "string" or type(to) ~= "string" then return end
-	if not session.can(RENAME_OVER) then return job.ended({ is = "refused", code = "OP_UNSUPPORTED", why = "the server can't replace a file in one step", value = NULL }) end
+	if not session.can(RENAME_OVER) then return job.ended({ discriminator = "refused", code = "OP_UNSUPPORTED", error_message = "the server can't replace a file in one step", value = NULL }) end
 	session.ask("extended", { extended = RENAME_OVER, ["request-specific data"] = packets.number(#from, 4) .. from .. packets.number(#to, 4) .. to }, function(trouble)
-		job.ended(trouble or { is = "answer", value = NULL, notes = {} })
+		job.ended(trouble or { discriminator = "answer", value = NULL, notes = {} })
 	end)
 end
 local BY_HAND = { get = get, put = put, list = list, ["rename-over"] = rename_over }
@@ -447,34 +447,34 @@ local BY_HAND = { get = get, put = put, list = list, ["rename-over"] = rename_ov
 
 function M.connect(tools, reach, read)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
-	--: is(read, Read)
+	--: is(reach, streams.Connector)
+	--: is(read, ProtocolDescription)
 	--: returns(services.Connection)
-	local kept = keeping.keep(tools, open(tools, reach, read))
-	return { about = read.about, call = function(name, arguments, hearing)
+	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, read))
+	return { service_description = read.service_description, call = function(name, arguments, hearing)
 		local is_over, was_sent = false, false
 		local function ended(outcome)
-			--: is(outcome, services.Outcome)
+			--: is(outcome, services.CallOutcome)
 			--: returns()
-			if not is_over then is_over = true hearing.ended(outcome) end
+			if not is_over then is_over = true hearing.on_ended(outcome) end
 		end
-		local problems = services.checked(read.about, name, arguments)
-		if problems then tools.wake(function() ended({ is = "wrong", problems = problems }) end, tools.now_ms())
+		local problems = services.check_arguments(read.service_description, name, arguments)
+		if problems then tools.schedule(function() ended({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
 		else
 			kept.with(function(session)
 				if is_over then return end
 				was_sent = true
 				local own = BY_HAND[name]
 				if own then return own({ session = session, arguments = arguments, hearing = hearing, ended = ended, is_over = function() return is_over end }) end
-				session.ask(name, arguments, function(trouble, value) ended(trouble or { is = "answer", value = value, notes = {} }) end)
+				session.ask(name, arguments, function(trouble, value) ended(trouble or { discriminator = "answer", value = value, notes = {} }) end)
 			end, function(why, again_ms, outcome)
 				--: is(why, String)
 				--: is(again_ms, Number)
-				--: is(outcome, Optional(services.Outcome))
-				ended(outcome or { is = "not now", why = why, after_ms = again_ms })
+				--: is(outcome, Optional(services.CallOutcome))
+				ended(outcome or { discriminator = "not now", error_message = why, after_ms = again_ms })
 			end)
 		end
-		return { stop = function() ended({ is = "stopped", was_sent = was_sent }) end }
+		return { cancel = function() ended({ discriminator = "stopped", was_sent = was_sent }) end }
 	end, close = function() kept.close(function(session) session.close() end) end }
 end
 

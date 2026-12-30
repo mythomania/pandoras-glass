@@ -10,14 +10,14 @@
 --   log.at_least(severity) -> the condition that it's at least that bad
 -- For impls:
 --   log.span(conditions) -> from, before: outside of these seconds nothing fits; nil: no limit
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Severity = OneOf("debug", "information", "notice", "warning", "error", "critical")
 --: Entry = { at_unix_seconds = Number, text = results.Content(String), severity = Optional(Severity), program_name = Optional(String), process_number = Optional(Number), fields = List(Field) }
 --: Field = { name = String, content = results.Content(String) }
---: Log = { find = results.ReadOnly(Function({ List(property.Condition), results.Told(results.Part(Entry)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Entry) }, { Running }))) }
+--: Log = { find_entries = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(Entry)) }, { Running })), follow = Optional(results.ReadOnly(Function({ results.Follower(Entry) }, { Running }))) }
 
 local M = {}
 
@@ -30,22 +30,22 @@ function M.at_least(severity)
 	local all = {}
 	--: is(all, List(property.Condition))
 	for i, one in ipairs(M.SEVERITIES) do
-		all[i] = { is = "text is", name = "severity", text = one }
+		all[i] = { discriminator = "text is", name = "severity", text = one }
 		if one == severity then break end
 	end
-	return { is = "any of", conditions = all }
+	return { discriminator = "any of", conditions = all }
 end
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
 	--: returns(List(property.Property))
-	local all = { { is = "text", name = property.names.text, text = entry.text }, { is = "time", name = "written_at", unix_seconds = entry.at_unix_seconds } }
+	local all = { { discriminator = "text", name = property.names.text, text = entry.text }, { discriminator = "time", name = "written_at", unix_seconds = entry.at_unix_seconds } }
 	--: is(all, List(property.Property))
 	local severity, name, number = entry.severity, entry.program_name, entry.process_number
-	if severity then all[#all + 1] = { is = "text", name = "severity", text = severity } end
-	if name then all[#all + 1] = { is = "text", name = "program_name", text = name } end
-	if number then all[#all + 1] = { is = "number", name = "process_number", number = number } end
-	for _, one in ipairs(entry.fields) do all[#all + 1] = { is = "text", name = one.name, text = one.content } end
+	if severity then all[#all + 1] = { discriminator = "text", name = "severity", text = severity } end
+	if name then all[#all + 1] = { discriminator = "text", name = "program_name", text = name } end
+	if number then all[#all + 1] = { discriminator = "number", name = "process_number", number = number } end
+	for _, one in ipairs(entry.fields) do all[#all + 1] = { discriminator = "text", name = one.name, text = one.content } end
 	return all
 end
 
@@ -55,7 +55,7 @@ function M.span(conditions)
 	local from, before = nil, nil
 	--: is(from, Optional(Number)); is(before, Optional(Number))
 	for _, one in ipairs(conditions) do
-		if one.is == "time from before" then
+		if one.discriminator == "time from before" then
 			-- What is written there has no other time.
 			if one.name == "written_at" then
 				local its_from, its_before = one.from_unix_seconds, one.before_unix_seconds

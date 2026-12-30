@@ -1,8 +1,8 @@
-// The specimen of a font file in a page, for lua/in_page/opening_fonts.lua: the browser draws all of it with the file itself.
+// The specimen of a font file in a page, for lua/browser_client/opening_fonts.lua: the browser draws all of it with the file itself.
 //
 //   font_specimen(options) -> a Specimen
-/** @import { Surface } from "../in_page/drawn.js" */
-/** @import { Specimen, ToShow } from "../in_page/opening_fonts.js" */
+/** @import { Surface } from "../browser_client/canvas_document.js" */
+/** @import { Specimen, ToShow } from "../browser_client/opening_fonts.js" */
 
 const SIZES = [14, 18, 24, 36, 48, 72];
 // Characters in one part of the grid, which gets its content when it comes near to what is seen. At most as many as the computer names at once.
@@ -106,7 +106,7 @@ export default function font_specimen(options) {
 			for (const part of waits.keys()) near.observe(part);
 		},
 		wants() {},
-		/** @param {import("../font/face.js").Face} face @param {import("./font_views.js").Section[]} sections */
+		/** @param {import("../font/font_face.js").Face} face @param {import("./font_views.js").Section[]} sections */
 		show(face, sections) {
 			near?.disconnect();
 			waits.clear();
@@ -161,7 +161,7 @@ export default function font_specimen(options) {
 			body.style.setProperty("--features", settings(features));
 			for (const [tag, put] of sliders) put(axes.get(tag));
 		},
-		trouble: () => trouble,
+		get_error_message: () => trouble,
 		close() {
 			near?.disconnect();
 			document.fonts.delete(font);

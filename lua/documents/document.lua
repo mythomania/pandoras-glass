@@ -10,7 +10,7 @@
 --     read_picture(picture, told): its bytes, if they are in the document
 --     leads_to: which links lead to a text in the document, or to something else in it that this is the first text after; nil: the reader can't say
 --     find_in_source(passage, told): where it is in `content`, from its first to its last byte. nil if `content` isn't a text
---   A Block is one of these, by `is`:
+--   A Block is one of these, by `discriminator`:
 --     "paragraph", "heading" (level: 1 is the highest; name: what a link inside the document calls it), "code" (language: nil if nobody says so): a text with marks
 --     "list": items: each has blocks. is_checked: nil if it has no box to check
 --     "quote", "group": blocks. what: of a group, for people, such as "footer". A group "details" is folded until somebody unfolds it, except for a group "summary" that it begins with
@@ -54,71 +54,71 @@ local M = {}
 --: Format = { name = String, file_extension = String }
 --: LookOf = OneOf("emphasized", "strong", "struck", "underlined", "raised", "lowered", "highlighted", "spoken")
 --: Notation = OneOf("TeX", "MathML", "Office")
---: Look = { is = "look", from_byte = Number, to_byte = Number, look = LookOf }
---: InlineCode = { is = "code", from_byte = Number, to_byte = Number }
---: Link = { is = "link", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
---: Picture = { is = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
---: Formula = { is = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = results.Content(String), is_alone = Boolean }
---: Note = { is = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
---: Cited = { key = results.Content(String), before = results.Content(String), after = results.Content(String) }
---: Citation = { is = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
---: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
---: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
---: Comment = { is = "comment", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), text = results.Content(String) }
---: Tag = { is = "tag", from_byte = Number, to_byte = Number, name = results.Content(String) }
---: Embedded = { is = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
---: Substituted = { is = "substituted", from_byte = Number, to_byte = Number, written = results.Content(String) }
---: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, what = results.Content(String) }
+--: Look = { discriminator = "look", from_byte = Number, to_byte = Number, text_style = LookOf }
+--: InlineCode = { discriminator = "code", from_byte = Number, to_byte = Number }
+--: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
+--: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = results.Content(String), title = Optional(results.Content(String)) }
+--: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = Notation, source = results.Content(String), is_display = Boolean }
+--: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
+--: Cited = { key = results.Content(String), prefix = results.Content(String), suffix = results.Content(String) }
+--: Citation = { discriminator = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
+--: Insertion = { discriminator = "insertion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
+--: Deletion = { discriminator = "deletion", from_byte = Number, to_byte = Number, by = Optional(results.Content(String)), at_unix_seconds = Optional(Number) }
+--: Comment = { discriminator = "comment", from_byte = Number, to_byte = Number, author_name = Optional(results.Content(String)), text = results.Content(String) }
+--: Tag = { discriminator = "tag", from_byte = Number, to_byte = Number, name = results.Content(String) }
+--: Embedded = { discriminator = "embedded", from_byte = Number, to_byte = Number, address = results.Content(String) }
+--: Substituted = { discriminator = "substituted", from_byte = Number, to_byte = Number, placeholder = results.Content(String) }
+--: UnknownMark = { discriminator = "unknown", from_byte = Number, to_byte = Number, description = results.Content(String) }
 --: Mark = OneOf(Look, InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark)
---: Paragraph = { is = "paragraph", text = results.Content(String), marks = List(Mark) }
---: Heading = { is = "heading", text = results.Content(String), marks = List(Mark), level = Number, name = Optional(String) }
---: Code = { is = "code", text = results.Content(String), marks = List(Mark), language = Optional(String) }
+--: Paragraph = { discriminator = "paragraph", text = results.Content(String), marks = List(Mark) }
+--: Heading = { discriminator = "heading", text = results.Content(String), marks = List(Mark), level = Number, name = Optional(String) }
+--: Code = { discriminator = "code", text = results.Content(String), marks = List(Mark), language = Optional(String) }
 --: TextBlock = OneOf(Paragraph, Heading, Code)
 --: Item = { blocks = List(Block), is_checked = Optional(Boolean) }
---: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
---: Quote = { is = "quote", blocks = List(Block) }
---: Group = { is = "group", what = results.Content(String), blocks = List(Block) }
+--: ListBlock = { discriminator = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
+--: Quote = { discriminator = "quote", blocks = List(Block) }
+--: Group = { discriminator = "group", group_role = results.Content(String), blocks = List(Block) }
 -- align: "left", "center" or "right"; nil: not said.
 --: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
---: TableBlock = { is = "table", rows = List(List(Cell)) }
---: Line = { is = "line" }
---: Unknown = { is = "unknown", what = results.Content(String) }
+--: TableBlock = { discriminator = "table", rows = List(List(Cell)) }
+--: Line = { discriminator = "line" }
+--: Unknown = { discriminator = "unknown", description = results.Content(String) }
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Span = { from_byte = Number, to_byte = Number }
 --: Lead = { link = Link, block = TextBlock }
---: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = results.Content(String) }
---: Marking = { is = "marking", block = TextBlock, mark = Mark }
---: Unmarking = { is = "unmarking", block = TextBlock, mark = Mark }
---: Removal = { is = "removal", block = Block }
---: Addition = { is = "addition", after = Optional(Block), blocks = List(Block) }
---: Acceptance = { is = "acceptance", block = TextBlock, mark = Mark }
---: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
+--: NewText = { discriminator = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = results.Content(String) }
+--: Marking = { discriminator = "marking", block = TextBlock, mark = Mark }
+--: Unmarking = { discriminator = "unmarking", block = TextBlock, mark = Mark }
+--: Removal = { discriminator = "removal", block = Block }
+--: Addition = { discriminator = "addition", after = Optional(Block), blocks = List(Block) }
+--: Acceptance = { discriminator = "acceptance", block = TextBlock, mark = Mark }
+--: Rejection = { discriminator = "rejection", block = TextBlock, mark = Mark }
 --: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
 --: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
---: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(results.ReadOnly(Function({ List(Change), results.Told(results.WithLosses(Document)) }, { results.Running }))), suggest = Optional(results.ReadOnly(Function({ Suggestion, results.Told(results.WithLosses(Document)) }, { results.Running }))), read_picture = Optional(results.ReadOnly(Function({ Picture, results.Told(results.Content(String)) }, { results.Running }))), find_in_source = Optional(results.ReadOnly(Function({ Passage, results.Told(Span) }, { results.Running }))), leads_to = Optional(List(Lead)) }
+--: Document = { format = Format, content = results.Content(String), title = Optional(results.Content(String)), author_names = List(results.Content(String)), blocks = List(Block), change = Optional(results.ReadOnly(Function({ List(Change), results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation }))), suggest = Optional(results.ReadOnly(Function({ Suggestion, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation }))), read_picture = Optional(results.ReadOnly(Function({ Picture, results.ResultCallback(results.Content(String)) }, { results.Operation }))), find_in_source = Optional(results.ReadOnly(Function({ Passage, results.ResultCallback(Span) }, { results.Operation }))), link_targets = Optional(List(Lead)) }
 --: Original = { content = results.Content(String), format = Format }
---: Reader = { formats = List(Format), read = results.ReadOnly(Function({ Original, results.Told(results.WithLosses(Document)) }, { results.Running })) }
+--: DocumentReader = { formats = List(Format), read = results.ReadOnly(Function({ Original, results.ResultCallback(results.WithDataLosses(Document)) }, { results.Operation })) }
 --: New = { format = Format, title = Optional(results.Content(String)), blocks = List(Block) }
---: Writer = { formats = List(Format), write = results.ReadOnly(Function({ New, results.Told(results.WithLosses(results.Content(String))) }, { results.Running })) }
+--: Writer = { formats = List(Format), write = results.ReadOnly(Function({ New, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
 
 function M.text_block(block)
 	--: is(block, Block)
 	--: returns(Optional(TextBlock))
-	if block.is == "paragraph" then return block elseif block.is == "heading" then return block elseif block.is == "code" then return block else return nil end
+	if block.discriminator == "paragraph" then return block elseif block.discriminator == "heading" then return block elseif block.discriminator == "code" then return block else return nil end
 end
 
 -- The blocks right in it, without those in notes.
-function M.inner(block)
+function M.get_child_blocks(block)
 	--: is(block, Block)
 	--: returns(List(Block))
 	local all = {}
 	--: is(all, List(Block))
-	if block.is == "quote" then return block.blocks
-	elseif block.is == "group" then return block.blocks
-	elseif block.is == "list" then
+	if block.discriminator == "quote" then return block.blocks
+	elseif block.discriminator == "group" then return block.blocks
+	elseif block.discriminator == "list" then
 		for _, item in ipairs(block.items) do for _, one in ipairs(item.blocks) do all[#all + 1] = one end end
-	elseif block.is == "table" then
+	elseif block.discriminator == "table" then
 		for _, row in ipairs(block.rows) do for _, cell in ipairs(row) do for _, one in ipairs(cell.blocks) do all[#all + 1] = one end end end
 	else return all end
 	return all
@@ -136,8 +136,8 @@ function M.texts(blocks)
 			local own = M.text_block(block)
 			if own then
 				all[#all + 1] = own
-				for _, mark in ipairs(own.marks) do if mark.is == "note" then add(mark.blocks) else continue end end
-			else add(M.inner(block)) end
+				for _, mark in ipairs(own.marks) do if mark.discriminator == "note" then add(mark.blocks) else continue end end
+			else add(M.get_child_blocks(block)) end
 		end
 	end
 	add(blocks)
@@ -148,7 +148,7 @@ end
 function M.noted(mark)
 	--: is(mark, Mark)
 	--: returns(List(TextBlock))
-	if mark.is == "note" then return M.texts(mark.blocks) else return {} end
+	if mark.discriminator == "note" then return M.texts(mark.blocks) else return {} end
 end
 
 function M.plain(blocks)
@@ -165,7 +165,7 @@ function M.accepted(block)
 	--: returns(String)
 	local text, gone = block.text, {}
 	--: is(gone, List(Span))
-	for _, mark in ipairs(block.marks) do if mark.is == "deletion" then gone[#gone + 1] = { from_byte = mark.from_byte, to_byte = mark.to_byte } else continue end end
+	for _, mark in ipairs(block.marks) do if mark.discriminator == "deletion" then gone[#gone + 1] = { from_byte = mark.from_byte, to_byte = mark.to_byte } else continue end end
 	table.sort(gone, function(a, b) return a.from_byte > b.from_byte end)
 	for _, one in ipairs(gone) do text = text:sub(1, one.from_byte) .. text:sub(one.to_byte + 1) end
 	return text
@@ -182,7 +182,7 @@ local function letters(text)
 	return starts
 end
 
-function M.find(blocks, wanted, ignores_case)
+function M.find_text(blocks, wanted, ignores_case)
 	--: is(blocks, List(Block)); is(wanted, String); is(ignores_case, Boolean)
 	--: returns(List(Passage))
 	local found = {}
@@ -233,10 +233,10 @@ function M.problem_of_span(block, from_byte, to_byte)
 end
 
 function M.any_reader(tools, readers)
-	--: is(tools, results.Tools); is(readers, List(Reader))
-	--: returns(Reader)
+	--: is(tools, results.EventLoop); is(readers, List(DocumentReader))
+	--: returns(DocumentReader)
 	local formats, by_name = {}, {}
-	--: is(formats, List(Format)); is(by_name, Map(String, Reader))
+	--: is(formats, List(Format)); is(by_name, Map(String, DocumentReader))
 	for _, reader in ipairs(readers) do
 		for _, format in ipairs(reader.formats) do
 			if not by_name[format.name] then formats[#formats + 1], by_name[format.name] = format, reader end
@@ -244,7 +244,7 @@ function M.any_reader(tools, readers)
 	end
 	return { formats = formats, read = function(original, told)
 		local reader = by_name[original.format.name]
-		if not reader then return results.later(tools, told, results.failed(original.format.name .. " isn't supported")) end
+		if not reader then return results.deliver_later(tools, told, results.failed(original.format.name .. " isn't supported")) end
 		return reader.read(original, told)
 	end }
 end

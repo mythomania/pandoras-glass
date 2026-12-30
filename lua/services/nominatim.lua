@@ -1,4 +1,4 @@
--- From nominatim.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From nominatim.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -15,7 +15,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -70,7 +70,7 @@ function M.write_Reverse_gives(value)
 	if v6 ~= nil then fields.name = M.write_text(v6) end
 	local v7 = value.type
 	if v7 ~= nil then fields.type = M.write_text(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Reverse_gives(value)
 	--: is(value, Optional(Json))
@@ -110,7 +110,7 @@ function M.write_Search_gives_item(value)
 	if v6 ~= nil then fields.name = M.write_text(v6) end
 	local v7 = value.type
 	if v7 ~= nil then fields.type = M.write_text(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Search_gives_item(value)
 	--: is(value, Optional(Json))
@@ -140,7 +140,7 @@ function M.write_List_of_Search_gives_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Search_gives_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Search_gives_item(value)
 	--: is(value, Optional(Json))
@@ -159,7 +159,7 @@ end
 function M.reverse(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Reverse_takes)
-	--: is(done, Function({ Optional(Reverse_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Reverse_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -169,15 +169,15 @@ function M.reverse(connection, arguments, done, hearing)
 	own.format = M.write_text(arguments.format)
 	local v4 = arguments["accept-language"]
 	if v4 ~= nil then own["accept-language"] = M.write_text(v4) end
-	return connection.call("reverse", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Reverse_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("reverse", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Reverse_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.search(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Search_takes)
-	--: is(done, Function({ Optional(List(Search_gives_item)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List(Search_gives_item)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -190,8 +190,8 @@ function M.search(connection, arguments, done, hearing)
 	if v4 ~= nil then own.viewbox = M.write_text(v4) end
 	local v5 = arguments["accept-language"]
 	if v5 ~= nil then own["accept-language"] = M.write_text(v5) end
-	return connection.call("search", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_of_Search_gives_item(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("search", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_List_of_Search_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

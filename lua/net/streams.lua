@@ -11,9 +11,9 @@
 local M = {}
 
 --: Stream = { read = Method({ Number }, { Optional(String), Optional(String) }), write = Method({ String }, { Optional(Number), Optional(String) }), watch = Method({ Optional(Function({}, {})), Optional(String) }, {}), close = Method({}, {}) }
---: Opened = Function({ Optional(Stream), Optional(String) }, {})
---: Reach = { name = String, open = Function({ Opened }, { Function({}, {}) }) }
---: Hearing = { got = Function({ String }, {}), ended = Function({ String }, {}), sent = Optional(Function({ Number }, {})) }
+--: StreamCallback = Function({ Optional(Stream), Optional(String) }, {})
+--: Connector = { name = String, open = Function({ StreamCallback }, { Function({}, {}) }) }
+--: Hearing = { on_data = Function({ String }, {}), on_ended = Function({ String }, {}), on_bytes_sent = Optional(Function({ Number }, {})) }
 
 -- Taken from the stream at once, and in a row before others have their turn. Much smaller pieces of a large file would come to lie between what stays, where LuaJIT
 -- can't give their memory back: only strings of more than 128 KB have memory of their own.
@@ -28,7 +28,7 @@ local function finish(self, why)
 	--: returns()
 	if self.is_closed then return end
 	self:close()
-	self.hearing.ended(why)
+	self.hearing.on_ended(why)
 end
 
 local function write(self)
@@ -50,7 +50,7 @@ local function write(self)
 			table.remove(self.queue, 1)
 			self.at = 1
 		end
-		local sent = self.hearing.sent
+		local sent = self.hearing.on_bytes_sent
 		if sent then sent(n) end
 	end
 end
@@ -63,7 +63,7 @@ local function read(self)
 		local data, why = self.stream:read(PIECE)
 		if not data then return finish(self, why == "closed" and self.trouble or why or "cannot read") end
 		if data == "" then return end
-		self.hearing.got(data)
+		self.hearing.on_data(data)
 	end
 end
 
@@ -100,7 +100,7 @@ function Link:send(data)
 	if was_empty then watch(self) end
 end
 
-function Link:waiting() return self.left end
+function Link:get_buffered_byte_count() return self.left end
 
 function Link:close()
 	if self.is_closed then return end

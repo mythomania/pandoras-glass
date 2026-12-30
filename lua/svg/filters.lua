@@ -1,15 +1,15 @@
--- The filters of SVG (Filter Effects Module Level 1) on a svg.layers' Layer.
+-- The filters of SVG (Filter Effects Module Level 1) on a svg.pixel_layers' Layer.
 --
 --   filters.apply(layers, given, steps, o) -> a new Layer as large as `given`, which stays the caller's
 --     o: sx, sy: pixels per unit of the numbers in the steps, across and down; base_x, base_y, base_w, base_h: what `x` and `width` of a step count from, in pixels, with is_box; region: that of the filter
 --   filters.reach(steps, sx, sy) -> how far away a pixel can be that changes another one, in pixels
 -- Steps that aren't in scene.FILTERS leave everything as it is.
 local blending = require("draw.blend")
-local layering = require("svg.layers")
+local layering = require("svg.pixel_layers")
 local memories = require("bind.memory")
 local paths = require("svg.paths")
 local scenes = require("svg.scene")
-local style = require("svg.style")
+local style = require("svg.css_cascade")
 
 local M = {}
 
@@ -31,7 +31,7 @@ local function pair(text, usual)
 	return a, n[2] or a
 end
 
-function M.reach(steps, sx, sy)
+function M.calculate_influence_radius_px(steps, sx, sy)
 	--: is(steps, List(Primitive)); is(sx, Number); is(sy, Number)
 	--: returns(Number)
 	local far, by = 0, max(sx, sy)
@@ -429,7 +429,7 @@ function M.blend(top, below, from, count, mode)
 	--: is(top, memories.Floats); is(below, memories.Floats); is(from, Number); is(count, Number); is(mode, String)
 	--: returns()
 	local name = mode:gsub("-", "_")
-	local separable, whole = blending.separable[name], blending.whole[name]
+	local separable, whole = blending.separable[name], blending.non_separable[name]
 	for i = 4 * from, 4 * (from + count) - 4, 4 do
 		local as = top:get(i + 3)
 		if as > 0 then

@@ -1,10 +1,10 @@
 -- Recording what is live: the same tests for each impl of media.recording's Recorder, with sources that are made up. What they make is opened by FFmpeg, as the library.
 -- With RECORD_INTO in the environment it's what one of these tests runs: it records into this folder, and kills itself in the middle.
-local images = require("media.images")
-local mixing = require("media.mixing")
+local images = require("media.pixel_buffer")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
-local pieces = require("media.pieces")
+local painting = require("media.rendering")
+local pieces = require("media.chunked_files")
 local recording = require("media.recording")
 local results = require("results")
 local wav = require("media.wav")
@@ -12,16 +12,16 @@ local support = ...
 local memory, eq = support.memory, support.eq
 
 local RATE, PICTURES = 16000, 20
-local function painter(world) return require("media.own_painter")(world.tools, memory, nil) end
-local function mixer(world) return require("media.own_mixer")(world.tools, memory) end
+local function painter(world) return require("media.lua_renderer")(world.tools, memory, nil) end
+local function mixer(world) return require("media.lua_mixer")(world.tools, memory) end
 local function near(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
 -- Red says which picture of ten it is; a tone of 500 Hz and half of 1.
 local function live(world, seconds)
 	local parts = {}
 	-- It changes in the middle between two pictures, so that rounding doesn't matter.
-	for i = 0, seconds * PICTURES do parts[i + 1] = { seconds = (i == 0 and 0.5 or 1) / PICTURES, picture = { is = "framed", picture = { is = "color", color = { red = i % 10 / 10, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 40, height_px = 20 } } end
-	local film = { seconds = seconds, picture = { is = "sequence", parts = parts }, sounds = { { sound = { is = "louder", sound = { is = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {} }
-	return assert(require("media.film_live")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = PICTURES, samples_per_second = RATE, channels = 2 }))
+	for i = 0, seconds * PICTURES do parts[i + 1] = { seconds = (i == 0 and 0.5 or 1) / PICTURES, picture = { discriminator = "framed", picture = { discriminator = "color", color = { red = i % 10 / 10, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 40, height_px = 20 } } end
+	local film = { seconds = seconds, picture = { discriminator = "sequence", parts = parts }, sounds = { { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {} }
+	return assert(require("media.live_video")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = PICTURES, samples_per_second = RATE, channels = 2 }))
 end
 
 -- They leave what else a check needs in world.with: a cutter for its files, and how they end.
@@ -31,7 +31,7 @@ function IMPLS.of_our_own(world)
 	return wav.recorder(world.tools, memory)
 end
 local function wanted(source, folder, more)
-	local all = { live = source, folder = folder, seconds_per_piece = 0.4, quality = { is = "exact" } }
+	local all = { live = source, folder = folder, seconds_per_piece = 0.4, quality = { discriminator = "exact" } }
 	for name, value in pairs(more or {}) do all[name] = value end
 	return all
 end
@@ -71,13 +71,13 @@ function CHECKS.pieces_are_one_film_again(world, recorder)
 	local folder, progress = world.folder(world.directory().path), 0
 	local both = world.value(function(told)
 		local running = recorder.record(wanted(live(world, 1.5), folder), told)
-		running.follow_progress(function(now) progress = now.done end)
+		running.follow_progress(function(now) progress = now.completed_count end)
 		return running
 	end)
 	near(both.value.seconds, 1.5, 0.06)
 	eq(both.value.count_pieces, 4)
 	near(progress, 1.5, 0.06)
-	if not recorder.has_pictures then eq(both.losses[1].what, "the pictures") end
+	if not recorder.has_pictures then eq(both.losses[1].lost_item_description, "the pictures") end
 	local own, count = whole(world, folder)
 	eq(count, 4)
 	check(world, recorder, own, 1.5)
@@ -88,7 +88,7 @@ function CHECKS.stopping_is_how_it_ends(world, recorder)
 	local both = world.value(function(told)
 		local running
 		running = recorder.record(wanted(live(world, 60), folder, { seconds_per_piece = 10 }), told)
-		running.follow_progress(function(now) if now.done > 0.7 then running.stop() end end)
+		running.follow_progress(function(now) if now.completed_count > 0.7 then running.cancel() end end)
 		return running
 	end)
 	assert(both.value.seconds > 0.7 and both.value.seconds < 5, both.value.seconds)
@@ -99,7 +99,7 @@ end
 -- A source that says all at once. what: a list of { picture = red } or { samples = count, value }, with at_seconds
 local function scripted(world, what, ends_with)
 	return { pictures = { width_px = 4, height_px = 2, pictures_per_second = 10 }, sound = { channels = 1, samples_per_second = 1000 }, follow = function(on, told)
-		return results.later(world.tools, function(result)
+		return results.deliver_later(world.tools, function(result)
 			for _, one in ipairs(what) do
 				if one.samples then
 					local all = mixing.new(memory, 1000, 1, one.samples)
@@ -123,7 +123,7 @@ local SCRIPT = { { at_seconds = 0, samples = 300, value = 0.25 }, { at_seconds =
 
 function CHECKS.what_did_not_come(world, recorder)
 	local folder = world.folder(world.directory().path)
-	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.nothing), folder, { seconds_per_piece = 0.5 }), told) end)
+	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder, { seconds_per_piece = 0.5 }), told) end)
 	near(both.value.seconds, 1.2, 1e-6)
 	eq(both.value.count_pieces, 3)
 	local own = whole(world, folder)
@@ -138,12 +138,12 @@ function CHECKS.what_breaks_in_the_middle(world, recorder)
 	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.failed("the cable")), folder), told) end)
 	near(both.value.seconds, 1.2, 1e-6)
 	local why
-	for _, loss in ipairs(both.losses) do if loss.what:find("^what came after") then why = loss.why end end
+	for _, loss in ipairs(both.losses) do if loss.lost_item_description:find("^what came after") then why = loss.reason end end
 	eq(why, "the cable")
 	near((whole(world, folder)).seconds, 1.2, 0.06)
 	-- What is there already isn't replaced.
-	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.nothing), folder), told) end).is, "failed")
-	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.nothing), world.folder(world.directory().path)), told) end).is, "failed")
+	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder), told) end).discriminator, "failed")
+	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.success_without_value), world.folder(world.directory().path)), told) end).discriminator, "failed")
 	-- With one missing, only those before it belong together.
 	for _, one in ipairs(world.value(function(told) return results.list_all(folder.list, told) end)) do if one.name:find("^000002") then world.value(one.remove) end end
 	eq(#world.value(function(told) return recording.list_pieces(folder, told) end), 1)
@@ -169,4 +169,4 @@ if is_told then return neighbors.each(support, { here = IMPLS.of_our_own }, { un
 	end)
 end }) end
 
-return neighbors.each(support, neighbors.watched(IMPLS, require("media.recording_watched").Recorder), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, require("media.recording_observer").Recorder), CHECKS)

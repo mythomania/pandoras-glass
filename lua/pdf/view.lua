@@ -1,27 +1,27 @@
 -- Shows a PDF file (pdf.pdf) as an element (ui.elements): its pages one below the other. Only what is seen is drawn, always for the pixels that it has on the screen, so it's sharp at any zoom.
 --
---   view.new({ document, kept, name, screen, follow, copy, said }) -> a View. kept: ui.kept's, for where it's scrolled to and for time. name(): what it's called. screen(): its size in logical pixels, and
+--   view.new({ document, kept, name, screen, follow, copy, said }) -> a View. kept: ui.persistent_state's, for where it's scrolled to and for time. name(): what it's called. screen(): its size in logical pixels, and
 --     its density. follow(address): a link was pressed. copy(offered): to the clipboard. said(why): a page can't be shown
---   View, which ui.shown takes as it is:
+--   View, which ui.window_renderer takes as it is:
 --     element(key), bar, searched. ask(): it wants the keyboard. changes: "" when the page or the zoom changes
 --     zoom(by): multiplies the scale; nil: as wide as the window again. scale(), set_scale(scale): logical pixels per point; nil: as wide as the window
 --     page() -> the one that is read. go(page, y): scrolls there. y: how far down on it, from 0 to 1. follow_target(target): goes there
 --     select_all(). close()
 -- One thing at a time is asked of the document while something is seen that isn't there yet: the tiles first, then the links, and then the letters, which are needed for selecting.
-local arrange = require("ui.arrange")
+local arrange = require("ui.layout_functions")
 local bars = require("ui.bar")
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local documents = require("documents.document")
 local elements = require("ui.elements")
-local kept_of = require("ui.kept")
-local letters = require("pdf.letters")
+local kept_of = require("ui.persistent_state")
+local letters = require("pdf.pdf_text")
 local lists = require("draw.list")
 local pdfs = require("pdf.pdf")
-local places = require("ui.place")
+local places = require("ui.scroll_position")
 local raster = require("draw.raster")
 local searching = require("ui.search")
-local selections = require("window.selections")
+local selections = require("window.data_exchange")
 local timers = require("ui.timer")
 
 local M = {}
@@ -46,7 +46,7 @@ local ACROSS = 60
 local SELECTED, FOUND, EDGE = 0x663584E4, 0x66F5C211, 0x30000000
 
 --: Screen = { w = Number, h = Number, density = Number }
---: Options = { document = pdfs.Document, kept = kept_of.Kept, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.Offered }, {}), said = Function({ String }, {}) }
+--: Options = { document = pdfs.Document, ui_state = kept_of.Kept, name = Function({}, { String }), screen = Function({}, { Screen }), follow = Function({ String }, {}), copy = Function({ selections.DataSource }, {}), show_message = Function({ String }, {}) }
 -- The tiles of a page at one size, by their number, row by row from 0.
 --: Layer = { w = Number, h = Number, tiles = Map(Number, raster.Image), used = Number }
 --: Wanted = { layer = Layer, first = Number, last = Number, top = Number, bottom = Number }
@@ -78,19 +78,19 @@ function M.new(options)
 	--: is(options, Options)
 	--: returns(View)
 	local spots, drawn, lettered, waiting, draws, arranges, texts, found = {}, {}, {}, {}, {}, {}, {}, {}
-	--: is(spots, Map(Number, Spot)); is(drawn, Map(Number, Drawn)); is(lettered, Map(Number, Lettered)); is(waiting, Map(Number, List(Function({}, {})))); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, elements.Arrange)); is(texts, List(String)); is(found, List(Match))
-	local self = setmetatable({ options = options, document = options.document, bar = bars.new(), is_still = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
+	--: is(spots, Map(Number, Spot)); is(drawn, Map(Number, Drawn)); is(lettered, Map(Number, Lettered)); is(waiting, Map(Number, List(Function({}, {})))); is(draws, Map(String, elements.Draw)); is(arranges, Map(String, elements.LayoutManager)); is(texts, List(String)); is(found, List(Match))
+	local self = setmetatable({ options = options, document = options.document, bar = bars.new(), has_fixed_size = false, changes = changes.new(), spots = spots, drawn = drawn, lettered = lettered, waiting = waiting, draws = draws,
 		arranges = arranges, texts = texts, found = found, wanted = "", looked = 0, looking = false, seeks = nil, origin = nil, own_scale = nil, w = 0, h = 0, wide = 0, clock = 0, is_busy = false, is_due = false, is_closed = false,
 		from = nil, to = nil, start = nil, timer = nil, asks = false, own = nil, is = nil, searched = nil, marks = 0, sizes = 0 }, View)
-	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.Is)); is(self.searched, Optional(searching.Searched)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.is_still, Optional(Boolean))
-	local place = options.kept:place("pdf")
+	--: is(self.own_scale, Optional(Number)); is(self.from, Optional(Point)); is(self.to, Optional(Point)); is(self.start, Optional(Point)); is(self.timer, Optional(timers.Timer)); is(self.own, Optional(elements.Element)); is(self.is, Optional(controls.ControlProperties)); is(self.searched, Optional(searching.Searched)); is(self.origin, Optional(Point)); is(self.seeks, Optional(Point)); is(self.has_fixed_size, Optional(Boolean))
+	local place = options.ui_state:get_scroll_position("pdf")
 	if not place.key and place.index == 1 and place.offset == 0 then place:set({ key = nil, index = 1, offset = MARGIN, x = nil }) end
 	self.searched = searched(self)
-	self.document.changed(function()
+	self.document.set_change_callback(function()
 		self.sizes = self.sizes + 1
 		-- The targets are other ones after the reader had to be started anew.
 		for _, one in pairs(self.drawn) do one.links = nil end
-		self.changes:wrote("sizes")
+		self.changes:record_change("sizes")
 		self:refill()
 	end)
 	return self
@@ -99,10 +99,10 @@ end
 local function place_of(self)
 	--: is(self, View)
 	--: returns(places.Place)
-	return self.options.kept:place("pdf")
+	return self.options.ui_state:get_scroll_position("pdf")
 end
 
-function View:refill() place_of(self).changes:wrote("") end
+function View:refill() place_of(self).changes:record_change("") end
 
 local function page_drawn(self, page)
 	--: is(self, View); is(page, Number)
@@ -120,13 +120,13 @@ local function wrote_page(self, page)
 	--: returns()
 	local own = page_drawn(self, page)
 	own.stamp = own.stamp + 1
-	self.changes:wrote("page " .. key_of(page))
+	self.changes:record_change("page " .. key_of(page))
 end
 local function wrote_marks(self)
 	--: is(self, View)
 	--: returns()
 	self.marks = self.marks + 1
-	self.changes:wrote("marks")
+	self.changes:record_change("marks")
 end
 
 -- Sizes ---------------------------------------------------------------------------------------------------------------------------
@@ -165,8 +165,8 @@ local function move(self, page, offset, x)
 	--: returns()
 	local place = place_of(self)
 	place:set({ key = key_of(page), index = page, offset = offset, x = x or place.x })
-	place.changes:wrote("")
-	self.changes:wrote("")
+	place.changes:record_change("")
+	self.changes:record_change("")
 end
 
 local function zoom_at(self, by, x, y)
@@ -234,7 +234,7 @@ local function pump_later(self)
 	--: returns()
 	if self.is_due or self.is_busy or self.is_closed then return end
 	self.is_due = true
-	self.options.kept:timers():after(0, function()
+	self.options.ui_state:timers():schedule_after(0, function()
 		self.is_due = false
 		pump(self)
 	end)
@@ -349,7 +349,7 @@ function pump(self)
 				if self.is_closed then return end
 				if image then layer.tiles[number] = image else
 					own.is_bad = true
-					self.options.said("Can't show page " .. key_of(page) .. ": " .. (why or "") .. ".")
+					self.options.show_message("Can't show page " .. key_of(page) .. ": " .. (why or "") .. ".")
 				end
 				forget(self)
 				wrote_page(self, page)
@@ -437,13 +437,13 @@ end
 
 -- For the clipboard, which gets it once it's there: the pages in between may never have been seen.
 function View:offered()
-	--: returns(Optional(selections.Offered))
+	--: returns(Optional(selections.DataSource))
 	local from, to = selection(self)
 	if not from or not to then return nil end
 	local ready = selected(self)
 	if ready then return selections.text(ready) end
 	local first, last = from, to
-	return { types = selections.text("").types, keeps = nil, ended = nil, write = function(_, give)
+	return { types = selections.text("").types, types_to_store = nil, on_offer_ended = nil, write = function(_, give)
 		local out = {} --: is(out, List(String))
 		local function next_page(page)
 			--: is(page, Number)
@@ -453,13 +453,13 @@ function View:offered()
 			local function go_on(at)
 				--: is(at, Number)
 				--: returns()
-				self.options.kept:timers():after(0, function() next_page(at) end)
+				self.options.ui_state:timers():schedule_after(0, function() next_page(at) end)
 			end
 			if (page > first.page or first.letter == 0) and (page < last.page or last.letter == huge) then
 				-- Whole pages, whose text is there without where each letter is, which is many times faster.
 				return self.document.words(page, function(more)
 					local count = min(more and #more or 0, last.page - page + (last.letter == huge and 1 or 0))
-					for i = 1, count do out[#out + 1] = letters.written(more and more[i] or "") end
+					for i = 1, count do out[#out + 1] = letters.clipboard_text_from_page_text(more and more[i] or "") end
 					-- A page that can't be read has nothing.
 					go_on(page + max(1, count))
 				end)
@@ -487,7 +487,7 @@ local function point_at(self, x, y)
 	end
 	local own = best and self.lettered[best]
 	if not best or not spot or not own then return nil, false end
-	local at, is_on = letters.at(own.letters, (x - spot.x) / spot.w, (y - spot.y) / spot.h, spot.w / spot.h)
+	local at, is_on = letters.caret_index_at_position(own.letters, (x - spot.x) / spot.w, (y - spot.y) / spot.h, spot.w / spot.h)
 	return { page = best, letter = at }, is_on
 end
 
@@ -496,7 +496,7 @@ local function drag(self, page, d)
 	--: returns()
 	local timer = self.timer
 	if timer then
-		self.options.kept:timers():stop(timer)
+		self.options.ui_state:timers():cancel_timer(timer)
 		self.timer = nil
 	end
 	if d.device == "touch" then return end
@@ -510,7 +510,7 @@ local function drag(self, page, d)
 		if to then select(self, start, to) end
 	end
 	extend()
-	if d.ends then
+	if d.is_end then
 		self.start = nil
 		return
 	end
@@ -519,14 +519,14 @@ local function drag(self, page, d)
 		local beyond = y < 0 and y or y > self.h and y - self.h or 0
 		if beyond == 0 then return end
 		local place = place_of(self)
-		local at = place:out()
+		local at = place:get_scroll_anchor()
 		at.offset = at.offset - beyond * STEP_PART
 		place:set(at)
-		place.changes:wrote("")
+		place.changes:record_change("")
 		extend()
-		self.timer = self.options.kept:timers():after(STEP_MS, go_on)
+		self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on)
 	end
-	if y < 0 or y > self.h then self.timer = self.options.kept:timers():after(STEP_MS, go_on) end
+	if y < 0 or y > self.h then self.timer = self.options.ui_state:timers():schedule_after(STEP_MS, go_on) end
 end
 
 local function follow(self, link)
@@ -537,7 +537,7 @@ local function follow(self, link)
 end
 
 local function press(self, page, p)
-	--: is(self, View); is(page, Number); is(p, controls.Press)
+	--: is(self, View); is(page, Number); is(p, controls.PressEvent)
 	--: returns()
 	local spot, own = self.spots[page], self.lettered[page]
 	if not spot or not own then return end
@@ -560,8 +560,8 @@ local function found_on(self, page)
 	local own, out = self.lettered[page], {} --: is(out, List(Range))
 	if not own or self.wanted == "" then return out end
 	if not own.text then own.text, own.of = letters.searchable(own.letters) end
-	local block = { is = "paragraph", text = own.text or "", marks = {} } --: is(block, documents.Paragraph)
-	for i, one in ipairs(documents.find({ block }, self.wanted, true)) do
+	local block = { discriminator = "paragraph", text = own.text or "", marks = {} } --: is(block, documents.Paragraph)
+	for i, one in ipairs(documents.find_text({ block }, self.wanted, true)) do
 		local range = { from = (own.of[one.from_byte + 1] or 1) - 1, to = own.of[one.to_byte] or 0 } --: is(range, Range)
 		out[i] = range
 	end
@@ -577,7 +577,7 @@ local function show_match(self, match)
 		local one = all[match.nth] or all[#all]
 		if not own or not one then return show(self, match.page, 0, MARGIN) end
 		select(self, { page = match.page, letter = one.from }, { page = match.page, letter = one.to })
-		local rect, spot = letters.rects(own.letters, one.from, one.to)[1], self.spots[match.page]
+		local rect, spot = letters.list_covered_rectangles(own.letters, one.from, one.to)[1], self.spots[match.page]
 		local top, bottom = rect and rect.top or 0, rect and rect.bottom or 0
 		if spot and spot.y + top * spot.h >= 0 and spot.y + bottom * spot.h <= self.h then return end
 		show(self, match.page, top, self.h / 3)
@@ -621,7 +621,7 @@ local function look_later(self)
 	--: returns()
 	if self.looking or self.is_closed then return end
 	self.looking = true
-	self.options.kept:timers():after(0, function()
+	self.options.ui_state:timers():schedule_after(0, function()
 		self.looking = false
 		look(self)
 	end)
@@ -650,8 +650,8 @@ function look(self)
 	while last <= count and bytes < 2 ^ 17 do
 		local own = self.texts[last]
 		if not own then break end
-		local block = { is = "paragraph", text = own, marks = {} } --: is(block, documents.Paragraph)
-		for i, one in ipairs(documents.find({ block }, self.wanted, true)) do
+		local block = { discriminator = "paragraph", text = own, marks = {} } --: is(block, documents.Paragraph)
+		for i, one in ipairs(documents.find_text({ block }, self.wanted, true)) do
 			local from, to = max(1, one.from_byte - AROUND), min(#own, one.to_byte + AROUND)
 			-- Whole words, and so no half letters.
 			local around = own:sub(from, to)
@@ -663,7 +663,7 @@ function look(self)
 		last, bytes = last + 1, bytes + #own
 	end
 	self.looked = last - 1
-	if #self.found > before or self.looked >= count then self.changes:wrote("found") end
+	if #self.found > before or self.looked >= count then self.changes:record_change("found") end
 	local seeks = self.seeks
 	local index = seeks and first_from(self, seeks)
 	if seeks and not index and self.looked >= count and #self.found > 0 then index = 1 end
@@ -678,16 +678,16 @@ end
 function searched(self)
 	--: is(self, View)
 	--: returns(searching.Searched)
-	return { find = function(text)
+	return { set_search_text = function(text)
 		--: is(text, String)
 		-- While somebody types, each letter counts from where they were at the first.
 		local origin = text ~= "" and (self.origin or here(self)) or nil
 		self.origin, self.seeks = origin, origin
 		self.wanted, self.found, self.looked = letters.plain(text), {}, 0
-		self.changes:wrote("found")
+		self.changes:record_change("found")
 		wrote_marks(self)
 		look_later(self)
-	end, go = function(by)
+	end, move_by_matches = function(by)
 		--: is(by, Number)
 		self.origin = nil
 		local count, at = #self.found, current(self)
@@ -703,7 +703,7 @@ function searched(self)
 		self.changes:read("marks")
 		local at = current(self)
 		local match = at and self.found[at]
-		return { count = #self.found, at = at, is_done = self.wanted == "" or self.looked >= self.document.count, said = match and match.said or "" }
+		return { count = #self.found, current_match_index = at, is_complete = self.wanted == "" or self.looked >= self.document.count, current_match_text = match and match.said or "" }
 	end }
 end
 
@@ -741,7 +741,7 @@ local function draw_page(self, page, list, w, h, status)
 	--: is(self, View); is(page, Number); is(list, lists.DisplayList); is(w, Number); is(h, Number); is(status, elements.Status)
 	--: returns()
 	local all = { x = 0, y = 0, w = w, h = h } --: is(all, controls.Box)
-	local own, scale, seen = page_drawn(self, page), status.scale or 1, status.seen or all
+	local own, scale, seen = page_drawn(self, page), status.scale or 1, status.visible_box or all
 	list:fill(0, 0, w, h, 0xFFFFFFFF)
 	local layer = layer_of(self, own, max(1, floor(w * scale + 0.5)), max(1, floor(h * scale + 0.5)))
 	layer.used = used(self)
@@ -762,16 +762,16 @@ local function draw_page(self, page, list, w, h, status)
 		local function mark(from, to, color)
 			--: is(from, Number); is(to, Number); is(color, Number)
 			--: returns()
-			for _, one in ipairs(to > from and letters.rects(known.letters, from, to) or {}) do list:fill(one.left * w, one.top * h, (one.right - one.left) * w, (one.bottom - one.top) * h, color) end
+			for _, one in ipairs(to > from and letters.list_covered_rectangles(known.letters, from, to) or {}) do list:fill(one.left * w, one.top * h, (one.right - one.left) * w, (one.bottom - one.top) * h, color) end
 		end
 		for _, one in ipairs(found_on(self, page)) do mark(one.from, one.to, FOUND) end
 		local from, to = selected_on(self, page, #known.letters.codes)
 		mark(from, to, SELECTED)
 	end
-	list:shape({ x = 0, y = 0, w = w, h = h, round = 0, border = 1 }, EDGE)
+	list:shape({ x = 0, y = 0, w = w, h = h, corner_radius = 0, border = 1 }, EDGE)
 end
 
-local function ring(list, w, h, args, status) if status.focused and status.by_key then list:shape({ x = -2, y = -2, w = w + 4, h = h + 4, round = 3, border = 2 }, args[1] or 0xFF3584E4) end end
+local function ring(list, w, h, args, status) if status.focused and status.is_focused_by_keyboard then list:shape({ x = -2, y = -2, w = w + 4, h = h + 4, corner_radius = 3, border = 2 }, args[1] or 0xFF3584E4) end end
 --: is(ring, elements.Draw)
 
 local function item(self, key)
@@ -788,16 +788,16 @@ local function item(self, key)
 		--: is(draw, elements.Draw)
 		self.draws[key] = draw
 	end
-	local children = { { kind = "drawing", w = 0, h = 0, draw = draw, args = { own.stamp, self.marks }, parted = true } } --: is(children, List(elements.Element))
+	local children = { { discriminator = "drawing", w = 0, h = 0, draw = draw, args = { own.stamp, self.marks }, parted = true } } --: is(children, List(elements.Element))
 	local links = own.links or {}
 	for i, link in ipairs(links) do
-		children[#children + 1] = { kind = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = {}, is = { role = "link", name = link.address or "Go to another page", focusable = true, cursor = "pointer", press = function(p)
-			--: is(p, controls.Press)
+		children[#children + 1] = { discriminator = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = {}, is = { role = "link", name = link.address or "Go to another page", focusable = true, cursor = "pointer", press = function(p)
+			--: is(p, controls.PressEvent)
 			if p.count == 1 then follow(self, link) end
 		end, key = function(e)
 			--: is(e, controls.Key)
 			if e.key ~= "enter" or e.ctrl or e.alt or e.super then return false end
-			if not e.again then follow(self, link) end
+			if not e.is_repeat then follow(self, link) end
 			return true
 		end } }
 	end
@@ -806,33 +806,33 @@ local function item(self, key)
 	local name = key .. " " .. wide .. " " .. high .. " " .. (own.links and "l" or "")
 	local arranged = self.arranges[name]
 	if not arranged then
-		arranged = { widths = function() return 0, wide end, place = function(items, room)
-			--: is(items, elements.Items); is(room, elements.Room)
+		arranged = { measure_intrinsic_widths = function() return 0, wide end, place_children = function(items, room)
+			--: is(items, elements.Items); is(room, elements.AvailableSpace)
 			local w = room.w
 			local h = max(1, floor(w * high / wide + 0.5))
 			for at = 1, items.count do
-				local child, link = items.at(at), links[at - 1]
+				local child, link = items.get_child(at), links[at - 1]
 				if link then
 					child:measure((link.right - link.left) * w, (link.bottom - link.top) * h)
-					child:put(link.left * w, link.top * h)
+					child:set_position(link.left * w, link.top * h)
 				else
 					child:measure(w, h)
-					child:put(0, 0)
+					child:set_position(0, 0)
 				end
 			end
 			return w, h
 		end }
-		--: is(arranged, elements.Arrange)
+		--: is(arranged, elements.LayoutManager)
 		self.arranges[name] = arranged
 	end
-	return { kind = "group", arrange = arranged, children = children, is = { role = "group", name = "Page " .. key, cursor = "text", press = function(p) press(self, page, p) end, drag = function(d) drag(self, page, d) end } }
+	return { discriminator = "group", arrange = arranged, children = children, is = { role = "group", name = "Page " .. key, cursor = "text", press = function(p) press(self, page, p) end, drag = function(d) drag(self, page, d) end } }
 end
 
 -- A page in the middle of its row, with the space below it.
 local Row = {}
 Row.__index = Row
-function Row:widths() return self.child:widths() end
-function Row:least() return self.child:least() end
+function Row:measure_intrinsic_widths() return self.child:measure_intrinsic_widths() end
+function Row:get_min_and_empty_width() return self.child:get_min_and_empty_width() end
 function Row:content() return nil end
 function Row:measure(w, _)
 	--: is(w, Number); is(_, Optional(Number))
@@ -840,11 +840,11 @@ function Row:measure(w, _)
 	self.child:measure(self.spot.w, nil)
 	return w, self.spot.h + GAP
 end
-function Row:put(_, y)
+function Row:set_position(_, y)
 	--: is(_, Number); is(y, Number)
 	--: returns()
 	self.spot.y = y
-	self.child:put(self.spot.x, y)
+	self.child:set_position(self.spot.x, y)
 end
 --: extends(Row, elements.Child)
 local function row(child, spot)
@@ -856,7 +856,7 @@ end
 local COLUMN = arrange.grid(nil, 0, MARGIN, MARGIN - GAP)
 
 local function fill(self, items, room, index, offset)
-	--: is(self, View); is(items, elements.Items); is(room, elements.Room); is(index, Number); is(offset, Number)
+	--: is(self, View); is(items, elements.Items); is(room, elements.AvailableSpace); is(index, Number); is(offset, Number)
 	--: returns(Number, Number)
 	self.w, self.h = room.w, room.h or 0
 	local spots = {} --: is(spots, Map(Number, Spot))
@@ -865,7 +865,7 @@ local function fill(self, items, room, index, offset)
 	for page = max(1, index - 2), min(items.count, index + 8) do wide = max(wide, (size_of(self, page)) + 2 * MARGIN) end
 	local x = max(room.w - wide, min(0, room.x or 0))
 	room.x, self.wide = x, wide
-	local own = { count = items.count, at = function(page)
+	local own = { count = items.count, get_child = function(page)
 		--: is(page, Number)
 		local known = spots[page]
 		if not known then
@@ -873,7 +873,7 @@ local function fill(self, items, room, index, offset)
 			known = { x = floor((wide - w) / 2) + x, y = huge, w = w, h = h } --: is(known, Spot)
 			spots[page] = known
 		end
-		return row(items.at(page), known)
+		return row(items.get_child(page), known)
 	end } --: is(own, elements.Items)
 	local first, at = COLUMN.fill(own, room, index, offset)
 	for page, spot in pairs(spots) do if spot.y == huge then spots[page] = nil end end
@@ -884,7 +884,7 @@ end
 function View:ask()
 	self.asks = true
 	local is = self.is
-	if is then is.asks = true end
+	if is then is.is_focus_requested = true end
 end
 
 function View:element(key)
@@ -895,11 +895,11 @@ function View:element(key)
 	local count = self.document.count
 	local source = { count = function() return count end, key_at = key_of, index_of = function(name) return page_of(name), true end, name = function(name) return "Page " .. name end }
 	--: is(source, controls.Source)
-	local is = { role = "document", name = self.options.name(), focusable = true, asks = self.asks }
-	--: is(is, controls.Is)
+	local is = { role = "document", name = self.options.name(), focusable = true, is_focus_requested = self.asks }
+	--: is(is, controls.ControlProperties)
 	is.focused = function()
 		self.asks = false
-		is.asks = false
+		is.is_focus_requested = false
 	end
 	is.zoom = function(dy, x, y) zoom_at(self, 1.01 ^ -max(-20, min(20, dy)), x, y) end
 	is.copy = function()
@@ -923,10 +923,10 @@ function View:element(key)
 		end
 		if (e.key == "left" or e.key == "right") and not e.shift and self.wide > self.w then
 			local place = place_of(self)
-			local at = place:out()
+			local at = place:get_scroll_anchor()
 			at.x = max(self.w - self.wide, min(0, (at.x or 0) + (e.key == "left" and ACROSS or -ACROSS)))
 			place:set(at)
-			place.changes:wrote("")
+			place.changes:record_change("")
 			return true
 		end
 		if e.key == "home" and not e.shift then
@@ -939,7 +939,7 @@ function View:element(key)
 		return false
 	end
 	self.is = is
-	local own = { kind = "view", key = key, place = self.options.kept:place("pdf"), bar = self.bar, source = source, fill = { lead = MARGIN, tail = MARGIN, fill = function(items, room, index, offset) return fill(self, items, room, index, offset) end, by = function() return nil end },
+	local own = { discriminator = "view", key = key, scroll_position = self.options.ui_state:get_scroll_position("pdf"), bar = self.bar, source = source, fill = { leading_space_px = MARGIN, tail = MARGIN, fill = function(items, room, index, offset) return fill(self, items, room, index, offset) end, find_item_delta_for_key = function() return nil end },
 		item = function(name) return item(self, name) end, is = is }
 	--: is(own, elements.View)
 	self.own = own

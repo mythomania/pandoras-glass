@@ -1,5 +1,5 @@
 -- Questions to a name server for the addresses of a host, and what it answers (RFC 1035; AAAA: RFC 3596). Only the texts of the
--- messages: who sends them is linux.dialing.
+-- messages: who sends them is linux.tcp_client.
 --
 --   dns.question(id, host, is_six) -> the message. An error: that can't be a host's name
 --   dns.answer(message, id) -> a list of addresses, each of 4 or 16 bytes; nil and why: it says that there are none. nil, nil: not an answer to
@@ -45,7 +45,7 @@ function M.is_public(address)
 	return true
 end
 
-function M.question(id, host, is_six)
+function M.create_query(id, host, is_six)
 	--: is(id, Number)
 	--: is(host, String)
 	--: is(is_six, Boolean)
@@ -84,7 +84,7 @@ local function after_name(message, at)
 	end
 end
 
-function M.answer(message, id)
+function M.parse_response(message, id)
 	--: is(message, String)
 	--: is(id, Number)
 	--: returns(Optional(List(String)), Optional(String))

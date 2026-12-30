@@ -1,53 +1,53 @@
--- From lua/files/file.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
-local property_types = require("finding.property_types")
+-- From lua/files/file.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
+local property_types = require("search.property_types")
 
 local own = {
-	["files.file.Coming"] = { is = "record",
+	["files.file.ExpectedContentSize"] = { discriminator = "record",
 		fields = {
-			{ name = "size_bytes", kind = { is = "optional", of = { is = "number" } } },
+			{ name = "size_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["files.file.Range"] = { is = "record",
+	["files.file.Range"] = { discriminator = "record",
 		fields = {
-			{ name = "from_byte", kind = { is = "number" } },
-			{ name = "count_bytes", kind = { is = "number" } },
+			{ name = "from_byte", data_type = { discriminator = "number" } },
+			{ name = "count_bytes", data_type = { discriminator = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["files.file.Writing"] = { is = "record",
+	["files.file.Writing"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "write", does = "changes", destroys = false, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "nothing" }, is_optional = false },
-			{ name = "finish", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "type", name = "files.file.File" }, is_optional = false },
-			{ name = "give_up", does = "changes", destroys = false, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = false },
+			{ name = "write", side_effects = "changes", destroys = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "content" }, result_type = { discriminator = "nothing" }, is_optional = false },
+			{ name = "finish", side_effects = "changes", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = false },
+			{ name = "cancel", side_effects = "changes", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
-	["files.file.File"] = { is = "record",
+	["files.file.File"] = { discriminator = "record",
 		fields = {
-			{ name = "size_bytes", kind = { is = "optional", of = { is = "number" } } },
-			{ name = "changed_at_unix_seconds", kind = { is = "optional", of = { is = "number" } } },
-			{ name = "version", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
-			{ name = "is_program", kind = { is = "optional", of = { is = "yes or no" } } },
-			{ name = "unpacks_before_bytes", kind = { is = "optional", of = { is = "number" } } },
-			{ name = "loses_if_changed", kind = { is = "list", of = { is = "loss" } } },
-			{ name = "is_size_needed_first", kind = { is = "optional", of = { is = "yes or no" } } },
+			{ name = "size_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
+			{ name = "changed_at_unix_seconds", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
+			{ name = "version", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "is_program", data_type = { discriminator = "optional", value_type = { discriminator = "yes or no" } } },
+			{ name = "unpacks_before_bytes", data_type = { discriminator = "optional", value_type = { discriminator = "number" } } },
+			{ name = "data_losses_on_change", data_type = { discriminator = "list", element_type = { discriminator = "loss" } } },
+			{ name = "is_size_needed_first", data_type = { discriminator = "optional", value_type = { discriminator = "yes or no" } } },
 		},
 		functions = {
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "text", holds = "content" }, is_optional = false },
-			{ name = "read_part", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.Range" }, gives = { is = "text", holds = "content" }, is_optional = false },
-			{ name = "replace", does = "can repeat", destroys = true, way = "called", takes = { is = "text", holds = "content" }, gives = { is = "type", name = "files.file.File" }, is_optional = true },
-			{ name = "replace_in_pieces", does = "changes", destroys = false, way = "called", takes = { is = "type", name = "files.file.Coming" }, gives = { is = "type", name = "files.file.Writing" }, is_optional = true },
-			{ name = "set_is_program", does = "can repeat", destroys = false, way = "called", takes = { is = "yes or no" }, gives = { is = "type", name = "files.file.File" }, is_optional = true },
-			{ name = "set_changed_at", does = "can repeat", destroys = false, way = "called", takes = { is = "number" }, gives = { is = "type", name = "files.file.File" }, is_optional = true },
-			{ name = "delete_everywhere", does = "can repeat", destroys = true, way = "called", takes = nil, gives = { is = "nothing" }, is_optional = true },
-			{ name = "list_properties", does = "reads", destroys = false, way = "called", takes = nil, gives = { is = "list", of = { is = "type", name = "finding.property.Property" } }, is_optional = true },
-			{ name = "set_property", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "finding.property.Property" }, gives = { is = "nothing" }, is_optional = true },
-			{ name = "add_another_property", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "finding.property.Property" }, gives = { is = "nothing" }, is_optional = true },
-			{ name = "remove_property", does = "can repeat", destroys = true, way = "called", takes = { is = "type", name = "finding.property.Property" }, gives = { is = "nothing" }, is_optional = true },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "read_part", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.Range" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "replace", side_effects = "can repeat", destroys = true, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "content" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = true },
+			{ name = "replace_in_pieces", side_effects = "changes", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.ExpectedContentSize" }, result_type = { discriminator = "type", name = "files.file.Writing" }, is_optional = true },
+			{ name = "set_is_program", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "yes or no" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = true },
+			{ name = "set_changed_at", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "number" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = true },
+			{ name = "delete_everywhere", side_effects = "can repeat", destroys = true, response_type = "called", parameter_type = nil, result_type = { discriminator = "nothing" }, is_optional = true },
+			{ name = "list_properties", side_effects = "reads", destroys = false, response_type = "called", parameter_type = nil, result_type = { discriminator = "list", element_type = { discriminator = "type", name = "search.property.Property" } }, is_optional = true },
+			{ name = "set_property", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
+			{ name = "add_another_property", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
+			{ name = "remove_property", side_effects = "can repeat", destroys = true, response_type = "called", parameter_type = { discriminator = "type", name = "search.property.Property" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { property_types })
+return described.merge(own, { property_types })

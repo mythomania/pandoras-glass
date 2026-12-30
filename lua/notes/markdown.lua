@@ -18,11 +18,11 @@
 --   markdown.tasks(document, reading, content) -> each item with a box: { block, is_done, from_source, to_source, text: of its line, without the box }
 local documents = require("documents.document")
 local hash = require("web.hash")
-local keepings = require("notes.keeping")
+local keepings = require("notes.notebook_backend")
 local markdown = require("documents.markdown")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 
 local M = {}
 
@@ -35,7 +35,7 @@ local PICTURES = { png = true, jpg = true, jpeg = true, gif = true, bmp = true, 
 --: is(PICTURES, Set(String))
 
 local function read_wikilink(text, at, run)
-	--: is(text, String); is(run, markdown.Run)
+	--: is(text, String); is(run, markdown.InlineParser)
 	--: returns(Optional(Number))
 	local is_embedded = text:sub(at, at) == "!"
 	local open = is_embedded and at + 1 or at
@@ -52,54 +52,54 @@ local function read_wikilink(text, at, run)
 	local address = "[[" .. target .. "]]"
 	local ending = (target:match("^[^#]*") or ""):match("%.(%w+)%s*$")
 	local is_picture = is_embedded and ending ~= nil and PICTURES[ending:lower()] == true
-	run.mark(function(from_byte, to_byte)
-		if is_picture then return { is = "picture", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
-		elseif is_embedded then return { is = "embedded", from_byte = from_byte, to_byte = to_byte, address = address }
-		else return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
+	run.add_mark(function(from_byte, to_byte)
+		if is_picture then return { discriminator = "picture", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
+		elseif is_embedded then return { discriminator = "embedded", from_byte = from_byte, to_byte = to_byte, address = address }
+		else return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
 	end, at, from, to, ends + 2)
-	run.say(text:sub(from, to - 1), from, to, true, "wiki")
+	run.add_text(text:sub(from, to - 1), from, to, true, "wiki")
 	return ends + 2
 end
-M.wikilink = { first = "[!", read = read_wikilink } --: is(M.wikilink, SpanRule)
+M.wikilink = { trigger_characters = "[!", read = read_wikilink } --: is(M.wikilink, SpanRule)
 
 function M.highlight(sign)
 	--: is(sign, String)
 	--: returns(SpanRule)
-	return { first = sign:sub(1, 1), read = function(text, at, run)
+	return { trigger_characters = sign:sub(1, 1), read = function(text, at, run)
 		if text:sub(at, at + #sign - 1) ~= sign or text:find("^%s", at + #sign) or text:sub(at + #sign, at + #sign) == sign:sub(1, 1) then return nil end
 		local ends = text:find(sign, at + #sign + 1, true)
 		if not ends or text:sub(ends - 1, ends - 1):find("%s") then return nil end
-		run.mark(function(from_byte, to_byte) return { is = "look", from_byte = from_byte, to_byte = to_byte, look = "highlighted" } end, at, at + #sign, ends, ends + #sign)
+		run.add_mark(function(from_byte, to_byte) return { discriminator = "look", from_byte = from_byte, to_byte = to_byte, text_style = "highlighted" } end, at, at + #sign, ends, ends + #sign)
 		return ends + #sign
 	end }
 end
 
-M.comment = { first = "%", read = function(text, at, run)
+M.comment = { trigger_characters = "%", read = function(text, at, run)
 	local inner, ends = text:match("^%%%%(.-)%%%%()", at)
 	if not inner or not ends then return nil end
-	run.mark(function(from_byte) return { is = "comment", from_byte = from_byte, to_byte = from_byte, by = nil, text = inner:match("^%s*(.-)%s*$") or "" } end, at, ends, ends, ends)
+	run.add_mark(function(from_byte) return { discriminator = "comment", from_byte = from_byte, to_byte = from_byte, author_name = nil, text = inner:match("^%s*(.-)%s*$") or "" } end, at, ends, ends, ends)
 	return ends
 end } --: is(M.comment, SpanRule)
 
 function M.tag(take)
 	--: is(take, Function({ String, Number }, { Optional(String), Optional(Number) }))
 	--: returns(SpanRule)
-	return { first = "#", read = function(text, at, run)
+	return { trigger_characters = "#", read = function(text, at, run)
 		if at > 1 and not text:find("^[%s(]", at - 1) then return nil end
 		local name, ends = take(text, at + 1)
 		if not name or not ends then return nil end
 		local own = name
-		run.mark(function(from_byte, to_byte) return { is = "tag", from_byte = from_byte, to_byte = to_byte, name = own } end, at, at, ends, ends)
-		run.say(text:sub(at, ends - 1), at, ends, true, "tag")
+		run.add_mark(function(from_byte, to_byte) return { discriminator = "tag", from_byte = from_byte, to_byte = to_byte, name = own } end, at, at, ends, ends)
+		run.add_text(text:sub(at, ends - 1), at, ends, true, "tag")
 		return ends
 	end }
 end
 
-M.block_name = { first = " \n^", read = function(text, at, run)
+M.block_name = { trigger_characters = " \n^", read = function(text, at, run)
 	local ends = text:match("^[ \n]*%^[%w%-]+[ \t]*()$", at) or text:match("^ *%^[%w%-]+[ \t]*()\n", at)
 	if not ends or at > 1 and text:sub(at, at) == "^" and not text:find("^%]%]", at - 2) then return nil end
 	-- Nothing of it is said, but the rule has done something.
-	run.mark(function() return nil end, at, ends, ends, ends)
+	run.add_mark(function() return nil end, at, ends, ends, ends)
 	return ends
 end } --: is(M.block_name, SpanRule)
 
@@ -119,46 +119,46 @@ M.comment_block = { read = function(lines, number)
 end, ends_paragraph = never } --: is(M.comment_block, BlockRule)
 
 local function around(mark, under, _, lose)
-	if mark.is == "look" then
-		if mark.look ~= "highlighted" or under:find("^%s") or under:find("%s$") or under:find("==", 1, true) then return nil end
+	if mark.discriminator == "look" then
+		if mark.text_style ~= "highlighted" or under:find("^%s") or under:find("%s$") or under:find("==", 1, true) then return nil end
 		return { opening = "==", closing = "==", instead = nil }
-	elseif mark.is == "tag" then return { opening = "", closing = "", instead = under }
-	elseif mark.is == "embedded" or mark.is == "link" or mark.is == "picture" then
+	elseif mark.discriminator == "tag" then return { opening = "", closing = "", instead = under }
+	elseif mark.discriminator == "embedded" or mark.discriminator == "link" or mark.discriminator == "picture" then
 		local target = mark.address:match("^%[%[(.*)%]%]$")
 		if not target then
-			if mark.is ~= "embedded" then return nil end
+			if mark.discriminator ~= "embedded" then return nil end
 			lose("the embedded content of " .. mark.address, "it isn't a note here")
 			return { opening = "", closing = "", instead = nil }
 		end
 		local text = under ~= target and under ~= "" and "|" .. under:gsub("[|%[%]\n]", " ") or ""
-		return { opening = (mark.is == "link" and "" or "!") .. "[[" .. target .. text .. "]]", closing = "", instead = "" }
+		return { opening = (mark.discriminator == "link" and "" or "!") .. "[[" .. target .. text .. "]]", closing = "", instead = "" }
 	else return nil end
 end
---: is(around, markdown.Around)
-M.around = around
+--: is(around, markdown.MarkSerializer)
+M.delimiters_from_mark = around
 
-function M.parts(blocks, spans, own_signs, has_front)
-	--: is(blocks, List(BlockRule)); is(spans, List(SpanRule)); is(own_signs, markdown.Own); is(has_front, Boolean)
+function M.create_syntax_rules(blocks, spans, own_signs, has_front)
+	--: is(blocks, List(BlockRule)); is(spans, List(SpanRule)); is(own_signs, markdown.MarkdownSerializerExtension); is(has_front, Boolean)
 	--: returns(markdown.Parts)
-	local own = { blocks = {}, spans = {}, own = own_signs, is_front_certain = has_front } --: is(own, markdown.Parts)
+	local own = { blocks = {}, inline_rules = {}, serializer_extension = own_signs, is_front_certain = has_front } --: is(own, markdown.Parts)
 	for _, one in ipairs(blocks) do own.blocks[#own.blocks + 1] = one end
-	for _, one in ipairs(markdown.usual.blocks) do own.blocks[#own.blocks + 1] = one end
-	for _, one in ipairs(spans) do own.spans[#own.spans + 1] = one end
-	for _, one in ipairs(markdown.usual.spans) do own.spans[#own.spans + 1] = one end
+	for _, one in ipairs(markdown.default_syntax.blocks) do own.blocks[#own.blocks + 1] = one end
+	for _, one in ipairs(spans) do own.inline_rules[#own.inline_rules + 1] = one end
+	for _, one in ipairs(markdown.default_syntax.inline_rules) do own.inline_rules[#own.inline_rules + 1] = one end
 	return own
 end
 
 function M.open(tools, content, parts)
-	--: is(tools, results.Tools); is(content, String); is(parts, markdown.Parts)
-	--: returns(Optional(documents.Document), Optional(source.Reading), Optional(String))
+	--: is(tools, results.EventLoop); is(content, String); is(parts, markdown.Parts)
+	--: returns(Optional(documents.Document), Optional(source.ParsedDocument), Optional(String))
 	local language = markdown.language(parts)
 	local reading, why = language.read({ content })
 	if not reading then return nil, nil, why end
-	return source.document(tools, markdown.FORMAT, language, { content = content, parts = { content }, reading = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), reading, nil
+	return source.document(tools, markdown.FORMAT, language, { content = content, part_texts = { content }, parsed_document = reading, pack = source.pack_text(tools), finish = function() end, is_text = true }), reading, nil
 end
 
 function M.links(document, reading)
-	--: is(document, documents.Document); is(reading, source.Reading)
+	--: is(document, documents.Document); is(reading, source.ParsedDocument)
 	--: returns(List(keepings.RawLink))
 	local all = {}
 	--: is(all, List(keepings.RawLink))
@@ -166,10 +166,10 @@ function M.links(document, reading)
 		for _, mark in ipairs(block.marks) do
 			local address = nil
 			--: is(address, Optional(String))
-			if mark.is == "link" then address = mark.address elseif mark.is == "picture" then address = mark.address elseif mark.is == "embedded" then address = mark.address else continue end
+			if mark.discriminator == "link" then address = mark.address elseif mark.discriminator == "picture" then address = mark.address elseif mark.discriminator == "embedded" then address = mark.address else continue end
 			local at = reading.marks[mark]
 			if address and at then
-				all[#all + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = mark.is ~= "link", address = address, from_source = at.from_source, to_source = at.to_source }
+				all[#all + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = mark.discriminator ~= "link", address = address, from_source = at.source_start_byte, to_source = at.source_end_byte }
 			end
 		end
 	end
@@ -183,7 +183,7 @@ function M.tags(document)
 	--: is(all, List(String)); is(known, Set(String))
 	for _, block in ipairs(documents.texts(document.blocks)) do
 		for _, mark in ipairs(block.marks) do
-			if mark.is ~= "tag" then continue end
+			if mark.discriminator ~= "tag" then continue end
 			if not known[mark.name] then all[#all + 1], known[mark.name] = mark.name, true end
 		end
 	end
@@ -246,7 +246,7 @@ function M.encoded(address)
 end
 
 -- An address that isn't one of a note, as what is between the brackets of a link.
-function M.outside(address)
+function M.percent_encode_external_url(address)
 	--: is(address, String)
 	--: returns(String)
 	return (address:gsub("[%s()<>\\]", function(sign)
@@ -255,7 +255,7 @@ function M.outside(address)
 	end))
 end
 -- What a line of Markdown says.
-function M.said(line, parts)
+function M.plain_text_from_line(line, parts)
 	--: is(line, String); is(parts, markdown.Parts)
 	--: returns(String)
 	local reading = markdown.language(parts).read({ line })
@@ -264,7 +264,7 @@ function M.said(line, parts)
 end
 
 -- As it's written for a form.
-function M.written(form)
+function M.serialize_link(form)
 	--: is(form, Form)
 	--: returns(String)
 	local part = form.part and "#" .. form.part or ""
@@ -274,7 +274,7 @@ function M.written(form)
 end
 
 function M.tasks(document, reading, content)
-	--: is(document, documents.Document); is(reading, source.Reading); is(content, String)
+	--: is(document, documents.Document); is(reading, source.ParsedDocument); is(content, String)
 	--: returns(List(Box))
 	local all = {}
 	--: is(all, List(Box))
@@ -282,21 +282,21 @@ function M.tasks(document, reading, content)
 	local function look_in(block)
 		--: is(block, documents.Block)
 		--: returns()
-		if block.is == "list" then
+		if block.discriminator == "list" then
 			for _, item in ipairs(block.items) do
 				local first = item.blocks[1]
 				local own = first and documents.text_block(first)
 				local place = own and reading.texts[own]
-				local piece = place and place.pieces[1]
+				local piece = place and place.source_segments[1]
 				local is_checked = item.is_checked
 				if is_checked ~= nil and first and piece then
-					local from, to = M.line(content, piece.from_source)
+					local from, to = M.line(content, piece.source_start_byte)
 					local before, text = content:sub(from + 1, to):match("^(.-%[[ xX]%][ \t]+)(.*)$")
 					if before and text then all[#all + 1] = { block = first, is_done = is_checked, from_source = from, to_source = to, text = text, before = before } end
 				end
 				look(item.blocks)
 			end
-		else look(documents.inner(block)) end
+		else look(documents.get_child_blocks(block)) end
 	end
 	look = function(blocks)
 		--: is(blocks, List(documents.Block))
@@ -315,14 +315,14 @@ function M.blocks_typed(text)
 	--: is(blocks, List(documents.Block))
 	for part in (text:gsub("\r\n?", "\n"):gsub("\n[ \t]*\n%s*", "\0") .. "\0"):gmatch("(.-)%z") do
 		local own = part:match("^%s*(.-)%s*$") or ""
-		if own ~= "" then blocks[#blocks + 1] = { is = "paragraph", text = own:gsub("[ \t]*\n[ \t]*", "\n"), marks = {} } end
+		if own ~= "" then blocks[#blocks + 1] = { discriminator = "paragraph", text = own:gsub("[ \t]*\n[ \t]*", "\n"), marks = {} } end
 	end
 	return blocks
 end
-function M.typed(text, own)
-	--: is(text, String); is(own, markdown.Own)
+function M.markdown_from_plain_text(text, own)
+	--: is(text, String); is(own, markdown.MarkdownSerializerExtension)
 	--: returns(String)
-	return markdown.written(M.blocks_typed(text), function() end, 1, own)
+	return markdown.serialize(M.blocks_typed(text), function() end, 1, own)
 end
 
 -- Behind all that is there, as a paragraph of its own.
@@ -338,7 +338,7 @@ end
 
 -- By their names, with the blocks that these are of. One that stands alone is that of what is before it, and one below a quote, without its sign, is that of the quote.
 function M.block_names(content, document, reading)
-	--: is(content, String); is(document, documents.Document); is(reading, source.Reading)
+	--: is(content, String); is(document, documents.Document); is(reading, source.ParsedDocument)
 	--: returns(Map(String, documents.Block))
 	local names, previous = {}, nil
 	--: is(names, Map(String, documents.Block)); is(previous, Optional(documents.Block))
@@ -349,10 +349,10 @@ function M.block_names(content, document, reading)
 			local own = documents.text_block(block)
 			if own then
 				local place = reading.texts[own]
-				local last = place and place.pieces[#place.pieces]
-				local at = last and last.to_source or place and place.empty_at
+				local last = place and place.source_segments[#place.source_segments]
+				local at = last and last.source_end_byte or place and place.empty_at
 				local can_have = true
-				if own.is == "code" then can_have = false else can_have = true end
+				if own.discriminator == "code" then can_have = false else can_have = true end
 				if can_have and place and at then
 					local from, to = M.line(content, at)
 					local name = (" " .. content:sub(from + 1, to)):match("[%s%]]%^([%w%-]+)%s*$")
@@ -366,7 +366,7 @@ function M.block_names(content, document, reading)
 				end
 			else
 				local go = look
-				go(documents.inner(block), quote or block.is == "quote" and block or nil)
+				go(documents.get_child_blocks(block), quote or block.discriminator == "quote" and block or nil)
 			end
 			if not own or own.text ~= "" then previous = block end
 		end
@@ -384,18 +384,18 @@ function M.name_block(content, read_, block)
 	local at = read_.reading.blocks_at[block]
 	local own = documents.text_block(block)
 	local place = own and read_.reading.texts[own]
-	local last = place and place.pieces[#place.pieces]
+	local last = place and place.source_segments[#place.source_segments]
 	if not at then return nil, nil, "links can't point to this" end
-	local name = hash.hex(hash.sha1(content .. at.from_source)):sub(1, 6)
+	local name = hash.hex(hash.sha1(content .. at.source_start_byte)):sub(1, 6)
 	while names_there[name] do name = hash.hex(hash.sha1(name)):sub(1, 6) end
-	if (block.is == "paragraph" or block.is == "heading") and last then
-		local _, ends = M.line(content, last.to_source)
+	if (block.discriminator == "paragraph" or block.discriminator == "heading") and last then
+		local _, ends = M.line(content, last.source_end_byte)
 		local stop = ends
-		while stop > last.to_source and content:sub(stop, stop):find("[ \t]") do stop = stop - 1 end
+		while stop > last.source_end_byte and content:sub(stop, stop):find("[ \t]") do stop = stop - 1 end
 		return name, content:sub(1, stop) .. " ^" .. name .. content:sub(ends + 1), nil
 	end
 	local break_ = content:find("\r\n", 1, true) and "\r\n" or "\n"
-	return name, content:sub(1, at.to_source) .. break_ .. break_ .. at.before .. "^" .. name .. content:sub(at.to_source + 1), nil
+	return name, content:sub(1, at.source_end_byte) .. break_ .. break_ .. at.line_prefix .. "^" .. name .. content:sub(at.source_end_byte + 1), nil
 end
 
 return M

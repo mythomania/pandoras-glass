@@ -1,9 +1,9 @@
 -- commands/ and linux.commands with real programs: git, and what is shut in by bwrap. GIT and BWRAP say where these are.
 local git = require("commands.made.git")
 local manuals = require("linux.manuals")
-local output = require("commands.output")
+local output = require("commands.output_reader")
 local description = require("commands.description")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local support = ...
 local eq = support.eq
 local programs, open, each = require("pdog_tests.running_programs")(support)
@@ -34,14 +34,14 @@ function T.a_repository_of_git()
 	local format = output.format({ { name = "%s", text = "" }, { name = "%an", text = "" }, { name = "%b", text = "" } }, "%x00")
 	local text = done(program, git.log.call({ git.log.z(), git.log.format(format.text) }), how)
 	local records = {}
-	local reader = output.pieces("\0", function(piece) records[#records + 1] = piece end)
+	local reader = output.create_delimited_reader("\0", function(piece) records[#records + 1] = piece end)
 	reader.push(text)
 	reader.finish()
 	eq(records[1], "First; $(rm) 'it'")
 	eq(records[2], "A")
 	_, said, ending = done(program, git.log.call({ git.log.text("no-such-branch") }), how)
 	eq(ending.code, 128)
-	eq(output.said(said, false).level, "error")
+	eq(output.parse_output_line(said, false).level, "error")
 end
 
 function T.shut_in_it_sees_only_what_it_was_given()
@@ -61,7 +61,7 @@ function T.given_one_thing_it_does_not_see_what_is_beside_it()
 	directory.write("beside", "secret\n")
 	support.run(5, "mkdir", directory.path .. "/work")
 	local program = open(commands, "sh", "SH")
-	local given, work = assert(place:only("given", "read")), assert(place:only("work", "write"))
+	local given, work = assert(place:create_restricted_child("given", "read")), assert(place:create_restricted_child("work", "write"))
 	local function run(script) return done(program, words.call("sh", {}, { words.raw("-c"), words.raw(script), words.raw("sh"), { words = { given.path }, places = { given } } }), { directory = work }) end
 	local got, said = run('read x < "$1"; echo "$x"')
 	eq(got, "inside\n", said)
@@ -70,8 +70,8 @@ function T.given_one_thing_it_does_not_see_what_is_beside_it()
 	eq(directory.read("given"), "inside\n")
 	eq(select(3, run("echo x > made")).code, 0)
 	eq(directory.read("work/made"), "x\n")
-	eq(given:only("x", "write"), nil)
-	eq(place:only("../up", "read"), nil)
+	eq(given:create_restricted_child("x", "write"), nil)
+	eq(place:create_restricted_child("../up", "read"), nil)
 end
 
 function T.limits_of_memory_and_time()
@@ -99,8 +99,8 @@ function T.the_pages_that_are_installed()
 	eq(#problems, 0)
 	eq(#commands > 100, true)
 	for _, command in ipairs(commands) do
-		if table.concat(command.words, " ") == "git log" then
-			local _, found = description.find(command, "--max-count")
+		if table.concat(command.command_path, " ") == "git log" then
+			local _, found = description.find_option(command, "--max-count")
 			eq(found.how .. " " .. found.values[1].name .. ":" .. found.values[1].kind, "equals number:number")
 		end
 	end

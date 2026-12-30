@@ -1,16 +1,16 @@
--- The style sheet of a look (ui.looks), as somebody would write it by hand: what ui.dress does in a window, said in CSS.
+-- The style sheet of a look (ui.style_sheets), as somebody would write it by hand: what ui.window_styles does in a window, said in CSS.
 -- Get it from ui.page.
 --
 --   styles.css(page, pictures, within) -> the style sheet of the look of that page, for what is in it. pictures(name): of the
 --     pictures that the look names. within: a selector: only for the page that is in such an element, as one of several in a document (ui.markup's prefix)
 --   styles.BASE: what is the same for all pages, to be loaded before that
-local filling_css = require("ui.filling_css")
+local filling_css = require("ui.object_fit_css")
 local lays = require("ui.lays")
-local looks = require("ui.looks")
-local marks = require("ui.marks")
+local looks = require("ui.style_sheets")
+local marks = require("ui.control_symbols")
 local markup = require("ui.markup")
-local things = require("ui.things")
-local types = require("ui.lays.types")
+local things = require("ui.page_description")
+local types = require("ui.layouts.layout_interface")
 
 local M = {}
 
@@ -20,11 +20,11 @@ local rem, plain_number, percent = types.rem, types.number, types.percent
 
 --: local Pictures = filling_css.Pictures
 
-local DOWN, BESIDE, BACK = marks.polygon(marks.of("down", false)), marks.polygon(marks.of("beside", false)), marks.polygon(marks.of("beside", true))
-local TICK, DASH = marks.polygon(marks.of("tick", false)), marks.polygon(marks.of("dash", false))
+local DOWN, BESIDE, BACK = marks.polygon(marks.get_symbol("down", false)), marks.polygon(marks.get_symbol("beside", false)), marks.polygon(marks.get_symbol("beside", true))
+local TICK, DASH = marks.polygon(marks.get_symbol("tick", false)), marks.polygon(marks.get_symbol("dash", false))
 
 -- What browsers do by themselves and a window doesn't is taken away here, and nothing of a look is said. Sizes are those of
--- ui.shown, except where a group is as wide as a field in it would like to be: there, the room around the text of the
+-- ui.window_renderer, except where a group is as wide as a field in it would like to be: there, the room around the text of the
 -- field comes on top of the 12em, and Firefox takes the width of 20 letters, as it doesn't know `contain` for fields.
 M.BASE = [[
 @layer base {
@@ -102,7 +102,7 @@ M.BASE = [[
 		overflow: auto;
 		container-type: size;
 		contain-intrinsic-inline-size: 20rem;
-		/* Where it stands is up to ui.plane alone. */
+		/* Where it stands is up to ui.zoomable_plane alone. */
 		overflow-anchor: none;
 		/* Two fingers make it larger, not the page. */
 		touch-action: pan-x pan-y;
@@ -163,7 +163,7 @@ M.BASE = [[
 	/* A meter (ui.markup): a bar in the text's color up to the value, --at. */
 	[role="meter"] { display: block; block-size: .375em; min-inline-size: 3em; border-radius: .1875em; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 30%, transparent) var(--at)); }
 	[role="meter"]:dir(rtl) { background: linear-gradient(to left, currentcolor var(--at), color-mix(in srgb, currentcolor 30%, transparent) var(--at)); }
-	/* What moves with the sound: in_page.playing_here sets its shape. On ::before, so that all of the button takes clicks. */
+	/* What moves with the sound: browser_client.audio_element_player sets its shape. On ::before, so that all of the button takes clicks. */
 	/* A slider with a waveform (ui.markup): the track is the waveform, in the text's color up to the value. The thumb stays where the colors meet, unseen. */
 	[type="range"][data-wave] { appearance: none; background: none; block-size: 1.75em; margin: 0; }
 	[type="range"][data-wave]::-webkit-slider-runnable-track { block-size: 100%; background: linear-gradient(to right, currentcolor var(--at), color-mix(in srgb, currentcolor 35%, transparent) var(--at)); clip-path: var(--wave); }
@@ -284,7 +284,7 @@ local HOLDS = { top = true, group = true, table = true, row = true, menu = true,
 -- Those that scroll if they can't be as high as what is in them, and don't by themselves.
 local SCROLLS = { plane = true, top = true, group = true, dialog = true, menu = true, table = true }
 --: is(SCROLLS, Map(String, Boolean))
--- Those that show at all times that the keys go there, as in ui.dress.
+-- Those that show at all times that the keys go there, as in ui.window_styles.
 local ALWAYS = { field = true, item = true }
 --: is(ALWAYS, Map(String, Boolean))
 -- Those that count as active if something in them is.
@@ -293,18 +293,18 @@ local AROUND = { plane = true, group = true, table = true, cell = true, dialog =
 
 -- What each word of a look is about. Two that are about the same can't both hold.
 local function about(w)
-	--: is(w, looks.When)
+	--: is(w, looks.ConditionalStyle)
 	--: returns(Map(String, Boolean))
-	return { lay = w.lay ~= nil, across = (w.across or w.before or w.after) ~= nil, down = (w.down or w.top or w.bottom) ~= nil,
-		least_w = w.least_w ~= nil, most_w = w.most_w ~= nil, least_h = w.least_h ~= nil, most_h = w.most_h ~= nil, size = w.size ~= nil,
-		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.halo ~= nil, selected = (w.selected or w.selected_line) ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
-		round = w.round ~= nil, ring = w.ring ~= nil, behind = w.behind ~= nil, front = w.front ~= nil, shadows = w.shadows ~= nil,
-		solid = w.solid ~= nil, turned = w.turned ~= nil, scaled = w.scaled ~= nil, blend = w.blend ~= nil, cut = w.cut ~= nil }
+	return { lay = w.layout ~= nil, across = (w.padding_inline_rem or w.padding_inline_start_rem or w.padding_inline_end_rem) ~= nil, down = (w.padding_block_rem or w.top or w.bottom) ~= nil,
+		least_w = w.min_width_rem ~= nil, most_w = w.max_width_rem ~= nil, least_h = w.min_height_rem ~= nil, most_h = w.max_height_rem ~= nil, size = w.size ~= nil,
+		weight = w.weight ~= nil, color = w.color ~= nil, halo = w.text_halo ~= nil, selected = (w.selected or w.selected_line) ~= nil, align = w.align ~= nil, fill = w.fill ~= nil, line = w.line ~= nil,
+		round = w.corner_radius_rem ~= nil, ring = w.ring ~= nil, behind = w.background_layers ~= nil, front = w.front ~= nil, shadows = w.shadows ~= nil,
+		solid = w.solid ~= nil, turned = w.turned ~= nil, scaled = w.scaled ~= nil, blend = w.blend ~= nil, cut = w.clip_shape ~= nil }
 end
 
 local function clash(a, b)
-	--: is(a, looks.When)
-	--: is(b, looks.When)
+	--: is(a, looks.ConditionalStyle)
+	--: is(b, looks.ConditionalStyle)
 	--: returns(Boolean)
 	local other = about(b)
 	for what, said in pairs(about(a)) do
@@ -315,14 +315,14 @@ end
 
 -- A condition on the way to CSS. weak: written so that it counts no more than the rule itself, as a later one has to win.
 -- selectors: how many it has that count.
---: Condition = { when = looks.When, weak = Boolean, selectors = Number }
+--: Condition = { when = looks.ConditionalStyle, weak = Boolean, selectors = Number }
 
 local function condition_of(w)
-	--: is(w, looks.When)
+	--: is(w, looks.ConditionalStyle)
 	--: returns(Condition)
 	local count = 0
-	for _, one in ipairs({ w.hovered or false, w.pressed or false, w.chosen or false, w.active or false, w.open or false, w.off or false, w.state ~= nil }) do
-		if one and not w.within then count = count + 1 end
+	for _, one in ipairs({ w.hovered or false, w.pressed or false, w.is_selected_or_checked or false, w.active or false, w.open or false, w.is_disabled or false, w.state ~= nil }) do
+		if one and not w.ancestor_style_name then count = count + 1 end
 	end
 
 	return { when = w, weak = false, selectors = count }
@@ -362,22 +362,22 @@ local ONE = { check = ':has([type="radio"])', box = '[type="radio"]' }
 --: is(ONE, Map(String, String))
 
 local function state_of(w, kind)
-	--: is(w, looks.When)
+	--: is(w, looks.ConditionalStyle)
 	--: is(kind, String)
 	--: returns(String)
 	local state = w.state
-	return (state and (state == "one" and ONE[kind] or "." .. state) or "") .. (w.off and (OFF[kind] or ':is(:disabled, [aria-disabled="true"])') or "")
-		.. (w.open and (OPEN[kind] or NEVER) or "") .. (w.chosen and (CHOSEN[kind] or '[aria-selected="true"]') or "") .. (w.hovered and ":hover" or "") .. (w.pressed and ":active" or "")
+	return (state and (state == "one" and ONE[kind] or "." .. state) or "") .. (w.is_disabled and (OFF[kind] or ':is(:disabled, [aria-disabled="true"])') or "")
+		.. (w.open and (OPEN[kind] or NEVER) or "") .. (w.is_selected_or_checked and (CHOSEN[kind] or '[aria-selected="true"]') or "") .. (w.hovered and ":hover" or "") .. (w.pressed and ":active" or "")
 		.. (w.active and (AROUND[kind] and ":focus-within" or ALWAYS[kind] and ":focus" or kind == "check" and ":has(:focus-visible)" or ":focus-visible") or "")
 end
 
 local function media_of(w)
-	--: is(w, looks.When)
+	--: is(w, looks.ConditionalStyle)
 	--: returns(String)
 	local all = {}
 	--: is(all, List(String))
 	if w.above then all[#all + 1] = ("(width >= %s)"):format(rem(w.above)) end
-	if w.below then all[#all + 1] = ("(width < %s)"):format(rem(w.below)) end
+	if w.page_width_below_rem then all[#all + 1] = ("(width < %s)"):format(rem(w.page_width_below_rem)) end
 	if w.dark then all[#all + 1] = "(prefers-color-scheme: dark)" end
 	if w.still then all[#all + 1] = "(prefers-reduced-motion: reduce)" end
 	if w.no_hover then all[#all + 1] = "(hover: none)" end
@@ -386,11 +386,11 @@ end
 
 
 
--- areas: rules that are also the name of a place, or lie over one (`over` of ui.lays.places), each with that place. nested: rules under which some arrangement has places and another hasn't,
+-- areas: rules that are also the name of a place, or lie over one (`over` of ui.layouts.grid_areas), each with that place. nested: rules under which some arrangement has places and another hasn't,
 -- so that a name of a place counts only in some of them. kinds: of what has a rule. lays: all that can arrange what is in things of a rule.
 -- elements: what stands for a kind. layered: something has more than a color behind it; framed: and something a frame.
 -- page_layers: how many layers lie behind the page, at most. under: they can be seen behind those of the top.
---: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, String), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.Lay)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
+--: Sheet = { look = looks.Sheet, colors = List(String), known = Map(String, Number), areas = Map(String, String), fits = Map(String, Boolean), nested = Map(String, Boolean), lays = Map(String, List(lays.LayoutStyle)), kinds = Map(String, String), elements = Map(String, String), pictures = Pictures, layered = Boolean, framed = Boolean, page_layers = Number, under = Boolean }
 
 local function selector_of(on, name)
 	--: is(on, Sheet)
@@ -433,12 +433,12 @@ end
 
 -- The names in the picture of an arrangement, each once.
 local function places_of(lay)
-	--: is(lay, Optional(lays.Lay))
+	--: is(lay, Optional(lays.LayoutStyle))
 	--: returns(List(String))
 	local names, seen = {}, {}
 	--: is(names, List(String))
 	--: is(seen, Map(String, Boolean))
-	if not lay or lay.kind ~= "places" then return names end
+	if not lay or lay.discriminator ~= "places" then return names end
 	for _, line in ipairs(lay.lines) do
 		for _, name in ipairs(line) do
 			-- A point is a place that stays empty.
@@ -450,28 +450,28 @@ end
 
 -- What lies over a place, with the name of that place.
 local function over_in(lay)
-	--: is(lay, Optional(lays.Lay))
+	--: is(lay, Optional(lays.LayoutStyle))
 	--: returns(Map(String, String))
-	return lay and lay.kind == "places" and lay.over or {}
+	return lay and lay.discriminator == "places" and lay.area_by_overlay_name or {}
 end
 
 local function is_share(size)
 	--: is(size, Optional(types.Size))
 	--: returns(Boolean)
-	if size and size.kind == "share" then return true else return false end
+	if size and size.discriminator == "share" then return true else return false end
 end
 local function is_fit(size)
 	--: is(size, Optional(types.Size))
 	--: returns(Boolean)
-	if size and size.kind == "fit" then return true else return false end
+	if size and size.discriminator == "fit" then return true else return false end
 end
 -- Those in a column that is as wide as what is in it, between two that share the rest.
 local function fitted_in(lay)
-	--: is(lay, lays.Lay)
+	--: is(lay, lays.LayoutStyle)
 	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
-	if lay.kind ~= "places" then return out end
+	if lay.discriminator ~= "places" then return out end
 	for _, line in ipairs(lay.lines) do
 		for i, name in ipairs(line) do
 			if name ~= "." and is_share(lay.columns[i - 1]) and is_fit(lay.columns[i]) and is_share(lay.columns[i + 1]) then out[#out + 1] = name end
@@ -483,11 +483,11 @@ end
 -- Those that cover several columns of which one is a share. Browsers don't agree on whether the room around what is in them
 -- counts for the columns, unless their least width is said.
 local function wide_in(lay)
-	--: is(lay, Optional(lays.Lay))
+	--: is(lay, Optional(lays.LayoutStyle))
 	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
-	if not lay or lay.kind ~= "places" then return out end
+	if not lay or lay.discriminator ~= "places" then return out end
 	for _, name in ipairs(places_of(lay)) do
 		local from, to, share = nil, 0, false
 		--: is(from, Optional(Number))
@@ -498,7 +498,7 @@ local function wide_in(lay)
 		end
 		for c = from or 1, to do
 			local column = lay.columns[c]
-			share = share or column ~= nil and column.kind == "share"
+			share = share or column ~= nil and column.discriminator == "share"
 		end
 		if share and to > (from or 1) then out[#out + 1] = name end
 	end
@@ -516,11 +516,11 @@ local LINED = { button = true, link = true, check = true }
 -- no other condition can have changed it.
 local function arranged(on, lay, name, base)
 	--: is(on, Sheet)
-	--: is(lay, lays.Lay)
+	--: is(lay, lays.LayoutStyle)
 	--: is(name, String)
-	--: is(base, Optional(lays.Lay))
+	--: is(base, Optional(lays.LayoutStyle))
 	--: returns(List(String))
-	local own, has, said_before, out, all = lays.of(lay).css(), {}, {}, {}, on.lays[name] or {}
+	local own, has, said_before, out, all = lays.layout_from_style(lay).css(), {}, {}, {}, on.lays[name] or {}
 	--: is(has, Map(String, Boolean))
 	--: is(said_before, Map(String, Boolean))
 	--: is(out, List(String))
@@ -528,7 +528,7 @@ local function arranged(on, lay, name, base)
 	-- The short form says the columns, too.
 	if has["grid-template"] then has["grid-template-columns"] = true end
 	for _, other in ipairs(all) do
-		for _, line in ipairs(lays.of(other).css()) do
+		for _, line in ipairs(lays.layout_from_style(other).css()) do
 			local property = line:match("^[^:]*") or ""
 			local usual = USUAL[property]
 			if usual and not has[property] and (base or other ~= lay) then out[#out + 1], has[property] = property .. ": " .. usual, true end
@@ -540,7 +540,7 @@ local function arranged(on, lay, name, base)
 		end
 	end
 	if base and #all == 2 then
-		for _, line in ipairs(lays.of(base).css()) do said_before[line] = true end
+		for _, line in ipairs(lays.layout_from_style(base).css()) do said_before[line] = true end
 	end
 	for _, line in ipairs(own) do
 		if not said_before[line] then out[#out + 1] = line end
@@ -581,12 +581,12 @@ local function layer_of(on, layer)
 	--: is(on, Sheet)
 	--: is(layer, looks.Layer)
 	--: returns(String, String, String, String)
-	if layer.kind == "linear" then
+	if layer.discriminator == "linear" then
 		return ("%slinear-gradient(%sdeg, %s)"):format(layer.repeats and "repeating-" or "", plain_number(layer.angle), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
-	elseif layer.kind == "radial" then
+	elseif layer.discriminator == "radial" then
 		return ("%sradial-gradient(%s %s at %s %s, %s)"):format(layer.repeats and "repeating-" or "", percent(layer.rx), percent(layer.ry), percent(layer.x),
 			percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
-	elseif layer.kind == "conic" then
+	elseif layer.discriminator == "conic" then
 		return ("conic-gradient(from %sdeg at %s %s, %s)"):format(plain_number(layer.angle), percent(layer.x), percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif looks.is_frame(layer) then error("a picture in nine parts is not a background", 0)
 	else return filling_css.filled_with(on.pictures, layer) end
@@ -597,8 +597,8 @@ local function most_layers(rule)
 	--: is(rule, Optional(looks.Rule))
 	--: returns(Number)
 	if not rule then return 0 end
-	local most = #(rule.behind or {})
-	for _, w in ipairs(rule.when or {}) do most = math.max(most, #(w.behind or {})) end
+	local most = #(rule.background_layers or {})
+	for _, w in ipairs(rule.conditional_styles or {}) do most = math.max(most, #(w.background_layers or {})) end
 	return most
 end
 
@@ -628,7 +628,7 @@ local function layers_of(on, layers, kind, out)
 	if kind == "one_of" then images[1], places[1], sizes[1], repeats[1] = "var(--arrow)", "var(--arrow-at)", ".3125em .375em, .3125em .375em", "no-repeat, no-repeat" end
 	for i = #layers, 1, -1 do
 		local layer = layers[i]
-		if layer and layer.kind == "picture" and looks.is_frame(layer) then
+		if layer and layer.discriminator == "picture" and looks.is_frame(layer) then
 			framed = true
 			out[#out + 1] = filling_css.frame_of(on.pictures, layer)
 		elseif layer then
@@ -676,8 +676,8 @@ end
 local function cut_of(cut)
 	--: is(cut, looks.Cut)
 	--: returns(String)
-	if cut.kind == "round" then return ("inset(0 round %s)"):format(rem(cut.round))
-	elseif cut.kind == "ellipse" then return "ellipse(50% 50%)" end
+	if cut.discriminator == "round" then return ("inset(0 round %s)"):format(rem(cut.corner_radius_rem))
+	elseif cut.discriminator == "ellipse" then return "ellipse(50% 50%)" end
 	local out = {}
 	--: is(out, List(String))
 	for i, p in ipairs(cut.points) do out[i] = percent(p[1]) .. " " .. percent(p[2]) end
@@ -686,15 +686,15 @@ end
 
 -- The room at the sides. The arrow of what opens a list stands in it.
 local function room_of(w, kind, out)
-	--: is(w, looks.When)
+	--: is(w, looks.ConditionalStyle)
 	--: is(kind, String)
 	--: is(out, List(String))
 	--: returns()
 	-- What is in a box that can be ticked fills it.
 	if kind == "box" then return end
 	-- The width that the page's text gives would count with the room around the picture, and stay when it gets higher.
-	if kind == "picture" and (w.across or w.before or w.after or w.line or w.least_h or w.most_h) then out[#out + 1] = "width: auto" end
-	local across, down = w.across, w.down
+	if kind == "picture" and (w.padding_inline_rem or w.padding_inline_start_rem or w.padding_inline_end_rem or w.line or w.min_height_rem or w.max_height_rem) then out[#out + 1] = "width: auto" end
+	local across, down = w.padding_inline_rem, w.padding_block_rem
 	if kind == "one_of" then
 		if across then
 			out[#out + 1] = "padding-inline-start: " .. rem(across)
@@ -704,8 +704,8 @@ local function room_of(w, kind, out)
 	elseif across and down then out[#out + 1] = both("padding", rem(down), rem(across))
 	elseif across then out[#out + 1] = "padding-inline: " .. rem(across)
 	elseif down then out[#out + 1] = "padding-block: " .. rem(down) end
-	if w.before then out[#out + 1] = "padding-inline-start: " .. rem(w.before) end
-	local after, one_of = w.after, kind == "one_of"
+	if w.padding_inline_start_rem then out[#out + 1] = "padding-inline-start: " .. rem(w.padding_inline_start_rem) end
+	local after, one_of = w.padding_inline_end_rem, kind == "one_of"
 	if after then out[#out + 1] = (one_of and "--after: " or "padding-inline-end: ") .. (one_of and after == 0 and "0px" or rem(after)) end
 	if w.top then out[#out + 1] = "padding-block-start: " .. rem(w.top) end
 	if w.bottom then out[#out + 1] = "padding-block-end: " .. rem(w.bottom) end
@@ -714,17 +714,17 @@ end
 -- Declarations, and blocks for what is inside. first: whether it is the rule itself, not a condition; name: of the rule.
 local function said(on, w, name, kind, first)
 	--: is(on, Sheet)
-	--: is(w, looks.When)
+	--: is(w, looks.ConditionalStyle)
 	--: is(name, String)
 	--: is(kind, String)
 	--: is(first, Boolean)
 	--: returns(List(String), List(String))
-	local out, blocks, lay = {}, {}, w.lay
+	local out, blocks, lay = {}, {}, w.layout
 	--: is(out, List(String))
 	--: is(blocks, List(String))
 	if lay and HOLDS[kind] then
 		local rule, places = on.look[name], places_of(lay)
-		local css = arranged(on, lay, name, not first and rule and rule.lay or nil)
+		local css = arranged(on, lay, name, not first and rule and rule.layout or nil)
 		local inner = {}
 		--: is(inner, List(String))
 		if on.nested[name] and #places > 0 then
@@ -775,7 +775,7 @@ local function said(on, w, name, kind, first)
 		end
 		-- What a look arranges gives way like any picture.
 		local plain = on.look[name]
-		if (first or not plain or not plain.lay) and (kind == "button" or kind == "link") then inner[#inner + 1] = ":where(& > img) {\n\tmax-width: 100%;\n}" end
+		if (first or not plain or not plain.layout) and (kind == "button" or kind == "link") then inner[#inner + 1] = ":where(& > img) {\n\tmax-width: 100%;\n}" end
 		local place = ARRANGES[kind]
 		if place then blocks[1] = block(place, css, inner) else
 			for _, line in ipairs(css) do out[#out + 1] = line end
@@ -783,25 +783,25 @@ local function said(on, w, name, kind, first)
 		end
 	end
 	-- A small one would be larger than its place on the plane with room around nothing.
-	if first and kind == "mark" and (w.across or w.down or w.before or w.after or w.top or w.bottom) then blocks[#blocks + 1] = "&:empty {\n\tpadding: 0;\n}" end
+	if first and kind == "mark" and (w.padding_inline_rem or w.padding_block_rem or w.padding_inline_start_rem or w.padding_inline_end_rem or w.top or w.bottom) then blocks[#blocks + 1] = "&:empty {\n\tpadding: 0;\n}" end
 	local area = on.areas[name]
 	if first and area then out[#out + 1] = "grid-area: " .. area end
 	room_of(w, kind, out)
-	if w.least_w then
-		local least = rem(w.least_w)
+	if w.min_width_rem then
+		local least = rem(w.min_width_rem)
 		-- What is above all else is never wider than the window.
 		out[#out + 1] = "min-width: " .. (kind == "dialog" and "min(100%, " .. least .. ")" or kind == "menu" and "min(100vw, " .. least .. ")" or least)
 	end
-	if w.most_w then
-		local most = rem(w.most_w)
+	if w.max_width_rem then
+		local most = rem(w.max_width_rem)
 		out[#out + 1] = "max-width: " .. (kind == "picture" and "min(100%, " .. most .. ")" or most)
 		-- A limit with a percentage doesn't count for the width of the column (CSS Sizing 3, section 5.2.2), so that can be wider than the picture.
 		if first and kind == "picture" and on.fits[name] then out[#out + 1] = "justify-self: center" end
 		if kind == "menu" then out[#out + 1] = "--most: " .. most end
 	end
-	if w.least_h then out[#out + 1] = "min-height: " .. rem(w.least_h) end
-	if w.most_h then
-		local high = "max-height: " .. rem(w.most_h)
+	if w.min_height_rem then out[#out + 1] = "min-height: " .. rem(w.min_height_rem) end
+	if w.max_height_rem then
+		local high = "max-height: " .. rem(w.max_height_rem)
 		-- What the page is about is as long as it is.
 		if kind == "table" then blocks[#blocks + 1] = "&:where(:not(:is(main, section) > *)) {\n\t" .. high .. ";\n}"
 		else
@@ -813,11 +813,11 @@ local function said(on, w, name, kind, first)
 	if w.size then out[#out + 1] = "font-size: calc(var(--font-size, 1) * " .. rem(w.size) .. ")" end
 	if w.weight then out[#out + 1] = ("font-weight: %d"):format(w.weight) end
 	if w.color then out[#out + 1] = "color: " .. color(on, w.color) end
-	local halo = w.halo
+	local halo = w.text_halo
 	if halo then
-		local one = ("0 0 %sem %s"):format(plain_number(halo.wide * 1.5), color(on, halo.color))
+		local one = ("0 0 %sem %s"):format(plain_number(halo.width_em * 1.5), color(on, halo.color))
 		-- One of them is too faint.
-		out[#out + 1] = "text-shadow: " .. (halo.wide > 0 and times(one .. ", ", 3) .. one or "none")
+		out[#out + 1] = "text-shadow: " .. (halo.width_em > 0 and times(one .. ", ", 3) .. one or "none")
 	end
 	if w.selected then out[#out + 1] = "--chosen-text: " .. color(on, w.selected) end
 	if w.selected_line then out[#out + 1] = "--chosen-text-line: " .. color(on, w.selected_line) end
@@ -828,12 +828,12 @@ local function said(on, w, name, kind, first)
 		if w.align ~= "center" then blocks[#blocks + 1] = "&:where(:dir(rtl)) {\n\ttext-align: " .. (w.align == "end" and "left" or "right") .. ";\n}" end
 	end
 	if w.fill then out[#out + 1] = ((on.layered or kind == "one_of") and "background-color: " or "background: ") .. color(on, w.fill) end
-	if w.behind or first and on.under and kind == "top" then layers_of(on, w.behind or {}, kind, out)
+	if w.background_layers or first and on.under and kind == "top" then layers_of(on, w.background_layers or {}, kind, out)
 	-- What it inherits from the page would lie over its own color.
 	elseif kind == "top" and w.fill and on.page_layers > 0 and not on.under and (first or most_layers(on.look.top) == 0) then out[#out + 1] = "background-image: none" end
 	if kind == "top" and w.fill and on.under then out[#out + 1] = "--page-image: none" end
 	if w.line then out[#out + 1] = "border: 1px solid " .. color(on, w.line) end
-	if w.round then out[#out + 1] = "border-radius: " .. rem(w.round) end
+	if w.corner_radius_rem then out[#out + 1] = "border-radius: " .. rem(w.corner_radius_rem) end
 	if w.ring == looks.NONE then out[#out + 1] = "outline: none"
 	elseif w.ring then
 		out[#out + 1] = "outline: 2px solid " .. color(on, w.ring)
@@ -844,7 +844,7 @@ local function said(on, w, name, kind, first)
 	if w.turned then out[#out + 1] = "rotate: " .. plain_number(w.turned) .. "deg" end
 	if w.scaled then out[#out + 1] = "scale: " .. plain_number(w.scaled) end
 	if w.blend then out[#out + 1] = "mix-blend-mode: " .. w.blend:gsub("_", "-") end
-	if w.cut then out[#out + 1] = "clip-path: " .. cut_of(w.cut) end
+	if w.clip_shape then out[#out + 1] = "clip-path: " .. cut_of(w.clip_shape) end
 	if w.front then
 		if kind ~= "dialog" and kind ~= "menu" then out[#out + 1] = "position: relative" end
 		out[#out + 1] = "isolation: isolate"
@@ -865,9 +865,9 @@ local function written(on, name, kind, conditions)
 	--: returns(Optional(String))
 	local rule = on.look[name] or {}
 	--: is(rule, looks.Rule)
-	local declarations, blocks = said(on, looks.words(rule), name, kind, true)
+	local declarations, blocks = said(on, looks.get_declarations(rule), name, kind, true)
 	for _, c in ipairs(conditions) do
-		local w, inner, within = c.when, "", c.when.within
+		local w, inner, within = c.when, "", c.when.ancestor_style_name
 		local own, more = said(on, w, name, kind, false)
 		if within then
 			inner = (":where(%s%s) &"):format(selector_of(on, within), state_of(w, ELEMENTS[within] and within or on.kinds[within] or ""))
@@ -921,14 +921,14 @@ local function uses_of(page)
 		if not by[name] then uses[#uses + 1], by[name] = known, known end
 	end
 	local function walk(el)
-		--: is(el, things.Thing)
+		--: is(el, things.PageElement)
 		--: returns()
-		local spread = el.kind == "one_of" and things.is_spread(el, page.look)
-		use(el.look, spread and "choices" or el.kind)
-		if el.kind == "group" then
+		local spread = el.discriminator == "one_of" and things.is_spread(el, page.style_sheet)
+		use(el.style_rule, spread and "choices" or el.discriminator)
+		if el.discriminator == "group" then
 			has.menus = has.menus or el.menu ~= nil
 			for _, child in ipairs(el.children) do walk(child) end
-		elseif el.kind == "table" then
+		elseif el.discriminator == "table" then
 			use(el.row_look, "row")
 			has.menus = has.menus or el.menu ~= nil
 			local source = el.source
@@ -936,8 +936,8 @@ local function uses_of(page)
 				--: is(cells, List(things.Cell))
 				--: returns()
 				for _, cell in ipairs(cells) do
-					use(cell.look, "cell")
-					local inside = cell.thing
+					use(cell.style_rule, "cell")
+					local inside = cell.page_element
 					if inside then walk(inside) end
 				end
 			end
@@ -946,21 +946,21 @@ local function uses_of(page)
 				if id then use_cells(el.row(id, false)) end
 			end
 			use_cells(el.like or {})
-		elseif el.kind == "unfold" then walk(el.inside)
-		elseif el.kind == "button" then has.menus = has.menus or el.menu ~= nil
-		elseif el.kind == "plane" then
+		elseif el.discriminator == "unfold" then walk(el.inside)
+		elseif el.discriminator == "button" then has.menus = has.menus or el.menu ~= nil
+		elseif el.discriminator == "plane" then
 			has.planes = true
-			for _, mark in ipairs(el.marks or {}) do use(mark.look, "mark") end
-		elseif el.kind == "range" then has.ranges = true
-		elseif el.kind == "field" then has.lines = has.lines or el.field.on.multiline
-		else has.checks = has.checks or spread or el.kind == "check" end
+			for _, mark in ipairs(el.marks or {}) do use(mark.style_rule, "mark") end
+		elseif el.discriminator == "range" then has.ranges = true
+		elseif el.discriminator == "field" then has.lines = has.lines or el.field.edited_text.multiline
+		else has.checks = has.checks or spread or el.discriminator == "check" end
 	end
 	for _, el in ipairs(page.top) do walk(el) end
 	walk(page.main)
-	local side = page.side
+	local side = page.sidebar
 	if side then walk(side) end
 	for _, dialog in ipairs(page.dialogs or {}) do
-		use(dialog.look, "dialog")
+		use(dialog.style_rule, "dialog")
 		for _, el in ipairs(dialog.children) do walk(el) end
 	end
 	return uses, has
@@ -971,7 +971,7 @@ local function says_ring(rule)
 	--: returns(Boolean)
 	if not rule then return false end
 	if rule.ring then return true end
-	for _, w in ipairs(rule.when or {}) do
+	for _, w in ipairs(rule.conditional_styles or {}) do
 		if w.ring then return true end
 	end
 	return false
@@ -993,14 +993,14 @@ local function with_focus(look, uses)
 		--: is(usual, Optional(looks.Shown))
 		--: is(ring, Optional(looks.Color))
 		--: returns()
-		local new = looks.over(rule, nil)
+		local new = looks.merge_rules(rule, nil)
 		new.name = name
 		if usual then
 			local when = {}
-			--: is(when, List(looks.When))
-			for i, w in ipairs(rule.when or {}) do when[i] = w end
+			--: is(when, List(looks.ConditionalStyle))
+			for i, w in ipairs(rule.conditional_styles or {}) do when[i] = w end
 			table.insert(when, usual.at, usual.when)
-			new.when = when
+			new.conditional_styles = when
 		elseif not new.ring then new.ring = ring or looks.NONE end
 		out[name] = new
 	end
@@ -1009,7 +1009,7 @@ local function with_focus(look, uses)
 		if rule then
 			local usual = looks.focus(kind, rule, nil)
 			if not usual then other(kind, rule, nil, nil)
-			elseif says_ring(rule) then other(kind, rule, { when = usual.when, at = #(rule.when or {}) + 1 }, nil) end
+			elseif says_ring(rule) then other(kind, rule, { when = usual.when, at = #(rule.conditional_styles or {}) + 1 }, nil) end
 		end
 	end
 	for _, use in ipairs(uses) do
@@ -1039,9 +1039,9 @@ local function leaves_room(top)
 	--: is(top, Optional(looks.Rule))
 	--: returns(Boolean)
 	if not top then return false end
-	if top.most_w or top.round then return true end
-	for _, w in ipairs(top.when or {}) do
-		if w.most_w or w.round then return true end
+	if top.max_width_rem or top.corner_radius_rem then return true end
+	for _, w in ipairs(top.conditional_styles or {}) do
+		if w.max_width_rem or w.corner_radius_rem then return true end
 	end
 	return false
 end
@@ -1076,18 +1076,18 @@ function M.css(page, pictures, within)
 	--: is(within, Optional(String))
 	--: returns(String)
 	local uses, has = uses_of(page)
-	local sheet, used = looks.sheet(page.look), {}
+	local sheet, used = looks.sheet(page.style_sheet), {}
 	--: is(used, Map(String, Boolean))
 	for _, use in ipairs(uses) do used[use.name] = true end
 	local later = {}
 	--: is(later, List(String))
 	for name, rule in pairs(sheet) do
-		if not ELEMENTS[name] and not used[name] and rule.of then later[#later + 1] = name end
+		if not ELEMENTS[name] and not used[name] and rule.element_kind then later[#later + 1] = name end
 	end
 	table.sort(later)
 	for _, name in ipairs(later) do
 		local rule = sheet[name]
-		local kind = rule and rule.of
+		local kind = rule and rule.element_kind
 		if kind then uses[#uses + 1] = { name = name, kinds = { kind } } end
 	end
 	local look = with_focus(sheet, uses)
@@ -1098,31 +1098,31 @@ function M.css(page, pictures, within)
 	if within then on.elements.page = "&" end
 	on.under = on.page_layers > 0 and most_layers(look.top) > 0 and not (look.top and look.top.fill)
 	for name, rule in pairs(look) do
-		if ELEMENTS[name] then looks.check(name, rule) end
+		if ELEMENTS[name] then looks.validate_rule(name, rule) end
 	end
 	for _, use in ipairs(uses) do
-		for _, kind in ipairs(use.kinds) do looks.check(kind, looks.over(look[kind], look[use.name])) end
+		for _, kind in ipairs(use.kinds) do looks.validate_rule(kind, looks.merge_rules(look[kind], look[use.name])) end
 	end
 	local main = page.main
-	if main.kind == "table" then
-		local own = main.look and main.look.name
-		looks.check("main", looks.over(look.table, own and look[own]))
+	if main.discriminator == "table" then
+		local own = main.style_rule and main.style_rule.name
+		looks.validate_rule("main", looks.merge_rules(look.table, own and look[own]))
 	else end
 	local conditions = {}
 	--: is(conditions, Map(String, List(Condition)))
 	for name, rule in pairs(look) do
 		local all, ways = {}, {}
 		--: is(all, List(Condition))
-		--: is(ways, List(lays.Lay))
-		local lay = rule.lay
+		--: is(ways, List(lays.LayoutStyle))
+		local lay = rule.layout
 		if lay then ways[1] = lay end
-		on.layered, on.framed = on.layered or rule.behind ~= nil, on.framed or has_frame(rule.behind)
-		for _, w in ipairs(rule.when or {}) do
+		on.layered, on.framed = on.layered or rule.background_layers ~= nil, on.framed or has_frame(rule.background_layers)
+		for _, w in ipairs(rule.conditional_styles or {}) do
 			local condition = condition_of(w)
-			on.layered, on.framed = on.layered or w.behind ~= nil, on.framed or has_frame(w.behind)
+			on.layered, on.framed = on.layered or w.background_layers ~= nil, on.framed or has_frame(w.background_layers)
 			if w.usual and ELEMENTS[name] then condition.weak, condition.selectors = true, 1 end
 			all[#all + 1] = condition
-			if w.lay then ways[#ways + 1] = w.lay end
+			if w.layout then ways[#ways + 1] = w.layout end
 		end
 		conditions[name], on.lays[name] = all, ways
 	end
@@ -1137,7 +1137,7 @@ function M.css(page, pictures, within)
 	for name, ways in pairs(on.lays) do
 		local rule = look[name]
 		-- Without one of its own, what is in it stands one below the other.
-		local pictures, others = 0, not (rule and rule.lay)
+		local pictures, others = 0, not (rule and rule.layout)
 		for _, lay in ipairs(ways) do
 			local places = places_of(lay)
 			if #places == 0 then others = true end
@@ -1179,15 +1179,15 @@ function M.css(page, pictures, within)
 	for _, use in ipairs(uses) do
 		local rule = look[use.name] or {}
 		--: is(rule, looks.Rule)
-		local base, taken = looks.words(rule), {}
+		local base, taken = looks.get_declarations(rule), {}
 		--: is(taken, List(Condition))
 		local has_usual = false
-		for _, w in ipairs(rule.when or {}) do has_usual = has_usual or w.usual == true end
+		for _, w in ipairs(rule.conditional_styles or {}) do has_usual = has_usual or w.usual == true end
 		for _, kind in ipairs(use.kinds) do
 			for _, c in ipairs(conditions[kind] or {}) do
 				-- How the focus is shown if nobody says it only wins over what the kind says, if the rule has a way of its own.
 				local again = not c.when.usual and (c.weak or c.selectors == 0) and clash(c.when, base)
-				if not c.when.usual or not has_usual and looks.focus(kind, page.look[kind], page.look[use.name]) then
+				if not c.when.usual or not has_usual and looks.focus(kind, page.style_sheet[kind], page.style_sheet[use.name]) then
 					for _, before in ipairs(taken) do again = again or clash(c.when, before.when) end
 				end
 				if again then
@@ -1207,7 +1207,7 @@ function M.css(page, pictures, within)
 		if all then rules[#rules + 1] = written(on, kind, kind, all) end
 	end
 	for _, use in ipairs(uses) do rules[#rules + 1] = written(on, use.name, use.kinds[1] or "", conditions[use.name] or {}) end
-	if leaves_room(look.top) then rules[#rules + 1] = (within and "&" or "body") .. (page.side and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER) end
+	if leaves_room(look.top) then rules[#rules + 1] = (within and "&" or "body") .. (page.sidebar and (COVER:gsub("\tgrid%-template: auto 1fr / 100%%;\n", "")) or COVER) end
 	if #on.colors > 0 then table.insert(rules, 1, block(within and "&" or ":root", on.colors, {})) end
 	-- `:where` doesn't count, so what wins in BASE and in the look stays the same.
 	if within then return block(":where(" .. within .. ")", {}, rules) .. "\n" end

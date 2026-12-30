@@ -1961,7 +1961,7 @@
 --      returns 0.
 --: end
 
--- What changes in files (linux/watching.lua). The descriptor isn't of a file: nothing can be written to it.
+-- What changes in files (linux/watcher.lua). The descriptor isn't of a file: nothing can be written to it.
 --: function c.inotify_init1(flags)
 --:   is_one_of(flags, 0)
 --:     documented("man-pages 6d4c5b67b948", "man2/inotify_init.2:34")

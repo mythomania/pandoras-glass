@@ -14,15 +14,15 @@ here was concluded by the coordinator or by the agent that built it, and is name
 
 | Part | Does |
 |---|---|
-| `lua/finding/settable.lua` | the interface: `list`, `set` (replaces all of a name), `add_another`, `remove`; and `either(own, kept)` for a thing whose own storage refuses some |
+| `lua/search/editable_properties.lua` | the interface: `list`, `set` (replaces all of a name), `add_another`, `remove`; and `either(own, kept)` for a thing whose own storage refuses some |
 | `lua/files/attribute_names.lua` | extended attributes as named texts and back, with `user.xdg.tags` and `user.xdg.comment` in their established form |
-| `lua/files/disk_work.lua` | a file's `list_properties`, `set_property`, `add_another_property`, `remove_property` (they existed) now go through that |
-| `lua/finding/settable_in_store.lua` | the implementation in the app's store (`things.store`), by a key, and what was set recently; it tells of every change with the keys, and carries from one key to another |
-| `lua/finding/sorted_texts.lua` | texts in order, to find the kept things in a folder that moves without going through all of them |
+| `lua/files/disk_worker_tasks.lua` | a file's `list_properties`, `set_property`, `add_another_property`, `remove_property` (they existed) now go through that |
+| `lua/search/stored_editable_properties.lua` | the implementation in the app's store (`object_store.store`), by a key, and what was set recently; it tells of every change with the keys, and carries from one key to another |
+| `lua/search/sorted_texts.lua` | texts in order, to find the kept things in a folder that moves without going through all of them |
 | `lua/pdog/set_properties.lua` | which implementation a thing gets, and the two actions |
-| `lua/pdog/typed_search.lua` | any `name:value` is a condition on the property of that name |
+| `lua/pdog/search_query.lua` | any `name:value` is a condition on the property of that name |
 
-**What a tag is.** The property model already had it (`finding.property`, `files.named_texts`): a thing can have several properties of one name, and a tag is a text property
+**What a tag is.** The property model already had it (`search.property`, `files.text_properties`): a thing can have several properties of one name, and a tag is a text property
 called `tag`; in storage that shares names and texts with other programs, it's a name without a text. So "a property that is merely there" and "a value of the list-valued
 property `tag`" are the same thing in this model, written in two ways. Nothing was added for it. The one place that names it is `set_properties.meant`: a property set without a
 value is `property.tag(name)`, and setting `tag` with a value adds one instead of replacing the others.
@@ -50,7 +50,7 @@ The agent's pick: any failure of the file counts, not only "not supported", as a
 
 **The actions.** "Set property…" and "Remove property…" are in every menu of things and in the search (Ctrl+K), for one thing or all that are chosen.
 
-- `set_property` takes `name` and `value` as parameters (`actions.invoking`'s `Param`), each asked in the search window, where what was set recently is offered and what is
+- `set_property` takes `name` and `value` as parameters (`actions.action`'s `Param`), each asked in the search window, where what was set recently is offered and what is
   typed is taken as it is. "No value" is the first choice for the value.
 - `remove_property` takes `name`: every property of that name goes, and the one without a value that is called so.
 - Each is one step for Undo and Redo, for all chosen things together ("set “to read” on 3 items"). Undo removes what the step set and puts back what it replaced.
@@ -68,12 +68,12 @@ is done is the pick of the agent that built it.
 
 | Part | Does |
 |---|---|
-| `lua/finding/property_kind.lua` | a kind as a type, read and written; a typed value as properties, as a text for storage that keeps only texts, and back; what the search compares |
-| `lua/finding/kinds_in_store.lua` | the declared kinds, by name, in the app's store |
-| `lua/finding/settable_as_text.lua` | a Settable over storage with one text per name (a file's extended attributes), with the kinds |
+| `lua/search/property_type.lua` | a kind as a type, read and written; a typed value as properties, as a text for storage that keeps only texts, and back; what the search compares |
+| `lua/search/stored_property_types.lua` | the declared kinds, by name, in the app's store |
+| `lua/search/text_editable_properties.lua` | a Settable over storage with one text per name (a file's extended attributes), with the kinds |
 | `lua/pdog/property_kinds.lua` | the question for a value of a kind, and the action "Set property type…" |
-| `lua/pdog/set_parts.lua` | set properties as parts of a list: columns, lines of tiles, sort, filter |
-| `lua/actions/given.lua` | an action with arguments as one text, for a binding in the settings |
+| `lua/pdog/property_columns.lua` | set properties as parts of a list: columns, lines of tiles, sort, filter |
+| `lua/actions/bound_action.lua` | an action with arguments as one text, for a binding in the settings |
 
 **A kind is a type.** Of the type language of the `--:` annotations ([types.md](types.md)), these are what a value that a person types can have:
 
@@ -84,10 +84,10 @@ is done is the pick of the agent that built it.
 | `Boolean` | yes or no | yes, no (also true, false, on, off) | `yes`, `no` |
 | `times.days.Day` | a date | `2026-12-27` | `2026-12-27` |
 | `OneOf("open", "done")` | one of these texts | one of them, in any case | the text |
-| `pdog.thing.Thing` | another item | its address or path | the text |
+| `pdog.resource.Thing` | another item | its address or path | the text |
 | `List(…)` of one of the above | several | with commas between them | one text, with commas between them |
 
-The reader of these is a small one of its own in `property_kind.lua`, as the app doesn't load the checker (`lua/annotated_lua/`); it takes nothing that the checker wouldn't. A name with
+The reader of these is a small one of its own in `property_type.lua`, as the app doesn't load the checker (`lua/annotated_lua/`); it takes nothing that the checker wouldn't. A name with
 no declared kind has texts, as before, and a property without a value is still a tag.
 
 **Declared in the store.** Each name's kind is a thing of its own in the app's store (`property kind` and the name), with the type as written, so the store has every earlier
@@ -100,7 +100,7 @@ the text above, read back as the kind that is declared at that moment. So declar
 **Setting.** "Set property…" asks the name and then the value as the kind says: the choices of a `OneOf`, Yes and No, or what is typed if it is of the kind (a text that
 isn't a number offers nothing to pick). Given as arguments (a binding), a value that isn't of the kind fails with the reason. A list replaces the list.
 
-**Found.** `pdog.typed_search` takes the kinds: `rating:>3`, `rating:2..5`, `due:2026-12`, `due:2026-01..2026-06`, `due:>2026-06`, `done:yes`, `status:open`.
+**Found.** `pdog.search_query` takes the kinds: `rating:>3`, `rating:2..5`, `due:2026-12`, `due:2026-01..2026-06`, `due:>2026-06`, `done:yes`, `status:open`.
 
 **One way to compare** (`property_kind.compared`), for set properties and for what the search already compared in files (`length:`, `width:`, `height:`, `fps:`,
 `taken:`); before, each had its own reading, and `>` had its bound in it for a film's length and not for a set number. What is typed stands for a span: a number for
@@ -119,10 +119,10 @@ if `>` had the bound in it there would be no way to ask for more than it. For a 
 
 **What a file keeps is compared as what it's written as.** An extended attribute is a text, and the processes that read files for the search and for an index don't know
 the declared kinds. They don't have to: whoever reads a file's own properties for a search also gives what each text says when it's read as the kinds write
-(`property_kind.readings` in `files.finding`'s `ask_for`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
+(`property_kind.readings` in `files.file_search`'s `ask_for`): `4` under `rating` is the text and the number 4, `2026-03-01` also that day, `yes` also a yes, and several with
 commas each of them. The kind that is declared for a name decides what a search asks for (`rating:>3` asks for a number), not what a reader finds, so nothing has to reach
 the readers when a kind is declared, and nothing is read again then. The same is done for a text that the store keeps from before its name had a kind. An index reads its
-files again once for this (the version of a file's own properties, `folders/finding.lua`).
+files again once for this (the version of a file's own properties, `folders/folder_search.lua`).
 
 **In lists.** A folder's list has a part for each name that the app knows of: those with a declared kind, those that were set lately
 (`settable_in_store`'s forty), and `tag`. Each is a column, a line below a tile's name, and something to sort by, in the same menus as size and date; numbers and dates sort
@@ -134,13 +134,13 @@ The first part's note said "parts made from the names that the listed things hav
 one of them has to be read before a menu can list columns, and the columns of a folder would differ from the next one's. The names that the app knows are there at once and
 are the same everywhere; a name that only another program wrote gets a column once it's declared or set here.
 
-A `Kind` (`pdog.arranging`) stays data. What is new there: a part can be `set`; a `Supply` can say what a word of the filter compares (`conditions`); and `More` is
-the interface through which a Way gets parts that its kind doesn't say, which `set_parts.more` implements. `pdog/ways/folder.lua` takes one. The page gets none.
+A `Kind` (`pdog.list_sorting`) stays data. What is new there: a part can be `set`; a `Supply` can say what a word of the filter compares (`conditions`); and `More` is
+the interface through which a Way gets parts that its kind doesn't say, which `set_parts.more` implements. `pdog/viewers/folder.lua` takes one. The page gets none.
 `lua/pdog/list_view.lua` wasn't changed.
 
 **In "Show metadata".** The metadata of an image has a first section "Properties" with what is set on it, each name once with all that it has.
 
-**A binding that sets one property.** A command in `key_bindings` and `pointer_bindings` can be an action with its arguments (`actions.given`):
+**A binding that sets one property.** A command in `key_bindings` and `pointer_bindings` can be an action with its arguments (`actions.bound_action`):
 
 ```toml
 [key_bindings]
@@ -149,7 +149,7 @@ the interface through which a Way gets parts that its kind doesn't say, which `s
 ```
 
 The action's id, then each argument as name, `=` and a word or a text in double quotes. It runs on what the action alone would run on (what is chosen), and asks nothing
-that was given. This is for every action with parameters, not only this one. `ui.bindings`' Binding carries what it runs (`runs`, `args`).
+that was given. This is for every action with parameters, not only this one. `ui.input_bindings`' Binding carries what it runs (`runs`, `args`).
 
 **In the index.** Tried: a property set on a file of an indexed folder is found by the search at once. The first part's doubt didn't hold: an index knows a file again by
 its stamp, which has the file's status change time in it (`disk_work.version_of`), and writing an attribute changes that.
@@ -175,11 +175,11 @@ user in questions.md.
 
 | Part | Does |
 |---|---|
-| `lua/pdog/typed_names.lua` | the one reading of a typed text: where each word, name, colon and value is; the names that the search knows by itself |
-| `lua/pdog/typed_conditions.lua` | which pieces are tokens, and how the piece at the caret could go on |
-| `lua/ui/field.lua` (`mark_tokens`, `replace`), `lua/text/editor.lua` (`tokens`), `lua/ui/tree.lua` | a field's tokens, drawn as plates under its letters |
-| `lua/ui/palette.lua`, `lua/pdog/finder.lua` | the search window: tokens, and suggestions among its items |
-| `lua/ui/chooser.lua` (`fills`, `fill`), `lua/pdog/list_view.lua`, `lua/pdog/set_parts.lua` | a list's filter: the same tokens and suggestions |
+| `lua/pdog/query_tokens.lua` | the one reading of a typed text: where each word, name, colon and value is; the names that the search knows by itself |
+| `lua/pdog/condition_input.lua` | which pieces are tokens, and how the piece at the caret could go on |
+| `lua/ui/text_field.lua` (`mark_tokens`, `replace`), `lua/text/editor.lua` (`tokens`), `lua/ui/element_tree.lua` | a field's tokens, drawn as plates under its letters |
+| `lua/ui/palette.lua`, `lua/pdog/command_palette.lua` | the search window: tokens, and suggestions among its items |
+| `lua/ui/chooser.lua` (`fills`, `fill`), `lua/pdog/list_view.lua`, `lua/pdog/property_columns.lua` | a list's filter: the same tokens and suggestions |
 
 **A token is text.** The field's text stays what is typed, pasted, kept as a saved search and compared: a token is how the field draws a name, its colon and its
 value (a plate, darker under the name), read from the text anew whenever it changes. Nothing keeps conditions beside the text. So text with conditions that is
@@ -226,7 +226,7 @@ has `pieces(text)` in place of `conditions(word)`, as a word alone can't say tha
 
 - **Browser bookmarks by import** are built since: [bookmarks.md](bookmarks.md). The other programs' bookmark files (GTK's, KDE's) aren't read.
 - **Writing metadata into the file itself** (what metadata.md reads): a writer per format (EXIF, XMP, IPTC, PNG text), each as careful as the readers, and a rule for which
-  property goes where; saving would go through `files.saving` as a new version of the file, which, unlike an attribute, changes its content and its checksum.
+  property goes where; saving would go through `files.save_queue` as a new version of the file, which, unlike an attribute, changes its content and its checksum.
 - **In the page.** `in_page` gets no `properties`, so the actions aren't offered there.
 
 ## A search saved as a place
@@ -237,23 +237,23 @@ and back after a restart; its rows are the things themselves; removing it goes t
 
 | Part | Does |
 |---|---|
-| `lua/pdog/search_rows.lua` | the list's types (a `finding.listing`): a row per found thing, with its `path` |
+| `lua/pdog/search_rows.lua` | the list's types (a `search.item_list`): a row per found thing, with its `path` |
 | `lua/pdog/saved_searches.lua` | the saved words in the store, a listing per saved search, its address and line in `begins`, the source of the search window, save and remove as steps for Undo |
-| `lua/pdog/ways/trash.lua` | shows it: `origin` is optional now, and without it an item is called as it is where it is |
-| `lua/pdog/list_kinds.lua` | `saved_search`: Path, Size, Date modified, Type; filter by type and size |
+| `lua/pdog/viewers/trash.lua` | shows it: `origin` is optional now, and without it an item is called as it is where it is |
+| `lua/pdog/list_types.lua` | `saved_search`: Path, Size, Date modified, Type; filter by type and size |
 
 - **Saving.** Every search in the search window offers "Save search “…”" below what it found, unless these words are saved. Picking it saves the words as typed and opens the place.
 - **Found again.** The source "Saved searches" (`in:saved`, `in:searches`) gives each by its words, and all of them for "saved" or "search".
 - **The place.** Its address is `saved_search_` and the words as hexadecimal digits; its window is called by the words. It is a place as the trash is (`is_place`), so it opens where
   a folder would. A row is the file or folder at its path: it opens, is dragged, has its menu and its properties as in its folder.
-- **What it finds** is what the search window's "Files" finds for the words at that moment (`pdog.looking`, contents only from an index), so in the folders that were
+- **What it finds** is what the search window's "Files" finds for the words at that moment (`pdog.open_folder_search`, contents only from an index), so in the folders that were
   opened recently, and with that search's limits (300 by content, 200 names of each rank); and the things whose properties the store keeps (`set_properties.find_kept`),
   whatever they are: a file or folder is a row by its path, anything else (a bookmark's web address, a row of a list) by its address, shown as what is there now
   (lists.md, "Things kept by their address"; until then only files and folders of a disk were rows).
 - **Live.** While a window shows it, a change is searched for by itself. Whoever changes kept properties is heard with the things that it changed (the store's keeper tells,
   `settable_in_store.follow`, so an action, Undo, Redo, an import and a move are all heard without having to say so), and a folder tells the name of what changed in it (a
   searched folder itself, and a folder that has something found, the first 64; an extended attribute set by another program is such a change). The search is then only about
-  these things and what is in them (`pdog.looking`'s fifth parameter): the folders on the way to them are listed, they are read, and the list keeps its other rows
+  these things and what is in them (`pdog.open_folder_search`'s fifth parameter): the folders on the way to them are listed, they are read, and the list keeps its other rows
   as they are. So the work after a change is for what changed, not for all that the searched folders have. Everything is searched again only when it isn't known what
   changed: a kind was declared, a folder may have missed changes, or the list is listed after nobody showed it. Something new in a subfolder that has nothing found yet,
   made by another program, is found at the next search of everything or "Reload". It waits 300 ms for more changes, and at least as long as the last search took.
@@ -276,8 +276,8 @@ costs listing that folder.
 
 It was looked at before anything was written. It holds `Shelf(T)`, properties kept outside of things with a `Kind` that says how to come back to each (pages, games, mails,
 messages, files), shelves in files (`in_file`) with two forms (`lines`: JSON lines; `netscape`: the bookmark file that browsers export), and a watched wrapper. Nothing in the
-app reaches it. Used from it: `marks.lines`, which writes a list of properties of every kind as a line; the store's implementation keeps a thing's properties in that form.
-`marks.netscape` would read an exported bookmarks file as things with properties, which is one way to an import that needs no browser profile.
+app reaches it. Used from it: `resource_annotations.json_lines`, which writes a list of properties of every kind as a line; the store's implementation keeps a thing's properties in that form.
+`resource_annotations.netscape` would read an exported bookmarks file as things with properties, which is one way to an import that needs no browser profile.
 
 ## Found, also what the store keeps
 

@@ -1,13 +1,13 @@
--- What is live: the same tests for each impl of media.live's Live, with sources that are made up.
-local live = require("media.live")
-local mixing = require("media.mixing")
+-- What is live: the same tests for each impl of media.live_media's Live, with sources that are made up.
+local live = require("media.live_media")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
+local painting = require("media.rendering")
 local support = ...
 local memory, eq = support.memory, support.eq
 
-local function painter(world) return require("media.own_painter")(world.tools, memory, nil) end
-local function mixer(world) return require("media.own_mixer")(world.tools, memory) end
+local function painter(world) return require("media.lua_renderer")(world.tools, memory, nil) end
+local function mixer(world) return require("media.lua_mixer")(world.tools, memory) end
 local function near(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
 local WIDTH, HEIGHT = 40, 20
 
@@ -15,10 +15,10 @@ local WIDTH, HEIGHT = 40, 20
 local IMPLS, CHECKS = {}, {}
 function IMPLS.of_our_own(world)
 	return function(seconds)
-		local film = { seconds = seconds, sounds = { { sound = { is = "louder", sound = { is = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {},
-			picture = { is = "sequence", parts = { { seconds = 100, picture = { is = "laid", below = { is = "framed", picture = { is = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH, height_px = HEIGHT },
-				above = { is = "framed", picture = { is = "color", color = { red = 1, green = 0, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH / 2, height_px = HEIGHT / 2 } } } } } }
-		return assert(require("media.film_live")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = 20, samples_per_second = 16000, channels = 2 }))
+		local film = { seconds = seconds, sounds = { { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {},
+			picture = { discriminator = "sequence", parts = { { seconds = 100, picture = { discriminator = "laid", below = { discriminator = "framed", picture = { discriminator = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH, height_px = HEIGHT },
+				above = { discriminator = "framed", picture = { discriminator = "color", color = { red = 1, green = 0, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH / 2, height_px = HEIGHT / 2 } } } } } }
+		return assert(require("media.live_video")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = 20, samples_per_second = 16000, channels = 2 }))
 	end
 end
 function CHECKS.comes_as_it_happens(world, of)
@@ -54,32 +54,32 @@ end
 function CHECKS.is_stopped(world, of)
 	eq(world.ask(function(told)
 		local running
-		running = of(100).follow({ picture = function() running.stop() end, sound = nil, missed = function() end }, told)
+		running = of(100).follow({ picture = function() running.cancel() end, sound = nil, missed = function() end }, told)
 		return running
-	end).is, "stopped")
+	end).discriminator, "stopped")
 end
 
 -- What happens now can be changed as any picture.
 function CHECKS.the_newest_picture(world, of)
 	local source, ended = of(100), nil
 	local newest = live.newest(world.tools, source, function(result) ended = result end)
-	local picture = { is = "flipped", exchanged = "left and right", picture = { is = "given", source = newest.source } }
+	local picture = { discriminator = "flipped", exchanged = "left and right", picture = { discriminator = "given", source = newest.source } }
 	local image = world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter(world) }, { picture = picture, scale = 1, at_seconds = 7 }, told) end)
 	near(image.values:get(4 * (WIDTH - 3)) / 65535, 1, 0.02)
 	near(image.values:get(4 * 3) / 65535, 0, 0.02)
-	newest.running.stop()
+	newest.running.cancel()
 	world.run(function() return ended end)
-	eq(ended.is, "stopped")
+	eq(ended.discriminator, "stopped")
 	-- The last one stays.
-	eq(world.ask(function(told) return newest.source.read(0, told) end).is, "done")
+	eq(world.ask(function(told) return newest.source.read(0, told) end).discriminator, "done")
 end
 function CHECKS.is_kept(world, of)
 	local source = of(100)
 	local progressed = false
 	local both = world.value(function(told)
-		local keeping = live.keep({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 2 ^ 28 }, told)
+		local keeping = live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 2 ^ 28 }, told)
 		keeping.follow_progress(function(progress)
-			if progress.done >= 1 and not progressed then
+			if progress.completed_count >= 1 and not progressed then
 				progressed = true
 				keeping.finish()
 			end
@@ -95,10 +95,10 @@ function CHECKS.is_kept(world, of)
 	local image = world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter(world) }, { picture = film.picture, scale = 1, at_seconds = 0.5 }, told) end)
 	near(image.values:get(0) / 65535, 1, 0.02)
 	-- Only as much as there's room for.
-	both = world.value(function(told) return live.keep({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 50000 }, told) end)
-	eq(both.losses[1].why, "there's no more room for it")
-	both = world.value(function(told) return live.keep({ tools = world.tools, memory = memory }, source, { seconds = 0.5, bytes = 2 ^ 28 }, told) end)
+	both = world.value(function(told) return live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 60, bytes = 50000 }, told) end)
+	eq(both.losses[1].reason, "there's no more room for it")
+	both = world.value(function(told) return live.record_to_memory({ tools = world.tools, memory = memory }, source, { seconds = 0.5, bytes = 2 ^ 28 }, told) end)
 	near(both.value.seconds, 0.5, 1e-6)
 	eq(#both.losses <= 1, true)
 end
-return neighbors.each(support, neighbors.watched(IMPLS, function(of, watcher) return function(seconds) return require("media.live_watched").Live(of(seconds), watcher) end end), CHECKS)
+return neighbors.each(support, neighbors.watched(IMPLS, function(of, watcher) return function(seconds) return require("media.live_media_observer").Live(of(seconds), watcher) end end), CHECKS)

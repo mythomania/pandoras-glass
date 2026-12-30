@@ -1,33 +1,33 @@
 -- The desktops that a program can ask about its windows beside Wayland, and how to reach them.
 --
 --   desktops({ c, memory, socket, getenv, files, is_alive, now_ms, bus, scripts, log }) -> Desktops. bus(): a new connection to the bus of the session. scripts: the directory with what runs inside of desktops
---     hyprland(again) -> wayland.hyprland, or nil. again: the compositor has been restarted
---     other() -> another one, by wayland.placing, or nil
---     stands() -> window.stands' Stands of the one that runs, or nil
---     set_hidden(is_hidden, done): as window.stands' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
+--     hyprland(again) -> wayland.hyprland_ipc, or nil. again: the compositor has been restarted
+--     other() -> another one, by wayland.window_positions, or nil
+--     stands() -> window.desktop_window_positions' Stands of the one that runs, or nil
+--     set_hidden(is_hidden, done): as window.desktop_window_positions' set_hidden, on every desktop that has a way: Hyprland, sway, KWin, and GNOME with the extension. done(false, why) where there is none; why: for a person,
 --       as the end of "Can't hide windows: "; nil: it's possible here and failed
 --     windows(told): told(the windows of all programs, as wayland.other_windows has them), or told(nil) where the desktop doesn't say them: only sway and Hyprland do
 local connections = require("linux.connections")
 local path = require("path")
 local gnome_desktop = require("linux.gnome_desktop")
-local hyprland = require("wayland.hyprland")
+local hyprland = require("wayland.hyprland_ipc")
 local kwin_desktop = require("linux.kwin_desktop")
 local libc = require("c.libc")
 local memories = require("bind.memory")
 local other_windows = require("wayland.other_windows")
-local placing = require("wayland.placing")
-local scripted = require("wayland.scripted")
+local placing = require("wayland.window_positions")
+local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 local sockets = require("linux.sockets")
 local streams = require("net.streams")
-local stands = require("window.stands")
+local stands = require("window.desktop_window_positions")
 local sway = require("wayland.sway")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 --: extends(connections.Connection, streams.Stream); extends(Files, kwin_desktop.Files)
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }), read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }) }
 --: Options = { c = libc.Library, memory = memories.Memory, socket = sockets.M, getenv = Function({ String }, { Optional(String) }), files = Files, is_alive = Function({ Number }, { Boolean }), now_ms = Function({}, { Number }), bus = Function({}, { services.Bus }), scripts = String, log = Function({ String }, {}) }
---: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.Stands) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
+--: Desktops = { hyprland = Function({ Boolean }, { Optional(hyprland.Hyprland) }), other = Function({}, { Optional(placing.Desktop) }), windows = Function({ Function({ Optional(List(other_windows.Window)) }, {}) }, {}), stands = Function({}, { Optional(stands.DesktopWindowService) }), set_hidden = Function({ Boolean, Function({ Boolean, Optional(String) }, {}) }, {}) }
 
 -- What is read of an answer at most.
 local MOST = 4 * 1024 * 1024
@@ -79,12 +79,12 @@ local function desktops(o)
 		if events or #hearing == 0 or not signature or not runtime_directory then return end
 		local stream = connect(runtime_directory .. "/hypr/" .. signature .. "/.socket2.sock")
 		if not stream then return end
-		events = streams.link(stream, { got = function(data)
+		events = streams.link(stream, { on_data = function(data)
 			--: is(data, String)
 			local is_about_windows = false
 			for name in data:gmatch("(%w+)>>[^\n]*") do is_about_windows = is_about_windows or not QUIET[name] end
 			if is_about_windows then for _, hear in ipairs(hearing) do hear() end end
-		end, ended = function() events = nil end })
+		end, on_ended = function() events = nil end })
 	end
 	local function ask_hyprland(text, told)
 		--: is(text, String); is(told, Function({ Optional(String) }, {}))
@@ -96,13 +96,13 @@ local function desktops(o)
 			stream:close()
 			return told(nil)
 		end
-		streams.link(stream, { got = function(data)
+		streams.link(stream, { on_data = function(data)
 			size = size + #data
 			if size < MOST then pieces[#pieces + 1] = data end
-		end, ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
+		end, on_ended = function() told(size < MOST and size > 0 and table.concat(pieces) or nil) end })
 	end
-	--: is(ask_hyprland, hyprland.Ask)
-	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland, changed = function(hear)
+	--: is(ask_hyprland, hyprland.HyprlandRequestFunction)
+	local desktop = runtime_directory and hyprland.new({ pid = c.getpid(), log = o.log, ask = ask_hyprland, subscribe_to_window_changes = function(hear)
 		--: is(hear, Function({}, {}))
 		hearing[#hearing + 1] = hear
 		listen()
@@ -127,7 +127,7 @@ local function desktops(o)
 			if own then own:close() end
 			told(answer)
 		end
-		link = streams.link(stream, { got = function(data)
+		link = streams.link(stream, { on_data = function(data)
 			pieces[#pieces + 1] = data
 			size = size + #data
 			if not length and size >= SWAY_HEADER then
@@ -138,23 +138,23 @@ local function desktops(o)
 			if not all then return end
 			if all > MOST then return done(nil) end
 			if size >= SWAY_HEADER + all then done(table.concat(pieces):sub(SWAY_HEADER + 1, SWAY_HEADER + all)) end
-		end, ended = function() told(nil) end })
+		end, on_ended = function() told(nil) end })
 	end
-	--: is(ask_sway, sway.Ask)
+	--: is(ask_sway, sway.SwayRequestFunction)
 	local other = sway_at and sway.new({ pid = c.getpid(), log = o.log, ask = ask_sway }) or nil
 
 	-- Whoever wants to know this asks up to 60 times a second. That is too much for KWin, where each question is a script, and hasn't been tried on GNOME.
-	local other_stands = other and placing.stands(other) or nil
+	local other_stands = other and placing.create_desktop_window_service(other) or nil
 
 	-- "Desktop Entry Specification", OnlyShowIn: names separated by colons.
 	local names = ":" .. (env("XDG_CURRENT_DESKTOP") or "") .. ":"
 	if not other and names:find(":KDE:", 1, true) and runtime_directory then
 		local script, why = o.files.read_file(o.scripts .. "/kwin/placing.js")
 		if script then
-			other = scripted.new({ name = "KWin", tells_front = true, keeps_press = false, popups_above = false, popups_over_windows = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.wake, now_ms = o.now_ms }) })
+			other = scripted.new({ name = "KWin", tells_front = true, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = o.log, ask = kwin_desktop({ bus = o.bus(), script = script, files = o.files, directory = runtime_directory, pid = c.getpid(), wake = socket.schedule, now_ms = o.now_ms }) })
 		else o.log(why or "") end
 	elseif not other and names:find(":GNOME:", 1, true) then
-		other = scripted.new({ name = "GNOME", tells_front = false, keeps_press = false, popups_above = false, popups_over_windows = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
+		other = scripted.new({ name = "GNOME", tells_front = false, has_press_relative_pointer_positions = false, popups_above = false, popups_over_windows = false, log = o.log, ask = gnome_desktop({ bus = o.bus() }) })
 	end
 
 	return { hyprland = function(again)
@@ -167,10 +167,10 @@ local function desktops(o)
 		if sway_at then return ask_sway(SWAY_TREE, "", function(answer) told(answer and other_windows.of_sway(answer) or nil) end) end
 		told(nil)
 	end, stands = function()
-		if signature and desktop then return desktop.stands end
+		if signature and desktop then return desktop.desktop_window_service end
 		return other_stands
 	end, set_hidden = function(so, done)
-		local set = signature and desktop and desktop.stands.set_hidden or other and other.set_hidden
+		local set = signature and desktop and desktop.desktop_window_service.set_hidden or other and other.set_hidden
 		if not set then return done(false, "not supported on this desktop") end
 		-- GNOME itself has no way to bring a window back; the extension has.
 		local needs = other and other.name == "GNOME" and "needs the app's GNOME Shell extension" or nil

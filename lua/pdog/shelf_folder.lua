@@ -1,9 +1,9 @@
 -- The shelf as a folder that is only read: what the person put there (clipboard.history), each under a name. A file or folder is what is at its path now. docs/shelf.md
 --
 --   shelf_folder.new({ history, folder_at, path_of, find, tools }) -> ShelfFolder
---     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. now(path) -> where what was at this path is by now (pdog.kept_on_disk's
+--     folder_at(path): the folder of the disk there. path_of(address) -> the path, or nil. now(path) -> where what was at this path is by now (pdog.disk_references's
 --       now_at), or nil if nothing is known of it; without it, everything is where its entry says. tools: results.Tools
---     find(address, told): pdog.things_at's: what is at an address that has no path
+--     find(address, told): pdog.address_resolution's: what is at an address that has no path
 --   ShelfFolder:
 --     folder: a folders.Folder. What isn't at its path anymore is a link that leads nowhere. What is kept by an address without a path, such as a row of a list or a
 --       web address, is a link to that address: looked for each time the shelf is listed, not followed
@@ -13,18 +13,18 @@
 --     name: stays the same while the program runs
 local files = require("files.file")
 local folders = require("folders.folder")
-local handed = require("pdog.handed")
+local handed = require("pdog.item_transfer")
 local histories = require("clipboard.history")
 local history_folder = require("clipboard.history_folder")
 local results = require("results")
-local shelves = require("clipboard.shelf")
-local things_at = require("pdog.things_at")
-local thing = require("pdog.thing")
+local shelves = require("clipboard.clipboard_history_store")
+local things_at = require("pdog.address_resolution")
+local thing = require("pdog.resource")
 
 local M = {}
 
 --: Item = { copy = shelves.Copy, name = String, path = Optional(String), at = Optional(String), written = Optional(String) }
---: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), now = Optional(Function({ String }, { Optional(String) })), find = Function({ String, Function({ things_at.Found }, {}) }, {}), tools = results.Tools }
+--: Options = { history = histories.History, folder_at = Function({ String }, { folders.Folder }), path_of = Function({ String }, { Optional(String) }), now = Optional(Function({ String }, { Optional(String) })), find = Function({ String, Function({ things_at.Found }, {}) }, {}), tools = results.EventLoop }
 --: ShelfFolder = { folder = folders.Folder, items = Function({}, { List(Item) }), item = Function({ String }, { Optional(Item) }), read = Function({ Function({ List(Item) }, {}) }, {}), follow = Function({ Function({}, {}) }, { Function({}, {}) }) }
 
 function M.new(o)
@@ -38,11 +38,11 @@ function M.new(o)
 		--: is(copy, shelves.Copy)
 		--: returns(Optional(String), Optional(String), Optional(String))
 		local first = copy.formats[1]
-		if not first or first.type ~= handed.OWN then return nil, nil end
+		if not first or first.media_type ~= handed.OWN then return nil, nil end
 		local _, addresses = handed.read((first.read(0, first.size)) or "")
 		local at = #addresses == 1 and addresses[1] or nil
 		local written, now = at and o.path_of(at), o.now
-		return written and now and now(written) or written, not written and at and thing.place(at) or nil, written
+		return written and now and now(written) or written, not written and at and thing.strip_version(at) or nil, written
 	end
 	local function name_for(copy, path, is_taken)
 		--: is(copy, shelves.Copy); is(path, Optional(String)); is(is_taken, Set(String))
@@ -56,7 +56,7 @@ function M.new(o)
 	local function read(told)
 		--: is(told, Function({ List(Item) }, {}))
 		--: returns()
-		o.history.on_shelf(function(all)
+		o.history.list_shelf_copies(function(all)
 			local is_taken, now, new, new_names = {}, {}, {}, {}
 			--: is(is_taken, Set(String)); is(now, List(Item)); is(new, Map(String, Item)); is(new_names, Map(String, String))
 			for _, one in ipairs(all) do
@@ -78,7 +78,7 @@ function M.new(o)
 	local function link_to(item, path)
 		--: is(item, Item); is(path, String)
 		--: returns(folders.Link)
-		return { is = "link", told_by = item.copy.id, name = item.name, leads_to = path }
+		return { discriminator = "link", entity_tag = item.copy.id, name = item.name, link_target = path }
 	end
 	local function find(item, told)
 		--: is(item, Item); is(told, Function({ folders.Entry }, {}))
@@ -93,38 +93,38 @@ function M.new(o)
 		if at then return o.find(at, function() told(link_to(item, at)) end) end
 		if not path then
 			local copy = item.copy
-			return told({ is = "file", told_by = copy.id .. " " .. ("%.0f"):format(copy.copied), name = item.name, file = history_folder.file(copy, tools), is_same_place = is_same_place })
+			return told({ discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), is_same_place = is_same_place })
 		end
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		if not place or not name then return told(link_to(item, path)) end
 		o.folder_at(place == "" and "/" or place).find_one(name, function(found)
-			local one = found.is == "done" and found.value or nil
+			local one = found.discriminator == "done" and found.value or nil
 			if not one then return told(link_to(item, path)) end
 			-- Without the functions that rename or move it: those go by its own address (pdog.shelf).
-			if one.is == "file" then return told({ is = "file", told_by = one.told_by, name = item.name, file = one.file, is_same_place = is_same_place }) end
-			if one.is == "folder" then
+			if one.discriminator == "file" then return told({ discriminator = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, is_same_place = is_same_place }) end
+			if one.discriminator == "folder" then
 				local folder = one
-				return told(folders.subfolder(item.name, folder, { changed_at_unix_seconds = folder.changed_at_unix_seconds, told_by = folder.told_by, is_same_as = folder.is_same_as, is_same_place = function(other) return other.name == item.name end }))
+				return told(folders.subfolder(item.name, folder, { changed_at_unix_seconds = folder.changed_at_unix_seconds, entity_tag = folder.entity_tag, is_same_as = folder.is_same_as, is_same_place = function(other) return other.name == item.name end }))
 			end
-			if one.is == "link" then return told({ is = "link", told_by = one.told_by, name = item.name, leads_to = one.leads_to:sub(1, 1) == "/" and one.leads_to or place .. "/" .. one.leads_to }) end
-			told({ is = "other", told_by = one.told_by, name = item.name })
+			if one.discriminator == "link" then return told({ discriminator = "link", entity_tag = one.entity_tag, name = item.name, link_target = one.link_target:sub(1, 1) == "/" and one.link_target or place .. "/" .. one.link_target }) end
+			told({ discriminator = "other", entity_tag = one.entity_tag, name = item.name })
 		end)
 	end
 
 	-- told once, and never before this has returned.
 	local function answer(ask, told)
-		--: is(ask, Function({ results.Told(T) }, {})); is(told, results.Told(T))
-		--: returns(results.Running)
+		--: is(ask, Function({ results.ResultCallback(T) }, {})); is(told, results.ResultCallback(T))
+		--: returns(results.Operation)
 		local is_over = false
 		local function once(result)
 			--: is(result, results.Result(T))
 			if is_over then return end
 			is_over = true
-			results.later(tools, told, result)
+			results.deliver_later(tools, told, result)
 		end
-		--: is(once, results.Told(T))
+		--: is(once, results.ResultCallback(T))
 		ask(once)
-		return { stop = function() once({ is = "stopped" }) end }
+		return { cancel = function() once({ discriminator = "stopped" }) end }
 	end
 
 	local function follow(hear)
@@ -152,7 +152,7 @@ function M.new(o)
 					--: is(i, Number)
 					--: returns()
 					local item = all[i]
-					if not item then return tell(results.part(out)) end
+					if not item then return tell(results.list_page_result(out)) end
 					find(item, function(entry)
 						out[i] = entry
 						go_on(i + 1)
@@ -165,15 +165,15 @@ function M.new(o)
 		return answer(function(tell)
 			local function look()
 				local item = by_name[name]
-				if not item then return tell(results.done(nil)) end
-				find(item, function(entry) tell(results.done(entry)) end)
+				if not item then return tell(results.success(nil)) end
+				find(item, function(entry) tell(results.success(entry)) end)
 			end
 			if by_name[name] then look() else read(look) end
 		end, told)
 	end, follow_changes = function(follower)
 		local is_over = false
 		-- The folders that the files are in, by path.
-		local running = {} --: is(running, Map(String, results.Running))
+		local running = {} --: is(running, Map(String, results.Operation))
 		local function watch()
 			local wanted = {} --: is(wanted, Set(String))
 			for _, item in ipairs(items) do
@@ -183,14 +183,14 @@ function M.new(o)
 			for place, one in pairs(running) do
 				if not wanted[place] then
 					running[place] = nil
-					one.stop()
+					one.cancel()
 				end
 			end
 			for place in pairs(wanted) do
 				if running[place] then continue end
 				local ask = o.folder_at(place == "" and "/" or place).follow_changes
-				running[place] = ask and ask({ started = function() end, interrupted = function() end, heard = function(name)
-					for _, item in ipairs(items) do if not is_over and item.path == place .. "/" .. name then follower.heard(item.name) end end
+				running[place] = ask and ask({ started = function() end, interrupted = function() end, on_event = function(name)
+					for _, item in ipairs(items) do if not is_over and item.path == place .. "/" .. name then follower.on_event(item.name) end end
 				end }) or nil
 			end
 		end
@@ -198,17 +198,17 @@ function M.new(o)
 			if is_over then return end
 			watch()
 			follower.interrupted("what is on the shelf has changed")
-			follower.started({ can_have_missed_some = true })
+			follower.started({ can_have_missed_events = true })
 		end)
 		read(function()
 			if is_over then return end
 			watch()
-			tools.wake(function() if not is_over then follower.started({ can_have_missed_some = false }) end end, tools.now_ms())
+			tools.schedule(function() if not is_over then follower.started({ can_have_missed_events = false }) end end, tools.now_ms())
 		end)
-		return { stop = function()
+		return { cancel = function()
 			is_over = true
 			stop()
-			for _, one in pairs(running) do one.stop() end
+			for _, one in pairs(running) do one.cancel() end
 		end }
 	end } --: is(folder, folders.Folder)
 	return { folder = folder, items = function() return items end, item = function(name) return by_name[name] end, read = read, follow = follow }

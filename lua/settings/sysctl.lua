@@ -1,6 +1,6 @@
 -- sysctl_settings({ tools, kernel, tee, kernel_place, prefix, places, own_file }) -> the setting.Settings of the kernel: what it goes by now, and what it's to be set to when the computer starts.
 --
---   kernel: a settings.knobs Tree of /proc/sys or of a directory in it. kernel_place: the same directory, for tee, the program that writes there: usually it needs the rights of root. prefix: which one, as "net/", or "": it's part of the names
+--   kernel: a settings.sysfs_values Tree of /proc/sys or of a directory in it. kernel_place: the same directory, for tee, the program that writes there: usually it needs the rights of root. prefix: which one, as "net/", or "": it's part of the names
 --   places: the directories that systemd-sysctl(8) reads, the one that counts most first: /etc/sysctl.d, /run/sysctl.d, /usr/lib/sysctl.d. Each { name, folder, can_change, read_linked }. read_linked(name):
 --     what is in the file that the link of this name leads to, or nil; the folder itself doesn't follow links, and systems such as NixOS have nothing else there
 --   own_file: the name of the file in the first of them that is written here, such as "90-made-here.conf". Files that others wrote aren't changed
@@ -10,18 +10,18 @@
 -- what it has until the next start.
 -- Of files that have the same name only the one in the directory that counts more is read; of all others, those later in the order of their names count more (sysctl.d(5)). A line with "*"
 -- counts only where none names the setting itself.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files = require("files.file")
 local folders = require("folders.folder")
-local knobs = require("settings.knobs")
-local places = require("commands.places")
+local knobs = require("settings.sysfs_values")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local settings = require("settings.setting")
 local tee = require("commands.made.tee").itself
 
 --: Directory = { name = String, folder = folders.Folder, can_change = Boolean, read_linked = Function({ String }, { Optional(String) }) }
---: Options = { tools = results.Tools, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.Place, prefix = String, places = List(Directory), own_file = String }
+--: Options = { tools = results.EventLoop, kernel = knobs.Tree, tee = commands.Program, kernel_place = places.Place, prefix = String, places = List(Directory), own_file = String }
 --: Line = { pattern = String, is_exact = Boolean, content = String }
 --: Read = { name = String, file = Optional(files.File), directory = Directory, text = String, lines = List(Line) }
 
@@ -67,16 +67,16 @@ local function value_of(text)
 	--: returns(settings.Value)
 	local number = text:find("^%-?%d+$") and tonumber(text)
 	-- Beyond that a Number isn't exact.
-	if number and number > -2 ^ 53 and number < 2 ^ 53 then return { is = "number", number = number } end
-	return { is = "text", text = text }
+	if number and number > -2 ^ 53 and number < 2 ^ 53 then return { discriminator = "number", number = number } end
+	return { discriminator = "text", text = text }
 end
 local function written(value)
 	--: is(value, settings.Value)
 	--: returns(String)
-	if value.is == "number" then return ("%.17g"):format(value.number)
-	elseif value.is == "yes or no" then return value.yes and "1" or "0"
-	elseif value.is == "text" then return value.text
-	elseif value.is == "texts" then return table.concat(value.texts, " ")
+	if value.discriminator == "number" then return ("%.17g"):format(value.number)
+	elseif value.discriminator == "yes or no" then return value.yes and "1" or "0"
+	elseif value.discriminator == "text" then return value.text
+	elseif value.discriminator == "texts" then return table.concat(value.texts, " ")
 	else return value.written end
 end
 -- Several numbers are separated by a tab when they are read, and by anything when they are written.
@@ -89,22 +89,22 @@ end
 return function(options)
 	--: is(options, Options)
 	local tools, kernel = options.tools, options.kernel
-	local runner = running.new({ tools = tools, program = options.tee, place = options.kernel_place, environment = {}, is_busy = function() return false end })
+	local runner = running.new({ event_loop = tools, program = options.tee, working_directory = options.kernel_place, environment = {}, is_busy_message = function() return false end })
 	-- tee passes on in one piece what it gets in one, and the kernel takes each write as a value of its own.
 	local function tell_kernel(steps, below, text, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(below, String)
 		--: is(text, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String, String }, {}))
 		--: returns()
-		running.ask(runner, steps, tee.call({ tee.raw("./" .. below) }), { is_change = true, input = text .. "\n" }, fail, next_)
+		running.ask(runner, steps, tee.call({ tee.raw("./" .. below) }), { has_side_effects = true, input = text .. "\n" }, fail, next_)
 	end
 
 	-- All files that count, the one that counts most first.
 	local function read(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Read) }, {}))
 		--: returns()
 		local found, by_name, at = {}, {}, 0
@@ -117,9 +117,9 @@ return function(options)
 				table.sort(found, function(a, b) return a.name > b.name end)
 				return next_(found)
 			end
-			steps.now(results.list_all(directory.folder.list, function(listed)
+			steps.set_current_operation(results.list_all(directory.folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local left = listed.value
 				local function next_file()
 					--: returns()
@@ -127,16 +127,16 @@ return function(options)
 					if not entry then return next_directory() end
 					if by_name[entry.name] or not entry.name:find("%.conf$") then return next_file() end
 					by_name[entry.name] = true
-					if entry.is == "link" then
+					if entry.discriminator == "link" then
 						-- One to /dev/null turns off the file of that name below.
 						local text = directory.read_linked(entry.name) or ""
 						found[#found + 1] = { name = entry.name, file = nil, directory = directory, text = text, lines = lines_of(text) }
 						return next_file()
-					elseif entry.is ~= "file" then return next_file() end
+					elseif entry.discriminator ~= "file" then return next_file() end
 					local file = entry
-					steps.now(file.file.read(function(result)
+					steps.set_current_operation(file.file.read(function(result)
 						--: is(result, results.Result(String))
-						if result.is ~= "done" then return fail(result) end
+						if result.discriminator ~= "done" then return fail(result) end
 						found[#found + 1] = { name = file.name, file = file.file, directory = directory, text = result.value, lines = lines_of(result.value) }
 						next_file()
 					end))
@@ -163,12 +163,12 @@ return function(options)
 
 	-- Our own file, with this line instead of the one before, or without any.
 	local function write(steps, files, name, path, content, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(files, List(Read))
 		--: is(name, String)
 		--: is(path, String)
 		--: is(content, Optional(String))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local directory, own = options.places[1], nil
@@ -185,8 +185,8 @@ return function(options)
 		local file = own and own.file
 		if own and not file then return fail(results.failed(options.own_file .. " is a link: something else looks after it")) end
 		local replace, add_file = file and file.replace, directory.folder.add_file
-		if file and replace then steps.now(replace(text, function(result) if result.is == "done" then next_() else fail(result) end end))
-		elseif not file and add_file then steps.now(add_file({ name = options.own_file, content = text }, function(result) if result.is == "done" then next_() else fail(result) end end))
+		if file and replace then steps.set_current_operation(replace(text, function(result) if result.discriminator == "done" then next_() else fail(result) end end))
+		elseif not file and add_file then steps.set_current_operation(add_file({ name = options.own_file, content = text }, function(result) if result.discriminator == "done" then next_() else fail(result) end end))
 		else fail(results.failed(options.own_file .. " can't be written here")) end
 	end
 
@@ -208,29 +208,29 @@ return function(options)
 		end
 		local function change_file(value, told)
 			--: is(value, settings.Value)
-			--: is(told, results.Told(settings.Changed))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(settings.Changed))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			read(steps, told, function(files)
-				write(steps, files, name, path, written(value), told, function() told(settings.changed(RESTART, is_overruled(files, true))) end)
+				write(steps, files, name, path, written(value), told, function() told(settings.create_change_result(RESTART, is_overruled(files, true))) end)
 			end)
-			return steps.running
+			return steps.operation
 		end
 		local function forget(told)
-			--: is(told, results.Told(settings.Changed))
-			--: returns(results.Running)
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(settings.Changed))
+			--: returns(results.Operation)
+			local steps = results.create_operation_sequence()
 			read(steps, told, function(files)
 				local is_there = false
 				for _, one in ipairs(files) do is_there = is_there or one.directory == options.places[1] and one.name == options.own_file and said_in(one, path, true) ~= nil end
-				if not is_there then return told(settings.changed("now", false)) end
-				write(steps, files, name, path, nil, told, function() told(settings.changed(RESTART, is_overruled(files, true))) end)
+				if not is_there then return told(settings.create_change_result("now", false)) end
+				write(steps, files, name, path, nil, told, function() told(settings.create_change_result(RESTART, is_overruled(files, true))) end)
 			end)
-			return steps.running
+			return steps.operation
 		end
-		return { name = name, about = nil, allowed = { is = "anything" }, follow = nil, reset = forget, find_state = function(told)
-			--: is(told, results.Told(settings.State))
-			local steps = results.steps()
+		return { name = name, about = nil, allowed = { discriminator = "anything" }, follow = nil, reset = forget, find_state = function(told)
+			--: is(told, results.ResultCallback(settings.State))
+			local steps = results.create_operation_sequence()
 			read(steps, told, function(files)
 				local now, why = kernel.read(below)
 				-- Some can only be written to.
@@ -250,15 +250,15 @@ return function(options)
 				end
 				local waits = first and first.value and now and plain(written(first.value)) ~= plain(now)
 				local state = { in_effect = now and value_of(now) or nil, default = nil, places = own, comes_from = not waits and first or nil, waits_for = waits and RESTART or nil } --: is(state, settings.State)
-				told(results.done(state))
+				told(results.success(state))
 			end)
-			return steps.running
+			return steps.operation
 		end, change = function(value, told)
 			--: is(value, settings.Value)
-			--: is(told, results.Told(settings.Changed))
+			--: is(told, results.ResultCallback(settings.Changed))
 			local text = written(value)
-			if text:find("[\n%z]") then return results.later(tools, told, results.failed("it can only have one line")) end
-			local steps = results.steps()
+			if text:find("[\n%z]") then return results.deliver_later(tools, told, results.failed("it can only have one line")) end
+			local steps = results.create_operation_sequence()
 			read(steps, told, function(files)
 				if not kernel.can_write(below) then return told(results.failed("the kernel only tells this")) end
 				local before = kernel.read(below)
@@ -266,18 +266,18 @@ return function(options)
 					write(steps, files, name, path, text, function(trouble)
 						if not before then return told(trouble) end
 						-- All or nothing.
-						tell_kernel(steps, below, before, function() told({ is = "unclear", why = "the kernel has it, but it couldn't be kept for the next start: " .. results.why(trouble) }) end, function() told(trouble) end)
-					end, function() told(settings.changed("now", is_overruled(files, true))) end)
+						tell_kernel(steps, below, before, function() told({ discriminator = "unclear", error_message = "the kernel has it, but it couldn't be kept for the next start: " .. results.error_message_from_result(trouble) }) end, function() told(trouble) end)
+					end, function() told(settings.create_change_result("now", is_overruled(files, true))) end)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end }
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(results.Part(settings.Setting)))
+		--: is(told, results.ResultCallback(results.ListPage(settings.Setting)))
 		local all = {} --: is(all, List(settings.Setting))
 		for i, below in ipairs(kernel.list()) do all[i] = setting_of(below) end
-		return results.later(tools, told, results.part(all, nil))
+		return results.deliver_later(tools, told, results.list_page_result(all, nil))
 	end }
 end

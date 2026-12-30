@@ -1,39 +1,39 @@
--- From lua/pdog/board_views.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
+-- From lua/pdog/board_views.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
 local board_types = require("boards.board_types")
 local file_types = require("files.file_types")
 
 local own = {
-	["pdog.board_views.What"] = { is = "record",
+	["pdog.board_views.What"] = { discriminator = "record",
 		fields = {
-			{ name = "file", kind = { is = "type", name = "files.file.File" } },
-			{ name = "text", kind = { is = "optional", of = { is = "text", holds = "content" } } },
-			{ name = "format", kind = { is = "text", holds = "nothing private" } },
+			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
+			{ name = "text", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "content" } } },
+			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.board_views.ToChange"] = { is = "record",
+	["pdog.board_views.ToChange"] = { discriminator = "record",
 		fields = {
-			{ name = "file", kind = { is = "type", name = "files.file.File" } },
-			{ name = "format", kind = { is = "text", holds = "nothing private" } },
-			{ name = "edits", kind = { is = "list", of = { is = "type", name = "boards.board.Edit" } } },
+			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
+			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "edits", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "boards.board.Edit" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.board_views.Changed"] = { is = "record",
+	["pdog.board_views.Changed"] = { discriminator = "record",
 		fields = {
-			{ name = "content", kind = { is = "text", holds = "content" } },
-			{ name = "unfit", kind = { is = "list", of = { is = "type", name = "boards.board.Edit" } } },
+			{ name = "content", data_type = { discriminator = "text", sensitivity = "content" } },
+			{ name = "unfit", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "boards.board.Edit" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.board_views.BoardViews"] = { is = "record",
+	["pdog.board_views.BoardViews"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "change", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.board_views.ToChange" }, gives = { is = "type", name = "pdog.board_views.Changed" }, is_optional = false },
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.board_views.What" }, gives = { is = "text", holds = "content" }, is_optional = false },
+			{ name = "change", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.board_views.ToChange" }, result_type = { discriminator = "type", name = "pdog.board_views.Changed" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.board_views.What" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { board_types, file_types })
+return described.merge(own, { board_types, file_types })

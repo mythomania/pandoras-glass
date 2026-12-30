@@ -17,7 +17,7 @@ was chosen by the agent that built it, and is named so.
 
 ## What an imported bookmark is
 
-The thing is the web address, and the store keeps its properties under that address (`finding.settable_in_store`, properties.md), like those of anything that can't
+The thing is the web address, and the store keeps its properties under that address (`search.stored_editable_properties`, properties.md), like those of anything that can't
 keep them itself. There is no bookmark type:
 
 | Property | Is |
@@ -67,7 +67,7 @@ Both were faults of the first version, and both had a rule behind them (found by
 |---|---|---|
 | Firefox | `places.sqlite` and `places.sqlite-wal` are read as bytes, like any file, and written into a folder of the app's own below its cache; SQLite reads that copy in a process of its own that can reach nothing else (`linux.databases`), with two questions; the copy is removed. SQLite never opens the browser's file, so no lock is taken on it, no `-shm` is made beside it, and its log is never moved into it. | The copy is of two files that a running Firefox writes. Their sizes and times are compared before and after reading, and the copy is taken again up to 3 times if they differ; a write that changes neither isn't noticed. SQLite checks each frame of the log and stops at the first that doesn't fit, so a torn log gives an older state, not a wrong one. What Firefox hasn't committed yet isn't in either file. A file over 1 GiB isn't read, as the copy is in memory once. |
 | Chromium and the like | The file `Bookmarks` is read once and parsed as JSON. | The browser replaces the file as a whole, so a read has one state. It writes a moment after a change, so the last seconds can be missing. The checksum isn't checked. |
-| An exported file | `marks.netscape`, which was there. | It is as old as the export. |
+| An exported file | `resource_annotations.netscape`, which was there. | It is as old as the export. |
 
 The other two ways to read Firefox's file, and why not: opening it in place takes locks that keep the browser's checkpoint from finishing, and opening it as
 immutable ignores the log, which is where the newest bookmarks are (questions.md has the table with what was checked against SQLite's documentation; that an
@@ -85,14 +85,14 @@ Where the profiles are looked for, only after the browser's action was called: F
 
 | Part | Does |
 |---|---|
-| `lua/bookmarks/source.lua` | the interface: a source's `read_all`, a bookmark's `id`, `address` and properties |
+| `lua/bookmarks/bookmark_source.lua` | the interface: a source's `read_all`, a bookmark's `id`, `address` and properties |
 | `lua/bookmarks/firefox.lua` | Firefox's tables, asked through any `tables.sqlite` Asking |
 | `lua/bookmarks/chromium.lua` | Chromium's JSON |
-| `lua/bookmarks/exported.lua` | the exported file, by `marks.netscape` |
-| `lua/bookmarks/importing.lua` | into the store, with what is remembered, and the step for Undo |
+| `lua/bookmarks/exported.lua` | the exported file, by `resource_annotations.netscape` |
+| `lua/bookmarks/bookmark_import.lua` | into the store, with what is remembered, and the step for Undo |
 | `lua/pdog/bookmark_import.lua` | the actions and their texts |
-| `lua/pdog/starting/bookmarks.lua` | the browsers' folders, and the private copy |
-| `lua/finding/settable_in_store.lua` | `held(key)` and `put_all`, one change in the store for many things |
+| `lua/pdog/startup/bookmarks.lua` | the browsers' folders, and the private copy |
+| `lua/search/stored_editable_properties.lua` | `held(key)` and `put_all`, one change in the store for many things |
 
 ## Tried
 

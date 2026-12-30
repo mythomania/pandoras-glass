@@ -13,14 +13,14 @@ local sessions = require("agent_sessions.session")
 local M = {}
 
 --: Id = { session = String, id = String, point = Optional(String), at_unix_seconds = Optional(Number) }
---: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
+--: Known = { session = Function({ String, sessions.Session }, {}), session_id = Function({ sessions.Session }, { Optional(String) }), list_of = Function({ String }, { Optional(Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })) }), entry_id = Function({ sessions.Entry }, { Optional(Id) }), with_point = Function({ sessions.Entry, String }, { sessions.Entry }), text = Function({ Id, sessions.Speaker, String }, { sessions.Entry }), thought = Function({ Id, String }, { sessions.Entry }), action = Function({ Id, sessions.Doing, sessions.How, Optional(String) }, { sessions.Entry }), notice = Function({ Id, String, Boolean }, { sessions.Entry }), unknown = Function({ Id, String, String }, { sessions.Entry }) }
 
 function M.new()
 	--: returns(Known)
 	local session_ids, entry_ids = weak_map(), weak_map()
 	--: is(session_ids, Map(sessions.Session, String)); is(entry_ids, Map(sessions.Entry, Id))
 	local lists = {}
-	--: is(lists, Map(String, Function({ results.Told(results.Part(sessions.Entry)) }, { results.Running })))
+	--: is(lists, Map(String, Function({ results.ResultCallback(results.ListPage(sessions.Entry)) }, { results.Operation })))
 	local function same(id)
 		--: is(id, Id)
 		--: returns(Function({ sessions.Entry }, { Boolean }))
@@ -43,19 +43,19 @@ function M.new()
 		session_id = function(value) return session_ids[value] end,
 		entry_id = function(entry) return entry_ids[entry] end,
 		text = function(id, by, text)
-			return keep(id, { is = "text", by = by, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "text", by = by, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		thought = function(id, text)
-			return keep(id, { is = "thought", text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "thought", text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		action = function(id, does, how, result)
-			return keep(id, { is = "action", does = does, how = how, result = result, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "action", does = does, how = how, result = result, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		notice = function(id, text, is_trouble)
-			return keep(id, { is = "notice", text = text, is_trouble = is_trouble, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "notice", text = text, is_trouble = is_trouble, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		unknown = function(id, called, text)
-			return keep(id, { is = "unknown", called = called, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "unknown", called = called, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		with_point = function(entry) return entry end,
 	} --: is(known, Known)
@@ -63,10 +63,10 @@ function M.new()
 		local old = entry_ids[entry]
 		if not old then return entry end
 		local id = { session = old.session, id = old.id, point = point, at_unix_seconds = old.at_unix_seconds } --: is(id, Id)
-		if entry.is == "text" then return known.text(id, entry.by, entry.text) end
-		if entry.is == "thought" then return known.thought(id, entry.text) end
-		if entry.is == "action" then return known.action(id, entry.does, entry.how, entry.result) end
-		if entry.is == "notice" then return known.notice(id, entry.text, entry.is_trouble) end
+		if entry.discriminator == "text" then return known.text(id, entry.by, entry.text) end
+		if entry.discriminator == "thought" then return known.thought(id, entry.text) end
+		if entry.discriminator == "action" then return known.action(id, entry.does, entry.how, entry.result) end
+		if entry.discriminator == "notice" then return known.notice(id, entry.text, entry.is_trouble) end
 		return known.unknown(id, entry.called, entry.text)
 	end
 	return known

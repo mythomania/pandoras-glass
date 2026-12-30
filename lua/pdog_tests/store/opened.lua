@@ -1,6 +1,6 @@
 -- What the tests of the store have in common: a store in a directory of its own, on a clock that nothing moves but whoever asks for the time.
 local support = ...
-local stores = require("things.store")
+local stores = require("object_store.store")
 
 local M = {}
 
@@ -74,7 +74,7 @@ local function list_of(source)
 end
 
 -- What a search for these words asks for, in any field.
-local function text_has(text) return { { is = "text has", name = nil, text = text } } end
+local function text_has(text) return { { discriminator = "text has", name = nil, text = text } } end
 local function words(ids) return table.concat(ids, " ") end
 
 local OCR = { program = "ocr", version = "1.2 model 4f" }
@@ -82,11 +82,11 @@ local OCR = { program = "ocr", version = "1.2 model 4f" }
 -- A page with a mark by the person, and what this links to; and something that nobody else should see.
 local function manga(keeper)
 	local store = keeper.person
-	local page, sword, mark, diary = store.new(), store.new(), store.new(), store.new()
+	local page, sword, mark, diary = store.create_object(), store.create_object(), store.create_object(), store.create_object()
 	store.change({ "begin" }, function()
 		page.set("kind", "page") page.set("title", "Chapter 3") page.set("number", 7)
 		sword.set("kind", "entry") sword.set("title", "Sword") sword.set("text", "about the sword")
-		mark.set("kind", "part") mark.set_link("of", page) mark.add("shows", sword, "a")
+		mark.set("kind", "part") mark.set_link("of", page) mark.add_object_link("shows", sword, "a")
 		diary.set("title", "Diary") diary.set("text", "secret")
 	end)
 	return page, sword, mark, diary
@@ -104,8 +104,8 @@ end
 -- Runs f with everything in pieces as small as these.
 local function in_small_pieces(f)
 	local before = {}
-	for amounts, small in pairs({ [require("things.found").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
-		[require("things.kept").AMOUNTS] = { things = 2, pieces = 1 } }) do
+	for amounts, small in pairs({ [require("object_store.query_results").AMOUNTS] = { few = 2, rows = 4, walked = 3, read = 2, first = 1 },
+		[require("object_store.store_database").AMOUNTS] = { things = 2, pieces = 1 } }) do
 		local usual = {}
 		for name, value in pairs(small) do usual[name], amounts[name] = amounts[name], value end
 		before[amounts] = usual
@@ -124,7 +124,7 @@ local function with_songs(f)
 			local songs = {}
 			store.change({ "begin" }, function()
 				for i = 1, 60 do
-					songs[i] = store.new()
+					songs[i] = store.create_object()
 					songs[i].set("kind", "song") songs[i].set("title", ("Song %02d"):format(i)) songs[i].set("size", 100 - i)
 				end
 			end)
@@ -139,7 +139,7 @@ local function titles(store, list)
 		local id = list.key_at(i)
 		assert(not seen[id], "twice")
 		seen[id] = true
-		all[i] = store.thing(id).text("title")
+		all[i] = store.find_object(id).text("title")
 	end
 	return table.concat(all, ","), #all
 end

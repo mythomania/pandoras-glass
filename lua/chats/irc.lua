@@ -7,13 +7,13 @@
 -- and several lines a batch of them (IRCv3), which net.irc doesn't speak. Files aren't sent over the server at all.
 local chats = require("chats.chat")
 local irc = require("services.irc")
-local outcomes = require("services.outcomes")
+local outcomes = require("services.results_from_responses")
 local results = require("results")
 local schema = require("net.schema")
 local services = require("net.service")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, connection = services.Connection, nick = String, channel = String }
 --: local Message = chats.Message
 
@@ -51,7 +51,7 @@ return function(options)
 			is_same_as = function(other) return other == own end }
 		--: is(message, Message)
 		own = message
-		each(function(one) one.follower.heard({ is = "said", message = message }) end)
+		each(function(one) one.follower.on_event({ discriminator = "said", message = message }) end)
 		return message
 	end
 	local function away(why)
@@ -68,39 +68,39 @@ return function(options)
 		--: returns()
 		local has_missed = one.has_missed
 		one.has_begun, one.has_missed = true, false
-		one.follower.started({ can_have_missed_some = has_missed })
+		one.follower.started({ can_have_missed_events = has_missed })
 	end
 	local join
 	local function heard(happening)
-		--: is(happening, services.Happening)
+		--: is(happening, services.ServiceEvent)
 		--: returns()
-		if happening.is == "away" then return away(happening.why) end
-		if happening.is == "there" then
+		if happening.discriminator == "away" then return away(happening.error_message) end
+		if happening.discriminator == "there" then
 			is_in, nick = false, options.nick
-			if next(followers) then join(results.steps(), function() end, function() end) end
+			if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end
 			return
 		end
 		local fields = schema.fields(happening.value)
 		local from, given = schema.text(fields and fields.from) or "", schema.items(fields and fields.parameters) or {}
 		local who, first = from:match("^[^!]*") or "", schema.text(given[1]) or ""
-		if happening.what == "PRIVMSG" and first:lower() == channel:lower() then
+		if happening.event_name == "PRIVMSG" and first:lower() == channel:lower() then
 			local text = schema.text(given[2]) or ""
 			-- What "/me waves" sends; the others of this kind aren't for people (CTCP).
 			local acted = text:match("^\1ACTION (.-)\1?$")
 			if acted or text:sub(1, 1) ~= "\1" then say(who, acted or text) end
 		elseif who == nick then
 			prefix = from
-			if happening.what == "NICK" then nick = first
-			elseif happening.what == "PART" and first:lower() == channel:lower() then away("it has left the channel") end
-		elseif happening.what == "KICK" and first:lower() == channel:lower() and schema.text(given[2]) == nick then
+			if happening.event_name == "NICK" then nick = first
+			elseif happening.event_name == "PART" and first:lower() == channel:lower() then away("it has left the channel") end
+		elseif happening.event_name == "KICK" and first:lower() == channel:lower() and schema.text(given[2]) == nick then
 			away("it was removed from the channel")
-			tools.wake(function() if next(followers) then join(results.steps(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
+			tools.schedule(function() if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
 		end
 	end
 
 	join = function(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local follow = connection.follow
@@ -109,12 +109,12 @@ return function(options)
 			follow(heard)
 		end
 		if is_in then return next_() end
-		steps.now(irc.JOIN(connection, { channel = { channel }, key = nil }, function(answer, outcome)
+		steps.set_current_operation(irc.JOIN(connection, { channel = { channel }, key = nil }, function(answer, outcome)
 			if not answer then
-				local why = outcomes.trouble(outcome, false)
-				if why.is == "failed" then
-					away(why.why)
-					tools.wake(function() if next(followers) then join(results.steps(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
+				local why = outcomes.error_result_from_outcome(outcome, false)
+				if why.discriminator == "failed" then
+					away(why.error_message)
+					tools.schedule(function() if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
 				else is_in = false end
 				return fail(why)
 			end
@@ -127,10 +127,10 @@ return function(options)
 	return {
 		can_have_lines = false,
 		list_people = function(told)
-			--: is(told, results.Told(List(chats.Person)))
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(List(chats.Person)))
+			local steps = results.create_operation_sequence()
 			join(steps, told, function()
-				steps.now(irc.NAMES(connection, { channel = { channel }, target = nil }, outcomes.expect(false, told, function(replies)
+				steps.set_current_operation(irc.NAMES(connection, { channel = { channel }, target = nil }, outcomes.expect(false, told, function(replies)
 					--: is(replies, List(irc.NAMES_gives_item))
 					local all = {}
 					--: is(all, List(chats.Person))
@@ -143,39 +143,39 @@ return function(options)
 							end
 						end
 					end
-					told(results.done(all))
+					told(results.success(all))
 				end)))
 			end)
-			return steps.running
+			return steps.operation
 		end,
 		send_text = function(text, told)
 			--: is(text, String)
-			--: is(told, results.Told(Message))
-			if text == "" or text:find("[\r\n%z]") then return results.later(tools, told, results.failed("a message is one line here, with something in it")) end
-			local steps = results.steps()
+			--: is(told, results.ResultCallback(Message))
+			if text == "" or text:find("[\r\n%z]") then return results.deliver_later(tools, told, results.failed("a message is one line here, with something in it")) end
+			local steps = results.create_operation_sequence()
 			join(steps, told, function()
 				local around = #(":" .. prefix .. " PRIVMSG " .. channel .. " :\r\n")
 				if around + #text > LONGEST then
-					return steps.now(results.later(tools, told, results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))))
+					return steps.set_current_operation(results.deliver_later(tools, told, results.failed(("%d bytes are too long: a message has at most %d here"):format(#text, LONGEST - around))))
 				end
-				steps.now(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.expect(true, told, function()
+				steps.set_current_operation(irc.PRIVMSG(connection, { msgtarget = channel, ["text to be sent"] = text }, outcomes.expect(true, told, function()
 					-- The server doesn't tell anybody what they said themselves.
-					told(results.done(say(nick, text)))
+					told(results.success(say(nick, text)))
 				end)))
 			end)
-			return steps.running
+			return steps.operation
 		end,
 		follow_messages = function(follower)
 			--: is(follower, results.Follower(chats.Happening))
 			local own = { follower = results.steady(follower), has_missed = false, has_begun = false }
 			--: is(own, Hearer)
-			tools.wake(function()
+			tools.schedule(function()
 				if not followers[own] then return end
-				if not is_in then return join(results.steps(), function() end, function() end) end
+				if not is_in then return join(results.create_operation_sequence(), function() end, function() end) end
 				begin(own)
 			end, tools.now_ms())
 			followers[own] = true
-			return { stop = function() followers[own] = nil end }
+			return { cancel = function() followers[own] = nil end }
 		end,
 	}
 end

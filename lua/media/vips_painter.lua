@@ -1,30 +1,30 @@
--- Paints with the library libvips (docs/making.md), which runs in a process of its own (apart.libraries). It calculates with floats of 32 bits.
+-- Paints with the library libvips (docs/making.md), which runs in a process of its own (library_process.libraries). It calculates with floats of 32 bits.
 --
---   vips_painter(tools, memory, library) -> a Painter (media.painting). library: libvips, started from its typelib. It's the caller's to close, or to start again when it's gone
+--   vips_painter(tools, memory, library) -> a Painter (media.rendering). library: libvips, started from its typelib. It's the caller's to close, or to start again when it's gone
 --   Its own gaussblur isn't used: it takes the curve in the middle of each pixel, and leaves out what is below a fifth of the middle.
-local by_formula = require("media.by_formula")
+local by_formula = require("media.formula_compositing")
 local formulas = require("media.formulas")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local kernels = require("media.kernels")
-local libraries = require("apart.libraries")
+local libraries = require("library_process.libraries")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
-local values = require("apart.values")
+local values = require("library_process.protocol")
 
 local max = math.max
 
 --: local Value = values.Value
 -- One of its operations. from: which of the things made so far go in, by the operation's name for them. all: those for "in", if there can be many.
---: Operation = { is = "operation", name = String, settings = Map(String, Value), from = Map(String, Number), all = Optional(List(Number)) }
---: Given = { is = "given", image = images.Image }
+--: Operation = { discriminator = "operation", name = String, settings = Map(String, Value), from = Map(String, Number), all = Optional(List(Number)) }
+--: Given = { discriminator = "given", image = images.Image }
 -- A row of weights
---: Mask = { is = "mask", weights = List(Number) }
---: Bilinear = { is = "bilinear" }
+--: Mask = { discriminator = "mask", weights = List(Number) }
+--: Bilinear = { discriminator = "bilinear" }
 -- An SVG, stretched to that size
---: Drawn = { is = "drawn", content = String, width_px = Number, height_px = Number }
+--: Drawn = { discriminator = "drawn", content = String, width_px = Number, height_px = Number }
 --: Make = OneOf(Operation, Given, Mask, Bilinear, Drawn)
 --: Plan = { makes = List(Make) }
 --: Setting = { name = String, value = Value }
@@ -48,14 +48,14 @@ local function operate(plan, name, from, settings)
 	--: is(from, Map(String, Number))
 	--: is(settings, Map(String, Value))
 	--: returns(Number)
-	return add(plan, { is = "operation", name = name, settings = settings, from = from, all = nil })
+	return add(plan, { discriminator = "operation", name = name, settings = settings, from = from, all = nil })
 end
 local function numbers(...)
 	--: is(..., Number)
 	--: returns(values.Items)
 	local items = {} --: is(items, List(Value))
 	for i, one in ipairs({ ... }) do items[i] = one end
-	return { kind = "items", items = items }
+	return { discriminator = "items", items = items }
 end
 local function linear(plan, image, factor, more)
 	--: is(plan, Plan); is(image, Number); is(factor, Number); is(more, Number)
@@ -70,7 +70,7 @@ end
 local function joined(plan, all)
 	--: is(plan, Plan); is(all, List(Number))
 	--: returns(Number)
-	return add(plan, { is = "operation", name = "bandjoin", settings = {}, from = {}, all = all })
+	return add(plan, { discriminator = "operation", name = "bandjoin", settings = {}, from = {}, all = all })
 end
 local function if_less(plan, image, limit, yes, no)
 	--: is(plan, Plan)
@@ -109,7 +109,7 @@ local function parts(plan, image, mixing)
 	--: is(image, images.Image)
 	--: is(mixing, pictures.Mixing)
 	--: returns(Number, Number)
-	local all = linear(plan, add(plan, { is = "given", image = image }), 1 / 65535, 0)
+	local all = linear(plan, add(plan, { discriminator = "given", image = image }), 1 / 65535, 0)
 	local colors = operate(plan, "extract_band", { ["in"] = all }, { band = 0, n = 3 })
 	return mixing == "light" and lit(plan, colors) or colors, channel(plan, all, 3)
 end
@@ -188,24 +188,24 @@ local function calculated(plan, step)
 			for i = 2, #list do all = join(all, made(list[i] or 0)) end
 			return all
 		end
-		if formula.is == "color of" then
+		if formula.discriminator == "color of" then
 			local own = all[formula.picture]
 			return own and own[formula.channel] or constant(0)
-		elseif formula.is == "x px" then return x
-		elseif formula.is == "y px" then return y
-		elseif formula.is == "sum" then return joined_by(formula.of, 0, function(a, b) return both("add", a, b) end)
-		elseif formula.is == "product" then return joined_by(formula.of, 1, function(a, b) return both("multiply", a, b) end)
-		elseif formula.is == "least" then return joined_by(formula.of, 0, function(a, b) return where_less(a, b, a, b) end)
-		elseif formula.is == "greatest" then return joined_by(formula.of, 0, function(a, b) return where_less(a, b, b, a) end)
-		elseif formula.is == "difference" then return both("subtract", made(formula.a), made(formula.b))
+		elseif formula.discriminator == "x px" then return x
+		elseif formula.discriminator == "y px" then return y
+		elseif formula.discriminator == "sum" then return joined_by(formula.of, 0, function(a, b) return both("add", a, b) end)
+		elseif formula.discriminator == "product" then return joined_by(formula.of, 1, function(a, b) return both("multiply", a, b) end)
+		elseif formula.discriminator == "least" then return joined_by(formula.of, 0, function(a, b) return where_less(a, b, a, b) end)
+		elseif formula.discriminator == "greatest" then return joined_by(formula.of, 0, function(a, b) return where_less(a, b, b, a) end)
+		elseif formula.discriminator == "difference" then return both("subtract", made(formula.a), made(formula.b))
 		-- It gives 0 for what is divided by 0, as is meant.
-		elseif formula.is == "quotient" then return both("divide", made(formula.a), made(formula.b))
-		elseif formula.is == "power" then
+		elseif formula.discriminator == "quotient" then return both("divide", made(formula.a), made(formula.b))
+		elseif formula.discriminator == "power" then
 			local base, none = made(formula.base), constant(0)
 			return where_less(base, none, none, operate(plan, "math2", { left = where_less(base, none, none, base), right = made(formula.exponent) }, { math2 = "pow" }))
 		-- It counts in degrees.
-		elseif formula.is == "sine" then return operate(plan, "math", { ["in"] = linear(plan, made(formula.of_radians), 180 / math.pi, 0) }, { math = "sin" })
-		elseif formula.is == "if less" then return where_less(made(formula.a), made(formula.b), made(formula.then_), made(formula.otherwise))
+		elseif formula.discriminator == "sine" then return operate(plan, "math", { ["in"] = linear(plan, made(formula.of_radians), 180 / math.pi, 0) }, { math = "sin" })
+		elseif formula.discriminator == "if less" then return where_less(made(formula.a), made(formula.b), made(formula.then_), made(formula.otherwise))
 		-- What changes with time has been put in before.
 		else return constant(0) end
 	end
@@ -221,7 +221,7 @@ local function affine(plan, image, frame, matrix, right, down)
 	--: is(right, Number)
 	--: is(down, Number)
 	--: returns(Number)
-	return operate(plan, "affine", { ["in"] = image, interpolate = add(plan, { is = "bilinear" }) },
+	return operate(plan, "affine", { ["in"] = image, interpolate = add(plan, { discriminator = "bilinear" }) },
 		{ matrix = matrix, oarea = numbers(0, 0, frame.width_px, frame.height_px), odx = right, ody = down, extend = "background", premultiplied = true })
 end
 
@@ -234,9 +234,9 @@ end
 local function why_not(step)
 	--: is(step, painting.Step)
 	--: returns(Optional(String))
-	if step.is == "text" then return "libvips looks for fonts where the system has them, and can't be given one" end
-	local own, new = step.is == "resized" and step.image.frame or step.frame, step.frame
-	if step.is == "resized" and step.kernel == "lanczos3" and (new.width_px > own.width_px or new.height_px > own.height_px) then return "libvips can't enlarge with lanczos3" end
+	if step.discriminator == "text" then return "libvips looks for fonts where the system has them, and can't be given one" end
+	local own, new = step.discriminator == "resized" and step.image.frame or step.frame, step.frame
+	if step.discriminator == "resized" and step.kernel == "lanczos3" and (new.width_px > own.width_px or new.height_px > own.height_px) then return "libvips can't enlarge with lanczos3" end
 	-- VIPS_TRANSFORM_SCALE, vips/transform.h. It's up to 7 of 255 off otherwise, in the dark beside something bright.
 	if not (is_in_steps(own.width_px, new.width_px) and is_in_steps(own.height_px, new.height_px)) then return "libvips only looks at every 64th of a px when it makes something smaller, and this lies between" end
 	if step.frame.width_px * step.frame.height_px > MOST_PIXELS then return "this is more than libvips can answer at once" end
@@ -249,16 +249,16 @@ local function plan_of(memory, step)
 	--: returns(Plan)
 	local plan, frame = { makes = {} }, step.frame
 	--: is(plan, Plan)
-	if step.is == "calculated" then calculated(plan, step)
-	elseif step.is == "mixed" then calculated(plan, by_formula.mixed(step))
-	elseif step.is == "laid" then calculated(plan, by_formula.laid(step))
-	elseif step.is == "blurred" then
+	if step.discriminator == "calculated" then calculated(plan, step)
+	elseif step.discriminator == "mixed" then calculated(plan, by_formula.mixed(step))
+	elseif step.discriminator == "laid" then calculated(plan, by_formula.laid(step))
+	elseif step.discriminator == "blurred" then
 		local weights, reach = kernels.gaussian(step.standard_deviation_px)
 		local list = {} --: is(list, List(Number))
 		for i = -reach, reach do list[#list + 1] = weights[i] or 0 end
 		-- Beyond the edges it takes the color at the edge by itself.
-		closed(plan, operate(plan, "convsep", { ["in"] = opened(plan, step.image, step.mixing), mask = add(plan, { is = "mask", weights = list }) }, { precision = "float" }), step.mixing)
-	elseif step.is == "resized" then
+		closed(plan, operate(plan, "convsep", { ["in"] = opened(plan, step.image, step.mixing), mask = add(plan, { discriminator = "mask", weights = list }) }, { precision = "float" }), step.mixing)
+	elseif step.discriminator == "resized" then
 		local padded, x, y, width, height = padding.padded(memory, step)
 		local own, image = padded.frame, opened(plan, padded, step.mixing)
 		local across, down = own.width_px / width, own.height_px / height
@@ -268,18 +268,18 @@ local function plan_of(memory, step)
 		local a, d = across < 1 and 1 / across or 1, down < 1 and 1 / down or 1
 		if a > 1 or d > 1 then image = affine(plan, image, { left_px = 0, top_px = 0, width_px = width, height_px = height }, numbers(a, 0, 0, d), a / 2 - 0.5, d / 2 - 0.5) end
 		closed(plan, cropped(plan, image, x, y, frame.width_px, frame.height_px), step.mixing)
-	elseif step.is == "moved" then
+	elseif step.discriminator == "moved" then
 		local own, cos, sin = step.image.frame, math.cos(math.rad(step.degrees_clockwise)), math.sin(math.rad(step.degrees_clockwise))
 		-- Where the middle of its first pixel goes, from the middle of the first new one.
 		local x, y = own.left_px + 0.5 - step.around_x_px, own.top_px + 0.5 - step.around_y_px
 		closed(plan, affine(plan, opened(plan, step.image, step.mixing), frame, numbers(cos, -sin, sin, cos), x * cos - y * sin + step.around_x_px + step.right_px - frame.left_px - 0.5, x * sin + y * cos + step.around_y_px + step.down_px - frame.top_px - 0.5), step.mixing)
-	elseif step.is == "noise" then
+	elseif step.discriminator == "noise" then
 		local gray = operate(plan, "gaussnoise", {}, { width = frame.width_px, height = frame.height_px, mean = step.mean, sigma = step.standard_deviation, seed = step.seed % 2 ^ 31 })
 		finished(plan, joined(plan, { gray, gray, gray }), linear(plan, gray, 0, 1), "sRGB")
-	elseif step.is == "SVG" then
+	elseif step.discriminator == "SVG" then
 		-- It keeps the ratio of the sides. So it's drawn larger, its pixels are taken as often as they are needed, and averaged.
 		local times = painting.larger(frame)
-		local large = linear(plan, add(plan, { is = "drawn", content = step.content, width_px = frame.width_px * times, height_px = frame.height_px * times }), 1 / 255, 0)
+		local large = linear(plan, add(plan, { discriminator = "drawn", content = step.content, width_px = frame.width_px * times, height_px = frame.height_px * times }), 1 / 255, 0)
 		local opacity = channel(plan, large, 3)
 		local colors = operate(plan, "multiply", { left = operate(plan, "extract_band", { ["in"] = large }, { band = 0, n = 3 }), right = opacity }, {})
 		closed(plan, operate(plan, "shrink", { ["in"] = joined(plan, { colors, opacity }) }, { hshrink = times, vshrink = times }), "sRGB")
@@ -288,7 +288,7 @@ local function plan_of(memory, step)
 end
 
 return function(tools, memory, library)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(memory, memories.Memory)
 	--: is(library, libraries.Library)
 
@@ -337,14 +337,14 @@ return function(tools, memory, library)
 				next_one()
 			end
 			if not make then return done(things[#things] or values.NONE) end
-			if make.is == "given" then ask("Vips.Image.new_from_memory", { images.text(make.image), make.image.frame.width_px, make.image.frame.height_px, 4, "ushort" }, made)
-			elseif make.is == "mask" then
+			if make.discriminator == "given" then ask("Vips.Image.new_from_memory", { images.text(make.image), make.image.frame.width_px, make.image.frame.height_px, 4, "ushort" }, made)
+			elseif make.discriminator == "mask" then
 				local count = #make.weights
 				local bytes = memory.Doubles(count)
 				for i, weight in ipairs(make.weights) do bytes:set(i - 1, weight) end
 				ask("Vips.Image.new_from_memory", { bytes:bytes():text(0, count * 8), count, 1, 1, "double" }, made)
-			elseif make.is == "bilinear" then ask("Vips.Interpolate.new", { "bilinear" }, made)
-			elseif make.is == "drawn" then
+			elseif make.discriminator == "bilinear" then ask("Vips.Interpolate.new", { "bilinear" }, made)
+			elseif make.discriminator == "drawn" then
 				local function drawn(scale, go_on)
 					--: is(scale, Number); is(go_on, Function({ Value }, {}))
 					--: returns()
@@ -378,7 +378,7 @@ return function(tools, memory, library)
 				if many then
 					local items = {} --: is(items, List(Value))
 					for i, at in ipairs(many) do items[i] = things[at] or values.NONE end
-					local list = { kind = "items", items = items } --: is(list, values.Items)
+					local list = { discriminator = "items", items = items } --: is(list, values.Items)
 					sets[#sets + 1] = { name = "in", value = list }
 				end
 				run(make.name, sets, made)
@@ -389,26 +389,26 @@ return function(tools, memory, library)
 
 	return { name = "libvips", most_off = MOST_OFF, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)
-		if refused then return results.later(tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(tools, told, results.failed(refused)) end
 		local stopping = { is_stopped = false, number = 0 } --: is(stopping, Stopping)
 		local function tell(why)
 			--: is(why, String)
 			--: returns()
-			if stopping.is_stopped then told({ is = "stopped" }) else told(results.failed(why)) end
+			if stopping.is_stopped then told({ discriminator = "stopped" }) else told(results.failed(why)) end
 		end
 		carry_out(plan_of(memory, step), stopping, tell, function(last)
 			stopping.number = library:call("Vips.Image.write_to_memory", { last }, function(answers, trouble)
-				if stopping.is_stopped then return told({ is = "stopped" }) end
+				if stopping.is_stopped then return told({ discriminator = "stopped" }) end
 				if trouble then return tell("libvips: " .. trouble.text) end
 				local bytes = answers and answers[1]
 				local image = type(bytes) == "string" and images.of_text(memory, step.frame, bytes) or nil
-				told(image and results.done(image) or results.failed("libvips made something of another size"))
+				told(image and results.success(image) or results.failed("libvips made something of another size"))
 			end)
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if stopping.is_stopped then return end
 			stopping.is_stopped = true
-			library:stop(stopping.number)
+			library:cancel_call(stopping.number)
 		end }
 	end }
 end

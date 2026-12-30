@@ -15,7 +15,7 @@ local results = require("results")
 
 --: Start = { key = String, path = String, words = List(String), directory = Optional(String) }
 --: Place = { folder = folders.Folder, path = String }
---: Options = { tools = results.Tools, folders = List(Place), languages = List(String), desktops = List(String), find_program = Function({ String }, { Optional(String) }), start = Function({ Start }, { Optional(Boolean), Optional(String) }) }
+--: Options = { tools = results.EventLoop, folders = List(Place), languages = List(String), desktops = List(String), find_program = Function({ String }, { Optional(String) }), start = Function({ Start }, { Optional(Boolean), Optional(String) }) }
 
 local function has_any(list, names)
 	--: is(list, Optional(String)); is(names, List(String))
@@ -55,38 +55,38 @@ local function desktop_entries(options)
 		for i = 2, #words do rest[i - 1] = words[i] or "" end
 		for one in (said("Keywords") or ""):gmatch("[^;]+") do more[#more + 1] = one end
 		local start = { key = name, path = path, words = rest, directory = own.Path } --: is(start, Start)
-		return { key = name, name = title, about = said("GenericName") or said("Comment") or "", words = more, start = function(told)
+		return { key = name, name = title, description = said("GenericName") or said("Comment") or "", keywords = more, start = function(told)
 			local ok, why = options.start(start)
-			return results.later(options.tools, told, ok and results.nothing or results.failed(why or ""))
+			return results.deliver_later(options.tools, told, ok and results.success_without_value or results.failed(why or ""))
 		end }, nil
 	end
 	return { list = function(told)
-		local steps, all, losses, known, at = results.steps(), {}, {}, {}, 0
-		--: is(all, List(applications.Application)); is(losses, List(results.Loss)); is(known, Set(String))
+		local steps, all, losses, known, at = results.create_operation_sequence(), {}, {}, {}, 0
+		--: is(all, List(applications.Application)); is(losses, List(results.DataLoss)); is(known, Set(String))
 		local function next_folder()
 			--: returns()
 			at = at + 1
 			local place = options.folders[at]
 			local folder = place and place.folder
 			if not place or not folder then return told(results.with_losses(all, losses)) end
-			steps.now(results.list_all(folder.list, function(listed)
+			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then
-					losses[#losses + 1] = { what = "an applications folder", why = results.why(listed) }
+				if listed.discriminator ~= "done" then
+					losses[#losses + 1] = { lost_item_description = "an applications folder", reason = results.error_message_from_result(listed) }
 					return next_folder()
 				end
 				local files = {} --: is(files, List(folders.PlacedFile))
-				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
+				for _, one in ipairs(listed.value) do if one.discriminator == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
 					--: returns()
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
-					steps.now(file.file.read(function(got)
-						if got.is == "done" then
+					steps.set_current_operation(file.file.read(function(got)
+						if got.discriminator == "done" then
 							local one, why = application_of(file.name, got.value, place.path .. "/" .. file.name)
-							if one then all[#all + 1] = one elseif why then losses[#losses + 1] = { what = file.name, why = why } end
-						else losses[#losses + 1] = { what = file.name, why = results.why(got) } end
+							if one then all[#all + 1] = one elseif why then losses[#losses + 1] = { lost_item_description = file.name, reason = why } end
+						else losses[#losses + 1] = { lost_item_description = file.name, reason = results.error_message_from_result(got) } end
 						next_file()
 					end))
 				end
@@ -94,7 +94,7 @@ local function desktop_entries(options)
 			end))
 		end
 		next_folder()
-		return steps.running
+		return steps.operation
 	end }
 end
 

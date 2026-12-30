@@ -1,32 +1,32 @@
--- The finders: the same tests for each impl of media.finding's SoundFinder, PictureFinder and SceneFinder.
-local images = require("media.images")
-local mixing = require("media.mixing")
+-- The finders: the same tests for each impl of media.media_analysis's SoundFinder, PictureFinder and SceneFinder.
+local images = require("media.pixel_buffer")
+local mixing = require("media.audio_mixing")
 local neighbors = require("pdog_tests.neighbors")
-local painting = require("media.painting")
+local painting = require("media.rendering")
 local sounds = require("media.sounds")
 local support = ...
 local memory, eq = support.memory, support.eq
 
-local function own(world) return require("media.own_finder")(world.tools, memory) end
+local function own(world) return require("media.lua_analyzer")(world.tools, memory) end
 local SOUND = { of_our_own = function(world) return own(world).sounds end }
 local PICTURE = { of_our_own = function(world) return own(world).pictures end }
 local SCENE = { of_our_own = function(world) return own(world).scenes end }
 local ON_SOUND, ON_PICTURE, ON_SCENE = {}, {}, {}
 
-local function source(world, sound, rate, channels) return mixing.source({ tools = world.tools, memory = memory, mixer = require("media.own_mixer")(world.tools, memory) }, sound, rate, channels) end
+local function source(world, sound, rate, channels) return mixing.source({ tools = world.tools, memory = memory, mixer = require("media.lua_mixer")(world.tools, memory) }, sound, rate, channels) end
 local function near(got, wanted, most, what) assert(got and math.abs(got - wanted) <= most, ("%s: %s and not %s"):format(what or "it is", tostring(got), wanted)) end
 -- Tones of so many seconds, each with its largest value in decibels below 1.
 local function tones(list)
 	local parts = {}
-	for i, one in ipairs(list) do parts[i] = { sound = { is = "louder", sound = { is = "tone", hz = 1000 }, times = sounds.of_decibels(one[2]) }, seconds = one[1] } end
-	return { is = "sequence", parts = parts }
+	for i, one in ipairs(list) do parts[i] = { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 1000 }, times = sounds.of_decibels(one[2]) }, seconds = one[1] } end
+	return { discriminator = "sequence", parts = parts }
 end
 
 function ON_SOUND.silence(world, finder)
-	local quiet = { is = "silence" }
+	local quiet = { discriminator = "silence" }
 	-- At its beginning and end, in the middle, across what is read at once (5 s), and one that is too short. The first sample of a tone is 0, and so is every 4th.
-	local tone = { is = "louder", sound = { is = "tone", hz = 12000 }, times = 0.5 }
-	local sound = { is = "sequence", parts = { { sound = quiet, seconds = 1 }, { sound = tone, seconds = 3 }, { sound = quiet, seconds = 2 }, { sound = tone, seconds = 1 }, { sound = quiet, seconds = 0.4 }, { sound = tone, seconds = 1 }, { sound = quiet, seconds = 0.5 } } }
+	local tone = { discriminator = "louder", sound = { discriminator = "tone", hz = 12000 }, times = 0.5 }
+	local sound = { discriminator = "sequence", parts = { { sound = quiet, seconds = 1 }, { sound = tone, seconds = 3 }, { sound = quiet, seconds = 2 }, { sound = tone, seconds = 1 }, { sound = quiet, seconds = 0.4 }, { sound = tone, seconds = 1 }, { sound = quiet, seconds = 0.5 } } }
 	local found = world.value(function(told) return finder.find_silence({ source = source(world, sound, 48000, 2), quieter_than = 0.01, at_least_seconds = 0.5 }, told) end)
 	eq(#found, 3, finder.name)
 	-- A tone begins and ends with a sample of 0, or the other way round.
@@ -36,9 +36,9 @@ function ON_SOUND.silence(world, finder)
 		near(found[i].seconds, wanted[2], 2 * sample + finder.most_off_seconds, finder.name)
 	end
 	-- One channel that isn't silent is enough.
-	local left = { is = "rearranged", sound = { is = "tone", hz = 100 }, channels = { { 1 }, { 0 } } }
-	eq(#world.value(function(told) return finder.find_silence({ source = source(world, { is = "sequence", parts = { { sound = left, seconds = 2 } } }, 8000, 2), quieter_than = 0.5, at_least_seconds = 0.5 }, told) end), 0)
-	eq(world.ask(function(told) return finder.find_silence({ source = source(world, quiet, 8000, 1), quieter_than = 0.5, at_least_seconds = 0.5 }, told) end).is, "failed")
+	local left = { discriminator = "rearranged", sound = { discriminator = "tone", hz = 100 }, channels = { { 1 }, { 0 } } }
+	eq(#world.value(function(told) return finder.find_silence({ source = source(world, { discriminator = "sequence", parts = { { sound = left, seconds = 2 } } }, 8000, 2), quieter_than = 0.5, at_least_seconds = 0.5 }, told) end), 0)
+	eq(world.ask(function(told) return finder.find_silence({ source = source(world, quiet, 8000, 1), quieter_than = 0.5, at_least_seconds = 0.5 }, told) end).discriminator, "failed")
 end
 function ON_SOUND.loudness(world, finder)
 	local function measured(sound, channels) return world.value(function(told) return finder.measure_loudness(source(world, sound, 48000, channels), told) end) end
@@ -50,10 +50,10 @@ function ON_SOUND.loudness(world, finder)
 	end
 	-- One channel is half of two.
 	near(measured(tones({ { 5, -20 } }), 1).integrated_lufs, -20 - 10 * math.log10(2), 0.1, finder.name)
-	local quiet = measured({ is = "sequence", parts = { { sound = { is = "silence" }, seconds = 3 } } }, 2)
+	local quiet = measured({ discriminator = "sequence", parts = { { sound = { discriminator = "silence" }, seconds = 3 } } }, 2)
 	eq(quiet.integrated_lufs, nil)
 	eq(quiet.largest, 0)
-	eq(world.ask(function(told) return finder.measure_loudness(source(world, tones({ { 1, -20 } }), 44100, 2), told) end).is, "failed")
+	eq(world.ask(function(told) return finder.measure_loudness(source(world, tones({ { 1, -20 } }), 44100, 2), told) end).discriminator, "failed")
 end
 local function image_of(width, height, at)
 	local image = images.new(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height })
@@ -106,17 +106,17 @@ function ON_PICTURE.how_alike(world, finder)
 		assert(value < before - 0.005, ("worse isn't less: %f after %f"):format(value, before))
 		before = value
 	end
-	eq(world.ask(function(told) return finder.measure_similarity({ one = one, other = dark }, told) end).is, "failed")
+	eq(world.ask(function(told) return finder.measure_similarity({ one = one, other = dark }, told) end).discriminator, "failed")
 end
 
 function ON_SCENE.scene_changes(world, finder)
 	-- A bar moves over a gray that gets lighter, cut at 1.2 s to something else, and back at 2 s.
-	local function framed(picture) return { is = "framed", picture = picture, left_px = 0, top_px = 0, width_px = 32, height_px = 18 } end
-	local function gray(value) return { is = "color", color = { red = value, green = value, blue = value, opacity = 1 } } end
-	local bar = { is = "moved", right_px = { is = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = 3, value = 24, to_next = "straight" } } }, down_px = 0, mixing = "sRGB", picture = { is = "framed", picture = gray(1), left_px = 0, top_px = 0, width_px = 4, height_px = 18 } }
-	local first = framed({ is = "laid", below = framed(gray(0.2)), above = bar })
-	local film = { is = "sequence", parts = { { picture = first, seconds = 1.2 }, { picture = framed({ is = "gradient", shape = "linear", from_x_px = 0, from_y_px = 0, to_x_px = 32, to_y_px = 0, stops = { { at = 0, color = { red = 1, green = 0, blue = 0, opacity = 1 } }, { at = 1, color = { red = 1, green = 1, blue = 0, opacity = 1 } } } }), seconds = 0.8 }, { picture = first, seconds = 1 } } }
-	local its = painting.source({ tools = world.tools, memory = memory, painter = require("media.own_painter")(world.tools, memory, nil) }, film, 1, 3)
+	local function framed(picture) return { discriminator = "framed", picture = picture, left_px = 0, top_px = 0, width_px = 32, height_px = 18 } end
+	local function gray(value) return { discriminator = "color", color = { red = value, green = value, blue = value, opacity = 1 } } end
+	local bar = { discriminator = "moved", right_px = { discriminator = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = 3, value = 24, to_next = "straight" } } }, down_px = 0, mixing = "sRGB", picture = { discriminator = "framed", picture = gray(1), left_px = 0, top_px = 0, width_px = 4, height_px = 18 } }
+	local first = framed({ discriminator = "laid", below = framed(gray(0.2)), above = bar })
+	local film = { discriminator = "sequence", parts = { { picture = first, seconds = 1.2 }, { picture = framed({ discriminator = "gradient", shape = "linear", from_x_px = 0, from_y_px = 0, to_x_px = 32, to_y_px = 0, stops = { { at = 0, color = { red = 1, green = 0, blue = 0, opacity = 1 } }, { at = 1, color = { red = 1, green = 1, blue = 0, opacity = 1 } } } }), seconds = 0.8 }, { picture = first, seconds = 1 } } }
+	local its = painting.source({ tools = world.tools, memory = memory, painter = require("media.lua_renderer")(world.tools, memory, nil) }, film, 1, 3)
 	local found = world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.1, pictures_per_second = 10 }, told) end)
 	eq(#found, 2, finder.name)
 	near(found[1].at_seconds, 1.2, 1e-9)
@@ -124,8 +124,8 @@ function ON_SCENE.scene_changes(world, finder)
 	eq(#world.value(function(told) return finder.find_scene_changes({ source = its, least = 0.9, pictures_per_second = 10 }, told) end), 0)
 end
 
-local finding_watched = require("media.finding_watched")
-SOUND, PICTURE, SCENE = neighbors.watched(SOUND, finding_watched.SoundFinder), neighbors.watched(PICTURE, finding_watched.PictureFinder), neighbors.watched(SCENE, finding_watched.SceneFinder)
+local media_analysis_observer = require("media.media_analysis_observer")
+SOUND, PICTURE, SCENE = neighbors.watched(SOUND, media_analysis_observer.SoundFinder), neighbors.watched(PICTURE, media_analysis_observer.PictureFinder), neighbors.watched(SCENE, media_analysis_observer.SceneFinder)
 local tests = {}
 for _, one in ipairs({ { SOUND, ON_SOUND }, { PICTURE, ON_PICTURE }, { SCENE, ON_SCENE } }) do for name, test in pairs(neighbors.each(support, one[1], one[2])) do tests[name] = test end end
 return tests

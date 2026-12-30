@@ -19,17 +19,17 @@
 local M = {}
 
 --: Status = OneOf("conflicted", "changed", "new", "ignored")
---: Place = {
+--: BranchStatus = {
 --:   branch = Optional(String),
 --:   version = Optional(String),
 --:   upstream = Optional(String),
---:   ahead = Optional(Number),
---:   behind = Optional(Number),
+--:   ahead_count = Optional(Number),
+--:   behind_count = Optional(Number),
 --: }
 --: Heard = {
---:   place = Function({ Place }, {}),
+--:   on_branch_status = Function({ BranchStatus }, {}),
 --:   items = Function({ Map(String, Status), Optional(Status) }, {}),
---:   ended = Function({ Optional(String) }, {}),
+--:   on_ended = Function({ Optional(String) }, {}),
 --: }
 --: FolderStates = {
 --:   label = String,
@@ -46,7 +46,7 @@ function M.worse(a, b)
 	return (RANK[a] or 0) >= (RANK[b] or 0) and a or b
 end
 
-function M.first(list)
+function M.create_first_matching(list)
 	--: is(list, List(FolderStates))
 	--: returns(FolderStates)
 	local first = list[1]

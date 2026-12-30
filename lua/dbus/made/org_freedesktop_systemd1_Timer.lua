@@ -1,29 +1,29 @@
--- org.freedesktop.systemd1.Timer, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.systemd1.Timer.xml. Changes belong there.
+-- org.freedesktop.systemd1.Timer, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.systemd1.Timer.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.systemd1.Timer"
 
---: Struct_stt = { item1 = String, item2 = wire.Whole, item3 = wire.Whole }
---: Struct_sst = { item1 = String, item2 = String, item3 = wire.Whole }
+--: Struct_stt = { item1 = String, item2 = wire.Integer64, item3 = wire.Integer64 }
+--: Struct_sst = { item1 = String, item2 = String, item3 = wire.Integer64 }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { Unit = Optional(String),
 --:     TimersMonotonic = Optional(List(Struct_stt)),
 --:     TimersCalendar = Optional(List(Struct_sst)),
 --:     OnClockChange = Optional(Boolean),
 --:     OnTimezoneChange = Optional(Boolean),
---:     NextElapseUSecRealtime = Optional(wire.Whole),
---:     NextElapseUSecMonotonic = Optional(wire.Whole),
---:     LastTriggerUSec = Optional(wire.Whole),
---:     LastTriggerUSecMonotonic = Optional(wire.Whole),
+--:     NextElapseUSecRealtime = Optional(wire.Integer64),
+--:     NextElapseUSecMonotonic = Optional(wire.Integer64),
+--:     LastTriggerUSec = Optional(wire.Integer64),
+--:     LastTriggerUSecMonotonic = Optional(wire.Integer64),
 --:     Result = Optional(String),
---:     AccuracyUSec = Optional(wire.Whole),
---:     RandomizedDelayUSec = Optional(wire.Whole),
---:     RandomizedOffsetUSec = Optional(wire.Whole),
+--:     AccuracyUSec = Optional(wire.Integer64),
+--:     RandomizedDelayUSec = Optional(wire.Integer64),
+--:     RandomizedOffsetUSec = Optional(wire.Integer64),
 --:     FixedRandomDelay = Optional(Boolean),
 --:     Persistent = Optional(Boolean),
 --:     WakeSystem = Optional(Boolean),
@@ -69,147 +69,147 @@ function reading.aSsstE(from)
 end
 
 function read.Unit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Unit", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Unit", "s", calls.readers.s, options, done)
 end
 
 function read.TimersMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_stt)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TimersMonotonic", "a(stt)", reading.aSsttE, options, done)
 end
 
 function read.TimersCalendar(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sst)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TimersCalendar", "a(sst)", reading.aSsstE, options, done)
 end
 
 function read.OnClockChange(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OnClockChange", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "OnClockChange", "b", calls.readers.b, options, done)
 end
 
 function read.OnTimezoneChange(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OnTimezoneChange", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "OnTimezoneChange", "b", calls.readers.b, options, done)
 end
 
 function read.NextElapseUSecRealtime(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NextElapseUSecRealtime", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "NextElapseUSecRealtime", "t", calls.readers.t, options, done)
 end
 
 function read.NextElapseUSecMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NextElapseUSecMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "NextElapseUSecMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.LastTriggerUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LastTriggerUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LastTriggerUSec", "t", calls.readers.t, options, done)
 end
 
 function read.LastTriggerUSecMonotonic(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LastTriggerUSecMonotonic", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LastTriggerUSecMonotonic", "t", calls.readers.t, options, done)
 end
 
 function read.Result(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Result", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Result", "s", calls.readers.s, options, done)
 end
 
 function read.AccuracyUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AccuracyUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "AccuracyUSec", "t", calls.readers.t, options, done)
 end
 
 function read.RandomizedDelayUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RandomizedDelayUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RandomizedDelayUSec", "t", calls.readers.t, options, done)
 end
 
 function read.RandomizedOffsetUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RandomizedOffsetUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RandomizedOffsetUSec", "t", calls.readers.t, options, done)
 end
 
 function read.FixedRandomDelay(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FixedRandomDelay", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "FixedRandomDelay", "b", calls.readers.b, options, done)
 end
 
 function read.Persistent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Persistent", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Persistent", "b", calls.readers.b, options, done)
 end
 
 function read.WakeSystem(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WakeSystem", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "WakeSystem", "b", calls.readers.b, options, done)
 end
 
 function read.RemainAfterElapse(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RemainAfterElapse", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "RemainAfterElapse", "b", calls.readers.b, options, done)
 end
 
 function read.DeferReactivation(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DeferReactivation", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DeferReactivation", "b", calls.readers.b, options, done)
 end
 
 local ROWS = {
@@ -340,15 +340,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

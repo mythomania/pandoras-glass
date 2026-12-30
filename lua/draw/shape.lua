@@ -15,10 +15,10 @@
 --                other with opposite direction, but not intersect
 local bit = require("bit")
 local affines = require("draw.affine")
-local covers = require("draw.cover")
+local covers = require("draw.shape_coverage")
 local harfbuzz = require("text.harfbuzz")
 local painters = require("draw.painter")
-local paints = require("draw.paint")
+local paints = require("draw.gradients_and_images")
 
 local rshift = bit.rshift
 local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, math.max, math.sqrt, math.abs, math.huge
@@ -26,11 +26,11 @@ local floor, ceil, min, max, sqrt, abs, huge = math.floor, math.ceil, math.min, 
 --: local Affine = harfbuzz.Affine
 --: local Contour = harfbuzz.Contour
 --: local Painter = painters.Painter
---: Solid = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), round = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
---: Shape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), round = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(Solid) }
+--: FilledShape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)) }
+--: Shape = { x = Optional(Number), y = Optional(Number), w = Optional(Number), h = Optional(Number), corner_radius = Optional(Number), corners = Optional(List(Number)), blur = Optional(Number), path = Optional(List(Contour)), border = Optional(OneOf(Number, List(Number))), hole = Optional(FilledShape) }
 --: local Place = painters.Place
 
---: extends(Shape, Solid)
+--: extends(Shape, FilledShape)
 
 local M = {}
 
@@ -38,9 +38,9 @@ local function round(v) return floor(v + 0.5) end
 
 -- Affines ------------------------------------------------------------------------------
 
-M.times, M.inverse, M.around = affines.times, affines.inverse, affines.around
+M.multiply, M.inverse, M.transform_bounds = affines.multiply, affines.inverse, affines.transform_bounds
 
-function M.place(ox, oy, scale)
+function M.placement_from_origin_and_scale(ox, oy, scale)
 	--: is(ox, Number); is(oy, Number); is(scale, Number)
 	--: returns(Place)
 	local place = { by = { a = scale, b = 0, c = 0, d = scale, e = ox * scale, f = oy * scale }, snap = { ox = ox, oy = oy, scale = scale } }
@@ -51,11 +51,11 @@ end
 -- Boxes -----------------------------------------------------------------------------------
 
 local function box_of(shape)
-	--: is(shape, Solid)
+	--: is(shape, FilledShape)
 	--: returns(covers.Box)
 	local x, y, w, h = shape.x, shape.y, shape.w, shape.h
 	if not (x and y and w and h) then error("a shape needs x, y, w and h, or a path", 0) end
-	local r, corners = shape.round or 0, shape.corners
+	local r, corners = shape.corner_radius or 0, shape.corners
 	return { x0 = x, y0 = y, x1 = x + w, y1 = y + h, corners = corners or r > 0 and { r, r, r, r, r, r, r, r } or nil }
 end
 
@@ -87,7 +87,7 @@ end
 
 -- x0, y0, x1, y1 of the visible part of a shape, before it's placed.
 function M.bounds(shape)
-	--: is(shape, Solid)
+	--: is(shape, FilledShape)
 	--: returns(Number, Number, Number, Number)
 	local path = shape.path
 	if path then
@@ -106,9 +106,9 @@ end
 -- A box that is smaller by `by` on every side, or larger if negative, with corners as CSS defines
 -- them for paddings and the spread of shadows (Backgrounds 3, 4.2 and 6.1.1): sharp corners stay sharp.
 function M.inset(shape, by)
-	--: is(shape, Solid)
+	--: is(shape, FilledShape)
 	--: is(by, Number)
-	--: returns(Solid)
+	--: returns(FilledShape)
 	local b = box_of(shape)
 	local r = covers.fitting(b)
 	local corners = { r.tlx, r.tly, r.trx, r.try, r.brx, r.bry, r.blx, r.bly }
@@ -160,7 +160,7 @@ function M.outline(on, contours, by, x0, y0, x1, y1)
 	--: is(by, Affine)
 	--: is(x0, Number); is(y0, Number); is(x1, Number); is(y1, Number)
 	--: returns(covers.Source)
-	local a, b, c, d = M.around(by, x0, y0, x1, y1)
+	local a, b, c, d = M.transform_bounds(by, x0, y0, x1, y1)
 	return on.cover:outline(contours, by, max(0, floor(a)), max(on.y0, floor(b)), min(on.w, ceil(c)), min(on.y1, ceil(d)))
 end
 
@@ -201,7 +201,7 @@ end
 -- the device's axes.
 local function simple(on, shape, place)
 	--: is(on, Painter)
-	--: is(shape, Solid)
+	--: is(shape, FilledShape)
 	--: is(place, Place)
 	--: returns(Optional(covers.Source), Optional(covers.Box))
 	local by, path = place.by, shape.path
@@ -232,7 +232,7 @@ local function simple(on, shape, place)
 	end
 	local soft = on.cover:soft({ x0 = reach * k, y0 = reach * k, x1 = (reach + b.x1 - b.x0) * k, y1 = (reach + b.y1 - b.y0) * k,
 		corners = corners }, sigma * k)
-	local x0, y0, x1, y1 = M.around(by, gx, gy, b.x1 + reach, b.y1 + reach)
+	local x0, y0, x1, y1 = M.transform_bounds(by, gx, gy, b.x1 + reach, b.y1 + reach)
 	return on.cover:bent(soft, floor(x0), floor(y0), ceil(x1), ceil(y1), { a = back.a * k, b = back.b * k, c = back.c * k, d = back.d * k,
 		e = (back.e - gx) * k, f = (back.f - gy) * k }, ceil((b.x1 - b.x0 + 2 * reach) * k), ceil((b.y1 - b.y0 + 2 * reach) * k)), nil
 end
@@ -277,33 +277,33 @@ local function put(paint, place)
 	--: is(place, Place)
 	--: returns(Optional(paints.Paint), Optional(Affine))
 	local snap = place.snap
-	if paint.kind == "steps" and snap then
+	if paint.discriminator == "steps" and snap then
 		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
-		local there = { kind = "steps", of = paint.of, number = paint.number, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x,
-			h = round((snap.oy + paint.y + paint.h) * k) - y, seen = paint.seen, scaling = paint.scaling }
+		local there = { discriminator = "steps", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x,
+			h = round((snap.oy + paint.y + paint.h) * k) - y, visible_source_box = paint.visible_source_box, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	elseif paint.kind == "planes" and snap then
+	elseif paint.discriminator == "planes" and snap then
 		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
-		local there = { kind = "planes", of = paint.of, next_planes = paint.next_planes, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
+		local there = { discriminator = "planes", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
 			scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	elseif paint.kind == "picture" and snap then
+	elseif paint.discriminator == "picture" and snap then
 		-- Whole pixels, so that a picture in its original size isn't resampled.
 		local k, x, y, w, h = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale), 0, 0
-		if paint.tiled and not paint.cut then
+		if paint.tiled and not paint.nine_slice_insets then
 			w, h = paint.w * k, paint.h * k
 		else
 			w, h = round((snap.ox + paint.x + paint.w) * k) - x, round((snap.oy + paint.y + paint.h) * k) - y
 		end
-		local sides, wide = paint.sides, nil
+		local sides, wide = paint.nine_slice_border_widths, nil
 		if sides then
 			wide = {}
 			--: is(wide, List(Number))
 			for i, v in ipairs(sides) do wide[i] = edge(v * k) end
 		end
-		local there = { kind = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, cut = paint.cut, sides = wide, scaling = paint.scaling }
+		local there = { discriminator = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = wide, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end

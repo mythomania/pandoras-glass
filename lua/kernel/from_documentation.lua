@@ -1,4 +1,4 @@
--- Takes the facts out of what the kernel's documentation says of the files in /sys and /proc, for lua/kernel/facts.lua:
+-- Takes the facts out of what the kernel's documentation says of the files in /sys and /proc, for lua/kernel/sysfs_documentation.lua:
 --
 --   bin/luajit lua/kernel/from_documentation.lua DOCUMENTATION/ABI MAN-PAGES/man > data/kernel/facts.tsv
 --

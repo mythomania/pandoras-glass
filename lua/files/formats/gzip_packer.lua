@@ -1,12 +1,12 @@
--- What writes gzip data piece by piece (RFC 1952). For files.formats.gzip, which replaces the content of a gzip file, and files.packing, which writes new archives.
+-- What writes gzip data piece by piece (RFC 1952). For files.formats.gzip, which replaces the content of a gzip file, and files.archive_writer, which writes new archives.
 --
---   packer(tools, pack, crc32, name, comment) -> a files.one_content's Packer. pack: deflate's; crc32: inflate's. name, comment: what the head says of the content, or nil
-local one_content = require("files.one_content")
+--   packer(tools, pack, crc32, name, comment) -> a files.single_file_compression's Packer. pack: deflate's; crc32: inflate's. name, comment: what the head says of the content, or nil
+local one_content = require("files.single_file_compression")
 local results = require("results")
-local unpacked = require("files.unpacked")
+local unpacked = require("files.decompressed_random_access")
 
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(Tools, results.EventLoop)
 
 local HAS_NAME, HAS_COMMENT = 8, 16
 
@@ -23,17 +23,17 @@ return function(tools, pack, crc32, name, comment)
 	local flags = (name and HAS_NAME or 0) + (comment and HAS_COMMENT or 0)
 	local crc, size, before = 0, 0, "\31\139\8" .. string.char(flags) .. four(math.floor(tools.unix_time())) .. "\0\255" .. (name and name .. "\0" or "") .. (comment and comment .. "\0" or "")
 	local out = { close = function() end, piece = function(text, told)
-		local own, parts = results.steps(), { before }
+		local own, parts = results.create_operation_sequence(), { before }
 		--: is(parts, List(String))
 		before, size = "", size + #text
-		tools.wake(function()
+		tools.schedule(function()
 			unpacked.slowly(tools, own, text, function(slice)
 				crc = crc32(crc, slice) % 2 ^ 32
 				parts[#parts + 1] = pack(slice, false)
 				return nil
-			end, function() if own.is_stopped() then told({ is = "stopped" }) else told(results.done(table.concat(parts))) end end)
+			end, function() if own.is_stopped() then told({ discriminator = "stopped" }) else told(results.success(table.concat(parts))) end end)
 		end, tools.now_ms())
-		return own.running
-	end, finish = function(told) return results.later(tools, told, results.done(before .. pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end } --: is(out, one_content.Packer)
+		return own.operation
+	end, finish = function(told) return results.deliver_later(tools, told, results.success(before .. pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end } --: is(out, one_content.Packer)
 	return out
 end

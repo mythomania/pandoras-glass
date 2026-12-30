@@ -43,7 +43,7 @@ weight = 500
 - `by_type.interface` applies to what belongs to no file: toolbars, menus, names beside windows, search.
 - A family that isn't installed, or a file that can't be read, is reported once and skipped.
 
-While editing, the settings window offers the general names with the fonts they currently mean, the font of the program, and the installed families, each written in itself; for `code_font`, fixed-width ones come first. "Fixed-width only" leaves out the others. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/person.lua`), so a change shows at once.
+While editing, the settings window offers the general names with the fonts they currently mean, the font of the program, and the installed families, each written in itself; for `code_font`, fixed-width ones come first. "Fixed-width only" leaves out the others. Typing goes to a name. A path is typed as the value. Everything that is drawn asks for the fonts of its window (`ui/user_preferences.lua`), so a change shows at once.
 
 **Costs:** the installed fonts are read at each start, from a cache. Without the cache, the first window took 0.1 s longer (0.4 instead of 0.3 s, Ryzen 9 9900X). A changed setting only opens the fonts that it names. Whether a font has a character is kept, so for each further font in `fallback_families` a character costs one more lookup in a table.
 
@@ -59,17 +59,17 @@ The page gets the settings of the computer that shares. The browser gets family,
 
 ## Font files
 
-TTF, OTF, TTC, WOFF and WOFF2 files open as a specimen (`lua/pdog/ways/font.lua`): what the font says of itself, a sample text that can be changed, sliders for the axes of a variable font, and all characters by Unicode block. "Font", "Style" and "OpenType features" are beside the window.
+TTF, OTF, TTC, WOFF and WOFF2 files open as a specimen (`lua/pdog/viewers/font.lua`): what the font says of itself, a sample text that can be changed, sliders for the axes of a variable font, and all characters by Unicode block. "Font", "Style" and "OpenType features" are beside the window.
 
-- The file is read in a locked process (`lua/font/work.lua`), with HarfBuzz and the program's own layout. It answers with numbers: glyphs, places and outlines. `lua/font/reading.lua` checks them, and the window draws them (`lua/font/view.lua`). The font never becomes one of the program's own.
+- The file is read in a locked process (`lua/font/sandboxed_font_reader.lua`), with HarfBuzz and the program's own layout. It answers with numbers: glyphs, places and outlines. `lua/font/font_reader.lua` checks them, and the window draws them (`lua/font/view.lua`). The font never becomes one of the program's own.
 - The sample is a sentence in a language that the font declares and covers (`lua/font/samples.lua`), or its first characters.
 - The names of characters are in `data/unicode/names.txt.gz`, which `lua/unicode/from_ucd/character_names.lua` makes from the Unicode Character Database.
 - WOFF2 files are compressed with Brotli, which `lua/brotli.lua` decompresses, in pieces too, as `lua/inflate.lua` does. Its dictionary is `data/brotli/dictionary.bin.gz`: `c/common/dictionary.bin` of https://github.com/google/brotli, 1.2.0. `lua/font/woff2.lua` undoes the transforms of the tables. No request asks for `br` yet: `lua/net/http.lua` asks for no compression.
-- In folders, a font is shown with a few of its letters (`lua/font/letters.lua`).
+- In folders, a font is shown with a few of its letters (`lua/font/font_thumbnail.lua`).
 
 In a page, the browser draws all of it with the file itself, as a `FontFace` (`page/pdog/font_specimen.js`). The computer only says what the locked process has read (`lua/pdog/font_views.lua`): names, axes, features, blocks, the names of the characters that are seen, and the outlines of the letters for a preview. Browsers only show the first font of a collection, and fonts can't be installed from a page.
 
-"Show metadata" lists all that the font says of itself, with its axes, styles, features and blocks as tables (`lua/font/metadata.lua`).
+"Show metadata" lists all that the font says of itself, with its axes, styles, features and blocks as tables (`lua/font/font_metadata.lua`).
 
 ### Installing
 

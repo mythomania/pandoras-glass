@@ -5,24 +5,24 @@
 --   yaml.name_source(name) -> how a name is written
 --   yaml.inline: a tree.Inline, which always can
 --   yaml.nodes(pasted) -> the Read of a text that somebody has pasted, or nil if it isn't YAML; and the text that its places are of
-local cuts = require("data.cuts")
+local cuts = require("data.safe_split_points")
 local edits = require("text.edit")
 local json = require("web.json")
 local language = require("data.language")
-local parts = require("data.parts")
-local split = require("data.split")
+local parts = require("data.edit_parts")
+local split = require("data.incremental_tree")
 local reader = require("data.yaml_read")
-local tree = require("data.tree")
+local tree = require("data.syntax_tree")
 
 local M = {}
 
 --: local Entry = language.Entry
 --: local New = language.New
 --: local Node = tree.Node
---: local Part = edits.Part
+--: local Part = edits.TextReplacement
 
 local find, sub = string.find, string.sub
-local part, FAILED = parts.part, parts.FAILED
+local part, FAILED = parts.create_part, parts.FAILED
 local is_holder = tree.is_holder
 local STEP = 2
 
@@ -31,7 +31,7 @@ local STEP = 2
 local function is_plain(text, in_brackets)
 	--: is(text, String); is(in_brackets, Boolean)
 	--: returns(Boolean)
-	if reader.kind_of(text) ~= "text" or reader.doubt(text) or reader.is_date(text) then return false end
+	if reader.node_type_from_plain_scalar(text) ~= "text" or reader.doubt(text) or reader.is_date(text) then return false end
 	if find(text, "[%z\1-\31\127]") or find(text, "^[%s,%[%]{}#&*!|>'\"%%@`=]") or find(text, "%s$") or find(text, "^[-?:]$") or find(text, "^[-?:]%s") or find(text, "^%-%-%-") or find(text, "^%.%.%.") or text == "<<" then return false end
 	if find(text, ":%s") or find(text, ":$") or find(text, "%s#") then return false end
 	return not in_brackets or not find(text, "[,%[%]{}]") and not find(text, "^[-?:]")
@@ -64,7 +64,7 @@ local function name_as(name, like, in_brackets)
 	local first = like:sub(1, 1)
 	local is_quoted = first == '"' or first == "'"
 	-- `8080:` beside `9090:`, and `on:`, which has always been written so.
-	if not is_quoted and name ~= "" and (reader.kind_of(like) ~= "text" and reader.kind_of(like) == reader.kind_of(name) or like:lower() == name:lower() or reader.is_date(like) and reader.is_date(name)) then return name end
+	if not is_quoted and name ~= "" and (reader.node_type_from_plain_scalar(like) ~= "text" and reader.node_type_from_plain_scalar(like) == reader.node_type_from_plain_scalar(name) or like:lower() == name:lower() or reader.is_date(like) and reader.is_date(name)) then return name end
 	return text_source(name, is_quoted and first or "plain", in_brackets) or parts.quoted(name)
 end
 function M.name_source(name)
@@ -77,15 +77,15 @@ local function inline(node)
 	--: is(node, Node)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
-	if node.kind == "record" then
+	if node.node_type == "record" then
 		for i, one in ipairs(node.items) do out[i] = name_as(one.entry.name or "", "", true) .. ": " .. inline(one) end
 		return #out == 0 and "{}" or "{ " .. table.concat(out, ", ") .. " }"
-	elseif node.kind == "list" then
+	elseif node.node_type == "list" then
 		for i, one in ipairs(node.items) do out[i] = inline(one) end
 		return "[" .. table.concat(out, ", ") .. "]"
-	elseif node.kind == "text" then return (node.tag ~= "" and node.tag .. " " or "") .. (text_source(node.value, node.style == "'" and "'" or "plain", true) or parts.quoted(node.value))
-	elseif node.kind == "same" then return "*" .. node.value
-	elseif node.kind == "nothing" then return "null" end
+	elseif node.node_type == "text" then return (node.tag ~= "" and node.tag .. " " or "") .. (text_source(node.value, node.style == "'" and "'" or "plain", true) or parts.quoted(node.value))
+	elseif node.node_type == "same" then return "*" .. node.value
+	elseif node.node_type == "nothing" then return "null" end
 	return node.value
 end
 function M.inline(node) return inline(node), nil end
@@ -118,9 +118,9 @@ local function head_of(text, node)
 	--: is(text, String); is(node, Node)
 	--: returns(Number, Number, Number)
 	local entry = node.entry
-	local from = entry.name and (find(text, ":", entry.name_to + 1, true) or entry.name_to) or entry.from + 1
+	local from = entry.name and (find(text, ":", entry.name_to + 1, true) or entry.name_to) or entry.start_byte + 1
 	local last = (find(text, "[\r\n]", from + 1) or #text + 1) - 1
-	local behind, ends = entry.behind, last
+	local behind, ends = entry.trailing_comment, last
 	local comment = behind and find(text, behind, from + 1, true)
 	if comment and comment <= last then ends = comment - 1 end
 	while ends > from and find(sub(text, ends, ends), "%s") do ends = ends - 1 end
@@ -132,7 +132,7 @@ local function replaced(text, node, source)
 	--: is(text, String); is(node, Node); is(source, String)
 	--: returns(List(Part))
 	local entry, over = node.entry, node.over
-	if over and over.kind ~= "file" and over.style == "block" then
+	if over and over.node_type ~= "file" and over.style == "block" then
 		local _, ends, last = head_of(text, node)
 		if entry.value_from > last then return { part(text, ends, ends, " " .. source), part(text, last, entry.value_to, "") } end
 	end
@@ -147,7 +147,7 @@ local function value(source)
 	--: returns(Optional(Node), Optional(String), Number)
 	local read = reader.read(source, nil)
 	local one = read.root.items[1]
-	for _, each in ipairs(read.mistakes) do if not each.why:find(ALIAS) then return nil, each.why, 0 end end
+	for _, each in ipairs(read.mistakes) do if not each.error_message:find(ALIAS) then return nil, each.error_message, 0 end end
 	if not one or #read.root.items ~= 1 then return nil, "Only one value is allowed here.", 0 end
 	return one, nil, #read.comments
 end
@@ -156,7 +156,7 @@ end
 local function style_in(holder)
 	--: is(holder, Optional(Node))
 	--: returns(String)
-	for _, one in ipairs(holder and holder.items or {}) do if one.kind == "text" and one.tag == "" and (one.style == "plain" or one.style == '"' or one.style == "'") then return one.style end end
+	for _, one in ipairs(holder and holder.items or {}) do if one.node_type == "text" and one.tag == "" and (one.style == "plain" or one.style == '"' or one.style == "'") then return one.style end end
 	return "plain"
 end
 
@@ -183,8 +183,8 @@ local function fitted(source, holder, old)
 	local new, why = value(source)
 	if not new then return nil, why end
 	local in_brackets = is_in_brackets(holder)
-	if new.kind == "text" and new.tag == "" and (new.style ~= "|" and new.style ~= ">" or in_brackets) then
-		local was_text = old and old.kind == "text" and old.tag == ""
+	if new.node_type == "text" and new.tag == "" and (new.style ~= "|" and new.style ~= ">" or in_brackets) then
+		local was_text = old and old.node_type == "text" and old.tag == ""
 		local is_quoted = new.style == '"' or new.style == "'"
 		if not is_quoted and reader.is_date(new.value) and has_date(old or holder) then return new.value, nil end
 		local like = was_text and old and old.style or style_in(holder)
@@ -192,7 +192,7 @@ local function fitted(source, holder, old)
 		if like == "plain" and not was_text and is_quoted then like = new.style end
 		return text_source(new.value, like, in_brackets)
 	end
-	if new.kind == "yes or no" and old and old.kind == new.kind then
+	if new.node_type == "yes or no" and old and old.node_type == new.node_type then
 		local as, said = old.value, new.value
 		if as == as:upper() then return said:upper(), nil elseif as:find("^%u") then return said:sub(1, 1):upper() .. said:sub(2), nil end
 	end
@@ -208,8 +208,8 @@ local function in_lines(node)
 	for i, one in ipairs(node.items) do
 		local source = inline(one)
 		-- Nothing stands around it now that a text would have to be told from.
-		if one.kind == "text" and one.tag == "" then source = text_source(one.value, one.style == "'" and "'" or "plain", false) or source end
-		out[i] = (node.kind == "record" and name_as(one.entry.name or "", "", false) .. ": " or "- ") .. source
+		if one.node_type == "text" and one.tag == "" then source = text_source(one.value, one.style == "'" and "'" or "plain", false) or source end
+		out[i] = (node.node_type == "record" and name_as(one.entry.name or "", "", false) .. ": " or "- ") .. source
 	end
 	return table.concat(out, "\n")
 end
@@ -235,7 +235,7 @@ local function entry_source(text, name, source, col)
 	local new = value(source)
 	if new and new.style == "block" and is_holder(new) and #new.items > 0 then
 		if not name then return "- " .. shifted(source, col + 2) end
-		local far = col + (new.kind == "list" and dash_in(text) or step_in(text))
+		local far = col + (new.node_type == "list" and dash_in(text) or step_in(text))
 		return name .. ":\n" .. (" "):rep(far) .. shifted(source, far)
 	end
 	return (name and name .. ": " or "- ") .. shifted(source, col)
@@ -262,7 +262,7 @@ local function nodes_of(pasted)
 	local space = pasted:match("^\n*( +)[^%s]")
 	if space then pasted = ("\n" .. pasted):gsub("\n" .. space, "\n"):sub(2) end
 	local read = reader.read(pasted, nil)
-	for _, one in ipairs(read.mistakes) do if not one.why:find(ALIAS) then return nil, pasted end end
+	for _, one in ipairs(read.mistakes) do if not one.error_message:find(ALIAS) then return nil, pasted end end
 	return read, pasted
 end
 M.nodes = nodes_of
@@ -274,7 +274,7 @@ local spec = { read = reader.read, value = value, set = function(text, node, sou
 	if not fit then return nil, why end
 	local new = value(fit)
 	if new and new.style == "block" and is_holder(new) and #new.items > 0 then fit = inline(new) end
-	return replaced(text, node, shifted(fit, over and over.kind ~= "file" and column(text, node.entry.from) or 0)), nil
+	return replaced(text, node, shifted(fit, over and over.node_type ~= "file" and column(text, node.entry.start_byte) or 0)), nil
 end, rename = function(text, node, name)
 	--: is(text, String); is(node, Node); is(name, String)
 	local entry = node.entry
@@ -295,13 +295,13 @@ end, remove = function(text, holder, gone)
 		local one = holder.items[i]
 		if one and not gone[one.entry.key] then stays = one end
 	end
-	if not stays and #holder.items > 0 and holder.kind ~= "file" then return replaced(text, holder, holder.kind == "list" and "[]" or "{}"), nil end
+	if not stays and #holder.items > 0 and holder.node_type ~= "file" then return replaced(text, holder, holder.node_type == "list" and "[]" or "{}"), nil end
 	local out = parts.comments_gone(text, inside, gone)
 	local first = holder.items[1]
 	for _, one in ipairs(holder.items) do
 		if not gone[one.entry.key] then continue end
 		local _, begins = parts.margin(text, one.entry.first)
-		if begins or not stays or stays.entry.from < one.entry.from then out[#out + 1] = parts.gone_from(text, one.entry.first, one.entry.last)
+		if begins or not stays or stays.entry.start_byte < one.entry.start_byte then out[#out + 1] = parts.gone_from(text, one.entry.first, one.entry.full_end_byte)
 		-- In the line of a "-", the next one takes its place.
 		elseif one == first then out[#out + 1] = part(text, one.entry.first, stays.entry.first, "") end
 	end
@@ -309,12 +309,12 @@ end, remove = function(text, holder, gone)
 end, add = function(text, holder, after, new)
 	--: is(text, String); is(holder, Node); is(after, Number); is(new, List(New))
 	local inside, over = holder.inside, holder.over
-	if not inside or not over or holder.style == "pair" then return nil, after, holder.kind == "file" and "Only one top-level value is allowed." or FAILED end
+	if not inside or not over or holder.style == "pair" then return nil, after, holder.node_type == "file" and "Only one top-level value is allowed." or FAILED end
 	local to_block = holder.style == "flow" and #inside.items == 0 and not is_in_brackets(over)
 	local in_brackets = holder.style == "flow" and not to_block
 	local col, first = 0, holder.items[1]
-	if first then col = column(text, first.entry.from)
-	elseif to_block and over.kind ~= "file" then col = column(text, holder.entry.from) + (holder.entry.name and (holder.kind == "list" and dash_in(text) or step_in(text)) or 2) end
+	if first then col = column(text, first.entry.start_byte)
+	elseif to_block and over.node_type ~= "file" then col = column(text, holder.entry.start_byte) + (holder.entry.name and (holder.node_type == "list" and dash_in(text) or step_in(text)) or 2) end
 	local like, sources = name_like(text, first and holder or over), {}
 	--: is(sources, List(String))
 	for i, one in ipairs(new) do
@@ -324,17 +324,17 @@ end, add = function(text, holder, after, new)
 		local fresh = value(source)
 		if not in_brackets and fresh and fresh.style == "flow" and #fresh.items > 0 and fresh.tag == "" and fresh.anchor == "" then
 			local are_in_lines = first == nil
-			for _, each in ipairs(holder.items) do are_in_lines = are_in_lines or each.kind == fresh.kind and each.style == "block" end
+			for _, each in ipairs(holder.items) do are_in_lines = are_in_lines or each.node_type == fresh.node_type and each.style == "block" end
 			if are_in_lines then source = in_lines(fresh) end
 		end
 		sources[i] = in_brackets and (name and name .. ": " .. source or source) or entry_source(text, name, source, col)
 	end
-	if in_brackets then return parts.add(text, inside, after, sources, first and (parts.margin(text, first.entry.first)) or "", first ~= nil and parts.are_in_lines(text, inside)), after, nil end
+	if in_brackets then return parts.add_entries(text, inside, after, sources, first and (parts.margin(text, first.entry.first)) or "", first ~= nil and parts.are_in_lines(text, inside)), after, nil end
 	local pad = "\n" .. (" "):rep(col)
 	local all = table.concat(sources, pad)
 	if to_block then
 		local entry = holder.entry
-		if over.kind == "file" or not entry.name then return { part(text, entry.value_from, entry.value_to, all) }, after, nil end
+		if over.node_type == "file" or not entry.name then return { part(text, entry.value_from, entry.value_to, all) }, after, nil end
 		local from = entry.value_from
 		while find(sub(text, from, from), "[ \t]") do from = from - 1 end
 		local last = (find(text, "[\r\n]", entry.value_to + 1) or #text + 1) - 1
@@ -342,7 +342,7 @@ end, add = function(text, holder, after, new)
 	end
 	local before = holder.items[after]
 	if before then
-		local last = (find(text, "[\r\n]", before.entry.last + 1) or #text + 1) - 1
+		local last = (find(text, "[\r\n]", before.entry.full_end_byte + 1) or #text + 1) - 1
 		return { part(text, last, last, pad .. all) }, after, nil
 	elseif first then return { part(text, first.entry.first, first.entry.first, all .. pad) }, after, nil end
 	return { part(text, #text, #text, (find(text, "[^\n]$") and "\n" or "") .. all .. "\n") }, after, nil
@@ -353,14 +353,14 @@ end, goes_with = function(node) return node end, source_of = function(typed, kin
 	if kind == "text" then return as_text and reader.is_date(typed) and typed or as_text, as_text and "text" or no end
 	local bare = typed:match("^%s*(.-)%s*$") or typed
 	if kind == "number" then
-		if reader.kind_of(bare) == "number" then return bare, "number" end
+		if reader.node_type_from_plain_scalar(bare) == "number" then return bare, "number" end
 		return nil, "“" .. typed .. "” isn't a valid number."
 	end
 	if find(bare, "^%*[%w_%-.]+$") then return bare, "same" end
 	local new, why, comments = value(bare)
 	if bare ~= "" and new and comments == 0 and not (is_holder(new) and new.style == "block") and new.anchor == "" then
-		if new.kind == "text" and new.style == "plain" and new.tag == "" then return bare, "text" end
-		return bare, new.kind
+		if new.node_type == "text" and new.style == "plain" and new.tag == "" then return bare, "text" end
+		return bare, new.node_type
 	end
 	-- What looks like more than a text was meant as more.
 	if find(bare, "^[%[{\"']") then return nil, why or "Invalid YAML." end
@@ -368,7 +368,7 @@ end, goes_with = function(node) return node end, source_of = function(typed, kin
 end, typed_of = function(text, entry)
 	--: is(text, String); is(entry, Entry)
 	local source = sub(text, entry.value_from + 1, entry.value_to)
-	if entry.kind ~= "text" then return source, true end
+	if entry.node_type ~= "text" then return source, true end
 	-- An entry ends before its last line break, which counts in a text in lines that keeps those at its end.
 	local is_lines = find(source, "^[|>]") ~= nil
 	local node = value(is_lines and source .. "\n" or source)
@@ -384,7 +384,7 @@ end, copied = function(text, nodes)
 	for _, one in ipairs(nodes) do have_names = have_names and one.entry.name ~= nil end
 	for i, one in ipairs(nodes) do
 		local entry = one.entry
-		if not is_in_brackets(one.over) and have_names == (entry.name ~= nil) then out[i] = lifted(text, entry.from, entry.to)
+		if not is_in_brackets(one.over) and have_names == (entry.name ~= nil) then out[i] = lifted(text, entry.start_byte, entry.end_byte)
 		else out[i] = (have_names and entry.name and name_as(entry.name, "", false) .. ": " or "- ") .. inline(one) end
 	end
 	return table.concat(out, "\n") .. "\n"
@@ -399,14 +399,14 @@ end, pieces = function(given, needs_names)
 		local entry = node.entry
 		local is_lines = node.style == "|" or node.style == ">"
 		-- Such a text has to be further in than its name, and not than where it begins.
-		local source = is_lines and shifted(sub(pasted, entry.value_from + 1, entry.value_to), -column(pasted, entry.from)) or lifted(pasted, entry.value_from, entry.value_to)
+		local source = is_lines and shifted(sub(pasted, entry.value_from + 1, entry.value_to), -column(pasted, entry.start_byte)) or lifted(pasted, entry.value_from, entry.value_to)
 		out[#out + 1] = { name = needs_names and entry.name or nil, source = source == "" and "null" or source }
 	end
 	for _, top in ipairs(read.root.items) do
 		if needs_names then
-			if top.kind ~= "record" then return nil, "Can't paste here: items need a key." end
+			if top.node_type ~= "record" then return nil, "Can't paste here: items need a key." end
 			for _, one in ipairs(top.items) do put(one) end
-		elseif top.kind == "list" and top.style == "block" then for _, one in ipairs(top.items) do put(one) end
+		elseif top.node_type == "list" and top.style == "block" then for _, one in ipairs(top.items) do put(one) end
 		else put(top) end
 	end
 	if #out == 0 then return nil, "Nothing to paste." end

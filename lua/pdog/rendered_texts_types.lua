@@ -1,60 +1,60 @@
--- From lua/pdog/rendered_texts.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
+-- From lua/pdog/rendered_texts.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
 local file_types = require("files.file_types")
 
 local own = {
-	["pdog.rendered_texts.What"] = { is = "record",
+	["pdog.rendered_texts.What"] = { discriminator = "record",
 		fields = {
-			{ name = "format", kind = { is = "text", holds = "nothing private" } },
-			{ name = "text", kind = { is = "text", holds = "content" } },
-			{ name = "file", kind = { is = "optional", of = { is = "type", name = "files.file.File" } } },
-			{ name = "is_once", kind = { is = "yes or no" } },
-			{ name = "from", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
+			{ name = "file", data_type = { discriminator = "optional", value_type = { discriminator = "type", name = "files.file.File" } } },
+			{ name = "is_once", data_type = { discriminator = "yes or no" } },
+			{ name = "from", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.rendered_texts.Beginning"] = { is = "record",
+	["pdog.rendered_texts.Beginning"] = { discriminator = "record",
 		fields = {
-			{ name = "format", kind = { is = "text", holds = "nothing private" } },
-			{ name = "file", kind = { is = "type", name = "files.file.File" } },
+			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.rendered_texts.Rendered"] = { is = "record",
+	["pdog.rendered_texts.Rendered"] = { discriminator = "record",
 		fields = {
-			{ name = "html", kind = { is = "text", holds = "content" } },
-			{ name = "css", kind = { is = "text", holds = "nothing private" } },
-			{ name = "next", kind = { is = "optional", of = { is = "text", holds = "nothing private" } } },
+			{ name = "html", data_type = { discriminator = "text", sensitivity = "content" } },
+			{ name = "css", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "next", data_type = { discriminator = "optional", value_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.rendered_texts.Block"] = { is = "record",
+	["pdog.rendered_texts.Block"] = { discriminator = "record",
 		fields = {
-			{ name = "format", kind = { is = "text", holds = "nothing private" } },
-			{ name = "text", kind = { is = "text", holds = "content" } },
-			{ name = "number", kind = { is = "number" } },
+			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "text", data_type = { discriminator = "text", sensitivity = "content" } },
+			{ name = "number", data_type = { discriminator = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.rendered_texts.Picture"] = { is = "record",
+	["pdog.rendered_texts.Picture"] = { discriminator = "record",
 		fields = {
-			{ name = "format", kind = { is = "text", holds = "nothing private" } },
-			{ name = "file", kind = { is = "optional", of = { is = "type", name = "files.file.File" } } },
-			{ name = "address", kind = { is = "text", holds = "content" } },
-			{ name = "is_once", kind = { is = "yes or no" } },
+			{ name = "format", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "file", data_type = { discriminator = "optional", value_type = { discriminator = "type", name = "files.file.File" } } },
+			{ name = "address", data_type = { discriminator = "text", sensitivity = "content" } },
+			{ name = "is_once", data_type = { discriminator = "yes or no" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.rendered_texts.RenderedTexts"] = { is = "record",
+	["pdog.rendered_texts.RenderedTexts"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "read", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.rendered_texts.What" }, gives = { is = "type", name = "pdog.rendered_texts.Rendered" }, is_optional = false },
-			{ name = "read_beginning", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.rendered_texts.Beginning" }, gives = { is = "type", name = "pdog.rendered_texts.Rendered" }, is_optional = false },
-			{ name = "find_block", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.rendered_texts.Block" }, gives = { is = "optional", of = { is = "number" } }, is_optional = false },
-			{ name = "load_picture", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.rendered_texts.Picture" }, gives = { is = "type", name = "files.file.File" }, is_optional = false },
-			{ name = "allow_pictures", does = "can repeat", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "nothing" }, is_optional = true },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.rendered_texts.What" }, result_type = { discriminator = "type", name = "pdog.rendered_texts.Rendered" }, is_optional = false },
+			{ name = "read_beginning", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.rendered_texts.Beginning" }, result_type = { discriminator = "type", name = "pdog.rendered_texts.Rendered" }, is_optional = false },
+			{ name = "find_block", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.rendered_texts.Block" }, result_type = { discriminator = "optional", value_type = { discriminator = "number" } }, is_optional = false },
+			{ name = "load_picture", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.rendered_texts.Picture" }, result_type = { discriminator = "type", name = "files.file.File" }, is_optional = false },
+			{ name = "allow_pictures", side_effects = "can repeat", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "nothing" }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { file_types })
+return described.merge(own, { file_types })

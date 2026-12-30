@@ -28,13 +28,13 @@
 --   Not software: paths that are single files (units, scripts, patches) are left out.
 local json = require("web.json")
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 local sqlite = require("tables.sqlite")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disk = sources.Disk,
---:   ask = sqlite.Asking,
+--:   ask = sqlite.DatabaseClient,
 --:   id = String,
 --:   name = String,
 --:   root = String,
@@ -43,9 +43,9 @@ local sqlite = require("tables.sqlite")
 --:   environment = Optional(String),
 --:   named = Optional(Function({ Optional(Number) }, { Optional(Set(String)) })),
 --:   origin = String,
---:   install = Optional(sources.Need),
---:   remove = Optional(sources.Need),
---:   update = Optional(sources.Need),
+--:   install = Optional(sources.ChangeRequirements),
+--:   remove = Optional(sources.ChangeRequirements),
+--:   update = Optional(sources.ChangeRequirements),
 --: }
 -- One path of the closure. refs: the numbers of the paths that it refers to
 --: Path = {
@@ -108,11 +108,11 @@ return function(o)
 		for _, name in ipairs(disk.list(full) or {}) do
 			local at = full .. "/" .. name
 			if leads_out(at, full) then is_any = true
-			elseif disk.kind(at) == "dir" then
+			elseif disk.find_file_type(at) == "dir" then
 				for i, inner in ipairs(disk.list(at) or {}) do
 					if i > LOOKED_AT then break end
 					local below = at .. "/" .. inner
-					if leads_out(below, full) then is_any = true elseif disk.kind(below) ~= "dir" then return false end
+					if leads_out(below, full) then is_any = true elseif disk.find_file_type(below) ~= "dir" then return false end
 				end
 			else return false end
 		end
@@ -126,16 +126,16 @@ return function(o)
 		local paths, from = {}, {} --: is(paths, List(String)); is(from, Map(String, String))
 		local text = disk.read_file(root .. top .. "/manifest.json")
 		local read = text and json.read(text)
-		local elements = type(read) == "table" and read.is == "object" and read.fields.elements or nil
-		if type(elements) == "table" and elements.is ~= "null" then
+		local elements = type(read) == "table" and read.discriminator == "object" and read.fields.elements or nil
+		if type(elements) == "table" and elements.discriminator ~= "null" then
 			local all = {} --: is(all, List(json.Json))
 			-- Version 3 has them by name, the ones before as a list.
-			if elements.is == "object" then for _, one in pairs(elements.fields) do all[#all + 1] = one end
+			if elements.discriminator == "object" then for _, one in pairs(elements.fields) do all[#all + 1] = one end
 			else for _, one in ipairs(elements.items) do all[#all + 1] = one end end
 			for _, one in ipairs(all) do
-				if type(one) ~= "table" or one.is ~= "object" then continue end
+				if type(one) ~= "table" or one.discriminator ~= "object" then continue end
 				local address, attribute, list = one.fields.originalUrl, one.fields.attrPath, one.fields.storePaths
-				for _, path in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
+				for _, path in ipairs(type(list) == "table" and list.discriminator == "list" and list.items or {}) do
 					if type(path) ~= "string" then continue end
 					paths[#paths + 1] = path
 					if type(address) == "string" then from[path] = type(attribute) == "string" and address .. "#" .. attribute or address end
@@ -185,7 +185,7 @@ return function(o)
 		local all = {} --: is(all, List(String))
 		for _, own in pairs(paths) do
 			local path = own.path
-			if environments[path] or disk.kind(root .. path) ~= "dir" then continue end
+			if environments[path] or disk.find_file_type(root .. path) ~= "dir" then continue end
 			local rest = path:sub(#store + 2):match("^[^-]*%-(.+)$")
 			if not rest then continue end
 			all[#all + 1], rests[path] = path, rest
@@ -240,10 +240,10 @@ return function(o)
 	end
 
 	local own = { id = o.id, name = o.name, list = function(told)
-		--: is(told, results.Told(results.WithLosses(List(sources.Package))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		local top = stored(o.top)
-		if not top then return results.later(o.tools, told, results.failed("no " .. o.top)) end
-		local steps = results.steps()
+		if not top then return results.deliver_later(o.event_loop, told, results.failed("no " .. o.top)) end
+		local steps = results.create_operation_sequence()
 		local closure = "WITH RECURSIVE closure(id) AS (SELECT id FROM ValidPaths WHERE path = " .. quoted(top) .. " UNION SELECT reference FROM Refs JOIN closure ON referrer = closure.id) "
 		o.ask.ask("long", { closure .. "SELECT v.id, v.path, v.narSize, v.registrationTime FROM ValidPaths v JOIN closure c ON v.id = c.id",
 			closure .. "SELECT referrer, reference FROM Refs JOIN closure ON referrer = closure.id" }, steps, function(trouble) told(trouble) end, function(answers)
@@ -267,7 +267,7 @@ return function(o)
 			if not by_path[top] then return told(results.failed("the Nix database doesn't have " .. top)) end
 			told(results.with_losses(packages_of(top, paths, by_path), {}))
 		end)
-		return steps.running
+		return steps.operation
 	end, find_owner = function(path)
 		--: is(path, String)
 		local inside = path:sub(1, #root) == root and path:sub(#root + 1) or path

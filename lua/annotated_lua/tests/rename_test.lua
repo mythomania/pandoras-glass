@@ -1,0 +1,121 @@
+-- rename_test.lua: what rename.lua changes and refuses in files in memory.
+local outside = ...
+local tests, failures = 0, 0
+
+-- No module can be loaded after `cache` was called.
+local program = outside.load(outside.directory .. "rename.lua")
+require("annotated_lua.declared")
+require("annotated_lua.derived_names")
+require("annotated_lua.named_symbols")
+require("annotated_lua.names")
+require("annotated_lua.renaming")
+require("annotated_lua.source_file")
+require("annotated_lua.symbol_facts")
+require("annotated_lua.syntax")
+require("pdog.naming_rules")
+local cache = outside.cache()
+
+-- Runs rename.lua. sources: { [path] = source }. list: the content of the file for --list. rule_paths: folders and files for --rules
+-- Returns the changed sources by path, everything that was printed, and whether rename.lua succeeded.
+local function rename(sources, list, rule_paths)
+	local paths, printed, changed = {}, {}, {}
+	for path in pairs(sources) do paths[#paths + 1] = path end
+	table.sort(paths)
+	local arguments = { "--write", "--to-read", "--list", "list" }
+	if rule_paths then arguments[#arguments + 1] = "--rules" end
+	for _, path in ipairs(rule_paths or {}) do arguments[#arguments + 1] = path end
+	local function print_line(text) printed[#printed + 1] = text end
+	local fake = setmetatable({
+		arguments = arguments,
+		input = function() return table.concat(paths, "\0") .. "\0" end,
+		read = function(path) return path == "list" and list or sources[path] or "" end,
+		print = print_line,
+		print_error = print_line,
+		cache = function() return cache end,
+		programs = function() return { files = {} } end,
+		library = function(name)
+			if name ~= "text.source_edits" then return outside.library(name) end
+			return { put = function(_, _, path, _, source)
+				changed[path] = source
+				return true
+			end }
+		end,
+	}, { __index = outside })
+	local is_successful = program(fake)
+	return changed, table.concat(printed, "\n"), is_successful
+end
+
+-- expected: { [path] = the new source }: every file that is changed. message: a part of what is printed
+local function expect(name, sources, list, rule_paths, expected, message)
+	tests = tests + 1
+	local changed, printed = rename(sources, list, rule_paths)
+	local problems = {}
+	for path in pairs(sources) do
+		if changed[path] ~= expected[path] then problems[#problems + 1] = path .. ":\n" .. (changed[path] or "(unchanged)") .. "\n  expected:\n" .. (expected[path] or "(unchanged)") end
+	end
+	if message and not printed:find(message, 1, true) then problems[#problems + 1] = "not printed: " .. message end
+	if problems[1] then
+		failures = failures + 1
+		outside.print("FAIL " .. name .. "\n" .. table.concat(problems, "\n") .. "\n  printed:\n" .. printed)
+	end
+end
+
+expect("a local with its annotation, but not a field or string of the same name", { ["lua/a.lua"] = 'local function f(told)\n\t--: is(told, Function({}, {}))\n\ttold()\n\treturn { told = "told" }\nend\nreturn f\n' }, "lua/a.lua:1 told callback", nil,
+	{ ["lua/a.lua"] = 'local function f(callback)\n\t--: is(callback, Function({}, {}))\n\tcallback()\n\treturn { told = "told" }\nend\nreturn f\n' })
+expect("the second declaration of a name in a line", { ["lua/a.lua"] = "return { function(at) return at end, function(at) return at end }\n" }, "lua/a.lua:1 at#2 index", nil,
+	{ ["lua/a.lua"] = "return { function(at) return at end, function(index) return index end }\n" })
+
+local HIDDEN = "local callback = 1\nlocal function f(told) return told, callback end\nreturn f\n"
+expect("shadowing an outer local", { ["lua/a.lua"] = HIDDEN }, "lua/a.lua:2 told callback", nil, {}, "'callback' is another name in the same scope")
+expect("being shadowed by an inner local", { ["lua/a.lua"] = "local at = 1\nreturn function(index) return at + index end\n" }, "lua/a.lua:1 at index", nil, {}, "'index' is another name in the same scope")
+expect("the same name in a separate scope", { ["lua/a.lua"] = "local function f(callback) return callback end\nlocal function g(told) return told end\nreturn { f, g }\n" }, "lua/a.lua:2 told callback", nil,
+	{ ["lua/a.lua"] = "local function f(callback) return callback end\nlocal function g(callback) return callback end\nreturn { f, g }\n" })
+expect("a global", { ["lua/a.lua"] = "local out = 1\nreturn out\n" }, "lua/a.lua:1 out string", nil, {}, "it would shadow the global 'string'")
+expect("a keyword", { ["lua/a.lua"] = "local go_on = 1\nreturn go_on\n" }, "lua/a.lua:1 go_on continue", nil, {}, "it's a keyword")
+expect("a line of the list that matches nothing", { ["lua/a.lua"] = "local out = 1\nreturn out\n" }, "lua/a.lua:2 out result", nil, {}, "no such declaration: lua/a.lua:2 out result")
+
+local DECLARING = "local M = {}\n--: Span = { begins = Number }\nfunction M.new(begins)\n\t--: is(begins, Number)\n\t--: returns(Span)\n\treturn { begins = begins }\nend\nreturn M\n"
+local USING = 'local spans = require("a")\nlocal function f(span)\n\t--: is(span, spans.Span)\n\t--: returns(Number)\n\treturn span.begins\nend\nreturn f\n'
+expect("a type and its field in all files", { ["lua/a.lua"] = DECLARING, ["lua/b.lua"] = USING }, "lua/a.lua:2 Span Segment\nlua/a.lua:2 begins start_ms", nil, {
+	["lua/a.lua"] = "local M = {}\n--: Segment = { start_ms = Number }\nfunction M.new(begins)\n\t--: is(begins, Number)\n\t--: returns(Segment)\n\treturn { start_ms = begins }\nend\nreturn M\n",
+	["lua/b.lua"] = 'local spans = require("a")\nlocal function f(span)\n\t--: is(span, spans.Segment)\n\t--: returns(Number)\n\treturn span.start_ms\nend\nreturn f\n',
+})
+-- What uses the field `begins` of lua/a.lua, below a first line that says what made the file
+local function made_by(program, field)
+	return "-- From lua/a.lua. Made by " .. program .. ": don't change it here.\nlocal a = require(\"a\")\nlocal function f(span)\n\t--: is(span, a.Span)\n\t--: returns(Number)\n\treturn span." .. field .. "\nend\nreturn { f, a }\n"
+end
+local SPAN = "local M = {}\n--: Span = { begins = Number }\nreturn M\n"
+local ANNOTATION_WRITER, HEADER_WRITER = "lua/watching_from_annotations/write_wrappers.lua", "lua/bind/from_headers/write_bindings.lua"
+expect("a file made from our annotations", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
+	{ ["lua/a.lua"] = SPAN:gsub("begins", "start_ms"), ["lua/b.lua"] = made_by(ANNOTATION_WRITER, "start_ms") })
+expect("a file that another program of ours makes", { ["lua/a.lua"] = SPAN, ["lua/b.lua"] = made_by(HEADER_WRITER, "begins") }, "lua/a.lua:2 begins start_ms", nil,
+	{ ["lua/a.lua"] = SPAN:gsub("begins", "start_ms"), ["lua/b.lua"] = made_by(HEADER_WRITER, "start_ms") }, HEADER_WRITER .. " has to write: begins start_ms")
+-- A made file with its own copy of the type, and a use that can mean either
+local COPY_HEAD = "-- From lua/a.lua. Made by " .. ANNOTATION_WRITER .. ": don't change it here.\nlocal M = {}\n"
+local EITHER = "local a = require(\"a\")\nlocal b = require(\"b\")\nlocal function f(one)\n\t--: is(one, OneOf(a.Span, b.Other))\n\t--: returns(Number)\n\treturn one.%s\nend\nreturn { f, a, b }\n"
+local TAGGED = "local M = {}\n--: Span = { is = \"span\", begins = Number }\n--: Other = { is = \"other\", begins = Number }\nreturn M\n"
+expect("the copy of a type in a made file", { ["lua/a.lua"] = TAGGED, ["lua/b.lua"] = COPY_HEAD .. TAGGED:sub(14), ["lua/c.lua"] = EITHER:format("begins") }, "lua/a.lua:2 begins start_ms\nlua/a.lua:3 begins start_ms", nil,
+	{ ["lua/a.lua"] = TAGGED:gsub("begins", "start_ms"), ["lua/b.lua"] = COPY_HEAD .. TAGGED:sub(14):gsub("begins", "start_ms"), ["lua/c.lua"] = EITHER:format("start_ms") })
+-- LuaJIT uses other instructions for constants after the first 256 of a function.
+local many = { "--: Span = { begins = Number }\nlocal function f(span, other)\n\t--: is(span, Span); is(other, Map(String, Number))\n\t--: returns(Number)\n\tlocal sum = span.begins\n" }
+for index = 1, 300 do many[#many + 1] = ("\tsum = sum + (other[\"k%d\"] or 0)\n"):format(index) end
+many[#many + 1] = "\treturn sum + (other[\"start_ms\"] or 0)\nend\nreturn f\n"
+local MANY = table.concat(many)
+expect("a function with more than 256 constants", { ["lua/a.lua"] = MANY }, "lua/a.lua:1 begins start_ms", nil, { ["lua/a.lua"] = MANY:gsub("begins", "start_ms") })
+expect("a field of the same name in another type", { ["lua/a.lua"] = "--: Span = { begins = Number }\n--: Line = { begins = Number }\nlocal function f(span, line)\n\t--: is(span, Span); is(line, Line)\n\t--: returns(Number)\n\treturn span.begins + line.begins\nend\nreturn f\n" },
+	"lua/a.lua:1 begins start_ms", nil, { ["lua/a.lua"] = "--: Span = { start_ms = Number }\n--: Line = { begins = Number }\nlocal function f(span, line)\n\t--: is(span, Span); is(line, Line)\n\t--: returns(Number)\n\treturn span.start_ms + line.begins\nend\nreturn f\n" })
+expect("the field in the way is named", { ["lua/a.lua"] = "--: Span = { is = \"span\", begins = Number }\n--: Line = { is = \"line\", begins = Number }\nlocal function f(one)\n\t--: is(one, OneOf(Span, Line))\n\t--: returns(Number)\n\treturn one.begins\nend\nreturn f\n" },
+	"lua/a.lua:1 begins start_ms", nil, {}, "isn't renamed: lua/a.lua:2")
+expect("a table without a declared type is reported, not changed", { ["lua/a.lua"] = "--: Span = { begins = Number }\nlocal span = { begins = 1 } --: is(span, Span)\nlocal other = { begins = 1 }\nreturn { span, other.begins }\n" }, "lua/a.lua:1 begins start_ms", nil,
+	{ ["lua/a.lua"] = "--: Span = { start_ms = Number }\nlocal span = { start_ms = 1 } --: is(span, Span)\nlocal other = { begins = 1 }\nreturn { span, other.begins }\n" }, "lua/a.lua:3: look at 'begins'")
+
+expect("rules", { ["lua/a.lua"] = "local function f(told, items)\n\t--: is(told, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, one in ipairs(items) do told(one) end\nend\nreturn f\n" }, "", { "lua" },
+	{ ["lua/a.lua"] = "local function f(callback, items)\n\t--: is(callback, Function({ Number }, {})); is(items, List(Number))\n\t--: returns()\n\tfor _, item in ipairs(items) do callback(item) end\nend\nreturn f\n" })
+expect("a line of the list overrides a rule", { ["lua/a.lua"] = "local function f(told)\n\t--: is(told, Function({}, {}))\n\t--: returns()\n\ttold()\nend\nreturn f\n" }, "lua/a.lua:1 told on_close", { "lua" },
+	{ ["lua/a.lua"] = "local function f(on_close)\n\t--: is(on_close, Function({}, {}))\n\t--: returns()\n\ton_close()\nend\nreturn f\n" })
+expect("a function whose result is used isn't a callback", { ["lua/a.lua"] = "local function f(told)\n\t--: is(told, Function({}, { Number }))\n\t--: returns(Number)\n\treturn told() + 1\nend\nreturn f\n" }, "", { "lua" }, {}, "lua/a.lua:1 told ?")
+
+expect("only a union named Trouble is an error result", { ["lua/a.lua"] = "--: Trouble = { text = String }\nlocal function f(trouble)\n\t--: is(trouble, Trouble)\n\t--: returns(String)\n\treturn trouble.text\nend\nreturn f\n" }, "", { "lua" }, {}, "lua/a.lua:2 trouble ?")
+
+outside.print(("rename: %d tests, %d failures"):format(tests, failures))
+return failures == 0

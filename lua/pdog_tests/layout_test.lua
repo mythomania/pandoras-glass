@@ -12,7 +12,7 @@ local function shown(layout)
 	local parts = { layout.width, layout.height }
 	for _, line in ipairs(layout.lines) do
 		parts[#parts + 1] = ("line %d-%d at %.17g %.17g, %.17g wide"):format(line.start, line.finish, line.x, line.top, line.width)
-		for _, run in ipairs(line.runs) do
+		for _, run in ipairs(line.glyph_runs) do
 			for _, g in ipairs(run.glyphs) do
 				parts[#parts + 1] = ("%d %.17g %.17g"):format(g.gid, run.x, g.adv)
 			end

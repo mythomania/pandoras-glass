@@ -1,23 +1,23 @@
 -- files.trash as the desktops of Linux share it (specifications.freedesktop.org/trash, 1.0).
 --
 --   trash({ at, files, home, data, user, zone, unix_time, later }) -> a Trash
---     at(path) -> a folder.Folder. files: files.on_disk's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.zones)
+--     at(path) -> a folder.Folder. files: files.file_system's Files. home: the person's own directory. data: $XDG_DATA_HOME. user: their number. zone: the clocks here (times.zones)
 --     later(run): runs it once the program has done what waits; nil: a list is read in one piece
 --
 -- Listed are the home trash and, of every mounted file system, "$topdir/.Trash/$uid" (only if ".Trash" is a real directory with the sticky bit) and "$topdir/.Trash-$uid",
 -- as the specification's "Trash directories" has them. Items are put into the home trash and ".Trash-$uid" only.
 local days = require("times.days")
 local folder = require("folders.folder")
-local moving = require("files.moving")
-local on_disk = require("files.on_disk")
+local moving = require("files.move_items")
+local on_disk = require("files.file_system")
 local paths = require("path")
 local results = require("results")
 local trashes = require("files.trash")
 local zones = require("times.zones")
 
---: local Put = trashes.Put
---: local Told = trashes.Told
---: local Noted = trashes.Noted
+--: local Put = trashes.TrashedPathCallback
+--: local Told = trashes.TrashCompletionCallback
+--: local Noted = trashes.TrashInfo
 --: Options = {
 --:   at = Function({ String }, { folder.Folder }),
 --:   files = on_disk.Files,
@@ -89,7 +89,7 @@ local function trash(o)
 		--: is(at, Optional(Number))
 		--: returns(String)
 		if top ~= "" and path:sub(1, #top + 1) == top .. "/" then path = path:sub(#top + 2) end
-		local day, hour, minute, second = days.parts(zones.clock(o.zone, at or o.unix_time()))
+		local day, hour, minute, second = days.date_and_time_from_clock(zones.clock(o.zone, at or o.unix_time()))
 		return "[Trash Info]\nPath=" .. path:gsub("[^%w%-%._~/]", function(one)
 			--: is(one, String)
 			return ("%%%02X"):format(one:byte() or 0)
@@ -114,15 +114,15 @@ local function trash(o)
 			local free = number == 1 and name or (stem or name) .. " " .. number .. (ending or "")
 			if not files.is_free(there.things .. "/" .. free) then return try(number + 1) end
 			add({ name = free .. NOTE, content = note_of(as and as.origin or path, there.top, as and as.trashed_at_unix_seconds) }, function(added)
-				if added.is == "done" then return told(there, free) end
+				if added.discriminator == "done" then return told(there, free) end
 				if not files.is_free(there.notes .. "/" .. free .. NOTE) then return try(number + 1) end
-				told(nil, results.why(added))
+				told(nil, results.error_message_from_result(added))
 			end)
 		end
 		try(1)
 	end
 
-	local move = moving({ at = o.at, files = files })
+	local move = moving({ get_folder = o.at, files = files })
 	local shared = "/.Trash/" .. o.user
 
 	local function is_in(path)
@@ -155,7 +155,7 @@ local function trash(o)
 		local function add(trash, top)
 			--: is(trash, String); is(top, String)
 			--: returns()
-			if is_taken[trash] or files.kind(trash .. "/files") ~= "dir" or files.is_link(trash) then return end
+			if is_taken[trash] or files.find_file_type(trash .. "/files") ~= "dir" or files.is_link(trash) then return end
 			is_taken[trash] = true
 			out[#out + 1] = { things = trash .. "/files", notes = trash .. "/info", top = top }
 		end
@@ -166,7 +166,7 @@ local function trash(o)
 			local top = whole(path)
 			if top == "/" then top = "" end
 			local all = files.status(top .. "/.Trash")
-			if all and all.kind == "dir" and all.is_sticky then add(top .. shared, top) end
+			if all and all.file_type == "dir" and all.is_sticky then add(top .. shared, top) end
 			add(top .. on_others, top)
 		end
 		return out
@@ -192,7 +192,7 @@ local function trash(o)
 		return noted
 	end
 
-	return { put = function(path, seen, told, as)
+	return { move_path_to_trash = function(path, seen, told, as)
 		take_name(path, function(place, name)
 			if not place then return told(nil, name) end
 			local to = place.things .. "/" .. name
@@ -237,30 +237,30 @@ local function trash(o)
 		local out = {} --: is(out, List(String))
 		for i, place in ipairs(places()) do out[i] = place.things end
 		return out
-	end, put_back = function(path, to, seen, told)
+	end, restore_from_trash = function(path, to, seen, told)
 		move(path, to, seen, function(why)
 			if not why then forget(path) end
 			told(why)
 		end)
-	end, add = function(path, content, told)
+	end, add_file_content = function(path, content, told)
 		take_name(path, function(place, name)
 			if not place then return told(nil, name) end
 			local add = o.at(place.things).add_file
 			if not add then return told(nil, "can't write to " .. place.things) end
 			add({ name = name, content = content }, function(added)
 				local new_path = place.things .. "/" .. name
-				if added.is == "done" then return told(new_path, "") end
+				if added.discriminator == "done" then return told(new_path, "") end
 				forget(new_path)
-				told(nil, results.why(added))
+				told(nil, results.error_message_from_result(added))
 			end)
 		end)
 	end, delete = function(path, seen, told)
 		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
-			if gone.is ~= "done" then return told(results.why(gone)) end
+			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)
 			told(nil)
 		end)
-	end, is_in = is_in }
+	end, is_in_trash = is_in }
 end
 
 return trash

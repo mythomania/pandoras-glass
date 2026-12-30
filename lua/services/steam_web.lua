@@ -1,4 +1,4 @@
--- From steam-web.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From steam-web.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -15,7 +15,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -63,7 +63,7 @@ function M.write_GetOwnedGames_gives_response_games_item(value)
 	if v3 ~= nil then fields.playtime_forever = M.write_number(v3) end
 	local v4 = value.rtime_last_played
 	if v4 ~= nil then fields.rtime_last_played = M.write_number(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetOwnedGames_gives_response_games_item(value)
 	--: is(value, Optional(Json))
@@ -87,7 +87,7 @@ function M.write_List_of_GetOwnedGames_gives_response_games_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_GetOwnedGames_gives_response_games_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_GetOwnedGames_gives_response_games_item(value)
 	--: is(value, Optional(Json))
@@ -112,7 +112,7 @@ function M.write_GetOwnedGames_gives_response(value)
 	if v1 ~= nil then fields.game_count = M.write_number(v1) end
 	local v2 = value.games
 	if v2 ~= nil then fields.games = M.write_List_of_GetOwnedGames_gives_response_games_item(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetOwnedGames_gives_response(value)
 	--: is(value, Optional(Json))
@@ -132,7 +132,7 @@ function M.write_GetOwnedGames_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.response = M.write_GetOwnedGames_gives_response(value.response)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetOwnedGames_gives(value)
 	--: is(value, Optional(Json))
@@ -147,7 +147,7 @@ end
 function M.getOwnedGames(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, GetOwnedGames_takes)
-	--: is(done, Function({ Optional(GetOwnedGames_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(GetOwnedGames_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -158,8 +158,8 @@ function M.getOwnedGames(connection, arguments, done, hearing)
 	if v3 ~= nil then own.include_appinfo = M.write_boolean(v3) end
 	local v4 = arguments.include_played_free_games
 	if v4 ~= nil then own.include_played_free_games = M.write_boolean(v4) end
-	return connection.call("getOwnedGames", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetOwnedGames_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("getOwnedGames", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_GetOwnedGames_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

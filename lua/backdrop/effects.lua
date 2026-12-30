@@ -1,4 +1,4 @@
--- What is done to what lies behind a surface: a list of effects, applied one after another. Without drawing: that's in backdrop.behind.
+-- What is done to what lies behind a surface: a list of effects, applied one after another. Without drawing: that's in backdrop.backdrop_renderer.
 --
 --   effects.KINDS, effects.kind(id). effects.SURFACES: which surfaces have a list of their own
 --   effects.usual(): what windows have if the settings don't say
@@ -8,18 +8,18 @@
 --   effects.css(list) -> CSS's backdrop-filter
 --   effects.noise(list) -> how strong its noise is, for a page, which draws that itself
 --   effects.key(list) -> a text that is the same for lists that do the same
-local blur = require("backdrop.kinds.blur")
-local color = require("backdrop.kinds.color")
-local noise = require("backdrop.kinds.noise")
-local fisheye = require("lens.kinds.fisheye")
-local glass = require("lens.kinds.glass")
-local gravity = require("lens.kinds.gravity")
-local magnifier = require("lens.kinds.magnifier")
+local blur = require("backdrop.effect_types.blur")
+local color = require("backdrop.effect_types.color")
+local noise = require("backdrop.effect_types.noise")
+local fisheye = require("lens.lens_types.fisheye")
+local glass = require("lens.lens_types.glass")
+local gravity = require("lens.lens_types.gravity")
+local magnifier = require("lens.lens_types.magnifier")
 local declared = require("data.declared")
 local json = require("web.json")
-local kinds = require("backdrop.kind")
+local kinds = require("backdrop.effect_interface")
 local lenses = require("lens.lens")
-local types = require("net.types")
+local types = require("net.service_types")
 
 --: local Json = json.Json
 --: local Effect = kinds.Effect
@@ -31,18 +31,18 @@ M.SURFACES = { "window", "finder", "menu", "marking", "panel" } --: is(M.SURFACE
 -- A blur with a smaller radius leaves the shapes behind letters as distracting as they were (logical pixels).
 local BLURRED = 4
 
--- backdrop.behind stretches a lens over the box.
+-- backdrop.backdrop_renderer stretches a lens over the box.
 local function of_lens(lens)
-	--: is(lens, lenses.Kind)
+	--: is(lens, lenses.LensType)
 	--: returns(Kind)
-	local amount = lens.amount
-	local kind = { id = lens.id, label = lens.label, methods = nil, values = { { name = "amount", least = amount.least, most = amount.most, first = amount.first, is_whole = false, about = lens.label .. ": strength." } },
+	local amount = lens.amount_range
+	local kind = { id = lens.id, label = lens.label, methods = nil, values = { { name = "amount", least = amount.min_amount, most = amount.max_amount, first = amount.default_amount, is_whole = false, about = lens.label .. ": strength." } },
 		reach = function(_) return math.huge end, lens = lens, draw = nil, css = nil } --: is(kind, Kind)
 	return kind
 end
 
-M.KINDS = { blur.kind, color.kind, noise.kind } --: is(M.KINDS, List(Kind))
-for _, lens in ipairs({ glass.kind, fisheye.kind, magnifier.kind, gravity.kind }) do M.KINDS[#M.KINDS + 1] = of_lens(lens) end
+M.KINDS = { blur.effect_type, color.effect_type, noise.effect_type } --: is(M.KINDS, List(Kind))
+for _, lens in ipairs({ glass.lens_type, fisheye.lens_type, magnifier.lens_type, gravity.lens_type }) do M.KINDS[#M.KINDS + 1] = of_lens(lens) end
 
 local KINDS = M.KINDS
 local function kind_of(id)
@@ -51,9 +51,9 @@ local function kind_of(id)
 	for _, one in ipairs(KINDS) do if one.id == id then return one end end
 	return nil
 end
-M.kind = kind_of
+M.find_effect_type = kind_of
 
-function M.usual()
+function M.get_default_effects()
 	--: returns(List(Effect))
 	local usual = { kind = "blur", method = nil, values = {} } --: is(usual, Effect)
 	return { usual }
@@ -62,7 +62,7 @@ end
 local function read_one(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
 	--: returns(Optional(Effect))
-	local fields = type(value) == "table" and value.is == "object" and value.fields or nil
+	local fields = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 	local id = fields and fields.kind
 	local kind = type(id) == "string" and kind_of(id) or nil
 	if not fields or not kind then
@@ -92,7 +92,7 @@ local function write_one(one)
 	local fields, method = { kind = one.kind }, one.method --: is(fields, Map(String, Json))
 	if method then fields.method = method end
 	for name, value in pairs(one.values) do fields[name] = value end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- One type for all kinds.
@@ -105,23 +105,23 @@ local function type_of_all()
 		for _, one in ipairs(kind.values) do
 			local at = by_name[one.name]
 			local before = at and values[at]
-			local old = before and before.type
-			if before and old and old.is == "number" then
+			local old = before and before.data_type
+			if before and old and old.discriminator == "number" then
 				-- Several kinds have a value of this name.
-				before.type = { is = "number", is_whole = one.is_whole, least = math.min(old.least or one.least, one.least), most = math.max(old.most or one.most, one.most) }
-				before.about = "Strength of noise and lenses. Default: the effect's own."
+				before.data_type = { discriminator = "number", is_integer = one.is_whole, min_value = math.min(old.min_value or one.least, one.least), max_value = math.max(old.max_value or one.most, one.most) }
+				before.description = "Strength of noise and lenses. Default: the effect's own."
 			else
-				values[#values + 1] = { name = one.name, type = { is = "number", is_whole = one.is_whole, least = one.least, most = one.most }, is_required = false, about = one.about }
+				values[#values + 1] = { name = one.name, data_type = { discriminator = "number", is_integer = one.is_whole, min_value = one.least, max_value = one.most }, is_required = false, description = one.about }
 				by_name[one.name] = #values
 			end
 		end
 	end
-	local fields = { { name = "kind", type = { is = "text", choices = ids }, is_required = false, about = "Type of effect." },
-		{ name = "method", type = { is = "text", choices = methods }, is_required = false, about = "Blur algorithm. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
+	local fields = { { name = "kind", data_type = { discriminator = "text", choices = ids }, is_required = false, description = "Type of effect." },
+		{ name = "method", data_type = { discriminator = "text", choices = methods }, is_required = false, description = "Blur algorithm. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
 	for _, one in ipairs(values) do fields[#fields + 1] = one end
-	return { is = "record", fields = fields }
+	return { discriminator = "record", fields = fields }
 end
-M.KIND = { type = type_of_all(), read = read_one, write = write_one } --: is(M.KIND, declared.Kind(Effect))
+M.KIND = { data_type = type_of_all(), read = read_one, write = write_one } --: is(M.KIND, declared.ValueType(Effect))
 
 local function radius_of(one)
 	--: is(one, Effect)
@@ -148,7 +148,7 @@ function M.css(list)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(list) do
-		local kind = M.kind(one.kind)
+		local kind = M.find_effect_type(one.kind)
 		local css = kind and kind.css
 		if css then out[#out + 1] = css(one) end
 	end
@@ -169,7 +169,7 @@ function M.key(list)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(list) do
 		out[#out + 1] = one.kind .. " " .. (one.method or "")
-		local kind = M.kind(one.kind)
+		local kind = M.find_effect_type(one.kind)
 		for _, value in ipairs(kind and kind.values or {}) do out[#out + 1] = tostring(one.values[value.name] or "") end
 	end
 	return table.concat(out, " ")

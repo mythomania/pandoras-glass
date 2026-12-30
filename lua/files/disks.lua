@@ -1,11 +1,11 @@
--- Asynchronous disk access: separate processes do all blocking operations (files.disk_work), so that a disk that must spin up, or an unreachable network drive, never blocks the program.
+-- Asynchronous disk access: separate processes do all blocking operations (files.disk_worker_tasks), so that a disk that must spin up, or an unreachable network drive, never blocks the program.
 --
---   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself; close(): ends all processes. start: of companions.lua. is_low: they have low priority
+--   disks({ start, wake, now_ms, is_low }) -> disk() -> a Disk, for one folder, so that a slow one only delays itself; close(): ends all processes. start: of worker_process.lua. is_low: they have low priority
 --   Disk: ask(name, given, done): done(values, why): values: nil if it failed. why: nil if the process ended before it answered, so that the outcome is unknown
 --     What a Disk asks is done in order, by one process, which it has to itself until all is answered. Then others get it, unless a file is being written: hold(), let_go()
 --     A process without work ends after IDLE_MS
-local apart_values = require("apart.values")
-local companions = require("companions")
+local apart_values = require("library_process.protocol")
+local companions = require("worker_process")
 local streams = require("net.streams")
 
 -- MOST: processes at once. Further Disks wait. High, since each can be held up by a disk that doesn't answer.
@@ -13,8 +13,8 @@ local IDLE_MS, MOST = 10000, 32
 
 --: local Value = apart_values.Value
 --: Done = Function({ Optional(List(Value)), Optional(String) }, {})
---: Options = { start = companions.Start, wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
---: Disk = { ask = Function({ String, List(Value), Done }, {}), hold = Function({}, {}), let_go = Function({}, {}) }
+--: Options = { start = companions.StartWorkerProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), is_low = Optional(Boolean) }
+--: Disk = { ask = Function({ String, List(Value), Done }, {}), acquire = Function({}, {}), release = Function({}, {}) }
 -- count: of requests without an answer. rest(): when it might be free
 --: Process = { link = Optional(streams.Link), waiting = Map(Number, Done), last = Number, count = Number, free_since = Number, rest = Function({}, {}), ended = Function({}, {}) }
 
@@ -49,7 +49,7 @@ return function(opts)
 		--: returns()
 		local before = opts.now_ms() - IDLE_MS
 		while free[1] and free[1].free_since <= before do end_(free[1]) end
-		opts.wake(end_idle, free[1] and free[1].free_since + IDLE_MS or nil)
+		opts.schedule(end_idle, free[1] and free[1].free_since + IDLE_MS or nil)
 	end
 	local function nothing() end
 	local function release(process)
@@ -59,15 +59,15 @@ return function(opts)
 		free[#free + 1] = process
 		local next_ = table.remove(queue, 1)
 		if next_ then return next_() end
-		if #free == 1 then opts.wake(end_idle, process.free_since + IDLE_MS) end
+		if #free == 1 then opts.schedule(end_idle, process.free_since + IDLE_MS) end
 	end
 	local function start()
 		--: returns(Optional(Process), Optional(String))
-		local stream, why = opts.start("files/disk_start.lua", opts.is_low and { "low" } or {})
+		local stream, why = opts.start("files/disk_worker_start.lua", opts.is_low and { "low" } or {})
 		if not stream then return nil, why end
 		local read = apart_values.reader()
 		local process = { link = nil, waiting = {}, last = 0, count = 0, free_since = 0, rest = nothing, ended = nothing } --: is(process, Process)
-		process.link = streams.link(stream, { got = function(data)
+		process.link = streams.link(stream, { on_data = function(data)
 			local messages = read(data)
 			if not messages then return end_(process) end
 			for _, message in ipairs(messages) do
@@ -79,7 +79,7 @@ return function(opts)
 				end
 			end
 			process.rest()
-		end, ended = function() end_(process) end })
+		end, on_ended = function() end_(process) end })
 		all[#all + 1] = process
 		return process, nil
 	end
@@ -115,7 +115,7 @@ return function(opts)
 			if not own then
 				local reason = why or "the process for disk access couldn't be started"
 				-- Later: whoever asks doesn't expect an answer yet.
-				return opts.wake(function() for _, one in ipairs(all_asked) do one.done(nil, reason) end end, opts.now_ms())
+				return opts.schedule(function() for _, one in ipairs(all_asked) do one.done(nil, reason) end end, opts.now_ms())
 			end
 			mine = own
 			own.rest, own.ended = rest, function() mine, held = nil, 0 end
@@ -129,7 +129,7 @@ return function(opts)
 			if #asked > 1 then return end
 			if #free > 0 or #all < MOST then return go_on() end
 			queue[#queue + 1] = go_on
-		end, hold = function() held = held + 1 end, let_go = function()
+		end, acquire = function() held = held + 1 end, release = function()
 			held = math.max(0, held - 1)
 			rest()
 		end } --: is(own, Disk)
@@ -137,7 +137,7 @@ return function(opts)
 	end
 	return disk, function()
 		is_closed = true
-		opts.wake(end_idle, nil)
+		opts.schedule(end_idle, nil)
 		queue = {}
 		local one = all[1]
 		while one do

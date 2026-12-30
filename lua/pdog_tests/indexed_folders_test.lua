@@ -1,6 +1,6 @@
--- The list of indexed folders (pdog.indexed_folders), without what an index does; and a folder without what is left out (folders.left_out).
+-- The list of indexed folders (pdog.indexed_folders), without what an index does; and a folder without what is left out (folders.ignore_rules).
 local indexed_folders = require("pdog.indexed_folders")
-local left_out = require("folders.left_out")
+local left_out = require("folders.ignore_rules")
 local own_settings = require("pdog.settings")
 local results = require("results")
 local support = ...
@@ -15,12 +15,12 @@ local HERE = { is_encrypted = false, is_removable = false, needs_password = fals
 local function world(text)
 	local own = { text = text, opened = {}, removed = {}, files = {}, places = {} }
 	function own.new()
-		own.settings = own_settings.new({ description = { names = {}, opens = {}, has_all = true }, now_ms = function() return 0 end, wake = function() end, told = function() end, problem = function() return nil end,
+		own.settings = own_settings.new({ description = { names = {}, initially_expanded_paths = {}, has_all = true }, now_ms = function() return 0 end, wake = function() end, told = function() end, problem = function() return nil end,
 			read = function() return own.text end, write = function(new, done)
 				own.text = new
 				done(true, "")
 			end })
-		return indexed_folders.new({ keeps_apart = false, tools = { now_ms = function() return 0 end, unix_time = function() return 0 end, wake = function() end }, settings = own.settings, folder_at = function() return { list = function() return RUNNING end, find_one = function() return RUNNING end } end, is_folder = function() return true end, open_index = function(path)
+		return indexed_folders.new({ keeps_apart = false, tools = { now_ms = function() return 0 end, unix_time = function() return 0 end, schedule = function() end }, settings = own.settings, folder_at = function() return { list = function() return RUNNING end, find_one = function() return RUNNING end } end, is_folder = function() return true end, open_index = function(path)
 			own.opened[#own.opened + 1] = path
 			return SILENT
 		end, place_of = function(path) return own.places[path] or HERE end, prepare = function() return nil end, directory = "/cache/indexes", list_files = function() return own.files end,
@@ -100,26 +100,26 @@ function T.hidden_and_ignored_files_are_left_out_at_any_depth()
 			local name, rest = nil, nil
 			if one:sub(1, #from) == from then name, rest = one:sub(#from + 1):match("^([^/]+)(.*)$") end
 			if name and rest == "" then
-				by[name] = { is = "file", name = name, file = { size_bytes = #content, read = function(told) told(results.done(content)) return RUNNING end } }
+				by[name] = { discriminator = "file", name = name, file = { size_bytes = #content, read = function(told) told(results.success(content)) return RUNNING end } }
 			elseif name then
 				local inner = folder_at(from .. name)
-				by[name] = { is = "folder", name = name, told_by = "", list = inner.list, find_one = inner.find_one }
+				by[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
 			end
 		end
 		return { list = function(told)
 			local out = {}
 			for _, one in pairs(by) do out[#out + 1] = one end
-			told(results.part(out, nil, {}))
+			told(results.list_page_result(out, nil, {}))
 			return RUNNING
-		end, find_one = function(name, told) told(results.done(by[name])) return RUNNING end }
+		end, find_one = function(name, told) told(results.success(by[name])) return RUNNING end }
 	end
 	local names = {}
 	local function go(folder, above)
 		folder.list(function(listed)
-			for _, one in ipairs(listed.value.items) do if one.is == "folder" then go(one, above .. one.name .. "/") else names[#names + 1] = above .. one.name end end
+			for _, one in ipairs(listed.value.items) do if one.discriminator == "folder" then go(one, above .. one.name .. "/") else names[#names + 1] = above .. one.name end end
 		end)
 	end
-	go(left_out.without({ now_ms = function() return 0 end, wake = function(f) f() end }, folder_at, "/p"), "")
+	go(left_out.create_filtered_folder({ now_ms = function() return 0 end, schedule = function(f) f() end }, folder_at, "/p"), "")
 	table.sort(names)
 	eq(table.concat(names, " "), "a d/f")
 end

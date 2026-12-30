@@ -4,10 +4,10 @@
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/freedesktop/portal/desktop"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 --: Source = { namespace = String, key = String, is_still = Function({ values.Value }, { Boolean }) }
 -- The cross-desktop setting is newer than the other ones, which are specific to a desktop and passed on unchanged. One of them is enough.
@@ -23,7 +23,7 @@ local SOURCES = {
 local function inside(value)
 	--: is(value, values.Value)
 	--: returns(values.Value)
-	if value.type == "variant" then return inside(value.value) end
+	if value.discriminator == "variant" then return inside(value.value) end
 	return value
 end
 

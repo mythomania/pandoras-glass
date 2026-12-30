@@ -9,7 +9,7 @@
 local ffi = require("ffi")
 local ROOT = arg[0]:match("^(.*)/lua/pdog_tests/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
+local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 
 -- What this starts of itself
 local AFTER, INSIDE = "--after", "--inside"
@@ -37,7 +37,7 @@ programs.main("apart.lua", function()
 
 	local get = programs.get
 	local before = get("TESTS_APART")
-	if before and programs.files.kind(before) == "dir" and get("HOME") == before .. "/home" then programs.replace(command) end
+	if before and programs.files.find_file_type(before) == "dir" and get("HOME") == before .. "/home" then programs.replace(command) end
 
 	local folder = programs.fresh()
 	local set = { TESTS_APART = folder, TESTS_OWN_NETWORK = false }

@@ -29,29 +29,29 @@ local connections = require("dbus.connection")
 local descriptions = require("dbus.description")
 local messages = require("dbus.messages")
 local known = require("dbus.notes")
-local problems = require("dbus.problems")
-local wire = require("dbus.wire")
+local problems = require("dbus.call_errors")
+local wire = require("dbus.marshaling")
 
 local BUS, BUS_PATH = "org.freedesktop.DBus", "/org/freedesktop/DBus"
 local PROPERTIES = BUS .. ".Properties"
 
 --: local Problem = problems.Problem
---: local Got = messages.Got
+--: local Got = messages.ReceivedMessage
 --: local Done = connections.Done
 --: Rule = { path = Optional(String), below = Optional(String), interface = Optional(String), member = Optional(String), use = Optional(String) }
---: Options = { within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean) }
---: Ask = { interface = String, member = String, signature = String, write = Function({ wire.Writer }, {}), within = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
---: extends(Ask, Options)
---: Object = { service = String, path = String, call = Function({ Ask, Done }, { Function({}, {}) }),
---:     read = Function({ String, String, Options, Done }, { Function({}, {}) }), read_all = Function({ String, Options, Done }, { Function({}, {}) }),
---:     write = Function({ String, String, String, Function({ wire.Writer }, {}), Options, Done }, { Function({}, {}) }),
---:     hear = Function({ String, Optional(String), Done }, { Function({}, {}) }), hear_changes = Function({ String, Done }, { Function({}, {}) }),
---:     hear_below = Function({ String, String, Done }, { Function({}, {}) }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Function({}, {}) }),
---:     describe = Function({ Options, Function({ Optional(descriptions.Description), Optional(Problem) }, {}) }, { Function({}, {}) }), at = Function({ String }, { Object }) }
---: Service = { name = String, object = Function({ String }, { Object }), there = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Function({}, {}) }), only = Function({ List(Rule) }, { Service }) }
---: Name = { name = String, is_there = Boolean, can_start = Boolean }
+--: CallOptions = { timeout_ms = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean) }
+--: Ask = { interface = String, member = String, signature = String, write = Function({ wire.Writer }, {}), timeout_ms = Optional(Number), no_start = Optional(Boolean), may_ask = Optional(Boolean), silent = Optional(Boolean) }
+--: extends(Ask, CallOptions)
+--: ObjectProxy = { service = String, path = String, call = Function({ Ask, Done }, { Function({}, {}) }),
+--:     read = Function({ String, String, CallOptions, Done }, { Function({}, {}) }), read_all = Function({ String, CallOptions, Done }, { Function({}, {}) }),
+--:     write = Function({ String, String, String, Function({ wire.Writer }, {}), CallOptions, Done }, { Function({}, {}) }),
+--:     hear = Function({ String, Optional(String), Done }, { Function({}, {}) }), subscribe_to_property_changes = Function({ String, Done }, { Function({}, {}) }),
+--:     subscribe_to_subtree_signals = Function({ String, String, Done }, { Function({}, {}) }), subscribe_to_availability = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Function({}, {}) }),
+--:     describe = Function({ CallOptions, Function({ Optional(descriptions.Description), Optional(Problem) }, {}) }, { Function({}, {}) }), get_object = Function({ String }, { ObjectProxy }) }
+--: Service = { name = String, object = Function({ String }, { ObjectProxy }), subscribe_to_availability = Function({ Function({ Boolean, Optional(Problem) }, {}) }, { Function({}, {}) }), only = Function({ List(Rule) }, { Service }) }
+--: Name = { name = String, has_owner = Boolean, can_start = Boolean }
 --: Bus = { service = Function({ String }, { Service }), names = Function({ Function({ Optional(List(Name)), Optional(Problem) }, {}) }, {}),
---:     offer = Function({ String, connections.Serve, Function({ Optional(Problem) }, {}) }, { Function({}, {}) }), answer = Function({ connections.Serve }, {}),
+--:     offer = Function({ String, connections.Serve, Function({ Optional(Problem) }, {}) }, { Function({}, {}) }), set_call_handler = Function({ connections.Serve }, {}),
 --:     signal = Function({ String, String, String, String, Function({ wire.Writer }, {}) }, {}), state = Function({ Function({ String, Optional(String) }, {}) }, { Function({}, {}) }), close = Function({}, {}) }
 -- Each of what `only` was given, one after the other.
 --: Limits = List(List(Rule))
@@ -101,9 +101,9 @@ end
 
 local function options_of(ask, options)
 	--: is(ask, connections.Request)
-	--: is(options, Options)
+	--: is(options, CallOptions)
 	--: returns(connections.Request)
-	ask.within, ask.no_start, ask.may_ask = options.within, options.no_start, options.may_ask
+	ask.within, ask.no_start, ask.may_ask = options.timeout_ms, options.no_start, options.may_ask
 	return ask
 end
 
@@ -146,7 +146,7 @@ return function(connection, notes)
 
 		local function make(path)
 			--: is(path, String)
-			--: returns(Object)
+			--: returns(ObjectProxy)
 			local function send(request, done)
 				--: is(request, connections.Request)
 				--: is(done, Done)
@@ -155,7 +155,7 @@ return function(connection, notes)
 					--: is(got, Optional(Got))
 					--: is(problem, Optional(Problem))
 					local error_name = problem and problem.name
-					if problem and error_name then problem = problems.of(error_name, problem.text, errors) end
+					if problem and error_name then problem = problems.call_error_from_dbus_error(error_name, problem.text, errors) end
 					done(got, problem)
 				end)
 			end
@@ -180,7 +180,7 @@ return function(connection, notes)
 				--: is(property, Optional(String))
 				--: is(signature, String)
 				--: is(write, Function({ wire.Writer }, {}))
-				--: is(options, Options)
+				--: is(options, CallOptions)
 				--: is(done, Done)
 				--: returns(Function({}, {}))
 				if not allows(limits, use, path, interface, property, false) then return refuse(interface .. "." .. (property or "*"), done) end
@@ -203,11 +203,11 @@ return function(connection, notes)
 			end
 
 			return {
-				service = name, path = path, call = call, there = there, at = function(other) return make(other) end,
+				service = name, path = path, call = call, subscribe_to_availability = there, get_object = function(other) return make(other) end,
 				read = function(interface, property, options, done)
 					--: is(interface, String)
 					--: is(property, String)
-					--: is(options, Options)
+					--: is(options, CallOptions)
 					--: is(done, Done)
 					return of_properties("read", "Get", interface, property, "ss", function(to)
 						--: is(to, wire.Writer)
@@ -217,7 +217,7 @@ return function(connection, notes)
 				end,
 				read_all = function(interface, options, done)
 					--: is(interface, String)
-					--: is(options, Options)
+					--: is(options, CallOptions)
 					--: is(done, Done)
 					return of_properties("read", "GetAll", interface, nil, "s", function(to)
 						--: is(to, wire.Writer)
@@ -229,7 +229,7 @@ return function(connection, notes)
 					--: is(property, String)
 					--: is(signature, String)
 					--: is(write, Function({ wire.Writer }, {}))
-					--: is(options, Options)
+					--: is(options, CallOptions)
 					--: is(done, Done)
 					return of_properties("write", "Set", interface, property, "ssv", function(to)
 						--: is(to, wire.Writer)
@@ -246,13 +246,13 @@ return function(connection, notes)
 					--: is(rule, connections.Rule)
 					return hear(rule, false, interface, member, heard)
 				end,
-				hear_changes = function(interface, heard)
+				subscribe_to_property_changes = function(interface, heard)
 					--: is(interface, String)
 					local rule = { interface = PROPERTIES, member = "PropertiesChanged", first = interface }
 					--: is(rule, connections.Rule)
 					return hear(rule, false, interface, nil, heard)
 				end,
-				hear_below = function(interface, member, heard)
+				subscribe_to_subtree_signals = function(interface, member, heard)
 					--: is(interface, String)
 					--: is(member, String)
 					local rule = { interface = interface, member = member }
@@ -260,7 +260,7 @@ return function(connection, notes)
 					return hear(rule, true, interface, member, heard)
 				end,
 				describe = function(options, done)
-					--: is(options, Options)
+					--: is(options, CallOptions)
 					--: is(done, Function({ Optional(descriptions.Description), Optional(Problem) }, {}))
 					if not reaches(limits, path) then return refuse("the object " .. path, function(_, problem) done(nil, problem) end) end
 					local request = { to = name, path = path, interface = BUS .. ".Introspectable", member = "Introspect", signature = "", write = function() end }
@@ -275,7 +275,7 @@ return function(connection, notes)
 				end,
 			}
 		end
-		return { name = name, object = make, there = there, only = function(rules)
+		return { name = name, object = make, subscribe_to_availability = there, only = function(rules)
 			--: is(rules, List(Rule))
 			local more = { unpack(limits) }
 			--: is(more, Limits)
@@ -310,10 +310,10 @@ return function(connection, notes)
 					local known = found[name]
 					local one = known
 					if not one then
-						one = { name = name, is_there = false, can_start = false }
+						one = { name = name, has_owner = false, can_start = false }
 						--: is(one, Name)
 					end
-					if is_there then one.is_there = true else one.can_start = true end
+					if is_there then one.has_owner = true else one.can_start = true end
 					if not known then found[name], list[#list + 1] = one, one end
 				end
 			end
@@ -350,7 +350,7 @@ return function(connection, notes)
 	end
 
 	local bus = { service = function(name) return service(name, {}) end, names = names, offer = offer,
-		answer = function(serve)
+		set_call_handler = function(serve)
 			--: is(serve, connections.Serve)
 			connection:answer(serve)
 		end,

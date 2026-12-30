@@ -1,4 +1,4 @@
--- Where the brackets of a JSON text close and its commas are, without reading what is between: the text is a tree of pieces (text.pieces), and what each of them does to the depth is kept, so an edit costs what it touches.
+-- Where the brackets of a JSON text close and its commas are, without reading what is between: the text is a tree of pieces (text.piece_tree), and what each of them does to the depth is kept, so an edit costs what it touches.
 --
 -- Places are in bytes from 0. `from` is right behind an opening bracket.
 --   brackets.close(content, from, has_lines) -> Close: where the bracket closes, or nil, and what is in it
@@ -6,11 +6,11 @@
 --   brackets.commas(content, from, to, has_lines) -> how many of its commas are before `to`
 -- has_lines: `from` is the beginning of a text with a value on each line, and what counts as commas are the ends of these lines. Then nothing has to close.
 -- Texts end with their line, and the kind of a bracket doesn't count, as data.json reads them.
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
---: local Pieces = pieces.Pieces
+--: local Pieces = pieces.PieceTree
 -- count: how many are in it, as the commas say. is_plain: only values with one comma between any two: no comments, names, or anything missing.
 --: Close = { at = Optional(Number), count = Number, is_plain = Boolean }
 -- What a piece does if it's begun in a certain state: how the depth is after it, the lowest in it, and how many commas and irregularities are at the lowest. Then the state after it.

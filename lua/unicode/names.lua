@@ -5,8 +5,8 @@
 --   of(code) -> such as "LATIN SMALL LETTER A", or nil: it has none, or this version of Unicode doesn't know it
 local M = {}
 
---: Block = { first = Number, last = Number, name = String }
---: Names = { blocks = List(Block), of = Function({ Number }, { Optional(String) }) }
+--: Block = { first_code_point = Number, last_code_point = Number, name = String }
+--: Names = { blocks = List(Block), find_name = Function({ Number }, { Optional(String) }) }
 
 -- Characters that are named by their code points, and what is before those (table 4-8 there). From, to.
 local BY_CODE = {
@@ -28,7 +28,7 @@ function M.new(text)
 	for line in text:gmatch("[^\n]+") do
 		local first, last, name = line:match("^B (%x+) (%x+) (.+)$")
 		if first and last and name then
-			blocks[#blocks + 1] = { first = tonumber(first, 16) or 0, last = tonumber(last, 16) or 0, name = name }
+			blocks[#blocks + 1] = { first_code_point = tonumber(first, 16) or 0, last_code_point = tonumber(last, 16) or 0, name = name }
 		else
 			local far, own = line:match("^(%x*) (.+)$")
 			if far and own then
@@ -37,7 +37,7 @@ function M.new(text)
 			end
 		end
 	end
-	return { blocks = blocks, of = function(code)
+	return { blocks = blocks, find_name = function(code)
 		local own = by_code[code]
 		if own then return own end
 		if code >= FIRST_SYLLABLE and code <= LAST_SYLLABLE then

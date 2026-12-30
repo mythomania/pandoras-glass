@@ -9,16 +9,16 @@
 --     where the person gets it, but nobody says what became of it: a phone, for instance. take_back(told): it isn't shown there any more
 local results = require("results")
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Urgency = OneOf("low", "normal", "critical")
 --: Notification = { title = results.Content(String), text = results.Content(String), urgency = Urgency, answers = List(String), shown_ms = Optional(Number) }
---: Chosen = { is = "chosen", answer = Number }
---: Opened = { is = "opened" }
---: Dismissed = { is = "dismissed" }
---: Expired = { is = "expired" }
---: HandedOn = { is = "handed on", take_back = results.Idempotent(Function({ results.Told(results.Nothing) }, { Running })) }
+--: Chosen = { discriminator = "chosen", answer_index = Number }
+--: Opened = { discriminator = "opened" }
+--: Dismissed = { discriminator = "dismissed" }
+--: Expired = { discriminator = "expired" }
+--: HandedOn = { discriminator = "handed on", withdraw_notification = results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
 --: Reaction = OneOf(Chosen, Opened, Dismissed, Expired, HandedOn)
 --: Abilities = { has_answers = Boolean, says_what_became_of_it = Boolean }
---: Notifier = { find_abilities = results.ReadOnly(Function({ results.Told(Abilities) }, { Running })), show = Function({ Notification, results.Told(Reaction) }, { Running }) }
+--: Notifier = { find_abilities = results.ReadOnly(Function({ results.ResultCallback(Abilities) }, { Running })), show_notification = Function({ Notification, results.ResultCallback(Reaction) }, { Running }) }
 
 return {}

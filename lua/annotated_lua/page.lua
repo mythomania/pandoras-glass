@@ -34,8 +34,8 @@ local function each(list, directory, below, seen)
 		if entry.name ~= ".git" then
 			local path = below .. (below == "" and "" or "/") .. entry.name
 			if not foreign[path] then
-				seen(path, entry.kind)
-				if entry.kind == "dir" then each(list, directory, path, seen) end
+				seen(path, entry.file_type)
+				if entry.file_type == "dir" then each(list, directory, path, seen) end
 			end
 		end
 	end

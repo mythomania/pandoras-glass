@@ -149,7 +149,7 @@ local function guarded(call, c_function)
 	end
 end
 
--- What derive.lua made of each function, by its own name for it in C. A later one takes the place of an earlier.
+-- What call_plan_builder.lua made of each function, by its own name for it in C. A later one takes the place of an earlier.
 local plans_of = {}
 local change
 local function note(description)

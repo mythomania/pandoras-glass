@@ -3,8 +3,8 @@
 -- Its output is that of --format=json1 (shellcheck(1), "FORMATS"): { "comments": [ { line, endLine, column, endColumn, level, code, message, fix } ] }, lines and columns from 1, a tab one column.
 -- Its settings: shellcheck(1), "RC FILES": .shellcheckrc or shellcheckrc beside the script or above, else ~/.shellcheckrc, else $XDG_CONFIG_HOME/shellcheckrc.
 -- fix: null or { "replacements": [ { line, endLine, column, endColumn, insertionPoint, precedence, replacement } ] }. It returns 0 if nothing was found, 1 if something was, and more if it couldn't check.
-local checked = require("writing.checked")
-local helpers = require("writing.helper")
+local checked = require("writing.external_checker")
+local helpers = require("writing.language_assistant")
 local json = require("web.json")
 
 -- The levels of shellcheck(1), "--severity".
@@ -17,14 +17,14 @@ local DIALECTS = { bash = "bash", bats = "bats", dash = "dash", ksh = "ksh" } --
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(Optional(Json))
-	if type(value) ~= "table" or value.is ~= "object" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 	return value.fields[name]
 end
 
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	if type(value) ~= "table" or value.is ~= "list" then return {} end
+	if type(value) ~= "table" or value.discriminator ~= "list" then return {} end
 	return value.items
 end
 

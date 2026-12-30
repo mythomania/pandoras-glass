@@ -1,5 +1,5 @@
 -- Files as one ZIP archive (APPNOTE.TXT 6.3.10 of PKWARE), for the many formats that are one. Nothing is compressed, and all have the same time, so the same files give the
--- same archive. For big ones there is files.packing, which writes piece by piece.
+-- same archive. For big ones there is files.archive_writer, which writes piece by piece.
 --
 --   zip(crc32, files) -> the bytes of the archive. crc32: inflate's. files: the content of each by its path, with "/"; they are in the order of the paths
 local parts = require("files.formats.zip_parts")
@@ -18,14 +18,14 @@ local function zip(crc32, files)
 	--: is(archive, List(String)); is(listed, List(String))
 	for _, path in ipairs(paths) do
 		local content = files[path] or ""
-		local entry = { path = path, made_by = parts.UNIX, needs = parts.PLAIN, flags = parts.utf8_flag(path), method = parts.STORED, when = WHEN, crc = crc32(0, content) % 2 ^ 32,
-			packed_bytes = #content, size = #content, extra = "", comment = "", inner = 0, outer = (parts.FILE + MODE) * 65536, at = bytes, next_at = bytes } --: is(entry, parts.Entry)
-		local head = parts.ENTRY .. parts.two(entry.needs) .. parts.two(entry.flags) .. parts.two(entry.method) .. WHEN .. parts.four(entry.crc) .. parts.four(#content):rep(2)
+		local entry = { path = path, version_made_by = parts.UNIX, version_needed_to_extract = parts.PLAIN, flags = parts.utf8_flag(path), method = parts.STORED, last_mod_time_and_date = WHEN, crc = crc32(0, content) % 2 ^ 32,
+			packed_bytes = #content, size = #content, extra_field = "", comment = "", internal_file_attributes = 0, outer = (parts.FILE + MODE) * 65536, local_header_offset = bytes, next_at = bytes } --: is(entry, parts.Entry)
+		local head = parts.ENTRY .. parts.two(entry.version_needed_to_extract) .. parts.two(entry.flags) .. parts.two(entry.method) .. WHEN .. parts.four(entry.crc) .. parts.four(#content):rep(2)
 			.. parts.two(#path) .. parts.two(0) .. path
-		archive[#archive + 1], archive[#archive + 2], listed[#listed + 1] = head, content, parts.listed(entry, path, bytes)
+		archive[#archive + 1], archive[#archive + 2], listed[#listed + 1] = head, content, parts.encode_central_directory_header(entry, path, bytes)
 		bytes = bytes + #head + #content
 	end
-	return table.concat(archive) .. parts.ending(#paths, table.concat(listed), bytes, parts.two(0))
+	return table.concat(archive) .. parts.encode_central_directory_end(#paths, table.concat(listed), bytes, parts.two(0))
 end
 
 return zip

@@ -117,14 +117,14 @@ sort_by = "memory_bytes"
 | `filter_words` | words that an item must contain: in its name for folders, in any property for other lists |
 | `filter_<group>` | one line per filter group of the kind, with the choices that are on: `filter_kinds`, `filter_modified`, `filter_size`, `filter_length`, `filter_resolution` for folders; `filter_state`, `filter_memory` for programs; `filter_state`, `filter_scope` for services; `filter_direction`, `filter_kind` for audio apps and devices; `filter_kind`, `filter_state` for drives. `[]` lets everything through |
 
-- **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/pdog/arranging.lua`, the others in `lua/pdog/list_kinds.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
+- **The kind's data decides what is valid:** its columns, filter groups and choices, and what counts where nothing is set (`arranging.FOLDER` in `lua/pdog/list_sorting.lua`, the others in `lua/pdog/list_types.lua`). A column or sort order that the kind doesn't have is reported like any other wrong value. A new kind gets its table by being in `list_kinds.every`; nothing is declared for it by hand.
 - **Lines mix across layers** like everywhere else: a place that only says `direction` takes `sort_by` from the layers below. That is why a filter group can be `[]` and `filter_words` can be `""`: a place that opens without a filter says so over a layer below that has one.
 - **What the app writes:** the sort, view and "Always open … with this filter" of a list go to its place (`by_path`, with the path of the folder, or the address of a list that isn't one, such as `programs`). "Use this order/view for all folders", and its counterpart for other lists, moves them to `by_type.<kind>` and removes those lines from every place. A filter that the app writes has a line for a group that is off only where a layer below says something for it.
 - **Per window:** the filter that a window was closed with comes back with the window; it's state, not a setting.
 
 ## Declaration
 
-**Everything that can be in the file is declared once, in `lua/pdog/declared_settings.lua`:** each table is a class whose `read` function has one line per setting, with its name, kind, default and description, made with `lua/data/declared.lua`. From that come
+**Everything that can be in the file is declared once, in `lua/pdog/settings_schema.lua`:** each table is a class whose `read` function has one line per setting, with its name, kind, default and description, made with `lua/data/declared.lua`. From that come
 
 - **the types:** the checker infers them, so `settings.now().clipboard_history.enabled.value` is a Boolean, and a misspelled or renamed setting is an error at the place that uses it;
 - **reading:** defaults, validation, layers, and the messages about what can't be used;

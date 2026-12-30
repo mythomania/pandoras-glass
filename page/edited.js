@@ -1,12 +1,12 @@
-// What an editor shows besides the text: line numbers, indentation guides, spaces and tabs, other places with the selected text, line and column. In a window ui/tree.lua draws it. A browser lets nobody
+// What an editor shows besides the text: line numbers, indentation guides, spaces and tabs, other places with the selected text, line and column. In a window ui/element_tree.lua draws it. A browser lets nobody
 // draw inside of a field, so here a canvas lies over it. Where the letters are is measured in a hidden element that breaks its lines like the field. Only the lines that are seen are looked at.
 import * as code_colors from "./ui/code_colors.js";
 import { lay_over, put_behind } from "./colored.js";
-import { guests } from "./in_page/matching.js";
-/** @import { Shows } from "./ui/elements.js" */
-/** @import { Field } from "./ui/field.js" */
+import { foreign_elements } from "./browser_client/dom_update.js";
+/** @import { TextFieldDisplayOptions } from "./ui/elements.js" */
+/** @import { Field } from "./ui/text_field.js" */
 
-/** @typedef {{ node: HTMLTextAreaElement, field: Field, shows: Shows, numbers: boolean }} Wanted */
+/** @typedef {{ node: HTMLTextAreaElement, field: Field, shows: TextFieldDisplayOptions, numbers: boolean }} Wanted */
 
 /** Longer texts are only wrapped or not (UTF-16 units). */
 const LONGEST = 2 ** 18;
@@ -72,7 +72,7 @@ class EditedField {
 		for (const one of [this.#mirror, this.#canvas, this.#place]) {
 			one.ariaHidden = "true";
 			one.inert = true;
-			guests.set(one, true);
+			foreign_elements.set(one, true);
 		}
 		this.#mirror.append(this.#text, "\u200b");
 		node.addEventListener("scroll", this.#later, { passive: true });
@@ -174,7 +174,7 @@ class EditedField {
 		pen.beginPath();
 		pen.rect(gutter, 0, wide - gutter, high);
 		pen.clip();
-		if (shows.same) this.#draw_same(pen, frame, from, to, color_by(ink, code_colors.same));
+		if (shows.has_selection_match_highlights) this.#draw_same(pen, frame, from, to, color_by(ink, code_colors.get_selection_match_background_color));
 		if (shows.guides) this.#draw_guides(pen, frame, first, end, faint);
 		if (shows.spaces) this.#draw_blanks(pen, frame, from, to, quiet);
 	}
@@ -260,9 +260,9 @@ class EditedField {
 		node.scrollLeft = rect.left - frame.left < node.clientWidth * 0.75 ? 0 : rect.left - frame.left - node.clientWidth / 2;
 	}
 
-	/** Line, column and selection, as lua/pdog/text_place.lua has them. */
+	/** Line, column and selection, as lua/pdog/caret_description.lua has them. */
 	#say() {
-		const node = this.#node, { place, place_stays } = this.#wanted.shows, out = this.#place, text = this.#text.data, { selectionStart: from, selectionEnd: to } = node;
+		const node = this.#node, { is_cursor_position_visible: place, place_stays } = this.#wanted.shows, out = this.#place, text = this.#text.data, { selectionStart: from, selectionEnd: to } = node;
 		out.hidden = !place;
 		if (!place) return;
 		if (from === to) {

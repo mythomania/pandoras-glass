@@ -1,4 +1,4 @@
--- What the clipboard and dragging have on Windows, as MIME types and back (window.selections has only those).
+-- What the clipboard and dragging have on Windows, as MIME types and back (window.data_exchange has only those).
 -- https://learn.microsoft.com/en-us/windows/win32/dataxchg/standard-clipboard-formats
 --
 --   formats(c, memory) -> { offered, given }
@@ -7,7 +7,7 @@
 local bit = require("bit")
 local keysyms = require("input.keysyms")
 local memories = require("bind.memory")
-local texts_of = require("windows.texts")
+local texts_of = require("windows.buffer_strings")
 local win = require("c.win")
 
 --: Turned = Function({ String }, { Optional(String) })

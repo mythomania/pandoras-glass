@@ -1,4 +1,4 @@
--- From met-norway.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From met-norway.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -24,7 +24,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -69,7 +69,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_instant_details(v
 	if v1 ~= nil then fields.air_temperature = M.write_number(v1) end
 	local v2 = value.wind_speed
 	if v2 ~= nil then fields.wind_speed = M.write_number(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_instant_details(value)
 	--: is(value, Optional(Json))
@@ -90,7 +90,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_instant(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.details
 	if v1 ~= nil then fields.details = M.write_Compact_gives_properties_timeseries_item_data_instant_details(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_instant(value)
 	--: is(value, Optional(Json))
@@ -109,7 +109,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_next_1_hours_deta
 	--: is(fields, schema.Fields)
 	local v1 = value.precipitation_amount
 	if v1 ~= nil then fields.precipitation_amount = M.write_number(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_next_1_hours_details(value)
 	--: is(value, Optional(Json))
@@ -128,7 +128,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_next_1_hours_summ
 	--: is(fields, schema.Fields)
 	local v1 = value.symbol_code
 	if v1 ~= nil then fields.symbol_code = M.write_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_next_1_hours_summary(value)
 	--: is(value, Optional(Json))
@@ -149,7 +149,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_next_1_hours(valu
 	if v1 ~= nil then fields.details = M.write_Compact_gives_properties_timeseries_item_data_next_1_hours_details(v1) end
 	local v2 = value.summary
 	if v2 ~= nil then fields.summary = M.write_Compact_gives_properties_timeseries_item_data_next_1_hours_summary(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_next_1_hours(value)
 	--: is(value, Optional(Json))
@@ -170,7 +170,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_next_6_hours_deta
 	--: is(fields, schema.Fields)
 	local v1 = value.precipitation_amount
 	if v1 ~= nil then fields.precipitation_amount = M.write_number(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_next_6_hours_details(value)
 	--: is(value, Optional(Json))
@@ -189,7 +189,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_next_6_hours_summ
 	--: is(fields, schema.Fields)
 	local v1 = value.symbol_code
 	if v1 ~= nil then fields.symbol_code = M.write_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_next_6_hours_summary(value)
 	--: is(value, Optional(Json))
@@ -210,7 +210,7 @@ function M.write_Compact_gives_properties_timeseries_item_data_next_6_hours(valu
 	if v1 ~= nil then fields.details = M.write_Compact_gives_properties_timeseries_item_data_next_6_hours_details(v1) end
 	local v2 = value.summary
 	if v2 ~= nil then fields.summary = M.write_Compact_gives_properties_timeseries_item_data_next_6_hours_summary(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data_next_6_hours(value)
 	--: is(value, Optional(Json))
@@ -235,7 +235,7 @@ function M.write_Compact_gives_properties_timeseries_item_data(value)
 	if v2 ~= nil then fields.next_1_hours = M.write_Compact_gives_properties_timeseries_item_data_next_1_hours(v2) end
 	local v3 = value.next_6_hours
 	if v3 ~= nil then fields.next_6_hours = M.write_Compact_gives_properties_timeseries_item_data_next_6_hours(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item_data(value)
 	--: is(value, Optional(Json))
@@ -258,7 +258,7 @@ function M.write_Compact_gives_properties_timeseries_item(value)
 	--: is(fields, schema.Fields)
 	fields.data = M.write_Compact_gives_properties_timeseries_item_data(value.data)
 	fields.time = M.write_text(value.time)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties_timeseries_item(value)
 	--: is(value, Optional(Json))
@@ -278,7 +278,7 @@ function M.write_List_of_Compact_gives_properties_timeseries_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Compact_gives_properties_timeseries_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Compact_gives_properties_timeseries_item(value)
 	--: is(value, Optional(Json))
@@ -300,7 +300,7 @@ function M.write_Compact_gives_properties(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.timeseries = M.write_List_of_Compact_gives_properties_timeseries_item(value.timeseries)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives_properties(value)
 	--: is(value, Optional(Json))
@@ -318,7 +318,7 @@ function M.write_Compact_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.properties = M.write_Compact_gives_properties(value.properties)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Compact_gives(value)
 	--: is(value, Optional(Json))
@@ -333,15 +333,15 @@ end
 function M.compact(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Compact_takes)
-	--: is(done, Function({ Optional(Compact_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Compact_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.lat = M.write_number(arguments.lat)
 	own.lon = M.write_number(arguments.lon)
-	return connection.call("compact", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Compact_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("compact", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Compact_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

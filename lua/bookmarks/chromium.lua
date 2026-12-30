@@ -2,10 +2,10 @@
 -- The shape, as chromium's components/bookmarks/browser/bookmark_codec.cc writes it: `roots` has `bookmark_bar`, `other` and `synced`, each a node. A node has
 -- `type` ("url" or "folder"), `name`, `guid`, `date_added` (a text: microseconds since January 1, 1601 UTC), and `url` or `children`. There are no tags.
 --
---   chromium.read(text) -> the bookmarks (bookmarks.source), or nil and why it isn't such a file
+--   chromium.read(text) -> the bookmarks (bookmarks.bookmark_source), or nil and why it isn't such a file
 local json = require("web.json")
 local schema = require("net.schema")
-local sources = require("bookmarks.source")
+local sources = require("bookmarks.bookmark_source")
 
 local M = {}
 

@@ -12,8 +12,8 @@
 --     set_speed(times): from 0.25 to 4; the pitch stays. set_volume(share): of the samples, from 0 to 1
 --     choose_sound(number), choose_subtitles(number): of `sounds` and `subtitles`; nil: none. At first it's the first sound, and no subtitles
 --     close(): nothing goes on after that
-local films = require("media.films")
-local images = require("media.images")
+local films = require("media.videos")
+local images = require("media.pixel_buffer")
 
 local M = {}
 

@@ -8,7 +8,7 @@
 -- A person's own come before the shipped ones in a list, so theirs count. One takes a line of data; to be colored, also the library of a grammar for tree-sitter, and queries that name what is in it.
 local line_edits = require("text.line_edits")
 local shipped = require("writing.shipped_languages")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -19,7 +19,7 @@ local M = {}
 --: Grammar = { file = String, symbol = String, queries = List(String), first_wins = Boolean, inner = String, within = List(String), is_shipped = Boolean, short_strings = Optional(String), outline = Optional(String) }
 -- name: what the program knows it by; label: for people. endings: of names of files, without the dot; files: whole names; programs: after "#!"; also: what else texts call it.
 -- blocks: how they are written, nil: only with brackets. line: what makes the rest of a line a comment; around: what a comment is between. is_hidden: only for parts of others. is_template: a text in it is mostly one in another language
---: Language = { name = String, label = String, endings = List(String), files = List(String), programs = List(String), also = List(String), line = Optional(String), around = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, blocks = Optional(line_edits.Blocks) }
+--: Language = { name = String, label = String, endings = List(String), files = List(String), programs = List(String), also = List(String), line = Optional(String), block_comment_markers = Optional(List(String)), grammar = Optional(Grammar), is_hidden = Boolean, is_template = Boolean, blocks = Optional(line_edits.Blocks) }
 
 
 local function words(text)
@@ -34,14 +34,14 @@ function M.shipped(directory, libraries, ending)
 	--: is(directory, String); is(libraries, String); is(ending, String)
 	--: returns(List(Language))
 	local out = {} --: is(out, List(Language))
-	for i, said in ipairs(shipped.all) do
+	for i, said in ipairs(shipped.languages) do
 		local name = said.name
 		local queries = words(said.queries or "highlights ours")
 		for j, query in ipairs(queries) do queries[j] = directory .. "/" .. (query:find("/", 1, true) and query or name .. "/" .. query) .. ".scm" end
-		out[i] = { name = name, label = said.label, endings = words(said.endings), files = words(said.files), programs = words(said.programs), also = words(said.also), line = said.line, around = said.around,
+		out[i] = { name = name, label = said.label, endings = words(said.endings), files = words(said.files), programs = words(said.programs), also = words(said.also), line = said.line, block_comment_markers = said.around,
 			grammar = { file = libraries .. "/" .. name .. ending, symbol = "tree_sitter_" .. name:gsub("%-", "_"), queries = queries, first_wins = said.first_wins or false,
 				inner = directory .. "/" .. name .. "/injections.scm", within = words(said.within), is_shipped = true, short_strings = said.short_strings, outline = shipped.outlined:find(" " .. name .. " ", 1, true) and directory .. "/" .. (said.outline or name) .. "/outline.scm" or nil }, is_hidden = said.is_hidden or false, is_template = said.is_template or false,
-			blocks = (said.opens or said.heads or said.closes) and { opens = words(said.opens), heads = words(said.heads), closes = words(said.closes) } or nil }
+			blocks = (said.opens or said.heads or said.closes) and { block_opening_words = words(said.opens), block_head_words = words(said.heads), block_closing_words = words(said.closes) } or nil }
 	end
 	return out
 end
@@ -68,7 +68,7 @@ local function by_name(list, name)
 	return nil, nil
 end
 
-function M.of(list, name, text)
+function M.find_by_file(list, name, text)
 	--: is(list, List(Language)); is(name, String); is(text, String)
 	--: returns(Optional(Language), Optional(Language))
 	local language, rest = by_name(list, name:match("[^/]*$") or name)
@@ -86,7 +86,7 @@ function M.of(list, name, text)
 	return nil, nil
 end
 
-function M.called(list, name)
+function M.find_by_name(list, name)
 	--: is(list, List(Language)); is(name, String)
 	--: returns(Optional(Language))
 	name = texts.fold(name)

@@ -1,44 +1,44 @@
--- Draws a document for pdog.ways.document in a window, with lua/pages.
+-- Draws a document for pdog.viewers.document in a window, with lua/pages.
 --
---   drawn_document({ tools, colorer, languages, read_picture, path_of, screen }) -> { draw, glance }, for pdog.ways.document
+--   drawn_document({ tools, colorer, languages, read_picture, path_of, screen }) -> { draw, glance }, for pdog.viewers.document
 --     tools: with those of files.formats.zip
 --     colorer: colors the code. languages(): writing.languages'. read_picture(path, fit, done): done(image, why). picture_of(bytes, fit, done): the same for one that is in the document. path_of(at): of a thing, or nil. screen(): its size in logical pixels, and its density
 --     web: nil: nothing is loaded from the web. may(path, address): whether the document at `path` may load a picture. read(address, path, is_once, fit, done) -> a Running: does so. is_once: the person wants it, whatever the rules say
 -- Pictures come from files beside the document, or from the web. Where one may not be loaded, a link stands there.
 local code_colors = require("ui.code_colors")
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local documents = require("documents.document")
 local formats = require("pdog.document_formats")
-local formatted = require("pdog.formatted")
+local formatted = require("pdog.formatted_document_types")
 local text_files = require("pdog.text_files")
 local from_document = require("pages.from_document")
 local languages = require("writing.languages")
-local links = require("pdog.links")
+local links = require("pdog.link_targets")
 local layouts = require("text.layout")
 
-local paints = require("draw.paint")
+local paints = require("draw.gradients_and_images")
 local page_fonts = require("pages.fonts")
-local parts = require("pages.part")
+local parts = require("pages.document_element")
 local previews = require("pdog.document_previews")
 local results = require("results")
-local seens = require("pdog.seen")
-local shown = require("ui.shown")
-local viewings = require("pages.viewing")
-local way = require("pdog.way")
-local document_way = require("pdog.ways.document")
+local seens = require("pdog.theme")
+local shown = require("ui.window_renderer")
+local viewings = require("pages.document_view")
+local way = require("pdog.viewer")
+local document_way = require("pdog.viewers.document")
 local zips = require("files.formats.zip")
 
---: extends(parts.Part, shown.Shown)
---: extends(links.Offer, from_document.Offer)
+--: extends(parts.Part, shown.DocumentView)
+--: extends(links.Offer, from_document.ImageReplacementLink)
 --: Fit = { width = Number, height = Number }
---: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, { results.Running }) }
---: extends(zips.Tools, results.Tools)
+--: Web = { may = Function({ Optional(String), String }, { Boolean }), read = Function({ String, Optional(String), Boolean, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, { results.Operation }) }
+--: extends(zips.ZipFormatDependencies, results.EventLoop)
 --: PictureOf = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {})
---: Options = { tools = zips.Tools, picture_of = PictureOf, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
+--: Options = { tools = zips.ZipFormatDependencies, picture_of = PictureOf, colorer = colorers.Colorer, languages = Function({}, { List(languages.Language) }), read_picture = Function({ String, Fit, Function({ Optional(paints.Image), Optional(String) }, {}) }, {}), web = Optional(Web), path_of = Function({ String }, { Optional(String) }), screen = Function({}, { parts.Screen }) }
 
 -- The size of usual text, in logical pixels, and what from_document has as the widest column, in heights of the text.
 local TEXT, COLUMN = 16, 46
--- The program's words for the fonts of ui.person.
+-- The program's words for the fonts of ui.user_preferences.
 local GENERAL, FIXED, FORMULAS = "sans-serif", "monospace", "math"
 -- Longer code stays plain (bytes), and so does what comes after this many blocks of a document.
 local LONGEST_CODE, MOST_CODE = 2 ^ 18, 500
@@ -66,7 +66,7 @@ return function(o)
 	--: is(o, Options)
 	local readers = formats.readers(o.tools)
 	local function glance(content, format, told)
-		--: is(content, String); is(format, String); is(told, Function({ Optional(way.Small) }, {}))
+		--: is(content, String); is(format, String); is(told, Function({ Optional(way.Thumbnail) }, {}))
 		local one = readers[format]
 		if not one then return told(nil) end
 		if not formatted.PACKED[format] then
@@ -75,13 +75,13 @@ return function(o)
 			if not text_files.is_text(content) then return told(nil) end
 		end
 		one.reader.read({ content = content, format = one.format }, function(result)
-			if result.is ~= "done" or #result.value.value.blocks == 0 then return told(nil) end
-			told(previews.small(o.tools, result.value.value))
+			if result.discriminator ~= "done" or #result.value.value.blocks == 0 then return told(nil) end
+			told(previews.create_thumbnail(o.tools, result.value.value))
 		end)
 	end
 	--: is(glance, document_way.Glance)
 	local function draw(around, offer, place)
-		--: is(around, way.Around); is(offer, Function({ String }, {})); is(place, Optional(String))
+		--: is(around, way.ViewerContext); is(offer, Function({ String }, {})); is(place, Optional(String))
 		--: returns(document_way.Drawn)
 		local kept_place = place or "document"
 		-- Why pictures from the web couldn't be loaded, by their address.
@@ -91,30 +91,30 @@ return function(o)
 		local restyle = function() end
 		local person = around.person
 		-- held: the pictures that are in the document itself, by the address that it has for them.
-		local document, last, held = nil, nil, {} --: is(document, Optional(documents.Document)); is(last, Optional(results.Running)); is(held, Map(String, documents.Picture))
+		local document, last, held = nil, nil, {} --: is(document, Optional(documents.Document)); is(last, Optional(results.Operation)); is(held, Map(String, documents.Picture))
 		local function style_of(letters)
 			--: is(letters, String)
-			--: returns(layouts.Wanted)
+			--: returns(layouts.TextStyle)
 			local lettered = person.lettered
 			return letters ~= GENERAL and lettered and lettered(TEXT, letters == FIXED and "fixed" or letters) or person.style(TEXT)
 		end
 		local worn, scale = nil, 1 --: is(worn, Optional(seens.Document))
-		local is_closed, code_count, coloring = false, 0, {} --: is(coloring, List(colorers.Colored))
+		local is_closed, code_count, coloring = false, 0, {} --: is(coloring, List(colorers.HighlightingSession))
 		local function look()
-			--: returns(from_document.Look)
+			--: returns(from_document.DocumentStyle)
 			local now = worn
 			if not now then error("nobody has said how the document looks", 0) end
-			local colors = code_colors.changed(now.ink)
+			local colors = code_colors.get_diff_background_colors(now.ink)
 			local ink, pale, raised = css(now.ink), css(now.pale), css(now.raised)
-			local spoken = color_of(code_colors.on(now.ink), "string")
-			return { is_part = place ~= nil, spoken = spoken and css(spoken) or nil, text = ink, faint = pale, back = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
-				fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = css(colors.added), removed = css(colors.removed), marked = raised }
+			local spoken = color_of(code_colors.get_syntax_colors(now.ink), "string")
+			return { is_part = place ~= nil, spoken = spoken and css(spoken) or nil, text = ink, faint = pale, background_color = "transparent", raised = raised, line = css(now.line), accent = css(now.accent), text_px = style_of(GENERAL).size * now.letters * scale,
+				fixed_part = 0.9 * style_of(FIXED).size / style_of(GENERAL).size, families = GENERAL, fixed_families = FIXED, word = ink, number = ink, comment = pale, name = ink, added = css(colors.added), removed = css(colors.removed), comment_highlight_color = raised }
 		end
 		local function marks(code, told)
-			--: is(code, documents.Code); is(told, Function({ List(colorers.Mark) }, {}))
+			--: is(code, documents.Code); is(told, Function({ List(colorers.HighlightedRange) }, {}))
 			--: returns()
 			local language = code.language
-			local name = language and languages.called(o.languages(), language:match("^[^%s,{]+") or "")
+			local name = language and languages.find_by_name(o.languages(), language:match("^[^%s,{]+") or "")
 			if not name or code_count >= MOST_CODE or #code.text > LONGEST_CODE then return end
 			code_count = code_count + 1
 			local one = o.colorer.open(name.name, function() return code.text end, nil)
@@ -127,13 +127,13 @@ return function(o)
 			coloring, code_count = {}, 0
 		end
 		local function image(address, told)
-			--: is(address, String); is(told, results.Told(paints.Image))
-			local own, remote, from_web = o.path_of(around.at()), links.loaded(address), o.web
-			local path, steps = own and links.path(own, address), results.steps()
+			--: is(address, String); is(told, results.ResultCallback(paints.Image))
+			local own, remote, from_web = o.path_of(around.get_address()), links.loaded(address), o.web
+			local path, steps = own and links.path(own, address), results.create_operation_sequence()
 			local wide = math.ceil(COLUMN * TEXT * scale * math.max(1, o.screen().density))
 			if remote and from_web then
 				return from_web.read(remote, own, is_once, { width = wide, height = wide * 4 }, function(found, why)
-					if found then return told(results.done(found)) end
+					if found then return told(results.success(found)) end
 					failures[remote] = why or "It can't be read."
 					told(results.failed(why or "It can't be read."))
 					restyle()
@@ -142,55 +142,55 @@ return function(o)
 			local inside, now = held[address], document
 			local read_inside = now and now.read_picture
 			if inside and read_inside then
-				steps.now(read_inside(inside, function(found)
-					if found.is ~= "done" then return told(found) end
+				steps.set_current_operation(read_inside(inside, function(found)
+					if found.discriminator ~= "done" then return told(found) end
 					o.picture_of(found.value, { width = wide, height = wide * 4 }, function(made, why)
 						if steps.is_stopped() then return end
-						if made then told(results.done(made)) else told(results.failed(why or "It can't be read.")) end
+						if made then told(results.success(made)) else told(results.failed(why or "It can't be read.")) end
 					end)
 				end))
-				return steps.running
+				return steps.operation
 			end
-			if not path then return results.later(o.tools, told, results.failed("It isn't a file.")) end
+			if not path then return results.deliver_later(o.tools, told, results.failed("It isn't a file.")) end
 			o.read_picture(path, { width = wide, height = wide * 4 }, function(found, why)
 				if steps.is_stopped() then return end
-				if found then told(results.done(found)) else told(results.failed(why or "It can't be read.")) end
+				if found then told(results.success(found)) else told(results.failed(why or "It can't be read.")) end
 			end)
-			return steps.running
+			return steps.operation
 		end
 		--: is(image, viewings.ReadPicture)
-		local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, look = look,
+		local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look,
 			is_dark = function() return false end, image = image, highlight = { marks = marks, color = function(name)
 				local now = worn
-				return now and color_of(code_colors.on(now.ink), name)
-			end }, halo = function()
+				return now and color_of(code_colors.get_syntax_colors(now.ink), name)
+			end }, get_text_halo = function()
 				local halo = worn and worn.halo
-				return halo and { color = halo.color, wide = halo.wide } or nil
+				return halo and { color = halo.color, width_em = halo.wide } or nil
 			end, is_clear = true, colored = function() return nil end, instead = function(address)
 				local remote, from_web = links.loaded(address), o.web
 				if not remote or not from_web then return nil end
-				local offer_of = nil --: is(offer_of, Optional(from_document.Offer))
+				local offer_of = nil --: is(offer_of, Optional(from_document.ImageReplacementLink))
 				local why = failures[remote]
 				if why then offer_of = links.failure(remote, why)
-				elseif not is_once and not from_web.may(o.path_of(around.at()), remote) then offer_of = links.offer(remote) end
+				elseif not is_once and not from_web.may(o.path_of(around.get_address()), remote) then offer_of = links.offer(remote) end
 				return offer_of
 			end, follow = function(address)
-				local offered = links.offered(address)
+				local offered = links.image_address_from_load_link(address)
 				if offered then return offer(offered) end
-				local again = links.again(address)
+				local again = links.image_address_from_retry_link(address)
 				if again then return try_again(again) end
 				-- A link inside a book leads to a part of this page, or to nothing.
-				if document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.say("The link's target isn't in the document.") end
+				if document and document.read_picture and not links.loaded(address) and not address:find("^%a[%w+.-]*:") then return around.show_message("The link's target isn't in the document.") end
 				local follow = around.follow_link
 				if follow then follow(address) end
 			end })
-		local part = parts.new(viewing, { name = function() return around.thing.name end, kept = around.kept, place = kept_place, ring = 0, screen = o.screen })
+		local part = parts.new(viewing, { name = function() return around.resource.name end, ui_state = around.kept, scroll_position_key = kept_place, ring = 0, screen = o.screen })
 		-- Once for all that fail at the same time, and not while it's laid out.
 		local is_due = false
 		restyle = function()
 			if is_due then return end
 			is_due = true
-			around.timers:after(0, function()
+			around.timers:schedule_after(0, function()
 				is_due = false
 				if is_closed then return end
 				let_go()
@@ -204,16 +204,16 @@ return function(o)
 		end
 		local own = { shown = part, show = function(content, format, ready)
 			local before = last
-			if before then before.stop() end
+			if before then before.cancel() end
 			local one = readers[format]
 			if not one then return ready("Unsupported format.") end
 			last = one.reader.read({ content = content, format = one.format }, function(result)
 				if is_closed then return end
-				if result.is ~= "done" then return ready(results.why(result)) end
+				if result.discriminator ~= "done" then return ready(results.error_message_from_result(result)) end
 				let_go()
 				local is_newer, new = document ~= nil, result.value.value
 				document, held = new, formats.pictures(new)
-				viewing:show({ is = "document", document = new }, is_newer)
+				viewing:set_source({ discriminator = "document", document = new }, is_newer)
 				ready(nil)
 			end)
 		end, wear = function(document_look, now_scale)
@@ -226,7 +226,7 @@ return function(o)
 			local own, high = viewing.room, 0
 			viewing:fit(wide, own.h, own.screen_w, own.screen_h, own.density)
 			for _, key in ipairs(viewing:keys()) do
-				local piece = viewing:piece(key)
+				local piece = viewing:get_block_layout(key)
 				high = high + (piece and piece.h or 0)
 				if high >= most then break end
 			end
@@ -236,8 +236,8 @@ return function(o)
 			local out = {} --: is(out, List(document_way.Heading))
 			for i, one in ipairs(viewing:headings()) do out[i] = { level = one.level, name = one.name, id = one.id } end
 			return out
-		end, go = function(id) part:go(id) end, place = function(told)
-			local at, now = around.kept:place(kept_place).key, document
+		end, go = function(id) part:scroll_to_element_id(id) end, place = function(told)
+			local at, now = around.kept:get_scroll_position(kept_place).key, document
 			local block = viewing:block_at(at or viewing:keys()[1] or "")
 			local find = now and now.find_in_source
 			if not block or not find or block.text == "" then return end
@@ -245,7 +245,7 @@ return function(o)
 			local to = 1
 			while to < #block.text and (block.text:byte(to + 1) or 0) >= 0x80 and (block.text:byte(to + 1) or 0) < 0xC0 do to = to + 1 end
 			find({ block = block, from_byte = 0, to_byte = to }, function(result)
-				if result.is == "done" and now then
+				if result.discriminator == "done" and now then
 					local span = result.value
 					told({ from_byte = span.from_byte, to_byte = span.from_byte, text = "" })
 				else end
@@ -258,8 +258,8 @@ return function(o)
 			is_closed = true
 			let_go()
 			local reading = last
-			if reading then reading.stop() end
-			for _, one in ipairs(viewing.waiting) do one.stop() end
+			if reading then reading.cancel() end
+			for _, one in ipairs(viewing.pending_operations) do one.cancel() end
 		end } --: is(own, document_way.Drawn)
 		return own
 	end

@@ -4,17 +4,17 @@
 --     languages: in which the text can be, as it calls them, such as { "eng", "deu" }. Each needs to be installed
 --
 -- What it reads is guessed. Words that it isn't sure of are told as lost, and where text is that it can't tell at all, nobody knows.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local made = require("commands.made.tesseract")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 
 local M = {}
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, languages = List(String) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, languages = List(String) }
 
 local tesseract = made.itself
 -- In percent, as it says it itself.
@@ -22,22 +22,22 @@ local SURE = 80
 
 function M.reader(options)
 	--: is(options, Options)
-	--: returns(documents.Reader)
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function() return false end, environment = { "OMP_THREAD_LIMIT=1" } })
+	--: returns(documents.DocumentReader)
+	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, is_busy_message = function() return false end, environment = { "OMP_THREAD_LIMIT=1" } })
 	local own = { formats.png, formats.jpeg, formats.tiff }
 	--: is(own, List(documents.Format))
 	return { formats = own, read = function(original, told)
 		--: is(original, documents.Original)
-		--: is(told, results.Told(results.WithLosses(documents.Document)))
-		if not documents.format(own, original.format.name) then return results.later(options.tools, told, results.failed(original.format.name .. " can't be read here")) end
+		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
+		if not documents.format(own, original.format.name) then return results.deliver_later(options.tools, told, results.failed(original.format.name .. " can't be read here")) end
 		return running.queued(runner, function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(results.WithLosses(documents.Document)))
+			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(results.WithDataLosses(documents.Document)))
 			local call = tesseract.call({ tesseract.raw("stdin"), tesseract.raw("stdout"), tesseract.l(table.concat(options.languages, "+")), tesseract.raw("tsv") })
-			running.ask(runner, steps, call, { is_change = false, input = original.content }, done, function(output)
+			running.ask(runner, steps, call, { has_side_effects = false, input = original.content }, done, function(output)
 				local blocks, losses, words, last = {}, {}, {}, ""
-				--: is(blocks, List(documents.Block)); is(losses, List(results.Loss)); is(words, List(String))
+				--: is(blocks, List(documents.Block)); is(losses, List(results.DataLoss)); is(words, List(String))
 				local function flush()
-					if #words > 0 then blocks[#blocks + 1] = { is = "paragraph", text = table.concat(words, " "), marks = {} } end
+					if #words > 0 then blocks[#blocks + 1] = { discriminator = "paragraph", text = table.concat(words, " "), marks = {} } end
 					words = {}
 				end
 				for line in output:gmatch("[^\n]+") do
@@ -48,11 +48,11 @@ function M.reader(options)
 						last = paragraph
 						words[#words + 1] = word
 						local percent = tonumber(sureness) or 0
-						if percent < SURE then losses[#losses + 1] = { what = "what a word says", content = word, why = ("this is only %d %% sure"):format(percent) } end
+						if percent < SURE then losses[#losses + 1] = { lost_item_description = "what a word says", content = word, reason = ("this is only %d %% sure"):format(percent) } end
 					end
 				end
 				flush()
-				local document = { format = original.format, content = original.content, title = nil, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil }
+				local document = { format = original.format, content = original.content, title = nil, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
 				--: is(document, documents.Document)
 				done(results.with_losses(document, losses))
 			end)

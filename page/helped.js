@@ -1,18 +1,18 @@
 // Errors, suggestions and explanations for the text fields of a page. In a window ui/field_help.lua and ui/help_popup.lua do it, and this does the same in the same way, but the computer says what there is
 // to say (lua/pdog/text_helping.lua), and gets the whole text for it each time.
 import * as code_colors from "./ui/code_colors.js";
-import * as looks from "./ui/looks.js";
+import * as looks from "./ui/style_sheets.js";
 import { lay_over, places_in, put_behind } from "./colored.js";
-import { guests } from "./in_page/matching.js";
+import { foreign_elements } from "./browser_client/dom_update.js";
 /** @import { Choice, Part, Problem, TextHelping } from "./pdog/text_helping.js" */
-/** @import { Colors } from "./ui/marking.js" */
-/** @import { Result, Running } from "./results.js" */
+/** @import { Colors } from "./ui/marking_menu.js" */
+/** @import { Operation, Result } from "./results.js" */
 
 /**
  * name: of the file. ask: calls one function of the computer's TextHelping. wants, colors: as they are now.
  * @typedef {object} Helping
  * @property {string} name
- * @property {(act: (helping: TextHelping) => Running) => Running} ask
+ * @property {(act: (helping: TextHelping) => Operation) => Operation} ask
  * @property {() => { problems: boolean, completion: boolean, explanations: boolean }} wants
  * @property {() => Colors} colors
  */
@@ -101,7 +101,7 @@ class HelpedField {
 	#popup;
 	/** What the next popup waits for. */
 	#stop = nothing;
-	/** @type {Running | undefined} */
+	/** @type {Operation | undefined} */
 	#checking;
 	/** @type {ReturnType<typeof setTimeout> | undefined} */
 	#rests;
@@ -123,12 +123,12 @@ class HelpedField {
 		this.#over.className = "helped_text";
 		this.#over.ariaHidden = "true";
 		this.#over.inert = true;
-		guests.set(this.#over, true);
+		foreign_elements.set(this.#over, true);
 		const popup = this.#popup_node, { signal } = this.#ended;
 		popup.className = "help_popup";
 		popup.id = `help_popup_${++count}`;
 		popup.popover = "manual";
-		guests.set(popup, true);
+		foreign_elements.set(popup, true);
 		// The field keeps the focus.
 		popup.addEventListener("pointerdown", (e) => { if (e.pointerType === "mouse") e.preventDefault(); });
 		popup.addEventListener("mousedown", (e) => e.preventDefault());
@@ -149,15 +149,15 @@ class HelpedField {
 		addEventListener("scroll", () => this.#put(), { capture: true, passive: true, signal });
 		this.#sizes.observe(node);
 		this.#running(helping.ask(({ list_problems }) => list_problems({ name: helping.name, text: "" }, (result) => {
-			if (result.is !== "done") return;
+			if (result.discriminator !== "done") return;
 			this.#is_known = true;
 			this.#check();
 		})));
 	}
 
-	/** @param {Running} running */
+	/** @param {Operation} running */
 	#running(running) {
-		this.#ended.signal.addEventListener("abort", () => running.stop());
+		this.#ended.signal.addEventListener("abort", () => running.cancel());
 	}
 
 	/** @param {Helping} helping */
@@ -177,7 +177,7 @@ class HelpedField {
 	close() {
 		this.#ended.abort();
 		this.#stop();
-		this.#checking?.stop();
+		this.#checking?.cancel();
 		for (const timer of [this.#rests, this.#hovers, this.#leaves]) clearTimeout(timer);
 		this.#sizes.disconnect();
 		this.#over.remove();
@@ -212,7 +212,7 @@ class HelpedField {
 	}
 
 	#check() {
-		this.#checking?.stop();
+		this.#checking?.cancel();
 		const text = this.#text, { name, ask, wants } = this.#helping;
 		if (!this.#is_known || text.length > LONGEST || !wants().problems) {
 			this.#found = [];
@@ -220,8 +220,8 @@ class HelpedField {
 		}
 		this.#checking = ask(({ list_problems }) => list_problems({ name, text }, (result) => {
 			if (text !== this.#text) return;
-			if (result.is === "not now") return this.#check_soon(result.again_in_ms ?? 1000);
-			if (result.is !== "done") return;
+			if (result.discriminator === "not now") return this.#check_soon(result.again_in_ms ?? 1000);
+			if (result.discriminator !== "done") return;
 			this.#found = this.#found_of(text, result.value.problems);
 			this.#found_in = text;
 			this.#draw();
@@ -303,12 +303,12 @@ class HelpedField {
 	/** @param {Popup} popup */
 	#show(popup) {
 		this.#popup = popup;
-		const el = this.#popup_node, node = this.#node, colors = this.#helping.colors(), by_kind = code_colors.problems(colors.ink), { halo } = colors;
+		const el = this.#popup_node, node = this.#node, colors = this.#helping.colors(), by_kind = code_colors.problems(colors.ink), { text_halo: halo } = colors;
 		el.style.background = looks.hex(colors.fill);
 		el.style.borderColor = looks.hex(colors.line);
 		el.style.color = looks.hex(colors.ink);
-		el.style.borderRadius = `${colors.round}px`;
-		const glow = halo && halo.wide > 0 ? `0 0 ${halo.wide * 1.5}em ${looks.hex(halo.color)}` : "";
+		el.style.borderRadius = `${colors.corner_radius_px}px`;
+		const glow = halo && halo.width_em > 0 ? `0 0 ${halo.width_em * 1.5}em ${looks.hex(halo.color)}` : "";
 		el.style.textShadow = glow && [glow, glow, glow, glow].join(", ");
 		el.dir = "auto";
 		const said = popup.found.map(({ kind, message }) => {
@@ -398,15 +398,15 @@ class HelpedField {
 		const running = [];
 		this.#stop = () => {
 			is_over = true;
-			for (const one of running) one.stop();
+			for (const one of running) one.cancel();
 		};
 		if (found.length > 0) running.push(ask(({ list_fixes }) => list_fixes(place, (result) => {
-			if (result.is !== "done") return;
+			if (result.discriminator !== "done") return;
 			popup.items = this.#items_of(text, result.value.choices);
 			show();
 		})));
 		if (with_explanation) running.push(ask(({ explain }) => explain(place, (result) => {
-			if (result.is !== "done") return;
+			if (result.discriminator !== "done") return;
 			popup.about = result.value.about;
 			show();
 		})));
@@ -417,11 +417,11 @@ class HelpedField {
 		this.#close_popup();
 		if (found.length === 0) return;
 		const running = ask(({ list_fixes }) => list_fixes({ name, text, at_byte: byte_of(text, at) }, (result) => {
-			if (result.is !== "done" || text !== this.#text) return;
+			if (result.discriminator !== "done" || text !== this.#text) return;
 			const items = this.#items_of(text, result.value.choices);
 			this.#show({ kind: "fixes", text, at: found[0]?.from ?? at, caret: at, found, about: [], items, active: items.length > 0 ? 0 : -1, is_called: true, by_pointer: false });
 		}));
-		this.#stop = () => running.stop();
+		this.#stop = () => running.cancel();
 	}
 
 	/** @param {number} by */
@@ -447,14 +447,14 @@ class HelpedField {
 		const node = this.#node, text = node.value, at = node.selectionStart, { name, ask } = this.#helping;
 		const running = ask(({ complete }) => complete({ name, text, at_byte: byte_of(text, at) }, (result) => {
 			if (text !== node.value || node.selectionStart !== at || document.activeElement !== node) return;
-			const items = result.is === "done" ? this.#items_of(text, result.value.choices) : [], only = items.length === 1 ? items[0]?.changes[0] : undefined;
+			const items = result.discriminator === "done" ? this.#items_of(text, result.value.choices) : [], only = items.length === 1 ? items[0]?.changes[0] : undefined;
 			// What is there already isn't suggested, unless the person asks.
 			if (items.length === 0 || (only && !is_called && text.slice(only.from, only.to) === only.text)) return this.#close_popup();
 			let begins = at;
 			for (const { changes } of items) for (const { from, to } of changes) if (from <= at && at <= to) begins = Math.min(begins, from);
 			this.#show({ kind: "completion", text, at: begins, caret: at, found: [], about: [], items, active: is_called ? 0 : -1, is_called, by_pointer: false });
 		}));
-		this.#stop = () => running.stop();
+		this.#stop = () => running.cancel();
 	}
 
 	/** @param {InputEvent | undefined} e */

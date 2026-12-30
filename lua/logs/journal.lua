@@ -8,21 +8,21 @@
 --     read(steps, arguments, fail, next): next(list of Raw): for impls that look for certain fields: arguments besides those that say how it's printed. It fails if whoever
 --       runs this doesn't see all entries, as what is missing would look as if it never was
 --   Raw: first: each field's first content, by name. fields: all of them, as one can be there several times
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local journalctl = require("commands.made.journalctl")
-local finding = require("finding.finding")
+local finding = require("search.searchable")
 local json = require("web.json")
 local logs = require("logs.log")
-local places = require("commands.places")
-local property = require("finding.property")
+local places = require("commands.path_capabilities")
+local property = require("search.property")
 local results = require("results")
 local schema = require("net.schema")
 
 local M = {}
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, environment = List(String), directory = Optional(places.Place) }
---: Raw = { first = Map(String, String), fields = List(logs.Field) }
---: Journal = { log = logs.Log, read = Function({ results.Steps, List(journalctl.OfJournalctl), Function({ results.Trouble }, {}), Function({ List(Raw) }, {}) }, {}) }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, environment = List(String), directory = Optional(places.Place) }
+--: Raw = { first_value_by_name = Map(String, String), fields = List(logs.Field) }
+--: Journal = { log = logs.Log, read = Function({ results.OperationSequence, List(journalctl.OfJournalctl), Function({ results.ErrorResult }, {}), Function({ List(Raw) }, {}) }, {}) }
 
 local own_words = journalctl.itself
 local PAGE, AGAIN_MS = 200, 1000
@@ -55,7 +55,7 @@ local function raw_of(line)
 	--: returns(Optional(Raw))
 	local fields = schema.fields((json.read(line)))
 	if not fields then return nil end
-	local raw = { first = {}, fields = {} } --: is(raw, Raw)
+	local raw = { first_value_by_name = {}, fields = {} } --: is(raw, Raw)
 	local names = {} --: is(names, List(String))
 	for name in pairs(fields) do names[#names + 1] = name end
 	table.sort(names)
@@ -63,13 +63,13 @@ local function raw_of(line)
 		local value = fields[name]
 		local content = content_of(value)
 		if content then
-			raw.first[name] = content
+			raw.first_value_by_name[name] = content
 			raw.fields[#raw.fields + 1] = { name = name, content = content }
 		else
 			for _, one in ipairs(schema.items(value) or {}) do
 				local part = content_of(one)
 				if part then
-					raw.first[name] = raw.first[name] or part
+					raw.first_value_by_name[name] = raw.first_value_by_name[name] or part
 					raw.fields[#raw.fields + 1] = { name = name, content = part }
 				end
 			end
@@ -82,11 +82,11 @@ end
 local function least_of(condition)
 	--: is(condition, property.Condition)
 	--: returns(Optional(Number))
-	if condition.is == "text is" then
+	if condition.discriminator == "text is" then
 		if condition.name ~= "severity" then return nil end
 		for i, one in ipairs(logs.SEVERITIES) do if one == condition.text then return i end end
 		return nil
-	elseif condition.is == "any of" then
+	elseif condition.discriminator == "any of" then
 		local least = nil
 		--: is(least, Optional(Number))
 		for _, one in ipairs(condition.conditions) do
@@ -101,7 +101,7 @@ end
 local function entry_of(raw)
 	--: is(raw, Raw)
 	--: returns(logs.Entry)
-	local first, fields = raw.first, {}
+	local first, fields = raw.first_value_by_name, {}
 	--: is(fields, List(logs.Field))
 	for _, one in ipairs(raw.fields) do if not TOLD_ELSEWHERE[one.name] then fields[#fields + 1] = one end end
 	return { at_unix_seconds = (tonumber(first.__REALTIME_TIMESTAMP or "") or 0) / 1e6, text = first.MESSAGE or "", severity = SEVERITIES[first.PRIORITY or ""], program_name = first.SYSLOG_IDENTIFIER,
@@ -117,8 +117,8 @@ function M.new(options)
 	local function run_lines(arguments, hear, ended)
 		--: is(arguments, List(journalctl.OfJournalctl))
 		--: is(hear, Function({ String }, {}))
-		--: is(ended, Function({ Optional(results.Trouble), Optional(String) }, {}))
-		--: returns(results.Running)
+		--: is(ended, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
+		--: returns(results.Operation)
 		local all = { own_words.all(), own_words.no_pager(), own_words.output("json") }
 		local directory = options.directory
 		if directory then all[#all + 1] = own_words.directory(directory) end
@@ -136,29 +136,29 @@ function M.new(options)
 				hear(line)
 			end
 			pieces[#pieces + 1] = bytes:sub(from)
-		end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
+		end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
 			local text = table.concat(said):gsub("%s+$", "")
 			-- It says that and goes on, or returns 0 with nothing at all.
 			if text:find("insufficient permissions", 1, true) then return ended(results.failed(text)) end
 			local hidden = text:find("not seeing messages", 1, true) and text or nil
 			-- It returns 1 also if nothing has the words that it looks for, but then it has nothing else to say.
 			if ending.code == 0 or ending.code == 1 and (text == "" or hidden) then return ended(nil, hidden) end
-			if ending.stopped then return ended({ is = "stopped" }) end
-			if not ending.code then return ended({ is = "not now", why = "journalctl was ended", again_in_ms = nil }) end
+			if ending.stopped then return ended({ discriminator = "stopped" }) end
+			if not ending.code then return ended({ discriminator = "not now", error_message = "journalctl was ended", again_in_ms = nil }) end
 			ended(results.failed(text ~= "" and text or ("journalctl ended with %d"):format(ending.code or 0)))
 		end })
 		if own then
 			local running = own
-			return { stop = function() running:stop() end }
+			return { cancel = function() running:stop() end }
 		end
 		local trouble = results.failed(why or "journalctl can't be started")
-		return results.later(tools, function() ended(trouble) end, results.nothing)
+		return results.deliver_later(tools, function() ended(trouble) end, results.success_without_value)
 	end
 	local function run(arguments, hear, ended)
 		--: is(hear, Function({ Raw }, {}))
 		--: is(arguments, List(journalctl.OfJournalctl))
-		--: is(ended, Function({ Optional(results.Trouble), Optional(String) }, {}))
-		--: returns(results.Running)
+		--: is(ended, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
+		--: returns(results.Operation)
 		return run_lines(arguments, function(line)
 			local raw = raw_of(line)
 			if raw then hear(raw) end
@@ -166,33 +166,33 @@ function M.new(options)
 	end
 
 	local function read_visible(steps, arguments, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(arguments, List(journalctl.OfJournalctl))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Raw), Optional(String) }, {}))
 		--: returns()
 		local all = {} --: is(all, List(Raw))
-		steps.now(run(arguments, function(raw) all[#all + 1] = raw end, function(trouble, hidden) if trouble then fail(trouble) else next_(all, hidden) end end))
+		steps.set_current_operation(run(arguments, function(raw) all[#all + 1] = raw end, function(trouble, hidden) if trouble then fail(trouble) else next_(all, hidden) end end))
 	end
 	local function read(steps, arguments, fail, next_)
-		--: is(steps, results.Steps); is(arguments, List(journalctl.OfJournalctl))
-		--: is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(Raw) }, {}))
+		--: is(steps, results.OperationSequence); is(arguments, List(journalctl.OfJournalctl))
+		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(Raw) }, {}))
 		--: returns()
 		read_visible(steps, arguments, fail, function(all, hidden) if hidden then fail(results.failed(hidden)) else next_(all) end end)
 	end
 
 	local function find(conditions, told)
 		--: is(conditions, List(property.Condition))
-		--: is(told, results.Told(results.Part(logs.Entry)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(results.ListPage(logs.Entry)))
+		--: returns(results.Operation)
 		local wanted, of_program, least, has_text, from, before_seconds = { own_words.reverse(), own_words.lines(tostring(PAGE)) }, {}, nil, false, logs.span(conditions)
 		--: is(wanted, List(journalctl.OfJournalctl)); is(of_program, List(property.Condition)); is(least, Optional(Number))
 		for _, one in ipairs(conditions) do
 			local own = least_of(one)
 			if own then least = math.min(least or own, own) end
-			if one.is == "text is" then
+			if one.discriminator == "text is" then
 				if one.name == "program_name" then of_program[#of_program + 1] = one end
-			elseif one.is == "text has" then
+			elseif one.discriminator == "text has" then
 				if one.name == "program_name" then of_program[#of_program + 1] = one end
 				-- It takes only one, and nothing that goes over lines.
 				if one.name == "text" and not has_text and one.text ~= "" and not one.text:find("%c") then
@@ -206,9 +206,9 @@ function M.new(options)
 		-- A next part begins at an entry instead of a time: journalctl takes only one of the two.
 		local function part(before, hear)
 			--: is(before, Optional(String))
-			--: is(hear, results.Told(results.Part(logs.Entry)))
-			--: returns(results.Running)
-			local arguments, steps = {}, results.steps()
+			--: is(hear, results.ResultCallback(results.ListPage(logs.Entry)))
+			--: returns(results.Operation)
+			local arguments, steps = {}, results.create_operation_sequence()
 			--: is(arguments, List(journalctl.OfJournalctl))
 			for i, one in ipairs(wanted) do arguments[i] = one end
 			if before then arguments[#arguments + 1] = own_words.after_cursor(before)
@@ -220,74 +220,74 @@ function M.new(options)
 				local entries = {} --: is(entries, List(logs.Entry))
 				for _, raw in ipairs(raws) do
 					local entry = entry_of(raw)
-					if from and entry.at_unix_seconds < from then return hear(results.part(entries, nil)) end
+					if from and entry.at_unix_seconds < from then return hear(results.list_page_result(entries, nil)) end
 					entries[#entries + 1] = entry
 				end
 				local last = raws[PAGE]
-				local cursor = last and last.first.__CURSOR
-				hear(results.part(entries, cursor and function(more) return part(cursor, more) end or nil))
+				local cursor = last and last.first_value_by_name.__CURSOR
+				hear(results.list_page_result(entries, cursor and function(more) return part(cursor, more) end or nil))
 			end)
-			return steps.running
+			return steps.operation
 		end
 		local function list(hear)
-			--: is(hear, results.Told(results.Part(logs.Entry)))
-			--: returns(results.Running)
+			--: is(hear, results.ResultCallback(results.ListPage(logs.Entry)))
+			--: returns(results.Operation)
 			if #of_program == 0 then return part(nil, hear) end
 			-- It only finds a program by its whole name, as it's written. The names that it has are listed at once, however many entries there are.
-			local steps, has_one = results.steps(), false
-			steps.now(run_lines({ own_words.field("SYSLOG_IDENTIFIER") }, function(name)
-				if property.fits({ { is = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
+			local steps, has_one = results.create_operation_sequence(), false
+			steps.set_current_operation(run_lines({ own_words.field("SYSLOG_IDENTIFIER") }, function(name)
+				if property.fits({ { discriminator = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
 			end, function(trouble)
 				if trouble then return hear(trouble) end
-				if not has_one then return hear(results.part({}, nil)) end
-				steps.now(part(nil, hear))
+				if not has_one then return hear(results.list_page_result({}, nil)) end
+				steps.set_current_operation(part(nil, hear))
 			end))
-			return steps.running
+			return steps.operation
 		end
-		return finding.by_looking(list, logs.properties_of).find(conditions, told)
+		return finding.by_looking(list, logs.properties_of).find_items(conditions, told)
 	end
 
 	local function follow(follower)
 		--: is(follower, results.Follower(logs.Entry))
-		--: returns(results.Running)
+		--: returns(results.Operation)
 		local steady, is_stopped, is_begun, last, current = results.steady(follower), false, false, nil, nil
-		--: is(last, Optional(String)); is(current, Optional(results.Running))
+		--: is(last, Optional(String)); is(current, Optional(results.Operation))
 		local begin = function() end
 		local function fail(trouble)
-			--: is(trouble, Optional(results.Trouble))
+			--: is(trouble, Optional(results.ErrorResult))
 			--: returns()
 			if is_stopped then return end
-			steady.interrupted(trouble and results.why(trouble) or "journalctl ended")
-			tools.wake(begin, tools.now_ms() + AGAIN_MS)
+			steady.interrupted(trouble and results.error_message_from_result(trouble) or "journalctl ended")
+			tools.schedule(begin, tools.now_ms() + AGAIN_MS)
 		end
 		local function go_on()
 			if is_stopped then return end
 			is_begun = true
 			-- From an entry on that is known, or else from the very first, nothing can be missed.
-			steady.started({ can_have_missed_some = false })
+			steady.started({ can_have_missed_events = false })
 			local arguments = { own_words.follow(), own_words.no_tail() }
 			local cursor = last
 			if cursor then arguments[#arguments + 1] = own_words.after_cursor(cursor) end
 			current = run(arguments, function(raw)
 				if is_stopped then return end
-				last = raw.first.__CURSOR or last
-				steady.heard(entry_of(raw))
+				last = raw.first_value_by_name.__CURSOR or last
+				steady.on_event(entry_of(raw))
 			end, fail)
 		end
 		begin = function()
 			if is_begun then return go_on() end
-			current = run({ own_words.lines("1") }, function(raw) last = raw.first.__CURSOR end, function(trouble) if trouble then fail(trouble) else go_on() end end)
+			current = run({ own_words.lines("1") }, function(raw) last = raw.first_value_by_name.__CURSOR end, function(trouble) if trouble then fail(trouble) else go_on() end end)
 		end
 		begin()
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
-			tools.wake(begin, nil)
+			tools.schedule(begin, nil)
 			local own = current
-			if own then own.stop() end
+			if own then own.cancel() end
 		end }
 	end
 
-	return { log = { find = find, follow = follow }, read = read }
+	return { log = { find_entries = find, follow = follow }, read = read }
 end
 
 return M

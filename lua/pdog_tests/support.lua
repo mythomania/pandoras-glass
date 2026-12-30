@@ -57,21 +57,21 @@ function parts.now_ms() return require("linux.processes")(M.libc).now_ms end
 function parts.zlib() return require("inflate")(M.memory) end
 function parts.hb() return require("text.harfbuzz")(M.harfbuzz, M.memory) end
 function parts.png() return require("draw.png")(M.memory, M.zlib) end
-function parts.outline() return require("text.outline")(M.memory) end
+function parts.outline() return require("text.glyph_rasterizer")(M.memory) end
 function parts.compositor() return M.load("compositor.lua") end
-function parts.paint() return require("text.paint")(M.memory, M.outline, M.png) end
+function parts.paint() return require("text.color_glyphs")(M.memory, M.outline, M.png) end
 setmetatable(M, { __index = function(_, name)
 	local value = parts[name] and parts[name]()
 	M[name] = value
 	return value
 end })
 
--- What starts processes of our own: companions.lua's start.
+-- What starts processes of our own: worker_process.lua's start.
 function M.companions(sockets)
-	return require("linux.companions").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
+	return require("linux.worker_process").new({ c = M.libc, memory = M.memory, architecture = M.architecture, root = root, socket = sockets, now_ms = M.now_ms }).start
 end
 
--- What starts locked processes (locked.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
+-- What starts locked processes (sandboxed_process.process), as linux.system does it, and signal(process, number), for tests that do something to them. log(why): what goes wrong while they
 -- tell something.
 function M.locked(sockets, log)
 	local c, last, pids = M.libc, nil, setmetatable({}, { __mode = "k" })
@@ -80,8 +80,8 @@ function M.locked(sockets, log)
 		last = pid
 		return pid, why
 	end }, { __index = c })
-	local start = require("locked.process")({ start = require("linux.locked")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
-		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), wake = sockets.wake, now_ms = M.now_ms, log = log })
+	local start = require("sandboxed_process.process")({ start = require("linux.sandboxed_process")({ c = noting, memory = M.memory, architecture = M.architecture, root = root, socket = sockets,
+		read_file = function(path) return (M.files.read_file(path)) end, now_ms = M.now_ms }), schedule = sockets.schedule, now_ms = M.now_ms, log = log })
 	return function(work)
 		local process, why = start(work)
 		if process then pids[process] = last end
@@ -133,7 +133,7 @@ end
 
 -- What becomes of plain data that is written down and read again.
 function M.through_text(value)
-	local plain = require("things.plain")
+	local plain = require("object_store.lua_table_text")
 	return assert(plain.read(plain.write(value)))
 end
 

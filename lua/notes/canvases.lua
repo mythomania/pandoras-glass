@@ -9,12 +9,12 @@ local readers = require("boards.reader")
 local documents = require("documents.document")
 local json = require("web.json")
 local json_places = require("boards.json_places")
-local keepings = require("notes.keeping")
+local keepings = require("notes.notebook_backend")
 local markdown = require("documents.markdown")
 local noted = require("notes.markdown")
 local results = require("results")
 local schema = require("net.schema")
-local source = require("documents.source")
+local source = require("documents.source_mapped_document")
 
 local M = {}
 
@@ -42,8 +42,8 @@ local function sources(written)
 end
 
 function M.read(tools, reader, content, parts)
-	--: is(tools, results.Tools); is(reader, readers.Reader); is(content, String); is(parts, markdown.Parts)
-	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.Reading), Optional(List(keepings.RawLink)), Optional(String))
+	--: is(tools, results.EventLoop); is(reader, readers.BoardCodec); is(content, String); is(parts, markdown.Parts)
+	--: returns(Optional(boards.File), Optional(documents.Document), Optional(source.ParsedDocument), Optional(List(keepings.RawLink)), Optional(String))
 	local board, why = reader.read(content)
 	local root = json_places.read(content)
 	if not board or not root then return nil, nil, nil, nil, why end
@@ -66,17 +66,17 @@ function M.read(tools, reader, content, parts)
 			end
 		elseif is_a == "file" and file then
 			local path, part = schema.text(file.value) or "", place.fields.subpath
-			local own = { is = "paragraph", text = path, marks = {} } --: is(own, documents.Paragraph)
+			local own = { discriminator = "paragraph", text = path, marks = {} } --: is(own, documents.Paragraph)
 			blocks[#blocks + 1] = own
 			local address = "[[/" .. path:gsub("^/+", "") .. (part and schema.text(part.value) or "") .. "]]"
 			links[#links + 1] = { block = own, from_byte = 0, to_byte = #path, property_name = nil, is_embedded = true, address = address, from_source = place.from_byte - 1, to_source = place.to_byte }
 		elseif is_a == "group" and label then
-			local own = { is = "paragraph", text = schema.text(label.value) or "", marks = {} } --: is(own, documents.Paragraph)
+			local own = { discriminator = "paragraph", text = schema.text(label.value) or "", marks = {} } --: is(own, documents.Paragraph)
 			blocks[#blocks + 1] = own
 		else continue end
 	end
 	local document = { format = M.FORMAT, content = content, title = nil, author_names = {}, blocks = blocks, change = nil, suggest = nil, read_picture = nil } --: is(document, documents.Document)
-	local reading = source.reading()
+	local reading = source.create_parsed_document()
 	reading.blocks = blocks
 	return board, document, reading, links, nil
 end

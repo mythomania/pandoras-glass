@@ -1,5 +1,5 @@
 -- to_js.lua [--page] [--check] [handed=<file>:<type>] [entry=<file>:<function>] <file>...: puts out files, and all that they need, as JavaScript for a page.
--- --page: adds the Lua modules that the JavaScript in page/ imports. --check: only reports errors, and adds the *_carried.lua modules. handed: the
+-- --page: adds the Lua modules that the JavaScript in page/ imports. --check: only reports errors, and adds the *_codec.lua modules. handed: the
 -- type of what the page is handed; then there is also handed.js for it, and "../handed.lua" for the line's other side.
 -- entry: a function that a program of others calls; then there is entry.js, which imports what it uses (javascript/entry.lua).
 -- docs/javascript.md says how it looks. The standard input lists all files of the repository, each followed by a zero byte. All paths are from its root,
@@ -57,7 +57,7 @@ if is_page then
 			if name then add("lua/" .. resolved(path:match("^page/(.-)[^/]*$") .. name) .. ".lua") end
 		end
 	end
-	for _, path in ipairs(is_check and known or {}) do if path:find("_carried%.lua$") then add(path) end end
+	for _, path in ipairs(is_check and known or {}) do if path:find("^lua/[^/]+/[^/]+_codec%.lua$") then add(path) end end
 end
 local outputs, problems, needed_by, module = compile({
 	paths = paths, handed = handed, entry = entry, known = known, replaced = replaced, repository = repository, read = read,

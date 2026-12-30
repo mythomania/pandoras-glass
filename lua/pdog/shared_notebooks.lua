@@ -1,19 +1,19 @@
 -- The notebooks that a device can search in what is shared with it, for pdog.notes_source and pdog.task_source: those in the shared folder, or the shared folder itself if it's in one.
 --
 --   shared_notebooks.of(all, path, name, is_single) -> the Shared ones. all: note_files.Folder of every notebook. path, name: of the shared folder. is_single: only one of its files is shared
---   shared_notebooks.new(tools, reach, root, list) -> Places. root: pdog.looking's, without a path. list() -> the Shared ones now
+--   shared_notebooks.new(tools, reach, root, list) -> Places. root: pdog.open_folder_search's, without a path. list() -> the Shared ones now
 --   Shared: names: the folders that lead to it from the shared one, outermost first. path: where it is on disk, for its index; nil: an index would find what isn't shared
---   Places: folders, roots, path_of and read as the two sources and pdog.looking take them. Paths begin at the shared folder, so nothing says where that is
+--   Places: folders, roots, path_of and read as the two sources and pdog.open_folder_search take them. Paths begin at the shared folder, so nothing says where that is
 -- Everything is reached through root's folder, one name after the other, so that nothing is found which the device couldn't open.
 local folders = require("folders.folder")
-local in_folder = require("notes.in_folder")
-local looking = require("pdog.looking")
+local in_folder = require("notes.note_folder")
+local looking = require("pdog.open_folder_search")
 local note_files = require("pdog.note_files")
 local notes_source = require("pdog.notes_source")
 local percent = require("web.percent")
-local reaching = require("pdog.reach")
+local reaching = require("pdog.resource_client")
 local results = require("results")
-local thing = require("pdog.thing")
+local thing = require("pdog.resource")
 
 local M = {}
 
@@ -27,7 +27,7 @@ local function is_below(path, outer)
 	return outer == "/" or path:sub(1, #outer + 1) == outer .. "/"
 end
 
-function M.of(all, path, name, is_single)
+function M.list_shared_notebooks(all, path, name, is_single)
 	--: is(all, List(note_files.Folder)); is(path, String); is(name, String); is(is_single, Boolean)
 	--: returns(List(Shared))
 	local out, around, longest = {}, nil, -1 --: is(out, List(Shared)); is(around, Optional(note_files.Folder)); is(longest, Number)
@@ -60,35 +60,35 @@ local function folder_below(outer, names)
 	--: returns(folders.Folder)
 	if #names == 0 then return outer end
 	local function reached(steps, fail, use)
-		--: is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(use, Function({ folders.Folder }, {}))
+		--: is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(use, Function({ folders.Folder }, {}))
 		--: returns()
 		local function go(at, i)
 			--: is(at, folders.Folder); is(i, Number)
 			--: returns()
 			local name = names[i]
 			if not name then return use(at) end
-			steps.now(at.find_one(name, function(found)
-				if found.is ~= "done" then return fail(found) end
+			steps.set_current_operation(at.find_one(name, function(found)
+				if found.discriminator ~= "done" then return fail(found) end
 				local there = found.value
-				if not there or there.is ~= "folder" then return fail(results.failed("“" .. name .. "” isn't there anymore.")) end
+				if not there or there.discriminator ~= "folder" then return fail(results.failed("“" .. name .. "” isn't there anymore.")) end
 				go(there, i + 1)
 			end))
 		end
 		go(outer, 1)
 	end
 	return { list = function(told)
-		local steps = results.steps()
-		reached(steps, told, function(folder) steps.now(folder.list(told)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		reached(steps, told, function(folder) steps.set_current_operation(folder.list(told)) end)
+		return steps.operation
 	end, find_one = function(name, told)
-		local steps = results.steps()
-		reached(steps, told, function(folder) steps.now(folder.find_one(name, told)) end)
-		return steps.running
+		local steps = results.create_operation_sequence()
+		reached(steps, told, function(folder) steps.set_current_operation(folder.find_one(name, told)) end)
+		return steps.operation
 	end }
 end
 
 function M.new(tools, reach, root, list)
-	--: is(tools, results.Tools); is(reach, reaching.Reach); is(root, looking.Root); is(list, Function({}, { List(Shared) }))
+	--: is(tools, results.EventLoop); is(reach, reaching.ResourceClient); is(root, looking.Root); is(list, Function({}, { List(Shared) }))
 	--: returns(Places)
 	return { folders = function()
 		local out = {} --: is(out, List(note_files.Folder))

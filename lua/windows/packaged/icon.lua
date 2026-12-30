@@ -5,7 +5,7 @@
 local root = arg[0]:match("^(.*)/lua/windows/packaged/[^/]*$") or "."
 local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
-local sys = dofile(root .. "/lua/computer.lua")({ root = root, log = print })
+local sys = dofile(root .. "/lua/platform.lua")({ root = root, log = print })
 
 -- Lengths are in 64ths of the icon's width.
 local HALF_WIDTH, HALF_HEIGHT, ROUND, BEVEL = 12, 21, 5.5, 2.6

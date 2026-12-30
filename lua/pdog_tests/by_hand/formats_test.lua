@@ -2,9 +2,9 @@
 -- strangers put into them, and what unpacks to a lot.
 local files = require("files.file")
 local folders = require("folders.folder")
-local insides = require("files.inside")
+local insides = require("files.container_formats")
 local neighbors = require("pdog_tests.neighbors")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 local support = ...
 local eq = support.eq
@@ -20,12 +20,12 @@ local function on_folder(f) return function()
 		assert(ok, printed)
 		return printed
 	end
-	function world.find(name) return world.value(function(told) return folders.find(world.root, name, told) end).file end
+	function world.find(name) return world.value(function(told) return folders.get_entry(world.root, name, told) end).file end
 	function world.inside(name, file) return world.value(function(told) return world.format(name).look_inside(file, told) end) end
 	function world.why(start)
 		local result = world.ask(start)
-		assert(result.is == "failed", result.is)
-		return result.why
+		assert(result.discriminator == "failed", result.discriminator)
+		return result.error_message
 	end
 	local ok, trouble = xpcall(function() f(world) end, support.traceback)
 	local closed, why = xpcall(world.close, support.traceback)
@@ -54,7 +54,7 @@ local function list(world, folder)
 end
 local function names(world, folder)
 	local all = {}
-	for name, one in pairs(list(world, folder)) do all[#all + 1] = one.is .. " " .. name end
+	for name, one in pairs(list(world, folder)) do all[#all + 1] = one.discriminator .. " " .. name end
 	table.sort(all)
 	return table.concat(all, ", ")
 end
@@ -73,7 +73,7 @@ for name, own in pairs(ONE) do
 		local outer = world.find("packed")
 		eq(#world.value(function(told) return insides.find_formats({ world.format(name), world.format("ZIP"), world.format("tar") }, outer, told) end), 1)
 		local inside = world.inside(name, outer)
-		eq(inside.is, "one content")
+		eq(inside.discriminator, "one content")
 		local file = inside.file
 		eq(file.size_bytes, nil)
 		eq(file.unpacks_before_bytes, 0)
@@ -91,7 +91,7 @@ for name, own in pairs(ONE) do
 		eq(read(world, new) == content, true)
 		run(own.unpack)
 		eq(world.own.read("plain") == content, true)
-		eq(world.ask(function(told) return file.replace("x", told) end).is, "failed")
+		eq(world.ask(function(told) return file.replace("x", told) end).discriminator, "failed")
 		new = world.value(function(told) return new.replace("short", told) end)
 		eq(read(world, new), "short")
 		run(own.unpack)
@@ -99,17 +99,17 @@ for name, own in pairs(ONE) do
 		-- Given up, nothing has happened.
 		writing = world.value(function(told) return new.replace_in_pieces({ size_bytes = nil }, told) end)
 		world.value(function(told) return writing.write("x", told) end)
-		world.value(writing.give_up)
+		world.value(writing.cancel)
 		eq(read(world, new), "short")
 		new = world.value(function(told) return new.replace(content, told) end)
 		-- A part of it is missing, or isn't what it was.
 		local packed = world.own.read("packed")
 		world.own.write("short", packed:sub(1, -20))
-		eq(world.ask(world.inside(name, world.find("short")).file.read).is, "failed")
+		eq(world.ask(world.inside(name, world.find("short")).file.read).discriminator, "failed")
 		world.own.write("other", packed:sub(1, 2 ^ 17) .. ("\85"):rep(100) .. packed:sub(2 ^ 17 + 101))
-		eq(world.ask(world.inside(name, world.find("other")).file.read).is, "failed")
+		eq(world.ask(world.inside(name, world.find("other")).file.read).discriminator, "failed")
 		world.own.write("none", "something else")
-		eq(world.ask(function(told) return world.format(name).look_inside(world.find("none"), told) end).is, "failed")
+		eq(world.ask(function(told) return world.format(name).look_inside(world.find("none"), told) end).discriminator, "failed")
 	end)
 end
 
@@ -148,7 +148,7 @@ for _, kind in ipairs({ "gnu", "pax", "ustar", "v7" }) do
 		eq(all.c.file.is_same_as(all.a.file), true)
 		eq(all.c.file.replace, nil)
 		eq(all.c.file.is_program, true)
-		eq(all.link.leads_to, "../large")
+		eq(all.link.link_target, "../large")
 		-- The one that has the content for all of them goes.
 		world.value(all.a.remove)
 		world.value(function(told) return list(world, top["in"]).b.rename(("b"):rep(120), told) end)
@@ -235,10 +235,10 @@ M.what_strangers_put_into_a_tar = on_folder(function(world)
 	eq(#copied.losses, 4)
 	-- A size that isn't true, and one that is larger than there is.
 	world.own.write("short.tar", entry("a", "0", "1", nil, 5000))
-	eq(world.ask(world.inside("tar", world.find("short.tar")).folder.list).is, "done")
-	eq(world.ask(list(world, world.inside("tar", world.find("short.tar")).folder).a.file.read).is, "failed")
+	eq(world.ask(world.inside("tar", world.find("short.tar")).folder.list).discriminator, "done")
+	eq(world.ask(list(world, world.inside("tar", world.find("short.tar")).folder).a.file.read).discriminator, "failed")
 	world.own.write("broken.tar", entry("a", "0", "1") .. "not a head" .. ("x"):rep(502))
-	eq(world.ask(function(told) return world.format("tar").look_inside(world.find("broken.tar"), told) end).is, "failed")
+	eq(world.ask(function(told) return world.format("tar").look_inside(world.find("broken.tar"), told) end).discriminator, "failed")
 end)
 
 M.what_strangers_put_into_a_zip = on_folder(function(world)
@@ -257,15 +257,15 @@ M.what_strangers_put_into_a_zip = on_folder(function(world)
 	for _, size in ipairs({ "\1\0\0\0", "\0\0\0\64" }) do
 		world.own.write("lies.zip", (text:gsub("\233\3%z%z", size)))
 		local file = list(world, world.inside("ZIP", world.find("lies.zip")).folder).zeros.file
-		eq(world.ask(file.read).is, "failed")
-		eq(world.ask(function(told) return files.read_in_pieces(file, 65536, function(_, taken) return results.later(world.tools, taken, results.nothing) end, told) end).is, "failed")
+		eq(world.ask(file.read).discriminator, "failed")
+		eq(world.ask(function(told) return files.read_in_pieces(file, 65536, function(_, taken) return results.deliver_later(world.tools, taken, results.success_without_value) end, told) end).discriminator, "failed")
 	end
 	-- Two entries that have the same bytes, as in the small archives that unpack to a petabyte.
 	local first, second = text:find("PK\1\2", 1, true), text:find("PK\5\6", 1, true)
 	local listed = text:sub(first, second - 1)
 	local ending = text:sub(second)
 	world.own.write("overlap.zip", text:sub(1, first - 1) .. listed .. listed:gsub("zeros", "zeroz") .. ending:sub(1, 8) .. "\2\0\2\0" .. string.char(#listed * 2 % 256, math.floor(#listed * 2 / 256), 0, 0) .. ending:sub(17))
-	eq(world.ask(function(told) return world.format("ZIP").look_inside(world.find("overlap.zip"), told) end).is, "failed")
+	eq(world.ask(function(told) return world.format("ZIP").look_inside(world.find("overlap.zip"), told) end).discriminator, "failed")
 end)
 
 M.what_unpacks_to_a_lot = on_folder(function(world)
@@ -278,12 +278,12 @@ M.what_unpacks_to_a_lot = on_folder(function(world)
 		local running
 		running = files.read_in_pieces(file, 2 ^ 20, function(piece, took)
 			taken = taken + #piece
-			if taken > 5 * 2 ^ 20 then running.stop() end
-			return results.later(world.tools, took, results.nothing)
+			if taken > 5 * 2 ^ 20 then running.cancel() end
+			return results.deliver_later(world.tools, took, results.success_without_value)
 		end, told)
 		return running
 	end)
-	eq(result.is, "stopped")
+	eq(result.discriminator, "stopped")
 	assert(taken < 8 * 2 ^ 20, taken)
 end)
 
@@ -300,8 +300,8 @@ M.what_strangers_put_into_an_asar = on_folder(function(world)
 	eq(#inside.problems, 3)
 	local all = list(world, inside.folder)
 	eq(read(world, all.a), "234")
-	eq(world.ask(all.far.file.read).is, "failed")
-	eq(world.ask(all.minus.file.read).is, "failed")
+	eq(world.ask(all.far.file.read).discriminator, "failed")
+	eq(world.ask(all.minus.file.read).discriminator, "failed")
 	world.value(function(told) return all.a.file.replace("4", told) end)
 	local text = world.own.read("bad.asar")
 	eq(text:find('"/etc/y"', 1, true) ~= nil and text:find('"..":{"files":{"x"', 1, true) ~= nil, true)
@@ -311,12 +311,12 @@ end)
 M.what_a_change_would_lose = on_folder(function(world)
 	world.shell(ZIP .. "mkdir META-INF; echo 1 > META-INF/MADE.RSA; echo 1 > a.class; zip signed.jar META-INF/MADE.RSA a.class; zip -0 all.zip signed.jar; zip plain.jar a.class")
 	local jar = world.inside("ZIP", world.find("signed.jar"))
-	eq(jar.loses_if_changed[1].what, "its signature")
-	eq(list(world, jar.folder)["a.class"].file.loses_if_changed[1].what, "its signature")
+	eq(jar.loses_if_changed[1].lost_item_description, "its signature")
+	eq(list(world, jar.folder)["a.class"].file.data_losses_on_change[1].lost_item_description, "its signature")
 	eq(#world.inside("ZIP", world.find("plain.jar")).loses_if_changed, 0)
 	local inner = list(world, world.inside("ZIP", world.find("all.zip")).folder)["signed.jar"].file
-	eq(#inner.loses_if_changed, 0)
-	eq(#list(world, world.inside("ZIP", inner).folder)["a.class"].file.loses_if_changed, 1)
+	eq(#inner.data_losses_on_change, 0)
+	eq(#list(world, world.inside("ZIP", inner).folder)["a.class"].file.data_losses_on_change, 1)
 end)
 
 local function number(value, count)
@@ -340,7 +340,7 @@ local function windows_program(signature, appended)
 	return head .. ("\0"):rep(512 - #head) .. section .. appended .. (signature or "")
 end
 local function find(world, inside, name, text)
-	return world.value(function(told) return inside.collection.find({ { is = "text is", name = name, text = text } }, told) end).items
+	return world.value(function(told) return inside.collection.find_items({ { discriminator = "text is", name = name, text = text } }, told) end).items
 end
 
 M.a_program_with_a_zip_behind_it = on_folder(function(world)
@@ -373,7 +373,7 @@ M.a_program_with_a_zip_behind_it = on_folder(function(world)
 
 	world.own.write("setup.exe", windows_program("made up", world.own.read("in.zip")))
 	program = world.inside("Windows program", world.find("setup.exe"))
-	eq(program.loses_if_changed[1].what, "its signature")
+	eq(program.loses_if_changed[1].lost_item_description, "its signature")
 	eq(read(world, find(world, program, "kind", "signature")[1]), "made up")
 
 	eq(which("linux"), "Linux program")

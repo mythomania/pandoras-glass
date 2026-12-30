@@ -5,9 +5,9 @@
 --   Part: volume: what it's called for whoever wants to keep it. offset_bytes, size_bytes
 --   Division: pieces: what is to be there, in its order: kept: the part that stays as it is, or nil for a new one. goes: the parts that don't stay. makes_table: whether the partition table is
 --     made anew, as nothing stays
---   division.plan_parts(division, name) -> the changes and the losses for a plans.plan.Plan. name: that of the disk, for people
+--   division.plan_parts(division, name) -> the changes and the losses for a change_plans.change_plan.Plan. name: that of the disk, for people
 local disks = require("disks.disk")
-local plans = require("plans.plan")
+local plans = require("change_plans.change_plan")
 
 local M = {}
 
@@ -36,7 +36,7 @@ local function describe(label, format, size_bytes)
 	return ("%s, %s, %s"):format(label or "without a name", format or "without a format", M.size_text(size_bytes))
 end
 
-function M.of(size_bytes, parts, is_divided, wanted)
+function M.calculate_division(size_bytes, parts, is_divided, wanted)
 	--: is(size_bytes, Number)
 	--: is(parts, List(Part))
 	--: is(is_divided, Boolean)
@@ -97,17 +97,17 @@ end
 function M.plan_parts(division, name)
 	--: is(division, Division)
 	--: is(name, String)
-	--: returns(List(plans.Change), List(plans.Lost))
+	--: returns(List(plans.Change), List(plans.IrreversibleLoss))
 	local changes, losses = {}, {}
-	--: is(changes, List(plans.Change)); is(losses, List(plans.Lost))
+	--: is(changes, List(plans.Change)); is(losses, List(plans.IrreversibleLoss))
 	for _, part in ipairs(division.goes) do
 		local text = describe(part.volume.label, part.volume.format, part.size_bytes)
-		changes[#changes + 1] = { is = "removes", what = "a volume of " .. name, from = text, to = nil, waits_for_restart = false }
+		changes[#changes + 1] = { discriminator = "removes", label = "a volume of " .. name, previous_value = text, new_value = nil, waits_for_restart = false }
 		-- Also without a format: that means that nobody knows it as well as that there is none (disks.disk).
-		losses[#losses + 1] = { what = "everything on " .. text, why = "the volume goes" }
+		losses[#losses + 1] = { lost_item_description = "everything on " .. text, reason = "the volume goes" }
 	end
 	for _, piece in ipairs(division.pieces) do
-		if not piece.kept then changes[#changes + 1] = { is = "adds", what = "a volume of " .. name, from = nil, to = describe(piece.label, piece.format, piece.size_bytes), waits_for_restart = false } end
+		if not piece.kept then changes[#changes + 1] = { discriminator = "adds", label = "a volume of " .. name, previous_value = nil, new_value = describe(piece.label, piece.format, piece.size_bytes), waits_for_restart = false } end
 	end
 	return changes, losses
 end

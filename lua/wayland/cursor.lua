@@ -9,7 +9,7 @@ local cursor_theme = require("wayland.cursor_theme")
 local descriptors = require("linux.descriptors")
 local libc = require("c.libc")
 local memory = require("bind.memory")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local u32 = wire.u32
 

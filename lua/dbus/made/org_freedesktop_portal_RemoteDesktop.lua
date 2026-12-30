@@ -1,12 +1,12 @@
--- org.freedesktop.portal.RemoteDesktop, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.portal.RemoteDesktop.xml. Changes belong there.
+-- org.freedesktop.portal.RemoteDesktop, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.portal.RemoteDesktop.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
 local libc = require("c.libc")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.portal.RemoteDesktop"
 
@@ -31,12 +31,12 @@ function writing.aDsvE(to, value)
 end
 
 function call.CreateSession(object, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateSessionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateSession", signature = "a{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateSession", signature = "a{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, options_)
@@ -49,13 +49,13 @@ function call.CreateSession(object, options_, options, done)
 end
 
 function call.SelectDevices(object, session_handle, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SelectDevicesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SelectDevices", signature = "oa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SelectDevices", signature = "oa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -69,14 +69,14 @@ function call.SelectDevices(object, session_handle, options_, options, done)
 end
 
 function call.Start(object, session_handle, parent_window, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(parent_window, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(StartAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Start", signature = "osa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Start", signature = "osa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -91,35 +91,35 @@ function call.Start(object, session_handle, parent_window, options_, options, do
 end
 
 function call.NotifyPointerMotion(object, session_handle, options_, dx, dy, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(dx, Number)
 	--: is(dy, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyPointerMotion", signature = "oa{sv}dd", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyPointerMotion", signature = "oa{sv}dd", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:d(dx)
 		to:d(dy)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyPointerMotionAbsolute(object, session_handle, options_, stream, x, y, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(stream, Number)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyPointerMotionAbsolute", signature = "oa{sv}udd", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyPointerMotionAbsolute", signature = "oa{sv}udd", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -127,116 +127,116 @@ function call.NotifyPointerMotionAbsolute(object, session_handle, options_, stre
 		to:u(stream)
 		to:d(x)
 		to:d(y)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyPointerButton(object, session_handle, options_, button, state, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(button, Number)
 	--: is(state, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyPointerButton", signature = "oa{sv}iu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyPointerButton", signature = "oa{sv}iu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:i(button)
 		to:u(state)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyPointerAxis(object, session_handle, options_, dx, dy, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(dx, Number)
 	--: is(dy, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyPointerAxis", signature = "oa{sv}dd", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyPointerAxis", signature = "oa{sv}dd", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:d(dx)
 		to:d(dy)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyPointerAxisDiscrete(object, session_handle, options_, axis, steps, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(axis, Number)
 	--: is(steps, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyPointerAxisDiscrete", signature = "oa{sv}ui", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyPointerAxisDiscrete", signature = "oa{sv}ui", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:u(axis)
 		to:i(steps)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyKeyboardKeycode(object, session_handle, options_, keycode, state, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(keycode, Number)
 	--: is(state, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyKeyboardKeycode", signature = "oa{sv}iu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyKeyboardKeycode", signature = "oa{sv}iu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:i(keycode)
 		to:u(state)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyKeyboardKeysym(object, session_handle, options_, keysym, state, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(keysym, Number)
 	--: is(state, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyKeyboardKeysym", signature = "oa{sv}iu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyKeyboardKeysym", signature = "oa{sv}iu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:i(keysym)
 		to:u(state)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyTouchDown(object, session_handle, options_, stream, slot, x, y, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(stream, Number)
 	--: is(slot, Number)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyTouchDown", signature = "oa{sv}uudd", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyTouchDown", signature = "oa{sv}uudd", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -245,21 +245,21 @@ function call.NotifyTouchDown(object, session_handle, options_, stream, slot, x,
 		to:u(slot)
 		to:d(x)
 		to:d(y)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyTouchMotion(object, session_handle, options_, stream, slot, x, y, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(stream, Number)
 	--: is(slot, Number)
 	--: is(x, Number)
 	--: is(y, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyTouchMotion", signature = "oa{sv}uudd", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyTouchMotion", signature = "oa{sv}uudd", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -268,34 +268,34 @@ function call.NotifyTouchMotion(object, session_handle, options_, stream, slot, 
 		to:u(slot)
 		to:d(x)
 		to:d(y)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.NotifyTouchUp(object, session_handle, options_, slot, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
 	--: is(slot, Number)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "NotifyTouchUp", signature = "oa{sv}u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "NotifyTouchUp", signature = "oa{sv}u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
 		writing.aDsvE(to, options_)
 		to:u(slot)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.ConnectToEIS(object, session_handle, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(session_handle, String)
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ConnectToEISAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ConnectToEIS", signature = "oa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ConnectToEIS", signature = "oa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(session_handle)
@@ -309,19 +309,19 @@ function call.ConnectToEIS(object, session_handle, options_, options, done)
 end
 
 function read.AvailableDeviceTypes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AvailableDeviceTypes", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "AvailableDeviceTypes", "u", calls.readers.u, options, done)
 end
 
 function read.version(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "version", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "version", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -356,15 +356,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

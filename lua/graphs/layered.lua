@@ -67,7 +67,7 @@ local function in_rows(alone, y)
 	end
 end
 
-function M.place(nodes, links)
+function M.assign_positions(nodes, links)
 	--: is(nodes, List(Node)); is(links, List(Link))
 	--: returns()
 	local spots = {} --: is(spots, List(Spot))

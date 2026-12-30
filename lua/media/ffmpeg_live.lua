@@ -1,24 +1,24 @@
 -- What FFmpeg can read while it happens: a camera, a microphone, a screen, a stream, or a source of its own that is made up.
 --
---   ffmpeg_live({ tools, memory, program, place, environment }, inputs, wanted) -> a Live (media.live). program: `ffmpeg`. place: where it runs; nothing is written there. Each time that somebody
+--   ffmpeg_live({ tools, memory, program, place, environment }, inputs, wanted) -> a Live (media.live_media). program: `ffmpeg`. place: where it runs; nothing is written there. Each time that somebody
 --     follows it, it's started
 --     inputs: arguments: of commands.made.ffmpeg, for one input, such as f("v4l2") and i("/dev/video0"). gives: what it has that is wanted. The first that gives it is taken
 --     wanted: { pictures, sound }: as what is there is to come. Pictures are stretched to this size, and have 8 bits. Leave out what the source doesn't have, or it fails
 --   Pictures that were missed are told only as the same one again: FFmpeg doesn't say. Unlike the others here,
 --   it takes a program that isn't shut in, as no device can be reached from inside: then it opens whatever the inputs say with the user's rights. For a stream, give it one that is
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local ffmpeg = require("commands.made.ffmpeg")
-local images = require("media.images")
-local live = require("media.live")
+local images = require("media.pixel_buffer")
+local live = require("media.live_media")
 local memories = require("bind.memory")
-local mixing = require("media.mixing")
-local places = require("commands.places")
+local mixing = require("media.audio_mixing")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local floor = math.floor
 
---: Options = { tools = results.Tools, memory = memories.Memory, program = commands.Program, place = places.Place, environment = List(String) }
+--: Options = { tools = results.EventLoop, memory = memories.Memory, program = commands.Program, place = places.Place, environment = List(String) }
 --: Arguments = List(ffmpeg.OfFfmpeg)
 --: Input = { arguments = Arguments, gives = OneOf("pictures", "sound", "both") }
 --: LivePictures = { width_px = Number, height_px = Number, pictures_per_second = Number }
@@ -73,7 +73,7 @@ return function(options, inputs, wanted)
 	local tools, shown, sounding = options.tools, wanted.pictures, wanted.sound
 	return { pictures = shown, sound = sounding, follow = function(on, told)
 		--: is(on, live.On)
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		local list = { command.hide_banner(), command.loglevel("error"), command.raw("-nostdin") } --: is(list, Arguments)
 		local function add(...)
 			--: is(..., String)
@@ -109,7 +109,7 @@ return function(options, inputs, wanted)
 				if #content == 0 or not hear then return end
 				local image = images.new(options.memory, { left_px = 0, top_px = 0, width_px = shown.width_px, height_px = shown.height_px })
 				local bytes = options.memory.Bytes(#content)
-				bytes:put(0, content)
+				bytes:write_string(0, content)
 				-- From blue to red.
 				for i = 0, shown.width_px * shown.height_px * 4 - 4, 4 do
 					image.values:set(i, bytes:get(i + 2) * 257)
@@ -124,20 +124,20 @@ return function(options, inputs, wanted)
 				local hear = on.sound
 				if count == 0 or not hear then return end
 				local samples = mixing.new(options.memory, sounding.samples_per_second, channels, count)
-				samples.values:bytes():put(0, content:sub(1, count * channels * 4))
+				samples.values:bytes():write_string(0, content:sub(1, count * channels * 4))
 				hear({ samples = mixing.with_channels(options.memory, samples, sounding.channels), at_seconds = at })
 			end
 		end)
 		local run, why, refusal = options.program:run(command.call(list), { directory = options.place, environment = options.environment, input = nil, network = true, notes_files = nil, limits = { memory_bytes = workshops.MOST_MEMORY_BYTES, seconds = nil } }, {
-			output = take, said = function(bytes) if #said < 100 then said[#said + 1] = bytes end end, ended = function(ending)
+			output = take, on_stderr = function(bytes) if #said < 100 then said[#said + 1] = bytes end end, on_exit = function(ending)
 				if is_over then return end
 				is_over = true
 				local words = table.concat(said):gsub("%s+$", "")
-				if is_stopped then told({ is = "stopped" }) elseif ending.code == 0 then told(results.nothing) else told(results.failed(words ~= "" and words or "FFmpeg ended")) end
+				if is_stopped then told({ discriminator = "stopped" }) elseif ending.code == 0 then told(results.success_without_value) else told(results.failed(words ~= "" and words or "FFmpeg ended")) end
 			end })
-		if not run then return results.later(tools, told, refusal == "not_now" and { is = "not now", why = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
+		if not run then return results.deliver_later(tools, told, refusal == "not_now" and { discriminator = "not now", error_message = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
 		local own = run
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped or is_over then return end
 			is_stopped = true
 			own:stop()

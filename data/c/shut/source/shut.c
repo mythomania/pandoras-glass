@@ -13,7 +13,7 @@ static int failure(void)
 	return code ? -(int)code : -(int)ERROR_GEN_FAILURE;
 }
 
-// Where windows.locked puts them (tools/win/locked.c): the film is what FFmpeg takes for descriptor 0.
+// Where windows.sandboxed_process puts them (tools/win/locked.c): the film is what FFmpeg takes for descriptor 0.
 static HANDLE film(void) { return GetStdHandle(STD_INPUT_HANDLE); }
 static HANDLE talk(void) { return GetStdHandle(STD_OUTPUT_HANDLE); }
 static HANDLE place(void) { return GetStdHandle(STD_ERROR_HANDLE); }

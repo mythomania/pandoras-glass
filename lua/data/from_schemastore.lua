@@ -6,7 +6,7 @@
 -- Each update adds about 32 KB to the history of the repository. Needs: curl, gzip.
 local ROOT = arg[0]:match("^(.*)/lua/data/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
+local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
 local json = modules.require("web.json")
 
 programs.main("from_schemastore.lua", function()

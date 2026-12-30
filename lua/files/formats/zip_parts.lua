@@ -1,4 +1,4 @@
--- The parts of a ZIP archive as they're written (APPNOTE.TXT 6.3.10 of PKWARE). For files.formats.zip, which reads and changes archives, and files.packing, which writes new ones.
+-- The parts of a ZIP archive as they're written (APPNOTE.TXT 6.3.10 of PKWARE). For files.formats.zip, which reads and changes archives, and files.archive_writer, which writes new ones.
 --
 --   parts.two(value), four(value), eight(value) -> the number in so many bytes, the lowest first
 --   parts.written_time(unix) -> time and date as in 4.4.6. parts.utf8_flag(path) -> IS_UTF8 if the name has to say that it's UTF-8, else 0
@@ -8,7 +8,7 @@
 local M = {}
 
 -- One in the archive, as its directory describes it (section 4.3.12). at: where it begins; next_at: where what follows begins
---: Entry = { path = String, made_by = Number, needs = Number, flags = Number, method = Number, when = String, crc = Number, packed_bytes = Number, size = Number, extra = String, comment = String, inner = Number, outer = Number, at = Number, next_at = Number }
+--: Entry = { path = String, version_made_by = Number, version_needed_to_extract = Number, flags = Number, method = Number, last_mod_time_and_date = String, crc = Number, packed_bytes = Number, size = Number, extra_field = String, comment = String, internal_file_attributes = Number, outer = Number, local_header_offset = Number, next_at = Number }
 
 M.ENTRY, M.LISTED, M.END, M.AFTER = "PK\3\4", "PK\1\2", "PK\5\6", "PK\7\8"
 M.END_64, M.PLACE_64 = "PK\6\6", "PK\6\7"
@@ -84,18 +84,18 @@ function M.utf8_flag(path)
 	return is_utf8(path) and path:find("[\128-\255]") and IS_UTF8 or 0
 end
 
-function M.listed(entry, path, from)
+function M.encode_central_directory_header(entry, path, from)
 	--: is(entry, Entry); is(path, String); is(from, Number)
 	--: returns(String)
 	-- 4.5.3: only those that don't fit, in this order
 	local long = (entry.size >= ALL_ONES and eight(entry.size) or "") .. (entry.packed_bytes >= ALL_ONES and eight(entry.packed_bytes) or "") .. (from >= ALL_ONES and eight(from) or "")
-	local extra = (long ~= "" and "\1\0" .. two(#long) .. long or "") .. entry.extra
-	return LISTED .. two(entry.made_by) .. two(long ~= "" and math.max(NEEDS_64, entry.needs) or entry.needs) .. two(entry.flags) .. two(entry.method) .. entry.when .. four(entry.crc)
-		.. four(math.min(entry.packed_bytes, ALL_ONES)) .. four(math.min(entry.size, ALL_ONES)) .. two(#path) .. two(#extra) .. two(#entry.comment) .. "\0\0" .. two(entry.inner) .. four(entry.outer)
+	local extra = (long ~= "" and "\1\0" .. two(#long) .. long or "") .. entry.extra_field
+	return LISTED .. two(entry.version_made_by) .. two(long ~= "" and math.max(NEEDS_64, entry.version_needed_to_extract) or entry.version_needed_to_extract) .. two(entry.flags) .. two(entry.method) .. entry.last_mod_time_and_date .. four(entry.crc)
+		.. four(math.min(entry.packed_bytes, ALL_ONES)) .. four(math.min(entry.size, ALL_ONES)) .. two(#path) .. two(#extra) .. two(#entry.comment) .. "\0\0" .. two(entry.internal_file_attributes) .. four(entry.outer)
 		.. four(math.min(from, ALL_ONES)) .. path .. extra .. entry.comment
 end
 
-function M.ending(count, directory, from, comment)
+function M.encode_central_directory_end(count, directory, from, comment)
 	--: is(count, Number); is(directory, String); is(from, Number); is(comment, String)
 	--: returns(String)
 	local long = ""

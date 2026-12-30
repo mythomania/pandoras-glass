@@ -1,18 +1,18 @@
 -- Paints with ImageMagick 7 (docs/making.md). Built with HDRI, as it usually is, it calculates with floats.
 --
---   magick_painter(workshop, memory) -> a Painter (media.painting). workshop: media.workshop's, with the program `magick`
-local by_formula = require("media.by_formula")
+--   magick_painter(workshop, memory) -> a Painter (media.rendering). workshop: media.media_tool_sandbox's, with the program `magick`
+local by_formula = require("media.formula_compositing")
 local formulas = require("media.formulas")
 local formula_text = require("media.formula_text")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local kernels = require("media.kernels")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local floor = math.floor
 
@@ -81,7 +81,7 @@ return function(workshop, memory)
 		for i, image in ipairs(step.images) do inputs[i] = input(image) end
 		return { inputs = inputs, arguments = function(names)
 			local list = #names > 0 and read(names, step.frame, step.mixing) or join(empty(step.frame), { command.set("colorspace", step.mixing == "light" and "RGB" or "sRGB") })
-			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formula_text.written(step.red, own), formula_text.written(step.green, own), formula_text.written(step.blue, own), formula_text.written(step.opacity, own))) })
+			return join(list, { command.fx(("channel(%s,%s,%s,0,%s)"):format(formula_text.text_from_formula(step.red, own), formula_text.text_from_formula(step.green, own), formula_text.text_from_formula(step.blue, own), formula_text.text_from_formula(step.opacity, own))) })
 		end }
 	end
 
@@ -89,10 +89,10 @@ return function(workshop, memory)
 		--: is(step, painting.Step)
 		--: returns(Work)
 		local frame = step.frame
-		if step.is == "calculated" then return calculated(step)
-		elseif step.is == "mixed" then return calculated(by_formula.mixed(step))
-		elseif step.is == "laid" then return calculated(by_formula.laid(step))
-		elseif step.is == "blurred" then
+		if step.discriminator == "calculated" then return calculated(step)
+		elseif step.discriminator == "mixed" then return calculated(by_formula.mixed(step))
+		elseif step.discriminator == "laid" then return calculated(by_formula.laid(step))
+		elseif step.discriminator == "blurred" then
 			-- Its own -blur is up to 1.3 of 255 off for narrow ones.
 			local weights, reach = kernels.gaussian(step.standard_deviation_px)
 			local list = {} --: is(list, List(String))
@@ -101,13 +101,13 @@ return function(workshop, memory)
 			return { inputs = { input(step.image) }, arguments = function(names)
 				return join(read(names, step.image.frame, step.mixing), { command.virtual_pixel("edge"), command.morphology("Convolve", ("%dx1:%s"):format(#list, text)), command.morphology("Convolve", ("1x%d:%s"):format(#list, text)) })
 			end }
-		elseif step.is == "resized" then
+		elseif step.discriminator == "resized" then
 			local padded, x, y, width, height = padding.padded(memory, step)
 			return { inputs = { input(padded) }, arguments = function(names)
 				return join(read(names, padded.frame, step.mixing), { command.filter(step.kernel == "triangle" and "Triangle" or "Lanczos"), command.resize(("%dx%d!"):format(width, height)),
 					command.crop(("%dx%d+%d+%d"):format(frame.width_px, frame.height_px, x, y)), command.raw("+repage") })
 			end }
-		elseif step.is == "moved" then
+		elseif step.discriminator == "moved" then
 			local own = step.image.frame
 			local x, y = step.around_x_px - own.left_px, step.around_y_px - own.top_px
 			return { inputs = { input(step.image) }, arguments = function(names)
@@ -115,14 +115,14 @@ return function(workshop, memory)
 					command.set("option:distort:viewport", ("%dx%d%+d%+d"):format(frame.width_px, frame.height_px, frame.left_px - own.left_px, frame.top_px - own.top_px)),
 					command.distort("SRT", ("%.12g,%.12g 1 %.12g %.12g,%.12g"):format(x, y, step.degrees_clockwise, x + step.right_px, y + step.down_px)), command.raw("+repage") })
 			end }
-		elseif step.is == "noise" then
+		elseif step.discriminator == "noise" then
 			local none = {} --: is(none, List(workshops.Input))
 			return { inputs = none, arguments = function()
 				-- With several threads, what is random comes in another order each time. Every channel is calculated for itself, so the others are copied.
 				return join({ command.limit("thread", "1"), command.seed(("%d"):format(step.seed)) }, join(empty(frame), { command.fx(("channel(%s+%s*sqrt(-2*ln(max(rand(),1e-12)))*cos(2*pi*rand()),0,0,0,1)"):format(number(step.mean), number(step.standard_deviation))),
 					command.channel("GB"), command.fx("u.r"), command.raw("+channel") }))
 			end }
-		elseif step.is == "text" then
+		elseif step.discriminator == "text" then
 			return { inputs = { { ending = "font", content = step.font.content } }, arguments = function(names)
 				local text = step.text:gsub("[\\%%]", "%0%0"):gsub("^@", "\\@")
 				local color, times = step.color, painting.larger(frame)
@@ -145,7 +145,7 @@ return function(workshop, memory)
 			local list = work.arguments(bench.names)
 			bench.run(command.call(join(list, { command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") })), nil, function(output)
 				local image = images.of_text(memory, step.frame, output)
-				bench.tell(image and results.done(image) or results.failed("ImageMagick made something of another size"))
+				bench.tell(image and results.success(image) or results.failed("ImageMagick made something of another size"))
 			end)
 		end, told)
 	end }

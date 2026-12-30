@@ -5,7 +5,7 @@
 --   spelling.compile(style, grammar) -> respell(program) -> edits. What comes out may be respelled further, until there are no more edits. Only tokens change; layout.lua sets the gaps in order after that
 local edits = require("text.source_edits")
 local layout = require("formatting.layout")
-local programs = require("formatting.program")
+local programs = require("formatting.flat_syntax_tree")
 local styles = require("formatting.style")
 
 local M = {}
@@ -50,11 +50,11 @@ local NOWHERE = { inside = "", after = "", before = "" } --: is(NOWHERE, styles.
 local function answer(style, choice)
 	--: is(style, styles.Style); is(choice, String)
 	--: returns(String)
-	local first = styles.cases(styles.said(style, choice, NOWHERE, styles.new_ties()))[1]
+	local first = styles.cases(styles.find_answers(style, choice, NOWHERE, styles.new_ties()))[1]
 	return first and first.answer or "keep"
 end
 
-function M.looks(style)
+function M.layout_options_from_style(style)
 	--: is(style, styles.Style)
 	--: returns(layout.Looks)
 	local function step(choice)

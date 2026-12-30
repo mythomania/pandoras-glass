@@ -1,4 +1,4 @@
-// Asks Chromium and Firefox which properties, pseudo-classes and pseudo-elements they know, for lua/pages/known.lua:
+// Asks Chromium and Firefox which properties, pseudo-classes and pseudo-elements they know, for lua/pages/browser_css_names.lua:
 //
 //   CHROMIUM=... FIREFOX=... bin/luajit lua/pdog_tests/apart.lua node data/browsers/names.mjs > names.json
 import { launch } from "./driver.js";

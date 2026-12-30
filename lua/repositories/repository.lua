@@ -33,7 +33,7 @@
 --     merge(description, told): takes what is in this branch into the current one. Fails if something isn't saved or is in the way. The description isn't
 --       used if there is nothing to put together, or if the program keeps no version for that
 --     remove(told): fails if versions would be lost by it that are nowhere else
---   Merged.is: "merged": version: the newest now. "nothing new": all was there already. "conflicted": both sides have changed the same, and somebody has to
+--   Merged.discriminator: "merged": version: the newest now. "nothing new": all was there already. "conflicted": both sides have changed the same, and somebody has to
 --     decide. Until then the merge is open, and nothing else can be saved. It stays open if the program ends
 --       settle(content, told), settle_by_removing(told): what the file is to be. It can be decided again until the end
 --       finish(description, told): the Version. Fails if a conflict isn't settled
@@ -42,7 +42,7 @@
 --   Sources: other places with versions of the same. get_versions(told): brings what is new there, into branches with the name of the source before
 --     theirs; nothing here changes until one of these is merged. send_versions(told): what the current branch has, to the one of the same name. If that has
 --     versions that aren't here, it fails, unless the program can keep both side by side there. A program that keeps no names for sources takes the
---     address as the name, whatever is given to add. Got.is: "done"; "needs login": nothing was done, and go_on(login, told) tries it with that
+--     address as the name, whatever is given to add. Got.discriminator: "done"; "needs login": nothing was done, and go_on(login, told) tries it with that
 --
 --   Once something is being changed, stop() doesn't stop it any more. If a change fails, all files are as they were. What comes from another repository
 --   fails everywhere.
@@ -50,29 +50,29 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Line = { text = results.Content(String), author_name = String, saved_at_unix_seconds = Number, description = results.Content(String) }
---: FileThen = { path = results.Key(String), read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })), list_lines = Optional(results.ReadOnly(Function({ results.Told(List(Line)) }, { Running }))) }
+--: FileThen = { path = results.Key(String), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })), list_lines = Optional(results.ReadOnly(Function({ results.ResultCallback(List(Line)) }, { Running }))) }
 --: Change = { path = results.Key(String), before = Optional(FileThen), after = Optional(FileThen) }
---: Version = { key = results.Key(String), description = results.Content(String), author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.Told(Version) }, { Running }), list_files = results.ReadOnly(Function({ results.Told(results.Part(FileThen)) }, { Running })), list_changes_since = results.ReadOnly(Function({ Version, results.Told(List(Change)) }, { Running })), add_name = Optional(Function({ String, results.Told(Nothing) }, { Running })) }
---: NamedVersion = { name = results.Key(String), version = Version, remove = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
+--: Version = { key = results.Key(String), description = results.Content(String), author_name = String, saved_at_unix_seconds = Number, bring_back = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), list_files = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(FileThen)) }, { Running })), list_changes_since = results.ReadOnly(Function({ Version, results.ResultCallback(List(Change)) }, { Running })), add_name = Optional(Function({ String, results.ResultCallback(Nothing) }, { Running })) }
+--: NamedVersion = { name = results.Key(String), version = Version, remove = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: SomeToSave = { description = results.Content(String), changes = List(Change) }
 --: PartToSave = { change = Change, content = Optional(results.Content(String)) }
 --: PartsToSave = { description = results.Content(String), parts = List(PartToSave) }
---: Conflict = { path = results.Key(String), before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = results.Idempotent(Function({ results.Content(String), results.Told(Nothing) }, { Running })), settle_by_removing = results.Idempotent(Function({ results.Told(Nothing) }, { Running })) }
---: Conflicted = { is = "conflicted", conflicts = List(Conflict), finish = Function({ results.Content(String), results.Told(Version) }, { Running }), give_up = Optional(results.Destructive(Function({ results.Told(Nothing) }, { Running }))) }
---: MergedVersion = { is = "merged", version = Version }
---: NothingNew = { is = "nothing new" }
+--: Conflict = { path = results.Key(String), before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })), settle_by_removing = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: Conflicted = { discriminator = "conflicted", conflicts = List(Conflict), finish = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), give_up = Optional(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+--: MergedVersion = { discriminator = "merged", version = Version }
+--: NothingNew = { discriminator = "nothing new" }
 --: Merged = OneOf(MergedVersion, NothingNew, Conflicted)
---: Branch = { name = results.Key(String), is_current = Boolean, list_versions = results.ReadOnly(Function({ results.Told(results.Part(Version)) }, { Running })), merge = Function({ results.Content(String), results.Told(Merged) }, { Running }), switch_to = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(Nothing) }, { Running })))) }
---: Branches = { list = results.ReadOnly(Function({ results.Told(List(Branch)) }, { Running })), add = Function({ String, results.Told(Branch) }, { Running }) }
---: GotAll = { is = "done" }
---: NeedsLogin = { is = "needs login", for_what = String, go_on = Function({ results.Login, results.Told(Got) }, { Running }) }
+--: Branch = { name = results.Key(String), is_current = Boolean, list_versions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Version)) }, { Running })), merge = Function({ results.Content(String), results.ResultCallback(Merged) }, { Running }), switch_to = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: Branches = { list = results.ReadOnly(Function({ results.ResultCallback(List(Branch)) }, { Running })), add = Function({ String, results.ResultCallback(Branch) }, { Running }) }
+--: GotAll = { discriminator = "done" }
+--: NeedsLogin = { discriminator = "needs login", for_what = String, go_on = Function({ results.Login, results.ResultCallback(Got) }, { Running }) }
 --: Got = OneOf(GotAll, NeedsLogin)
---: Source = { name = results.Key(String), address = String, get_versions = Function({ results.Told(Got) }, { Running }), send_versions = Function({ results.Told(Got) }, { Running }), remove = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))) }
+--: Source = { name = results.Key(String), address = String, get_versions = Function({ results.ResultCallback(Got) }, { Running }), send_versions = Function({ results.ResultCallback(Got) }, { Running }), remove = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: NewSource = { name = String, address = String }
---: Sources = { list = results.ReadOnly(Function({ results.Told(List(Source)) }, { Running })), add = Optional(Function({ NewSource, results.Told(Source) }, { Running })) }
---: Repository = { is_seen_by_others = Boolean, list_versions = results.ReadOnly(Function({ results.Told(results.Part(Version)) }, { Running })), list_unsaved = results.ReadOnly(Function({ results.Told(List(Change)) }, { Running })), list_open_merges = results.ReadOnly(Function({ results.Told(List(Conflicted)) }, { Running })), save_version = Function({ results.Content(String), results.Told(Version) }, { Running }), save_some = Function({ SomeToSave, results.Told(Version) }, { Running }), save_parts = Optional(Function({ PartsToSave, results.Told(Version) }, { Running })), take_in_what_others_saved = Optional(Function({ results.Told(Merged) }, { Running })), undo_last = Optional(results.Destructive(Function({ results.Told(Nothing) }, { Running }))), list_names = Optional(results.ReadOnly(Function({ results.Told(List(NamedVersion)) }, { Running }))), branches = Optional(Branches), sources = Optional(Sources) }
+--: Sources = { list = results.ReadOnly(Function({ results.ResultCallback(List(Source)) }, { Running })), add = Optional(Function({ NewSource, results.ResultCallback(Source) }, { Running })) }
+--: Repository = { is_seen_by_others = Boolean, list_versions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Version)) }, { Running })), list_unsaved = results.ReadOnly(Function({ results.ResultCallback(List(Change)) }, { Running })), list_open_merges = results.ReadOnly(Function({ results.ResultCallback(List(Conflicted)) }, { Running })), save_version = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), save_some = Function({ SomeToSave, results.ResultCallback(Version) }, { Running }), save_parts = Optional(Function({ PartsToSave, results.ResultCallback(Version) }, { Running })), take_in_what_others_saved = Optional(Function({ results.ResultCallback(Merged) }, { Running })), undo_last = Optional(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))), list_names = Optional(results.ReadOnly(Function({ results.ResultCallback(List(NamedVersion)) }, { Running }))), branches = Optional(Branches), sources = Optional(Sources) }
 
 return M

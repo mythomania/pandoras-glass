@@ -2,7 +2,7 @@
 --
 --   Source:
 --     list(told): all services that it knows, also those that don't run, each as it is now
---     follow(follower): those that are new or other than before, and the names of those that are gone. After `started` with can_have_missed_some, list again.
+--     follow(follower): those that are new or other than before, and the names of those that are gone. After `started` with can_have_missed_events, list again.
 --       nil: it can only be listed again. A source hears of changes only while it's followed
 --   Seen: service: the schedules.service Service. phase: nil: nobody says. since_unix_seconds: since when it's in that phase; nil: nobody knows.
 --     starts: what its at_start says; nil: that can't be chosen, or nobody says
@@ -16,7 +16,7 @@ local schedules = require("schedules.service")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Seen = {
 --:   service = schedules.Service,
 --:   phase = Optional(schedules.Phase),
@@ -28,7 +28,7 @@ local M = {}
 --:   gone = List(String),
 --: }
 --: Source = {
---:   list = results.ReadOnly(Function({ results.Told(List(Seen)) }, { Running })),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(List(Seen)) }, { Running })),
 --:   follow = Optional(results.ReadOnly(Function({ results.Follower(Seens) }, { Running }))),
 --: }
 -- stop: ends following it; nil: it isn't followed
@@ -49,7 +49,7 @@ function M.of_services(services)
 	local function tell(seen)
 		--: is(seen, Seen)
 		--: returns()
-		for _, follower in ipairs({ unpack(followers) }) do follower.heard({ seen = { seen }, gone = {} }) end
+		for _, follower in ipairs({ unpack(followers) }) do follower.on_event({ seen = { seen }, gone = {} }) end
 	end
 
 	local again = function(_) end --: is(again, Function({ String }, {}))
@@ -59,10 +59,10 @@ function M.of_services(services)
 		--: returns(schedules.Service)
 		local name = service.name
 		local function after(act)
-			--: is(act, Function({ results.Told(results.Nothing) }, { Running }))
-			--: returns(Function({ results.Told(results.Nothing) }, { Running }))
+			--: is(act, Function({ results.ResultCallback(results.NoValue) }, { Running }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { Running }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
+				--: is(told, results.ResultCallback(results.NoValue))
 				return act(function(result)
 					told(result)
 					again(name)
@@ -72,7 +72,7 @@ function M.of_services(services)
 		local at_start = service.at_start
 		local own = { name = name, about = service.about, find_state = service.find_state, start = after(service.start), stop = after(service.stop), restart = after(service.restart),
 			at_start = at_start and { find_whether = at_start.find_whether, change = function(whether, told)
-				--: is(whether, Boolean); is(told, results.Told(results.Nothing))
+				--: is(whether, Boolean); is(told, results.ResultCallback(results.NoValue))
 				return at_start.change(whether, function(result)
 					told(result)
 					again(name)
@@ -87,12 +87,12 @@ function M.of_services(services)
 		--: is(service, schedules.Service); is(done, Function({ Seen }, {}))
 		--: returns()
 		service.find_state(function(found)
-			local state = found.is == "done" and found.value or nil
+			local state = found.discriminator == "done" and found.value or nil
 			local seen = { service = service, phase = state and state.is_now or nil, since_unix_seconds = state and state.since_unix_seconds or nil, starts = nil } --: is(seen, Seen)
 			local at_start = service.at_start
 			if not at_start then return done(seen) end
 			at_start.find_whether(function(whether)
-				if whether.is == "done" then seen.starts = whether.value else end
+				if whether.discriminator == "done" then seen.starts = whether.value else end
 				done(seen)
 			end)
 		end)
@@ -120,13 +120,13 @@ function M.of_services(services)
 		--: returns()
 		local follow = own.seen.service.follow
 		if own.stop or not follow then return end
-		local running = follow({ started = function() end, interrupted = function() end, heard = function(state)
+		local running = follow({ started = function() end, interrupted = function() end, on_event = function(state)
 			local before = own.seen
 			if before.phase == state.is_now then return end
 			own.seen = { service = before.service, phase = state.is_now, since_unix_seconds = state.since_unix_seconds, starts = before.starts }
 			tell(own.seen)
 		end })
-		own.stop = running.stop
+		own.stop = running.cancel
 	end
 	local function leave(own)
 		--: is(own, Known)
@@ -137,11 +137,11 @@ function M.of_services(services)
 	end
 
 	local own = { list = function(told)
-		--: is(told, results.Told(List(Seen)))
-		local is_over, steps = false, results.steps()
-		steps.now(services.list(function(listed)
+		--: is(told, results.ResultCallback(List(Seen)))
+		local is_over, steps = false, results.create_operation_sequence()
+		steps.set_current_operation(services.list(function(listed)
 			if is_over then return end
-			if listed.is ~= "done" then
+			if listed.discriminator ~= "done" then
 				is_over = true
 				return told(listed)
 			end
@@ -163,7 +163,7 @@ function M.of_services(services)
 						known[name] = nil
 					elseif #followers > 0 then hear(one) end
 				end
-				told(results.done(seens))
+				told(results.success(seens))
 			end
 			local go_on = function() end
 			go_on = function()
@@ -179,18 +179,18 @@ function M.of_services(services)
 			if left == 0 then return finish() end
 			for _ = 1, AT_ONCE do go_on() end
 		end))
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			steps.running.stop()
-			told({ is = "stopped" })
+			steps.operation.cancel()
+			told({ discriminator = "stopped" })
 		end }
 	end, follow = function(follower)
 		--: is(follower, results.Follower(Seens))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		if #followers == 1 then for _, one in pairs(known) do hear(one) end end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)

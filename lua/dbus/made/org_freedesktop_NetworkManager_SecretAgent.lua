@@ -1,10 +1,10 @@
--- org.freedesktop.NetworkManager.SecretAgent, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.NetworkManager.SecretAgent.xml. Changes belong there.
+-- org.freedesktop.NetworkManager.SecretAgent, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.NetworkManager.SecretAgent.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.NetworkManager.SecretAgent"
 
@@ -17,7 +17,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -25,7 +25,7 @@ end
 function reading.aDsaDsvEE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, Map(String, values.Variant)))
-	local map = wire.map(from, calls.reading.s, reading.aDsvE)
+	local map = wire.map(from, calls.readers.s, reading.aDsvE)
 	--: is(map, Map(String, Map(String, values.Variant)))
 	return map
 end
@@ -52,16 +52,16 @@ function writing.as(to, value)
 end
 
 function call.GetSecrets(object, connection, connection_path, setting_name, hints, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(connection, Map(String, Map(String, values.Variant)))
 	--: is(connection_path, String)
 	--: is(setting_name, String)
 	--: is(hints, List(String))
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetSecretsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetSecrets", signature = "a{sa{sv}}osasu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetSecrets", signature = "a{sa{sv}}osasu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsaDsvEE(to, connection)
@@ -78,48 +78,48 @@ function call.GetSecrets(object, connection, connection_path, setting_name, hint
 end
 
 function call.CancelGetSecrets(object, connection_path, setting_name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(connection_path, String)
 	--: is(setting_name, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CancelGetSecrets", signature = "os", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CancelGetSecrets", signature = "os", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(connection_path)
 		to:s(setting_name)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SaveSecrets(object, connection, connection_path, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(connection, Map(String, Map(String, values.Variant)))
 	--: is(connection_path, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SaveSecrets", signature = "a{sa{sv}}o", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SaveSecrets", signature = "a{sa{sv}}o", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsaDsvEE(to, connection)
 		to:o(connection_path)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.DeleteSecrets(object, connection, connection_path, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(connection, Map(String, Map(String, values.Variant)))
 	--: is(connection_path, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DeleteSecrets", signature = "a{sa{sv}}o", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DeleteSecrets", signature = "a{sa{sv}}o", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsaDsvEE(to, connection)
 		to:o(connection_path)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 return { call = call, NAME = NAME }

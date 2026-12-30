@@ -1,19 +1,19 @@
 -- Paints with the program FFmpeg (docs/making.md), in 16 bits for each number.
 --
---   ffmpeg_painter(workshop, memory) -> a Painter (media.painting). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_painter(workshop, memory) -> a Painter (media.rendering). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   It can't paint SVG, as most builds can't. Its own gblur, overlay and rotate aren't used, as they mean something else: gblur is up to 19 of 255 off.
-local by_formula = require("media.by_formula")
+local by_formula = require("media.formula_compositing")
 local ffmpeg = require("commands.made.ffmpeg")
 local formulas = require("media.formulas")
 local formula_text = require("media.formula_text")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local kernels = require("media.kernels")
 local memories = require("bind.memory")
-local padding = require("media.padding")
-local painting = require("media.painting")
-local pictures = require("media.pictures")
+local padding = require("media.edge_padding")
+local painting = require("media.rendering")
+local pictures = require("media.images")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local ceil, max, min = math.ceil, math.max, math.min
 
@@ -158,8 +158,8 @@ return function(workshop, memory)
 			least = function(a, b) return ("min(%s,%s)"):format(a, b) end, greatest = function(a, b) return ("max(%s,%s)"):format(a, b) end, power = function(a, b) return ("pow(%s,%s)"):format(a, b) end,
 			sine = function(a) return ("sin(%s)"):format(a) end, if_less = function(a, b, c, d) return ("if(lt(%s,%s),%s,%s)"):format(a, b, c, d) end } --: is(own, formula_text.Language)
 		local text = table.concat(heads) .. (#list > 1 and ("hstack=inputs=%d,"):format(#list) or "") .. "format=gbrap16le," .. geq(function(channel)
-			if channel == "opacity" then return stored(formula_text.written(step.opacity, own), "sRGB") end
-			return stored(formula_text.written(channel == "red" and step.red or channel == "green" and step.green or step.blue, own), step.mixing)
+			if channel == "opacity" then return stored(formula_text.text_from_formula(step.opacity, own), "sRGB") end
+			return stored(formula_text.text_from_formula(channel == "red" and step.red or channel == "green" and step.green or step.blue, own), step.mixing)
 		end) .. (",crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px)
 		return { inputs = inputs, sizes = sizes, filters = function() return text end }
 	end
@@ -167,8 +167,8 @@ return function(workshop, memory)
 	local function why_not(step)
 		--: is(step, painting.Step)
 		--: returns(Optional(String))
-		if step.is == "SVG" then return "FFmpeg can only draw SVG if it was built with librsvg, and few are" end
-		if step.is == "blurred" and step.standard_deviation_px > WIDEST then return ("FFmpeg would need hundreds of passes for more than %d px"):format(WIDEST) end
+		if step.discriminator == "SVG" then return "FFmpeg can only draw SVG if it was built with librsvg, and few are" end
+		if step.discriminator == "blurred" and step.standard_deviation_px > WIDEST then return ("FFmpeg would need hundreds of passes for more than %d px"):format(WIDEST) end
 		return nil
 	end
 
@@ -176,14 +176,14 @@ return function(workshop, memory)
 		--: is(step, painting.Step)
 		--: returns(Work)
 		local frame = step.frame
-		if step.is == "calculated" then return calculated(step)
-		elseif step.is == "mixed" then return calculated(by_formula.mixed(step))
-		elseif step.is == "laid" then return calculated(by_formula.laid(step))
-		elseif step.is == "blurred" then
+		if step.discriminator == "calculated" then return calculated(step)
+		elseif step.discriminator == "mixed" then return calculated(by_formula.mixed(step))
+		elseif step.discriminator == "laid" then return calculated(by_formula.laid(step))
+		elseif step.discriminator == "blurred" then
 			local more = ceil(5 * step.standard_deviation_px) + 1
 			return through(step.image, { opened(step.mixing, false), ("pad=iw+%d:ih+%d:%d:%d"):format(2 * more, 2 * more, more, more), ("fillborders=%d:%d:%d:%d:mode=smear"):format(more, more, more, more), gaussians(step.standard_deviation_px),
 				("crop=%d:%d:%d:%d:exact=1"):format(frame.width_px, frame.height_px, more, more), closed(step.mixing, false) })
-		elseif step.is == "resized" then
+		elseif step.discriminator == "resized" then
 			-- Its usual scaler has 15 bits in between, which are too few for light. zscale mirrors what is at the edge.
 			local padded, x, y, width, height = padding.padded(memory, step)
 			local scale = ("zscale=%d:%d:filter=%s,crop=%d:%d:%d:%d:exact=1"):format(width, height, step.kernel == "triangle" and "bilinear" or "lanczos:param_a=3", frame.width_px, frame.height_px, x, y)
@@ -191,7 +191,7 @@ return function(workshop, memory)
 			local parts = {} --: is(parts, List(String))
 			for _, plane in ipairs({ "g", "b", "r", "a" }) do parts[#parts + 1] = ("[%s]%s[%s2]"):format(plane, scale, plane) end
 			return through(padded, { opened(step.mixing, true), "extractplanes=r+g+b+a[r][g][b][a];" .. table.concat(parts, ";") .. ";[g2][b2][r2][a2]mergeplanes=0x00102030:gbrap16le", closed(step.mixing, true) })
-		elseif step.is == "moved" then
+		elseif step.discriminator == "moved" then
 			local own, cos, sin = step.image.frame, math.cos(math.rad(step.degrees_clockwise)), math.sin(math.rad(step.degrees_clockwise))
 			local right, down = frame.left_px + 0.5 - step.right_px - step.around_x_px, frame.top_px + 0.5 - step.down_px - step.around_y_px
 			-- geq reads between pixels, bilinear, and counts from the middle of the first.
@@ -199,7 +199,7 @@ return function(workshop, memory)
 			local v = ("(Y+%s)*%s-(X+%s)*%s+%s"):format(number(down), number(cos), number(right), number(sin), number(step.around_y_px - own.top_px - 0.5 + AROUND))
 			return through(step.image, { opened(step.mixing, false), ("pad=%d:%d:%d:%d:color=black@0"):format(max(own.width_px + 2 * AROUND, frame.width_px), max(own.height_px + 2 * AROUND, frame.height_px), AROUND, AROUND),
 				geq(function(channel) return ("%s(%s,%s)+0.5"):format(LETTERS[channel] or "", u, v) end), ("crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px), closed(step.mixing, false) })
-		elseif step.is == "noise" then
+		elseif step.discriminator == "noise" then
 			-- geq's random() goes on from pixel to pixel in each of its threads, so the numbers are made of the place: the usual hash of shaders.
 			local function uniform(a, b, c)
 				--: is(a, String); is(b, String); is(c, String)
@@ -209,7 +209,7 @@ return function(workshop, memory)
 			local seed = step.seed % 9973
 			local gray = ("clip(%s+%s*sqrt(-2*log(max(%s,1e-12)))*cos(2*PI*%s),0,1)*65535+0.5"):format(number(step.mean), number(step.standard_deviation), uniform("12.9898", "78.233", number(seed * 0.6180339)), uniform("39.3468", "11.1353", number(seed * 0.7548777 + 1)))
 			return through(images.new(memory, frame), { geq(function(channel) return channel == "opacity" and "65535" or gray end) })
-		elseif step.is == "text" then
+		elseif step.discriminator == "text" then
 			local color, times = step.color, painting.larger(frame)
 			local none = images.filled(memory, { left_px = 0, top_px = 0, width_px = 1, height_px = 1 }, { red = 0, green = 0, blue = 0, opacity = 1 })
 			return { inputs = { input(none), { ending = "font", content = step.font.content }, { ending = "txt", content = step.text } }, sizes = { none.frame }, filters = function(names)
@@ -225,7 +225,7 @@ return function(workshop, memory)
 
 	return { name = "FFmpeg", most_off = MOST_OFF, why_not = why_not, paint = function(step, told)
 		local refused = why_not(step)
-		if refused then return results.later(workshop.tools, told, results.failed(refused)) end
+		if refused then return results.deliver_later(workshop.tools, told, results.failed(refused)) end
 		local work = work_of(step)
 		return workshops.work(workshop, work.inputs, function(bench)
 			local list = { command.hide_banner(), command.loglevel("error") } --: is(list, Arguments)
@@ -235,7 +235,7 @@ return function(workshop, memory)
 			for _, one in ipairs({ command.filter_complex(work.filters(bench.names)), command.frames("1", "v"), command.f("rawvideo"), command.pix_fmt("rgba64le", nil), command.raw("pipe:1") }) do list[#list + 1] = one end
 			bench.run(command.call(list), nil, function(output)
 				local image = images.of_text(memory, step.frame, output)
-				bench.tell(image and results.done(image) or results.failed("FFmpeg made something of another size"))
+				bench.tell(image and results.success(image) or results.failed("FFmpeg made something of another size"))
 			end)
 		end, told)
 	end }

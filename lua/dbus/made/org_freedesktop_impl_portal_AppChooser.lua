@@ -1,10 +1,10 @@
--- org.freedesktop.impl.portal.AppChooser, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.impl.portal.AppChooser.xml. Changes belong there.
+-- org.freedesktop.impl.portal.AppChooser, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.impl.portal.AppChooser.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.impl.portal.AppChooser"
 
@@ -17,7 +17,7 @@ local writing = {}
 function reading.aDsvE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, values.Variant))
-	local map = wire.map(from, calls.reading.s, values.read_variant)
+	local map = wire.map(from, calls.readers.s, values.read_variant)
 	--: is(map, Map(String, values.Variant))
 	return map
 end
@@ -37,16 +37,16 @@ function writing.aDsvE(to, value)
 end
 
 function call.ChooseApplication(object, handle, app_id, parent_window, choices, options_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(app_id, String)
 	--: is(parent_window, String)
 	--: is(choices, List(String))
 	--: is(options_, Map(String, values.Variant))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ChooseApplicationAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ChooseApplication", signature = "ossasa{sv}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ChooseApplication", signature = "ossasa{sv}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
@@ -63,18 +63,18 @@ function call.ChooseApplication(object, handle, app_id, parent_window, choices, 
 end
 
 function call.UpdateChoices(object, handle, choices, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(handle, String)
 	--: is(choices, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "UpdateChoices", signature = "oas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "UpdateChoices", signature = "oas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:o(handle)
 		writing.as(to, choices)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 return { call = call, NAME = NAME }

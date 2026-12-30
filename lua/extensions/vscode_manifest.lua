@@ -13,7 +13,7 @@
 -- extension without being in its activationEvents is in the source of VS Code, at each `activationEventsGenerator`. VS Code runs the script "vscode:uninstall" with Node.js once the extension is
 -- removed (src/vs/platform/extensionManagement/node/extensionLifecycle.ts).
 local json = require("web.json")
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -34,8 +34,8 @@ local M = {}
 --:   claimed_homepage = Optional(String),
 --:   claimed_repository = Optional(String),
 --:   has_code = Boolean,
---:   can_do = List(String),
---:   begins_when = List(String),
+--:   capability_descriptions = List(String),
+--:   activation_descriptions = List(String),
 --:   contributions = List(Contribution),
 --:   needed_ids = List(String),
 --:   brought_ids = List(String),
@@ -60,13 +60,13 @@ local NAMES = { "displayName", "label", "title", "languageName", "name", "id", "
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Json))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return {}
 end
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return {}
 end
 local function sorted_names(fields)
@@ -84,7 +84,7 @@ function M.read(text, translations)
 	local function parsed(written)
 		--: is(written, String)
 		--: returns(Optional(Json), Optional(String))
-		written = texts.after(written, "\239\187\191") or written
+		written = texts.strip_prefix(written, "\239\187\191") or written
 		if not json.is_utf8(written) then return nil, "it isn't UTF-8" end
 		return json.read(written)
 	end
@@ -103,7 +103,7 @@ function M.read(text, translations)
 		local full = type(found) == "string" and found or type(message) == "string" and message or value
 		local line = full:gsub("%c+", " "):match("^%s*(.-)%s*$") or ""
 		if line == "" then return nil end
-		local short = texts.first(line, LONGEST)
+		local short = texts.first_characters(line, LONGEST)
 		return short == line and line or short .. "…"
 	end
 	local function ids(value)
@@ -152,7 +152,7 @@ function M.read(text, translations)
 		local out = {} --: is(out, List(String))
 		if value == nil then return out end
 		-- One that a list is usual for can also stand alone.
-		local all = type(value) == "table" and value.is == "list" and value.items or { value } --: is(all, List(Json))
+		local all = type(value) == "table" and value.discriminator == "list" and value.items or { value } --: is(all, List(Json))
 		if point == "commands" then
 			for _, one in ipairs(all) do
 				local fields = fields_of(one)
@@ -179,7 +179,7 @@ function M.read(text, translations)
 				local endings = ids(fields.extensions)
 				out[#out + 1] = (said(items_of(fields.aliases)[1]) or said(fields.id) or "Unnamed") .. (#endings > 0 and " (" .. table.concat(endings, " ") .. ")" or "")
 			end
-		elseif type(value) == "table" and value.is == "object" then
+		elseif type(value) == "table" and value.discriminator == "object" then
 			-- By a name of the program's, such as a menu or a place for views: what is added there.
 			for _, name in ipairs(sorted_names(value.fields)) do
 				local inner = items_of(value.fields[name])
@@ -275,7 +275,7 @@ function M.read(text, translations)
 
 	local manifest = { claimed_id = publisher .. "." .. called, claimed_name = said(own.displayName) or called, claimed_publisher = publisher, claimed_version = said(version) or version, claimed_about = said(own.description),
 		made_for = said(fields_of(own.engines).vscode), claimed_license = said(own.license), claimed_homepage = said(own.homepage), claimed_repository = said(repository) or said(fields_of(repository).url), has_code = has_code,
-		can_do = can, begins_when = starts, contributions = adds, needed_ids = needs, brought_ids = brings } --: is(manifest, ExtensionManifest)
+		capability_descriptions = can, activation_descriptions = starts, contributions = adds, needed_ids = needs, brought_ids = brings } --: is(manifest, ExtensionManifest)
 	return manifest, nil
 end
 

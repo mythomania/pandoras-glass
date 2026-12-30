@@ -1,4 +1,4 @@
--- Whether a plane (ui.things) does the same in a page as in a window: the same steps in both, with real keys and presses in browsers
+-- Whether a plane (ui.page_description) does the same in a page as in a window: the same steps in both, with real keys and presses in browsers
 -- (data/tests/page/plane.mjs), and where all of it is after each. The bars take up as much room in both.
 --
 -- STEPS (60) random ones from SEED (1), too. CHROMIUM and FIREFOX say where the browsers are, if not in PATH, and are skipped if they are nowhere.
@@ -12,17 +12,17 @@
 local handed = require("pdog_tests.handed")
 local elements = require("ui.elements")
 local images = require("text.glyphs")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local memory = require("bind.memory")
 local pages = require("ui.page")
-local paints = require("draw.paint")
-local persons = require("ui.person")
+local paints = require("draw.gradients_and_images")
+local persons = require("ui.user_preferences")
 local plane_page = require("pdog_tests.page.plane")
-local planes = require("ui.plane")
-local shown = require("ui.shown")
-local trials = require("ui.trial")
-local changes = require("things.changes")
+local planes = require("ui.zoomable_plane")
+local shown = require("ui.window_renderer")
+local trials = require("ui.test_window")
+local changes = require("object_store.change_tracking")
 
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
@@ -251,7 +251,7 @@ for i = 0, 12 * 18 - 1 do MAP.px:set(i, 0xff000000 + i * 0x010307) end
 --: Used = { area = Function({}, { String }), trial = trials.Trial, plane = planes.Plane, kept = keeping.Kept, last = Function({}, { String }), percent = Function({}, { Number }), rtl = Boolean }
 local function start(rtl, saved)
 	--: is(rtl, Boolean)
-	--: is(saved, Optional(keeping.Saved))
+	--: is(saved, Optional(keeping.UiStateSnapshot))
 	--: returns(Used)
 	local person, kept, clock, noted, turned = persons.new(support.style(16).fonts, 1, rtl), keeping.new(saved), { now = 0 }, changes.new(), 0
 	--: is(clock, trials.Clock)
@@ -263,14 +263,14 @@ local function start(rtl, saved)
 		return turned
 	end, turn = function(by)
 		turned = turned + by
-		noted:wrote("turned")
+		noted:record_change("turned")
 	end }
 	--: is(model, plane_page.Model)
-	local root = shown.new({ person = person, kept = kept, page = function() return plane_page.page(model) end, pictures = function() return MAP end })
+	local root = shown.new({ person = person, ui_state = kept, page = function() return plane_page.page(model) end, pictures = function() return MAP end })
 	local used = { area = area, plane = plane, kept = kept, rtl = rtl, last = function()
-		local chosen = table.concat(list:chosen(), " ")
+		local chosen = table.concat(list:list_selected_keys(), " ")
 		return ("turned %d, %s"):format(turned, chosen == "" and "none" or chosen)
-	end, percent = function() return model.plane:shows() * 100 end,
+	end, percent = function() return model.plane:get_scale() * 100 end,
 		trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, root = root, w = W, h = H, clock = clock }) }
 	--: is(used, Used)
 	return used
@@ -306,7 +306,7 @@ local function step(used, line)
 	for one in rest:gmatch("%-?%d+") do n[#n + 1] = tonumber(one) or 0 end
 	local view = t:need("group", "Map")
 	local x, y = view.sx + (n[1] or 0), view.sy + (n[2] or 0)
-	if does == "again" then return start(used.rtl, support.through_text(used.kept:out()))
+	if does == "again" then return start(used.rtl, support.through_text(used.kept:create_snapshot()))
 	elseif does == "size" then
 		t.ui:resize(n[1] or W, n[2] or H, 1)
 		t:settle()
@@ -319,7 +319,7 @@ local function step(used, line)
 		-- In four moves, each of which goes to the edge at most.
 		local from, to = n[3] or 1, n[4] or 1
 		for i = 1, 4 do
-			used.plane:by((from + (to - from) * i / 4) / (from + (to - from) * (i - 1) / 4), n[1], n[2])
+			used.plane:zoom_by((from + (to - from) * i / 4) / (from + (to - from) * (i - 1) / 4), n[1], n[2])
 			t:settle()
 		end
 	elseif does == "row" then
@@ -406,11 +406,11 @@ local function write_page(directory)
 			pictures = function() return { address = "map.bmp", w = 12, h = 18 } end }))
 	end
 	directory.write("plane_program.js", assert(support.read(support.root .. "/data/tests/page/plane_program.js")))
-	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/in_page/showing.lua")
+	local built, problem = support.run(60, support.root .. "/bin/pdog", "start=annotated_lua.run", "page.lua", directory.path, "lua/pdog_tests/page/plane.lua", "lua/browser_client/dom_renderer.lua")
 	if not built then error("lua/annotated_lua/page.lua: " .. problem, 0) end
 end
 
--- In ui/plane.lua: how far from an edge it's still taken hold of; how far apart two corners have to be.
+-- In ui/zoomable_plane.lua: how far from an edge it's still taken hold of; how far apart two corners have to be.
 local GRIP, TINY = 6, 4
 -- Whether what a press does is up to so little that it may be different in the page, which may show the area `off` pixels elsewhere.
 local function is_unsure(before, line, off)
@@ -579,7 +579,7 @@ function M.a_plane_that_gets_another_size()
 	local person, kept, noted, w, h = persons.new(support.style(16).fonts, 1, false), keeping.new(nil), changes.new(), 210, 297
 	local plane = kept:plane("map")
 	local list, area, give = plane_page.list(kept), plane_page.areas(plane, noted)
-	local root = shown.new({ person = person, kept = kept, page = function()
+	local root = shown.new({ person = person, ui_state = kept, page = function()
 		noted:read("size")
 		return plane_page.page({ area = area, give = give, list = list, plane = plane, w = w, h = h, turned = function() return 0 end, turn = function() end })
 	end, pictures = function() return MAP end })
@@ -600,7 +600,7 @@ function M.a_plane_that_gets_another_size()
 		t:press("button", name)
 		if name == "Whole" then
 			w, h = 900, 300
-			noted:wrote("size")
+			noted:record_change("size")
 			t:settle()
 		end
 		said[#said + 1] = name .. ": " .. bars()

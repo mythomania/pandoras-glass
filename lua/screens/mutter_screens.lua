@@ -4,16 +4,16 @@
 -- one it is or, if it's off then, becomes the first. What is arranged lasts until the desktop ends, as with other desktops: otherwise GNOME asks the person whether to keep it.
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_gnome_Mutter_DisplayConfig")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local results = require("results")
 local screens = require("screens.screens")
 local services = require("dbus.service")
-local turns = require("screens.turns")
-local values = require("dbus.values")
+local turns = require("screens.output_transforms")
+local values = require("dbus.variant_values")
 
 local PATH = "/org/gnome/Mutter/DisplayConfig"
-local OPTIONS = { within = bus_outcomes.WITHIN_MS, no_start = true }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS, no_start = true }
+--: is(OPTIONS, services.CallOptions)
 -- ApplyMonitorsConfig's method.
 local VERIFY, FOR_NOW = 0, 1
 -- What a screen is told anew each time, and would otherwise lose.
@@ -32,7 +32,7 @@ local function plain(text)
 end
 
 return function(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local object = service.object(PATH)
 	-- As of which arrangement each was told.
@@ -48,7 +48,7 @@ return function(tools, service)
 		end
 		for _, monitor in ipairs(state.monitors) do
 			for _, mode in ipairs(monitor.item2) do
-				local is_current = values.get(mode.item7, "is-current")
+				local is_current = values.find_value(mode.item7, "is-current")
 				if is_current and values.as_flag(is_current) then said[#said + 1] = mode.item1 end
 			end
 		end
@@ -69,7 +69,7 @@ return function(tools, service)
 			for _, one in ipairs(monitor.item2) do
 				local mode = { width_pixels = one.item2, height_pixels = one.item3, refreshes_per_second = one.item4 } --: is(mode, screens.Mode)
 				modes[#modes + 1] = mode
-				local is_current = values.get(one.item7, "is-current")
+				local is_current = values.find_value(one.item7, "is-current")
 				if is_current and values.as_flag(is_current) then current = mode end
 			end
 			for _, area in ipairs(state.logical_monitors) do
@@ -90,22 +90,22 @@ return function(tools, service)
 		return all
 	end
 	local function look(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ State }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return made.call.GetCurrentState(object, OPTIONS, done) end, fail, next_)
 	end
 	local function find_power(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Number }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return made.read.PowerSaveMode(object, OPTIONS, done) end, fail, next_)
 	end
 	local function look_at_all(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(screens.Screen) }, {}))
 		--: returns()
 		look(steps, fail, function(state) find_power(steps, fail, function(power) next_(told_of(state, power)) end) end)
@@ -114,16 +114,16 @@ return function(tools, service)
 	local function configure(placements, method, told)
 		--: is(placements, List(screens.Placement))
 		--: is(method, Number)
-		--: is(told, results.Told(results.Nothing))
-		--: returns(results.Running)
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
 		look(steps, told, function(state)
 			local by_name = {} --: is(by_name, Map(String, screens.Placement))
 			for _, one in ipairs(placements) do
 				local own = marks[one.screen]
 				if not own then return told(results.failed(one.screen.name .. " isn't a screen of this desktop")) end
 				if by_name[one.screen.name] then return told(results.failed(one.screen.name .. " is there twice")) end
-				if own ~= mark_of(state) then return told({ is = "not now", why = "the screens have changed since they were listed", again_in_ms = nil }) end
+				if own ~= mark_of(state) then return told({ discriminator = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil }) end
 				by_name[one.screen.name] = one
 			end
 			local main = nil
@@ -165,70 +165,70 @@ return function(tools, service)
 			if first and not has_main then first.item5 = true end
 			bus_outcomes.ask(steps, method ~= VERIFY, function(done)
 				return made.call.ApplyMonitorsConfig(object, state.serial, method, areas, {}, OPTIONS, done)
-			end, told, function() told(results.nothing) end)
+			end, told, function() told(results.success_without_value) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(screens.Screen)))
-		local steps = results.steps()
-		look_at_all(steps, told, function(all) told(results.done(all)) end)
-		return steps.running
+		--: is(told, results.ResultCallback(List(screens.Screen)))
+		local steps = results.create_operation_sequence()
+		look_at_all(steps, told, function(all) told(results.success(all)) end)
+		return steps.operation
 	end, arrange = function(placements, told)
 		--: is(placements, List(screens.Placement))
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		return configure(placements, FOR_NOW, told)
 	end, check = function(placements, told)
 		--: is(placements, List(screens.Placement))
-		--: is(told, results.Told(results.Nothing))
+		--: is(told, results.ResultCallback(results.NoValue))
 		return configure(placements, VERIFY, told)
 	end, change_whether_asleep = function(whether, told)
 		--: is(whether, Boolean)
-		--: is(told, results.Told(results.Nothing))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(results.NoValue))
+		local steps = results.create_operation_sequence()
 		find_power(steps, told, function(power)
 			if power < 0 then return told(results.failed("the desktop can't put these screens to sleep")) end
-			if (power > 0) == whether then return told(results.nothing) end
-			bus_outcomes.ask(steps, true, function(done) return made.write.PowerSaveMode(object, whether and ASLEEP or AWAKE, OPTIONS, done) end, told, function() told(results.nothing) end)
+			if (power > 0) == whether then return told(results.success_without_value) end
+			bus_outcomes.ask(steps, true, function(done) return made.write.PowerSaveMode(object, whether and ASLEEP or AWAKE, OPTIONS, done) end, told, function() told(results.success_without_value) end)
 		end)
-		return steps.running
+		return steps.operation
 	end, follow = function(follower)
 		--: is(follower, results.Follower(List(screens.Screen)))
 		local steady, steps = results.steady(follower), nil
-		--: is(steps, Optional(results.Steps))
+		--: is(steps, Optional(results.OperationSequence))
 		local is_stopped, is_there = false, false
 		-- Whatever is asked for later is newer, so what comes for an earlier one is left out.
 		local asked = 0
 		local function ask()
 			if is_stopped or not is_there then return end
 			asked = asked + 1
-			local own, mine = results.steps(), asked
+			local own, mine = results.create_operation_sequence(), asked
 			steps = own
 			look_at_all(own, function(trouble)
 				if mine ~= asked or is_stopped then return end
-				steady.interrupted(trouble.is == "stopped" and "stopped" or trouble.why)
+				steady.interrupted(trouble.discriminator == "stopped" and "stopped" or trouble.error_message)
 			end, function(all)
 				if mine ~= asked or is_stopped then return end
-				steady.started({ can_have_missed_some = false })
-				steady.heard(all)
+				steady.started({ can_have_missed_events = false })
+				steady.on_event(all)
 			end)
 		end
 		local stop_hearing = made.hear.MonitorsChanged(object, function(signal) if signal then ask() end end)
-		local stop_hearing_of_power = object.hear_changes(INTERFACE, function(changed) if changed then ask() end end)
-		local stop_looking = service.there(function(is, problem)
+		local stop_hearing_of_power = object.subscribe_to_property_changes(INTERFACE, function(changed) if changed then ask() end end)
+		local stop_looking = service.subscribe_to_availability(function(is, problem)
 			is_there = is
 			if is then return ask() end
 			asked = asked + 1
 			steady.interrupted(problem and problem.text or "the desktop has ended")
 		end)
-		return { stop = function()
+		return { cancel = function()
 			is_stopped = true
 			stop_hearing()
 			stop_hearing_of_power()
 			stop_looking()
 			local own = steps
-			if own then own.running.stop() end
+			if own then own.operation.cancel() end
 		end }
 	end }
 end

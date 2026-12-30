@@ -5,16 +5,16 @@
 local bus_outcomes = require("services.bus_outcomes")
 local made = require("dbus.made.org_freedesktop_portal_Settings")
 local services = require("dbus.service")
-local values = require("dbus.values")
+local values = require("dbus.variant_values")
 
 local PATH, NAMESPACE, KEY, DARK = "/org/freedesktop/portal/desktop", "org.freedesktop.appearance", "color-scheme", 1
-local OPTIONS = { within = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services.CallOptions)
 
 -- Before version 2 of the portal, the value was wrapped in an additional variant.
 local function number_in(value)
 	--: is(value, values.Value)
 	--: returns(Optional(Number))
-	if value.type == "variant" then return number_in(value.value) end
+	if value.discriminator == "variant" then return number_in(value.value) end
 	return values.as_number(value)
 end
 

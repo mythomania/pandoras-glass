@@ -1,4 +1,4 @@
--- What a locked process does with a text that is to be colored: locked.process starts it, and writing.tree_colors asks. Nothing here can be relied on by the side that asks, since a text or a grammar may
+-- What a locked process does with a text that is to be colored: sandboxed_process.process starts it, and writing.tree_colors asks. Nothing here can be relied on by the side that asks, since a text or a grammar may
 -- have taken this over.
 --
 -- What it is to read is written into its file before it is asked. First that has the languages, from the line "count" on, seven lines for each: the path of the library, its function, whether it's shipped (1), whether the first pattern wins (1), what texts call it with
@@ -10,10 +10,10 @@
 --   "find" edits, size, from, to -> count, length. `size` bytes with this many edits are in the file (colors.h, colors_edit). Written: what stands between from and to after them, as colors_find gives it,
 --     and after that this many bytes, as colors_missing gives them: languages that parts of the text are in and that aren't there
 local c_colors = require("c.colors")
-local child = require("locked.child")
+local child = require("sandboxed_process.child")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.Place, memory = memories.Memory, libraries = { colors = c_colors.Library } }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory, libraries = { colors = c_colors.Library } }
 --: Asked = { path = String, symbol = String, is_shipped = Boolean, first_wins = Number, names = String, colors = Number, inner = Number }
 
 -- The most stretches that are given at once.
@@ -29,7 +29,7 @@ return function(sys)
 		--: returns(memories.Bytes)
 		local room, got = memory.Bytes(size), 0
 		while got < size do
-			local n = file.read(at + got, room:part(got, size - got))
+			local n = file.read(at + got, room:subarray(got, size - got))
 			if not n or n == 0 then error("something is missing", 0) end
 			got = got + n
 		end
@@ -83,7 +83,7 @@ return function(sys)
 		local function write(bytes, where)
 			--: is(bytes, memories.Bytes); is(where, Number)
 			--: returns()
-			if not sys.place.write(where, bytes) then error("cannot write", 0) end
+			if not sys.shared_memory.write(where, bytes) then error("cannot write", 0) end
 		end
 		local found, missing = memory.Bytes(MOST * 12), memory.Bytes(MOST_MISSING)
 
@@ -109,9 +109,9 @@ return function(sys)
 				if not colors.colors_read(all) then error("it can't be read", 0) end
 				local n = colors.colors_find(all, from, to, found)
 				if not n then error("there isn't enough memory", 0) end
-				if n > 0 then write(found:part(0, n * 12), 0) end
+				if n > 0 then write(found:subarray(0, n * 12), 0) end
 				local length = colors.colors_missing(all, missing) or 0
-				if length > 0 then write(missing:part(0, length), n * 12) end
+				if length > 0 then write(missing:subarray(0, length), n * 12) end
 				return { n, length }, ""
 			end
 			error("nobody asks that", 0)

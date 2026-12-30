@@ -1,17 +1,17 @@
--- A font file's family and style as properties (finding.property), read from its name table alone, without the process that draws fonts: for the index, the search and the columns of
+-- A font file's family and style as properties (search.property), read from its name table alone, without the process that draws fonts: for the index, the search and the columns of
 -- folders, which read many files. They are chosen as the font's own window chooses them (text.font_names): the typographic family before the family, English first.
 --
---   properties.find_by({ memory }, others) -> a files.finding ReadProperties: font_family and font_style of files named as fonts, of a collection its first font; what `others` reads of the rest
+--   properties.find_by({ memory }, others) -> a files.file_search ReadProperties: font_family and font_style of files named as fonts, of a collection its first font; what `others` reads of the rest
 --     TrueType, OpenType, collections and WOFF. Not WOFF2, whose tables are compressed as one, so that all of the file would be unpacked for a name
 --   properties.names(bytes) -> the entries of a name table that say a family or a style: id, language ("en", "" or "x": another one), text
 -- https://learn.microsoft.com/typography/opentype/spec/name, https://www.w3.org/TR/WOFF/
-local file_finding = require("files.finding")
+local file_finding = require("files.file_search")
 local files = require("files.file")
 local font_names = require("text.font_names")
 local inflate = require("inflate")
-local kinds = require("files.kinds")
+local kinds = require("files.file_categories")
 local memories = require("bind.memory")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
 
 local M = {}
@@ -30,7 +30,7 @@ local M = {}
 local Named = {}
 Named.__index = Named
 function Named:names()
-	--: returns(List(font_names.Name))
+	--: returns(List(font_names.NameRecord))
 	return self.all
 end
 function Named:meta(_)
@@ -90,8 +90,8 @@ end
 
 function M.names(bytes)
 	--: is(bytes, String)
-	--: returns(List(font_names.Name))
-	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.Name))
+	--: returns(List(font_names.NameRecord))
+	local out, count, texts_at = {}, u16(bytes, 2), u16(bytes, 4) --: is(out, List(font_names.NameRecord))
 	if not count or not texts_at then return out end
 	for i = 0, count - 1 do
 		local at = 6 + i * 12
@@ -133,17 +133,17 @@ function M.find_by(o, others)
 	--: returns(file_finding.ReadProperties)
 	local inflater = inflate(o.memory)
 	local function read(file, name, told)
-		--: is(file, files.File); is(name, Optional(String)); is(told, results.Told(Optional(List(property.Property))))
-		if not name or kinds.of(name) ~= "font" then return others.read(file, name, told) end
-		local steps = results.steps()
-		local nothing = results.done(nil) --: is(nothing, results.Result(Optional(List(property.Property))))
+		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(List(property.Property))))
+		if not name or kinds.category_id_from_file_name(name) ~= "font" then return others.read(file, name, told) end
+		local steps = results.create_operation_sequence()
+		local nothing = results.success(nil) --: is(nothing, results.Result(Optional(List(property.Property))))
 		-- Without them, the file can still be found by its name.
 		local function part(from, count, next_)
 			--: is(from, Number); is(count, Number); is(next_, Function({ String }, {}))
 			--: returns()
-			steps.now(file.read_part({ from_byte = from, count_bytes = count }, function(got)
-				if got.is == "failed" then return told(nothing) end
-				if got.is ~= "done" then return told(got) end
+			steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = count }, function(got)
+				if got.discriminator == "failed" then return told(nothing) end
+				if got.discriminator ~= "done" then return told(got) end
 				next_(got.value)
 			end))
 		end
@@ -157,9 +157,9 @@ function M.find_by(o, others)
 				local all = M.names(whole)
 				local families, style = font_names.names(setmetatable({ all = all }, Named), nil)
 				local out, family = {}, families[1] --: is(out, List(property.Property))
-				if family then out[#out + 1] = { is = "text", name = "font_family", text = family } end
-				if style ~= "" then out[#out + 1] = { is = "text", name = "font_style", text = style } end
-				told(results.done(#out > 0 and out or nil))
+				if family then out[#out + 1] = { discriminator = "text", name = "font_family", text = family } end
+				if style ~= "" then out[#out + 1] = { discriminator = "text", name = "font_style", text = style } end
+				told(results.success(#out > 0 and out or nil))
 			end)
 		end
 		local function tell_font(head, from)
@@ -175,7 +175,7 @@ function M.find_by(o, others)
 			if not first then return told(nothing) end
 			part(first, HEAD, function(own) tell_font(own, 0) end)
 		end)
-		return steps.running
+		return steps.operation
 	end
 	--: is(read, file_finding.ReadPropertiesOf)
 	-- Has to change when `read` returns something else for the same file.

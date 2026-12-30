@@ -1,4 +1,4 @@
--- From anki_connect.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From anki_connect.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -14,7 +14,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -56,7 +56,7 @@ function M.write_Map_of_any(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
@@ -83,7 +83,7 @@ function M.write_Ask_body(value)
 	local v3 = value.params
 	if v3 ~= nil then fields.params = M.write_Map_of_any(v3) end
 	fields.version = M.write_number(value.version)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Ask_body(value)
 	--: is(value, Optional(Json))
@@ -110,7 +110,7 @@ function M.write_Ask_gives(value)
 	if v1 ~= nil then fields.error = M.write_text(v1) end
 	local v2 = value.result
 	if v2 ~= nil then fields.result = M.write_any(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Ask_gives(value)
 	--: is(value, Optional(Json))
@@ -127,14 +127,14 @@ end
 function M.ask(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Ask_takes)
-	--: is(done, Function({ Optional(Ask_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Ask_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Ask_body(arguments.body)
-	return connection.call("ask", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Ask_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("ask", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Ask_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

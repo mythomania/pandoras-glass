@@ -20,7 +20,7 @@ local floor = math.floor
 -- is_slanted, is_thickened: its first face has neither, and has to be drawn so.
 --: Font = { id = Number, list = layouts.Fonts, primary = Face, is_slanted = Boolean, is_thickened = Boolean, metrics = Function({ Number }, { Metrics }) }
 --: Fonts = { of = Function({ List(String), Number, Boolean }, { Font }) }
---: All = { list = Function({ List(Face), Optional(fonts.More) }, { layouts.Fonts }), system_face = Function({ fonts.Record, Optional(Number) }, { Optional(Face) }) }
+--: All = { list = Function({ List(Face), Optional(fonts.FontListOptions) }, { layouts.Fonts }), system_face = Function({ fonts.Record, Optional(Number) }, { Optional(Face) }) }
 --: Options = { system = Optional(fonts.System), generic = Map(String, List(String)), last = Face }
 
 local function round(value) return floor(value + 0.5) end
@@ -152,7 +152,7 @@ function M.new(all, options)
 		if #list == 0 then list[1] = options.last end
 		local primary = list[1] or options.last
 		count = count + 1
-		return { id = count, list = all.list(list, { system = true, last = options.last, weight = weight }), primary = primary, is_slanted = is_slanted, is_thickened = is_thickened, metrics = metrics_of(primary) }
+		return { id = count, list = all.list(list, { system = true, last_resort_face = options.last, weight = weight }), primary = primary, is_slanted = is_slanted, is_thickened = is_thickened, metrics = metrics_of(primary) }
 	end
 
 	local function of(families, weight, is_italic)

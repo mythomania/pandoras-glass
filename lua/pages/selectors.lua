@@ -7,8 +7,8 @@
 --
 -- Selector.specificity: a * 1000000 + b * 1000 + c.
 local css = require("pages.css")
-local known = require("pages.known")
-local tree = require("pages.tree")
+local known = require("pages.browser_css_names")
+local tree = require("pages.dom_tree")
 
 local M = {}
 
@@ -16,15 +16,15 @@ local M = {}
 --: local Element = tree.Element
 --: Answer = OneOf("yes", "no", "maybe", "pointed")
 -- op: "" (has it), "=", "~=", "|=", "^=", "$=", "*=".
---: IdPart = { is = "id", name = String }
---: ClassPart = { is = "class", name = String }
---: NamePart = { is = "name", name = String }
---: AttributePart = { is = "attribute", name = String, op = String, value = String, ignores_case = Boolean }
+--: IdPart = { discriminator = "id", name = String }
+--: ClassPart = { discriminator = "class", name = String }
+--: NamePart = { discriminator = "name", name = String }
+--: AttributePart = { discriminator = "attribute", name = String, op = String, value = String, ignores_case = Boolean }
 -- step * n + first; from_end; of_type: counts only those of the same name.
---: NthPart = { is = "nth", step = Number, first = Number, from_end = Boolean, of_type = Boolean }
---: AnyPart = { is = "any", of = List(Selector), is_not = Boolean }
---: StatePart = { is = "state", name = String }
---: UnknownPart = { is = "unknown", text = String }
+--: NthPart = { discriminator = "nth", step = Number, first = Number, from_end = Boolean, of_type = Boolean }
+--: AnyPart = { discriminator = "any", of = List(Selector), is_not = Boolean }
+--: StatePart = { discriminator = "state", name = String }
+--: UnknownPart = { discriminator = "unknown", text = String }
 --: Part = OneOf(IdPart, ClassPart, NamePart, AttributePart, NthPart, AnyPart, StatePart, UnknownPart)
 -- before: how the step before belongs to this one: " ", ">", "+", "~", or "" for the first.
 --: Step = { before = String, parts = List(Part) }
@@ -81,7 +81,7 @@ local function written(words)
 	local out = {}
 	--: is(out, List(String))
 	for i, word in ipairs(words) do
-		out[i] = word.kind == "number" and (word.number >= 0 and i > 1 and "+" or "") .. ("%d"):format(word.number) or word.kind == "dimension" and ("%d"):format(word.number) .. word.unit or word.text
+		out[i] = word.token_type == "number" and (word.number >= 0 and i > 1 and "+" or "") .. ("%d"):format(word.number) or word.token_type == "dimension" and ("%d"):format(word.number) .. word.unit or word.text
 	end
 	return table.concat(out)
 end
@@ -104,14 +104,14 @@ local function read_one(words)
 	while i <= #words do
 		local word = words[i]
 		if not word then break end
-		local kind, after = word.kind, words[i + 1]
+		local kind, after = word.token_type, words[i + 1]
 		if of ~= "" and kind ~= "space" and kind ~= ":" then return nil end
 		if kind == "space" or kind == ">" or kind == "+" or kind == "~" then
 			local sign = " "
-			while word and (word.kind == "space" or word.kind == ">" or word.kind == "+" or word.kind == "~") do
-				if word.kind ~= "space" then
+			while word and (word.token_type == "space" or word.token_type == ">" or word.token_type == "+" or word.token_type == "~") do
+				if word.token_type ~= "space" then
 					if sign ~= " " then return nil end
-					sign = word.kind
+					sign = word.token_type
 				end
 				i = i + 1
 				word = words[i]
@@ -121,54 +121,54 @@ local function read_one(words)
 			parts, before = {}, sign
 		elseif kind == "ident" or kind == "*" then
 			if #parts > 0 then return nil end
-			if after and after.kind == "|" then
+			if after and after.token_type == "|" then
 				local name = words[i + 2]
-				if kind ~= "*" or not name or name.kind ~= "ident" and name.kind ~= "*" then return nil end
-				put({ is = "unknown", text = "*|" .. name.text })
+				if kind ~= "*" or not name or name.token_type ~= "ident" and name.token_type ~= "*" then return nil end
+				put({ discriminator = "unknown", text = "*|" .. name.text })
 				i, after = i + 2, nil
 			end
 			local own = words[i]
-			put({ is = "name", name = own and own.kind == "ident" and own.text or "*" })
-			if own and own.kind == "ident" then c = c + 1 end
+			put({ discriminator = "name", name = own and own.token_type == "ident" and own.text or "*" })
+			if own and own.token_type == "ident" then c = c + 1 end
 			i = i + 1
 		elseif kind == "hash" then
-			put({ is = "id", name = word.text })
+			put({ discriminator = "id", name = word.text })
 			a, i = a + 1, i + 1
 		elseif kind == "." then
-			if not after or after.kind ~= "ident" then return nil end
-			put({ is = "class", name = after.text })
+			if not after or after.token_type ~= "ident" then return nil end
+			put({ discriminator = "class", name = after.text })
 			b, i = b + 1, i + 2
 		elseif kind == "[" then
 			local inside, past = css.group(words, i)
 			inside = css.trimmed(inside)
 			local name = inside[1]
-			if not name or name.kind ~= "ident" then return nil end
+			if not name or name.token_type ~= "ident" then return nil end
 			local plain, op, value, ignores = {}, "", nil, nil
 			--: is(plain, List(Word)); is(value, Optional(String)); is(ignores, Optional(Boolean))
 			for k = 2, #inside do
 				local one = inside[k]
-				if one and one.kind ~= "space" then plain[#plain + 1] = one end
+				if one and one.token_type ~= "space" then plain[#plain + 1] = one end
 			end
 			for _, one in ipairs(plain) do
-				if value == nil and (one.kind == "~" or one.kind == "|" or one.kind == "^" or one.kind == "$" or one.kind == "*") and op == "" then op = one.kind
-				elseif value == nil and one.kind == "=" and #op < 2 and op ~= "=" then op = op .. "="
-				elseif value == nil and (one.kind == "ident" or one.kind == "string") and op:sub(-1) == "=" then value = one.text
-				elseif value ~= nil and ignores == nil and one.kind == "ident" and (one.text:lower() == "i" or one.text:lower() == "s") then ignores = one.text:lower() == "i"
+				if value == nil and (one.token_type == "~" or one.token_type == "|" or one.token_type == "^" or one.token_type == "$" or one.token_type == "*") and op == "" then op = one.token_type
+				elseif value == nil and one.token_type == "=" and #op < 2 and op ~= "=" then op = op .. "="
+				elseif value == nil and (one.token_type == "ident" or one.token_type == "string") and op:sub(-1) == "=" then value = one.text
+				elseif value ~= nil and ignores == nil and one.token_type == "ident" and (one.text:lower() == "i" or one.text:lower() == "s") then ignores = one.text:lower() == "i"
 				else return nil end
 			end
 			if (value == nil) ~= (op == "") then return nil end
 			if ignores == nil then ignores = LOOSE[name.text:lower()] == true end
-			put({ is = "attribute", name = name.text:lower(), op = op, value = value or "", ignores_case = ignores })
+			put({ discriminator = "attribute", name = name.text:lower(), op = op, value = value or "", ignores_case = ignores })
 			b, i = b + 1, past
 		elseif kind == ":" then
-			local is_element = after ~= nil and after.kind == ":"
+			local is_element = after ~= nil and after.token_type == ":"
 			local name_word = is_element and words[i + 2] or after
-			if not name_word or name_word.kind ~= "ident" and name_word.kind ~= "function" then return nil end
+			if not name_word or name_word.token_type ~= "ident" and name_word.token_type ~= "function" then return nil end
 			local name, inside, past = name_word.text:lower(), {}, i + (is_element and 3 or 2)
 			--: is(inside, List(Word))
-			if name_word.kind == "function" then inside, past = css.group(words, is_element and i + 2 or i + 1) end
+			if name_word.token_type == "function" then inside, past = css.group(words, is_element and i + 2 or i + 1) end
 			i = past
-			if is_element or OLD_ELEMENTS[name] and name_word.kind == "ident" then
+			if is_element or OLD_ELEMENTS[name] and name_word.token_type == "ident" then
 				if not known.pseudo_elements[name] and not name:find("^%-webkit%-") then return nil end
 				if of ~= "" then return nil end
 				of, c = name, c + 1
@@ -177,42 +177,42 @@ local function read_one(words)
 				--: is(step, Optional(Number))
 				if of ~= "" and not POINTED[name] then return nil end
 				local side, type_of = name:match("^nth%-(l?a?s?t?%-?)(.*)$")
-				if name_word.kind == "function" and type(side) == "string" and type(type_of) == "string" and (side == "" or side == "last-") and (type_of == "child" or type_of == "of-type") then
+				if name_word.token_type == "function" and type(side) == "string" and type(type_of) == "string" and (side == "" or side == "last-") and (type_of == "child" or type_of == "of-type") then
 					local text = written(inside)
 					if text:lower():find("%sof%s") then
-						put({ is = "unknown", text = ":" .. name .. "(" .. text .. ")" })
+						put({ discriminator = "unknown", text = ":" .. name .. "(" .. text .. ")" })
 					else
 						step, first = nth(text)
 						if not step then return nil end
-						put({ is = "nth", step = step, first = first, from_end = side == "last-", of_type = type_of == "of-type" })
+						put({ discriminator = "nth", step = step, first = first, from_end = side == "last-", of_type = type_of == "of-type" })
 					end
 					b = b + 1
 				elseif name == "not" or name == "is" or name == "where" or name == "-webkit-any" or name == "-moz-any" then
-					if name_word.kind ~= "function" then return nil end
+					if name_word.token_type ~= "function" then return nil end
 					local all = read_list(inside, name ~= "not")
 					if not all then return nil end
 					local most = 0
 					for _, one in ipairs(all) do most = math.max(most, one.specificity) end
 					if name ~= "where" then a, b, c = a + math.floor(most / 1000000), b + math.floor(most / 1000) % 1000, c + most % 1000 end
-					put({ is = "any", of = all, is_not = name == "not" })
+					put({ discriminator = "any", of = all, is_not = name == "not" })
 				else
 					b = b + 1
 					if not known.pseudo_classes[name] then return nil end
 					local last, by_type = name:match("^(%a+)%-(.+)$")
-					if name_word.kind == "ident" and (last == "first" or last == "last") and (by_type == "child" or by_type == "of-type") then
-						put({ is = "nth", step = 0, first = 1, from_end = last == "last", of_type = by_type == "of-type" })
-					elseif name_word.kind == "ident" and last == "only" then
-						put({ is = "nth", step = 0, first = 1, from_end = false, of_type = by_type == "of-type" })
-						put({ is = "nth", step = 0, first = 1, from_end = true, of_type = by_type == "of-type" })
-					elseif name_word.kind == "ident" and STATES[name] or POINTED[name] or NEVER[name] then put({ is = "state", name = name })
-					else put({ is = "unknown", text = ":" .. name .. (name_word.kind == "function" and "(" .. css.written(inside) .. ")" or "") }) end
+					if name_word.token_type == "ident" and (last == "first" or last == "last") and (by_type == "child" or by_type == "of-type") then
+						put({ discriminator = "nth", step = 0, first = 1, from_end = last == "last", of_type = by_type == "of-type" })
+					elseif name_word.token_type == "ident" and last == "only" then
+						put({ discriminator = "nth", step = 0, first = 1, from_end = false, of_type = by_type == "of-type" })
+						put({ discriminator = "nth", step = 0, first = 1, from_end = true, of_type = by_type == "of-type" })
+					elseif name_word.token_type == "ident" and STATES[name] or POINTED[name] or NEVER[name] then put({ discriminator = "state", name = name })
+					else put({ discriminator = "unknown", text = ":" .. name .. (name_word.token_type == "function" and "(" .. css.serialize_tokens(inside) .. ")" or "") }) end
 				end
 			end
 		else return nil end
 	end
 	if #parts == 0 and of == "" then return nil end
 	steps[#steps + 1] = { before = before, parts = parts }
-	return { steps = steps, of = of, specificity = a * 1000000 + b * 1000 + c, text = css.written(words) }
+	return { steps = steps, of = of, specificity = a * 1000000 + b * 1000 + c, text = css.serialize_tokens(words) }
 end
 
 -- is_forgiving: one that can't be read leaves the others as they are, as in :is().
@@ -240,9 +240,9 @@ function M.key(selector)
 	local class, name = nil, nil
 	--: is(class, Optional(String)); is(name, Optional(String))
 	for _, part in ipairs(last and last.parts or {}) do
-		if part.is == "id" then return "id", part.name
-		elseif part.is == "class" then class = part.name
-		elseif part.is == "name" then if part.name ~= "*" then name = part.name:lower() end
+		if part.discriminator == "id" then return "id", part.name
+		elseif part.discriminator == "class" then class = part.name
+		elseif part.discriminator == "name" then if part.name ~= "*" then name = part.name:lower() end
 		else end
 	end
 	if class then return "class", class end
@@ -278,7 +278,7 @@ local function element_near(element, by)
 	while true do
 		local node = parent.nodes[at]
 		if not node then return nil end
-		if node.is == "element" then return node end
+		if node.discriminator == "element" then return node end
 		at = at + by
 	end
 end
@@ -310,7 +310,7 @@ local function is_state(element, name)
 	elseif name == "link" or name == "any-link" or name == "-webkit-any-link" then answer = (element.name == "a" or element.name == "area") and own.href ~= nil
 	elseif name == "empty" then
 		answer = true
-		for _, node in ipairs(element.nodes) do if node.is == "element" or node.text ~= "" then answer = false end end
+		for _, node in ipairs(element.nodes) do if node.discriminator == "element" or node.text ~= "" then answer = false end end
 	elseif name == "checked" then answer = element.name == "input" and own.checked ~= nil and (own.type == "checkbox" or own.type == "radio") or element.name == "option" and own.selected ~= nil
 	elseif name == "disabled" then answer = FORMS[element.name] and own.disabled ~= nil
 	elseif name == "enabled" then answer = FORMS[element.name] and own.disabled == nil
@@ -343,21 +343,21 @@ local function has(element, part, is_loose)
 	--: is(element, Element); is(part, Part); is(is_loose, Boolean)
 	--: returns(Answer)
 	local answer = false
-	if part.is == "name" then
+	if part.discriminator == "name" then
 		answer = part.name == "*" or element.name == (element.kind == "html" and part.name:lower() or part.name)
-	elseif part.is == "class" then
+	elseif part.discriminator == "class" then
 		local own = element.attributes.class
 		if own then
 			local name = is_loose and part.name:lower() or part.name
 			for one in (is_loose and own:lower() or own):gmatch("[^ \t\r\n\f]+") do if one == name then answer = true end end
 		end
-	elseif part.is == "id" then
+	elseif part.discriminator == "id" then
 		local own = element.attributes.id
 		answer = own ~= nil and (own == part.name or is_loose and own:lower() == part.name:lower())
-	elseif part.is == "attribute" then answer = has_attribute(element, part)
-	elseif part.is == "nth" then answer = counts(element, part)
-	elseif part.is == "state" then return is_state(element, part.name)
-	elseif part.is == "any" then
+	elseif part.discriminator == "attribute" then answer = has_attribute(element, part)
+	elseif part.discriminator == "nth" then answer = counts(element, part)
+	elseif part.discriminator == "state" then return is_state(element, part.name)
+	elseif part.discriminator == "any" then
 		local any = "no"
 		--: is(any, Answer)
 		for _, one in ipairs(part.of) do any = either(any, match(one, element, is_loose)) end

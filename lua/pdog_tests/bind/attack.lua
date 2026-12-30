@@ -131,7 +131,7 @@ local actions = {
 	function() put("items", new.v_item_t(random(5))) end,
 	function() put("floats", new.Floats(random(5))) end,
 	function() put("slices", new.v_slice_t(random(4))) end,
-	function() try(any("bytes").put, any("bytes"), odd(), WORDS[random(#WORDS) + 1]) end,
+	function() try(any("bytes").write_string, any("bytes"), odd(), WORDS[random(#WORDS) + 1]) end,
 	function()
 		local bytes = any("bytes")
 		local at, value = odd(), random(256)
@@ -143,7 +143,7 @@ local actions = {
 	function() try(any("bytes").get, any("bytes"), odd()) end,
 	function()
 		local bytes = any("bytes")
-		put("bytes", try(bytes.part, bytes, odd(), odd()))
+		put("bytes", try(bytes.subarray, bytes, odd(), odd()))
 	end,
 	function() try(any("bytes").copy, any("bytes"), odd(), any(random(2) == 0 and "views" or "bytes"), odd(), odd()) end,
 	function() try(any("views").text, any("views"), odd(), odd()) end,
@@ -153,7 +153,7 @@ local actions = {
 		try(items.set_share, items, odd(), odd())
 		try(items.get_kind, items, odd())
 	end,
-	function() put("floats", try(any("floats").part, any("floats"), odd(), odd())) end,
+	function() put("floats", try(any("floats").subarray, any("floats"), odd(), odd())) end,
 	function()
 		local slices = any("slices")
 		try(slices.set_bytes, slices, odd(), random(4) > 0 and any("bytes") or nil)

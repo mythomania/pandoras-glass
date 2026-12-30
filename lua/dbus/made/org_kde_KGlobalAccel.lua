@@ -1,9 +1,9 @@
--- org.kde.KGlobalAccel, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.kde.KGlobalAccel.xml. Changes belong there.
+-- org.kde.KGlobalAccel, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.kde.KGlobalAccel.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local problems = require("dbus.problems")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.kde.KGlobalAccel"
 
@@ -39,7 +39,7 @@ local writing = {}
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
@@ -47,7 +47,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -63,7 +63,7 @@ end
 function reading.ai(from)
 	--: is(from, wire.Reader)
 	--: returns(List(Number))
-	local list = wire.items(from, 4, calls.reading.i)
+	local list = wire.items(from, 4, calls.readers.i)
 	--: is(list, List(Number))
 	return list
 end
@@ -140,11 +140,11 @@ function writing.SiE(to, value)
 end
 
 function call.allComponents(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(allComponentsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "allComponents", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "allComponents", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "ao", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.ao(from) }
@@ -154,11 +154,11 @@ function call.allComponents(object, options, done)
 end
 
 function call.allMainComponents(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(allMainComponentsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "allMainComponents", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "allMainComponents", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "aas", function(from)
 		--: is(from, wire.Reader)
 		local all = { item1 = reading.aas(from) }
@@ -168,12 +168,12 @@ function call.allMainComponents(object, options, done)
 end
 
 function call.allActionsForComponent(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(allActionsForComponentAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "allActionsForComponent", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "allActionsForComponent", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -187,12 +187,12 @@ end
 
 -- Only for programs that still use it.
 function call.action(object, key, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(key, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(actionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "action", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "action", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(key)
@@ -205,12 +205,12 @@ function call.action(object, key, options, done)
 end
 
 function call.getComponent(object, componentUnique, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(componentUnique, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(getComponentAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "getComponent", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "getComponent", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(componentUnique)
@@ -224,12 +224,12 @@ end
 
 -- Only for programs that still use it.
 function call.shortcut(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(shortcutAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "shortcut", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "shortcut", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -243,12 +243,12 @@ end
 
 -- Only for programs that still use it.
 function call.defaultShortcut(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(defaultShortcutAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "defaultShortcut", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "defaultShortcut", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -262,14 +262,14 @@ end
 
 -- Only for programs that still use it.
 function call.setShortcut(object, actionId, keys, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
 	--: is(keys, List(Number))
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(setShortcutAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "setShortcut", signature = "asaiu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "setShortcut", signature = "asaiu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -285,82 +285,82 @@ end
 
 -- Only for programs that still use it.
 function call.setForeignShortcut(object, actionId, keys, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
 	--: is(keys, List(Number))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "setForeignShortcut", signature = "asai", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "setForeignShortcut", signature = "asai", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
 		writing.ai(to, keys)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.setInactive(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "setInactive", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "setInactive", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.doRegister(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "doRegister", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "doRegister", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 -- Only for programs that still use it.
 function call.unRegister(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "unRegister", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "unRegister", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.activateGlobalShortcutContext(object, component, context, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(component, String)
 	--: is(context, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "activateGlobalShortcutContext", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "activateGlobalShortcutContext", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(component)
 		to:s(context)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.getGlobalShortcutsByKey(object, key, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(key, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(getGlobalShortcutsByKeyAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "getGlobalShortcutsByKey", signature = "i", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "getGlobalShortcutsByKey", signature = "i", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(key)
@@ -373,13 +373,13 @@ function call.getGlobalShortcutsByKey(object, key, options, done)
 end
 
 function call.isGlobalShortcutAvailable(object, key, component, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(key, Number)
 	--: is(component, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(isGlobalShortcutAvailableAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "isGlobalShortcutAvailable", signature = "is", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "isGlobalShortcutAvailable", signature = "is", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:i(key)
@@ -393,13 +393,13 @@ function call.isGlobalShortcutAvailable(object, key, component, options, done)
 end
 
 function call.unregister(object, componentUnique, shortcutUnique, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(componentUnique, String)
 	--: is(shortcutUnique, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(unregisterAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "unregister", signature = "ss", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "unregister", signature = "ss", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(componentUnique)
@@ -413,25 +413,25 @@ function call.unregister(object, componentUnique, shortcutUnique, options, done)
 end
 
 function call.blockGlobalShortcuts(object, item1, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(item1, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "blockGlobalShortcuts", signature = "b", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "blockGlobalShortcuts", signature = "b", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:b(item1)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.shortcutKeys(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(shortcutKeysAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "shortcutKeys", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "shortcutKeys", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -444,12 +444,12 @@ function call.shortcutKeys(object, actionId, options, done)
 end
 
 function call.defaultShortcutKeys(object, actionId, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(defaultShortcutKeysAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "defaultShortcutKeys", signature = "as", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "defaultShortcutKeys", signature = "as", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -463,12 +463,12 @@ end
 
 -- Only for programs that still use it.
 function call.actionList(object, key, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(key, Struct_ai)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(actionListAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "actionList", signature = "(ai)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "actionList", signature = "(ai)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.SaiE(to, key)
@@ -481,14 +481,14 @@ function call.actionList(object, key, options, done)
 end
 
 function call.setShortcutKeys(object, actionId, keys, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
 	--: is(keys, List(Struct_ai))
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(setShortcutKeysAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "setShortcutKeys", signature = "asa(ai)u", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "setShortcutKeys", signature = "asa(ai)u", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
@@ -503,28 +503,28 @@ function call.setShortcutKeys(object, actionId, keys, flags, options, done)
 end
 
 function call.setForeignShortcutKeys(object, actionId, keys, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(actionId, List(String))
 	--: is(keys, List(Struct_ai))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "setForeignShortcutKeys", signature = "asa(ai)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "setForeignShortcutKeys", signature = "asa(ai)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.as(to, actionId)
 		writing.aSaiE(to, keys)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.globalShortcutsByKey(object, key, matchType, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(key, Struct_ai)
 	--: is(matchType, Struct_i)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(globalShortcutsByKeyAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "globalShortcutsByKey", signature = "(ai)(i)", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "globalShortcutsByKey", signature = "(ai)(i)", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.SaiE(to, key)
@@ -538,13 +538,13 @@ function call.globalShortcutsByKey(object, key, matchType, options, done)
 end
 
 function call.globalShortcutAvailable(object, key, component, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(key, Struct_ai)
 	--: is(component, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(globalShortcutAvailableAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "globalShortcutAvailable", signature = "(ai)s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "globalShortcutAvailable", signature = "(ai)s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.SaiE(to, key)
@@ -558,15 +558,15 @@ function call.globalShortcutAvailable(object, key, component, options, done)
 end
 
 function call.setInverseShortcutActions(object, componentUnique, forwardActionUnique, backwardActionUnique, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(componentUnique, String)
 	--: is(forwardActionUnique, String)
 	--: is(backwardActionUnique, String)
 	--: is(flags, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(setInverseShortcutActionsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "setInverseShortcutActions", signature = "sssu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "setInverseShortcutActions", signature = "sssu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(componentUnique)
@@ -582,10 +582,10 @@ function call.setInverseShortcutActions(object, componentUnique, forwardActionUn
 end
 
 function hear.yourShortcutGotChanged(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(yourShortcutGotChangedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "yourShortcutGotChanged", "asai", function(from)
+	return calls.subscribe_to_signal(object, NAME, "yourShortcutGotChanged", "asai", function(from)
 		--: is(from, wire.Reader)
 		local all = { actionId = reading.as(from), newKeys = reading.ai(from) }
 		--: is(all, yourShortcutGotChangedSignal)
@@ -594,10 +594,10 @@ function hear.yourShortcutGotChanged(object, heard)
 end
 
 function hear.yourShortcutsChanged(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(yourShortcutsChangedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "yourShortcutsChanged", "asa(ai)", function(from)
+	return calls.subscribe_to_signal(object, NAME, "yourShortcutsChanged", "asa(ai)", function(from)
 		--: is(from, wire.Reader)
 		local all = { actionId = reading.as(from), newKeys = reading.aSaiE(from) }
 		--: is(all, yourShortcutsChangedSignal)

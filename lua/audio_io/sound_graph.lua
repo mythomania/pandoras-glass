@@ -1,0 +1,84 @@
+-- What gives sound, what takes it, and what is connected to what, without ports: one line between two things, whatever channels each has.
+-- audio_io.connections has the ports; this is for showing and changing who hears whom.
+--
+--   SoundGraph:
+--     look(told): everything as it is now
+--     follow(follower): heard({}) when anything of it is different; what, look says
+--     connect(pair, told): from the key of a thing that gives to the key of one that takes. Done if they are connected already. The channels of the same place are connected
+--       (left to left); one with a single channel gives it to all of the other's, and gets all of them. Nothing else of either is changed: what the taker got before, it still gets
+--     disconnect(pair, told): done if they aren't connected
+--     levels(keys, told): told(Levels) of these things that give. nil: nothing here can listen
+--   Levels: follow(follower): how loud they are, while it is followed and only then: each costs the server a listener. A thing that isn't told gave nothing new
+--
+-- Every function takes one value before its `told` and a follower hears one record, so that web.codec can hand a SoundGraph to a window or a page
+-- (sound_graph_codec.lua, made by lua/web/carried_from_annotations/write_codecs.lua; made again after every change here).
+--   Thing:
+--     key: the same for the same thing while it exists, and never another's while the server runs
+--     gives: whether sound comes from it; otherwise it takes sound. A device that plays and whose sound can be recorded is two things
+--     kind: "program": what a program plays, or records with. "device": loudspeakers, headphones (they take); a microphone (it gives).
+--       "monitor": what a device that plays is playing, to be recorded. "made here": what this program put there for its own use, such as its listeners for levels
+--     name: the program's or the device's, for people. about: what it says that it plays or records, such as a title; nil if it says nothing
+--     icon_name: of the desktop's icons, if the program says one. process_number: of the program, if the server knows
+--     application_id: what the program calls itself for the desktop, as in the name of its desktop entry ("org.mozilla.firefox"), if it says so.
+--       program_file: the name of the file that it was started from ("firefox"), if it says so. Both are the same for every instance of a program
+--     other_side: the key of the thing that is the same one seen from the other direction, for one that gives and takes (not its monitor); nil: it has one direction
+--     is_busy: whether sound goes through it now, silence too; a program that paused isn't
+--   Line: from, to: keys. is_busy: sound goes through it now. made_by: "system": the session's manager connected them by its rules, and can do so again.
+--     "person": somebody asked for it, here or with another program
+--   Level: peak: the largest sample since the one before, from 0 to 1
+local results = require("results")
+
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
+--: Kind = OneOf("program", "device", "monitor", "made here")
+--: MadeBy = OneOf("system", "person")
+--: Thing = {
+--:   key = results.Key(String),
+--:   is_source = Boolean,
+--:   endpoint_type = Kind,
+--:   name = String,
+--:   stream_description = Optional(String),
+--:   icon_name = Optional(String),
+--:   process_number = Optional(Number),
+--:   application_id = Optional(String),
+--:   program_file = Optional(String),
+--:   other_side = Optional(String),
+--:   is_active = Boolean,
+--: }
+--: Line = {
+--:   source_key = String,
+--:   destination_key = String,
+--:   is_active = Boolean,
+--:   created_by = MadeBy,
+--: }
+--: Graph = {
+--:   endpoints = List(Thing),
+--:   lines = List(Line),
+--: }
+--: Level = {
+--:   key = String,
+--:   peak = Number,
+--: }
+--: Heard = {
+--:   levels = List(Level),
+--: }
+--: SomethingChanged = {}
+--: Pair = {
+--:   source_key = String,
+--:   destination_key = String,
+--: }
+--: Keys = {
+--:   keys = List(String),
+--: }
+--: Levels = {
+--:   follow = results.ReadOnly(Function({ results.Follower(Heard) }, { Running })),
+--: }
+--: SoundGraph = {
+--:   read_graph = results.ReadOnly(Function({ results.ResultCallback(Graph) }, { Running })),
+--:   follow = results.ReadOnly(Function({ results.Follower(SomethingChanged) }, { Running })),
+--:   connect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
+--:   disconnect = results.Idempotent(Function({ Pair, results.ResultCallback(Nothing) }, { Running })),
+--:   levels = Optional(results.ImmutableResult(Function({ Keys, results.ResultCallback(Levels) }, { Running }))),
+--: }
+
+return {}

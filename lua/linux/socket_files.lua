@@ -16,7 +16,7 @@ return function(opts)
 		--: is(path, String)
 		return { name = path, open = function(done)
 			local is_wanted = true
-			opts.socket.wake(function()
+			opts.socket.schedule(function()
 				if not is_wanted then return end
 				-- It's there at once or not at all: with a queue that is full, too.
 				local own, why = opts.socket.connect(path, false, true)

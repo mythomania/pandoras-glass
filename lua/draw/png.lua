@@ -354,7 +354,7 @@ return function(new, zlib)
 					local _, err = decoder:push(body, function(s)
 						local n = math.min(#s, size - filled)
 						if n > 0 then
-							target:put(filled, n < #s and s:sub(1, n) or s)
+							target:write_string(filled, n < #s and s:sub(1, n) or s)
 							filled = filled + n
 						end
 					end)

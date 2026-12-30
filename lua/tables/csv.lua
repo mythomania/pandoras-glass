@@ -15,7 +15,7 @@ local files = require("files.file")
 local folders = require("folders.folder")
 local results = require("results")
 local tables = require("tables.table")
-local walked = require("tables.walked")
+local walked = require("tables.sequential_table")
 
 local M = {}
 
@@ -25,10 +25,10 @@ local M = {}
 --: Field = { from = Number, to = Number, is_quoted = Boolean }
 --: Line = { from = Number, to = Number, next_at = Number, fields = List(Field) }
 -- parts: in their order, none within another; each says where it is in the text as it was.
---: Edits = { parts = List(edits.Part), called = tables.Called }
+--: Edits = { parts = List(edits.TextReplacement), called = tables.Called }
 -- How many rows are in a block, and by how many the kinds of columns are guessed; how much is read of a file at once, to find its rows and for a block.
 local BLOCK, GUESSED_BY, PIECE, AHEAD = 64, 1000, 2 ^ 20, 2 ^ 18
-local KINDS = { "text" } --: is(KINDS, List(tables.Kind))
+local KINDS = { "text" } --: is(KINDS, List(tables.ValueType))
 
 -- Reads on from where it stopped, and stops again after so many bytes. at: past the end if that was all
 --: Reading = { at = Number, lines = List(Line) }
@@ -166,7 +166,7 @@ end
 --: Texts = List(String)
 -- Where the rows of a file are, as far as that is known. marks: the byte where each block begins, from 0. count: of rows so far, also those with the names. at: from where on nobody has looked yet.
 -- piece: what was read last, from the byte from_byte on. parsed: the last blocks that somebody asked for, by number: whoever goes through all of them needs each twice.
---: Held = { piece = { from_byte = Number, content = String }, parsed = Map(Number, List(Texts)), file = files.File, separator = String, marks = List(Number), count = Number, at = Number, is_whole = Boolean, trouble = Optional(results.Trouble), ensure = walked.Ensure }
+--: Held = { piece = { from_byte = Number, content = String }, parsed = Map(Number, List(Texts)), file = files.File, separator = String, marks = List(Number), count = Number, at = Number, is_whole = Boolean, trouble = Optional(results.ErrorResult), ensure = walked.Ensure }
 local function split(content, separator)
 	--: is(content, String); is(separator, String)
 	--: returns(Optional(List(Texts)), Optional(String))
@@ -200,7 +200,7 @@ local function split(content, separator)
 end
 
 local function hold(tools, file, separator)
-	--: is(tools, results.Tools); is(file, files.File); is(separator, String)
+	--: is(tools, results.EventLoop); is(file, files.File); is(separator, String)
 	--: returns(Held)
 	local left, held = "", nil
 	--: is(held, Optional(Held))
@@ -210,7 +210,7 @@ local function hold(tools, file, separator)
 		local begins = own.at
 		-- What was left over of the last piece belongs to a row that goes on in this one.
 		file.read_part({ from_byte = begins + #left, count_bytes = PIECE }, function(part)
-			if part.is ~= "done" then
+			if part.discriminator ~= "done" then
 				own.trouble = part
 				return next_()
 			end
@@ -243,16 +243,16 @@ end
 
 -- The rows of a block, or nil past the end.
 local function read_block(tools, held, i, told)
-	--: is(tools, results.Tools); is(held, Held); is(i, Number); is(told, results.Told(Optional(List(Texts))))
-	--: returns(results.Running)
-	local steps = results.steps()
-	tools.wake(function()
+	--: is(tools, results.EventLoop); is(held, Held); is(i, Number); is(told, results.ResultCallback(Optional(List(Texts))))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
+	tools.schedule(function()
 		held.ensure(function() return held.count > i * BLOCK end, function()
 			local trouble, from = held.trouble, held.marks[i]
 			if trouble and not (from and held.marks[i + 1]) then return told(trouble) end
-			if not from then return told(results.done(nil)) end
+			if not from then return told(results.success(nil)) end
 			local known = held.parsed[i]
-			if known then return told(results.done(known)) end
+			if known then return told(results.success(known)) end
 			local to = held.marks[i + 1] or held.at
 			local function tell()
 				local piece = held.piece
@@ -260,26 +260,26 @@ local function read_block(tools, held, i, told)
 				if not lines then return told(results.failed(why or "")) end
 				-- The last one goes on when there is more of the file.
 				if held.marks[i + 1] then held.parsed = { [i - 1] = held.parsed[i - 1], [i] = lines } end
-				told(results.done(lines))
+				told(results.success(lines))
 			end
 			local function is_there() return from >= held.piece.from_byte and to <= held.piece.from_byte + #held.piece.content end
 			if is_there() then return tell() end
-			steps.now(held.file.read_part({ from_byte = from, count_bytes = math.max(to - from, AHEAD) }, function(part)
-				if part.is ~= "done" then return told(part) end
+			steps.set_current_operation(held.file.read_part({ from_byte = from, count_bytes = math.max(to - from, AHEAD) }, function(part)
+				if part.discriminator ~= "done" then return told(part) end
 				held.piece = { from_byte = from, content = part.value }
 				if not is_there() then return told(results.failed("the file has become shorter")) end
 				tell()
 			end))
 		end)
 	end, tools.now_ms())
-	return steps.running
+	return steps.operation
 end
 
 -- How it's seen: whether its first row is names, and what columns are read as where the person said so; as: nil: as texts.
 --: Said = { as = Optional(tables.Reads) }
 --: Seen = { has_names = Boolean, reads = Map(String, Said) }
 local function make(tools, held, name, first, seen)
-	--: is(tools, results.Tools); is(held, Held); is(name, String); is(first, List(Texts)); is(seen, Seen)
+	--: is(tools, results.EventLoop); is(held, Held); is(name, String); is(first, List(Texts)); is(seen, Seen)
 	--: returns(tables.Table)
 	local skipped, names, count = seen.has_names and 1 or 0, {}, 0
 	--: is(names, List(String))
@@ -289,23 +289,23 @@ local function make(tools, held, name, first, seen)
 	local columns = tables.columns(names, false)
 	for i, column in ipairs(columns) do
 		local said = seen.reads[column.id]
-		if said then column.reads = said.as
+		if said then column.interpreted_type = said.as
 		else
 			local texts = {}
 			--: is(texts, List(String))
 			for k = skipped + 1, #first do texts[#texts + 1] = first[k] and first[k][i] or "" end
-			column.reads = tables.guess_reads(texts)
+			column.interpreted_type = tables.guess_reads(texts)
 		end
 	end
 	-- Blocks begin with the first row that isn't names, so each is made of two of those of the file.
 	local function read(i, told)
-		--: is(i, Number); is(told, results.Told(Optional(List(tables.Row))))
-		--: returns(results.Running)
-		local steps = results.steps()
-		steps.now(read_block(tools, held, i, function(own)
-			if own.is ~= "done" then return told(own) end
+		--: is(i, Number); is(told, results.ResultCallback(Optional(List(tables.Row))))
+		--: returns(results.Operation)
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(read_block(tools, held, i, function(own)
+			if own.discriminator ~= "done" then return told(own) end
 			local lines = own.value
-			if not lines then return told(results.done(nil)) end
+			if not lines then return told(results.success(nil)) end
 			local function tell(following)
 				--: is(following, Optional(List(Texts)))
 				--: returns()
@@ -325,33 +325,33 @@ local function make(tools, held, name, first, seen)
 				end
 				local next_values = following and following[1]
 				if skipped == 1 and next_values then add(next_values, i * BLOCK + 1) end
-				if #rows == 0 then return told(results.done(nil)) end
-				told(results.done(rows))
+				if #rows == 0 then return told(results.success(nil)) end
+				told(results.success(rows))
 			end
 			if skipped == 0 or #lines < BLOCK then return tell(nil) end
-			steps.now(read_block(tools, held, i + 1, function(others)
-				if others.is ~= "done" then return told(others) end
+			steps.set_current_operation(read_block(tools, held, i + 1, function(others)
+				if others.discriminator ~= "done" then return told(others) end
 				tell(others.value)
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end
-	local ways = walked.new({ tools = tools, columns = columns, blocks = { size = BLOCK, read = read, count = function(told)
-		--: is(told, results.Told(Number))
-		tools.wake(function()
+	local ways = walked.new({ event_loop = tools, columns = columns, blocks = { size = BLOCK, read = read, count = function(told)
+		--: is(told, results.ResultCallback(Number))
+		tools.schedule(function()
 			held.ensure(function() return false end, function()
 				local trouble = held.trouble
 				if trouble then return told(trouble) end
-				told(results.done(math.max(0, held.count - skipped)))
+				told(results.success(math.max(0, held.count - skipped)))
 			end)
 		end, tools.now_ms())
-		return results.steps().running
+		return results.create_operation_sequence().operation
 	end, guess = function()
 		if held.is_whole then return math.max(0, held.count - skipped), true end
 		local size = held.file.size_bytes
 		if not size or held.at == 0 then return held.count, false end
 		return math.floor(held.count * size / held.at), false
-	end, index_of = function(key)
+	end, find_row_index = function(key)
 		local number = tonumber(key)
 		return number and number - skipped or nil
 	end } })
@@ -362,32 +362,32 @@ local function make(tools, held, name, first, seen)
 	end
 	local result = { name = name, columns = columns, kinds = KINDS, adds = "anywhere", removes = true, are_keys_places = true, read_rows = ways.read_rows, count_rows = ways.count_rows, read_shape = nil, is_first_row_names = seen.has_names,
 		first_row_as_names = function(are_names, told)
-			--: is(told, results.Told(tables.Table))
-			return results.later(tools, told, results.done(again({ has_names = are_names, reads = {} })))
+			--: is(told, results.ResultCallback(tables.Table))
+			return results.deliver_later(tools, told, results.success(again({ has_names = are_names, reads = {} })))
 		end, read_column_as = function(id, as, told)
-			--: is(id, String); is(as, Optional(tables.Reads)); is(told, results.Told(tables.Table))
+			--: is(id, String); is(as, Optional(tables.Reads)); is(told, results.ResultCallback(tables.Table))
 			local reads = {}
 			--: is(reads, Map(String, Said))
 			for one, how in pairs(seen.reads) do reads[one] = how end
 			reads[id] = { as = as }
-			return results.later(tools, told, results.done(again({ has_names = seen.has_names, reads = reads })))
+			return results.deliver_later(tools, told, results.success(again({ has_names = seen.has_names, reads = reads })))
 		end }
 	--: is(result, tables.Table)
 	return result
 end
 
---: Look = Function({ results.Told(files.File) }, { results.Running })
+--: GetCurrentFile = Function({ results.ResultCallback(files.File) }, { results.Operation })
 local function open(tools, look, options, told)
-	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(told, results.Told(tables.Table))
-	--: returns(results.Running)
+	--: is(tools, results.EventLoop); is(look, GetCurrentFile); is(options, Options); is(told, results.ResultCallback(tables.Table))
+	--: returns(results.Operation)
 	local given = options.separator
-	if given and (#given ~= 1 or given:find('[\r\n"]')) then return results.later(tools, told, results.failed("invalid separator")) end
-	local steps = results.steps()
-	steps.now(look(function(found)
-		if found.is ~= "done" then return told(found) end
+	if given and (#given ~= 1 or given:find('[\r\n"]')) then return results.deliver_later(tools, told, results.failed("invalid separator")) end
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(look(function(found)
+		if found.discriminator ~= "done" then return told(found) end
 		local file = found.value
-		steps.now(file.read_part({ from_byte = 0, count_bytes = 65536 }, function(begins)
-			if begins.is ~= "done" then return told(begins) end
+		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 65536 }, function(begins)
+			if begins.discriminator ~= "done" then return told(begins) end
 			local guess = M.guess(begins.value)
 			local held = hold(tools, file, given or guess.separator)
 			local first = {}
@@ -395,23 +395,23 @@ local function open(tools, look, options, told)
 			local function go(i)
 				--: is(i, Number)
 				--: returns()
-				steps.now(read_block(tools, held, i, function(read_now)
-					if read_now.is ~= "done" then return told(read_now) end
+				steps.set_current_operation(read_block(tools, held, i, function(read_now)
+					if read_now.discriminator ~= "done" then return told(read_now) end
 					for _, values in ipairs(read_now.value or {}) do first[#first + 1] = values end
 					if read_now.value and #first < GUESSED_BY then return go(i + 1) end
 					local has_names = options.has_names
 					if has_names == nil then has_names = guess.has_names end
-					told(results.done(make(tools, held, options.name, first, { has_names = has_names, reads = {} })))
+					told(results.success(make(tools, held, options.name, first, { has_names = has_names, reads = {} })))
 				end))
 			end
 			go(1)
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
-function M.with(content, parts)
-	--: is(content, String); is(parts, List(edits.Part))
+function M.apply_text_edits(content, parts)
+	--: is(content, String); is(parts, List(edits.TextReplacement))
 	--: returns(String)
 	local out, at = {}, 1
 	--: is(out, List(String))
@@ -424,11 +424,11 @@ function M.with(content, parts)
 	return table.concat(out)
 end
 
-function M.edits(tools, content, options, changes, told)
-	--: is(tools, results.Tools); is(content, String); is(options, Options); is(changes, tables.Changes); is(told, results.Told(Edits))
-	--: returns(results.Running)
+function M.calculate_text_edits(tools, content, options, changes, told)
+	--: is(tools, results.EventLoop); is(content, String); is(options, Options); is(changes, tables.TableChanges); is(told, results.ResultCallback(Edits))
+	--: returns(results.Operation)
 	local OLD = "a row was changed or removed since"
-	local steps = results.steps()
+	local steps = results.create_operation_sequence()
 	-- What is to be done with a row, by its number.
 	--: Work = { cells = List(tables.CellChange), is_removed = Boolean, before = List(Number) }
 	local work, at_end, last_number = {}, {}, 0
@@ -447,7 +447,7 @@ function M.edits(tools, content, options, changes, told)
 		for _, cell in ipairs(row.cells) do
 			own.cells[#own.cells + 1] = cell
 			local problem = tables.problem_of(options.name, KINDS, { cell.value })
-			if problem then return results.later(tools, told, results.failed(problem)) end
+			if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		end
 	end
 	for _, row in ipairs(changes.removed) do
@@ -457,7 +457,7 @@ function M.edits(tools, content, options, changes, told)
 	end
 	for i, row in ipairs(changes.added) do
 		local problem = tables.problem_of(options.name, KINDS, row.values)
-		if problem then return results.later(tools, told, results.failed(problem)) end
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		local into = row.before and of(row.before).before or at_end
 		into[#into + 1] = i
 	end
@@ -525,7 +525,7 @@ function M.edits(tools, content, options, changes, told)
 	end
 	local function go()
 		--: returns()
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		local slice = at + PIECE
 		while at <= #content and at < slice do
 			local following = next_row(content, separator, at, true)
@@ -538,61 +538,61 @@ function M.edits(tools, content, options, changes, told)
 			end
 			at = following
 		end
-		if at <= #content and (number < last_number or #at_end > 0) then return tools.wake(go, tools.now_ms()) end
+		if at <= #content and (number < last_number or #at_end > 0) then return tools.schedule(go, tools.now_ms()) end
 		if number < last_number then return told(results.failed(OLD)) end
 		local has_end = content == "" or content:find("[\r\n]$") ~= nil
 		for k, i in ipairs(at_end) do new_row(i, #content + 1, number + by + k, k == 1 and not has_end and ending or "") end
-		told(results.done(out))
+		told(results.success(out))
 	end
-	tools.wake(go, tools.now_ms())
-	return steps.running
+	tools.schedule(go, tools.now_ms())
+	return steps.operation
 end
 
 local function change(tools, look, options, changes, told)
-	--: is(tools, results.Tools); is(look, Look); is(options, Options); is(changes, tables.Changes); is(told, results.Told(tables.Called))
-	--: returns(results.Running)
-	local steps = results.steps()
-	steps.now(look(function(found)
-		if found.is ~= "done" then return told(found) end
+	--: is(tools, results.EventLoop); is(look, GetCurrentFile); is(options, Options); is(changes, tables.TableChanges); is(told, results.ResultCallback(tables.Called))
+	--: returns(results.Operation)
+	local steps = results.create_operation_sequence()
+	steps.set_current_operation(look(function(found)
+		if found.discriminator ~= "done" then return told(found) end
 		local replace = found.value.replace
 		if not replace then return told(results.failed("this file can't be changed here")) end
-		steps.now(found.value.read(function(whole)
-			if whole.is ~= "done" then return told(whole) end
-			steps.now(M.edits(tools, whole.value, options, changes, function(made)
+		steps.set_current_operation(found.value.read(function(whole)
+			if whole.discriminator ~= "done" then return told(whole) end
+			steps.set_current_operation(M.calculate_text_edits(tools, whole.value, options, changes, function(made)
 				--: is(made, results.Result(Edits))
-				if made.is ~= "done" then return told(made) end
+				if made.discriminator ~= "done" then return told(made) end
 				local called = made.value.called
-				steps.now(replace(M.with(whole.value, made.value.parts), function(replaced)
-					if replaced.is ~= "done" then return told(replaced) end
-					told(results.done(called))
+				steps.set_current_operation(replace(M.apply_text_edits(whole.value, made.value.parts), function(replaced)
+					if replaced.discriminator ~= "done" then return told(replaced) end
+					told(results.success(called))
 				end))
 			end))
 		end))
 	end))
-	return steps.running
+	return steps.operation
 end
 
 function M.file(tools, look, options)
-	--: is(tools, results.Tools); is(look, Look); is(options, Options)
+	--: is(tools, results.EventLoop); is(look, GetCurrentFile); is(options, Options)
 	--: returns(tables.Tables)
 	local result = { list = function(told)
-		--: is(told, results.Told(tables.Listing))
-		local listing = { tables = { { name = options.name, is_hidden = false } }, at_first = nil } --: is(listing, tables.Listing)
-		return results.later(tools, told, results.done(listing))
+		--: is(told, results.ResultCallback(tables.Listing))
+		local listing = { tables = { { name = options.name, is_hidden = false } }, active_table_name = nil } --: is(listing, tables.Listing)
+		return results.deliver_later(tools, told, results.success(listing))
 	end, open = function(_, told) return open(tools, look, options, told) end, change = function(all, told)
-		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
+		--: is(all, List(tables.TableChanges)); is(told, results.ResultCallback(List(tables.Called)))
 		local first = all[1]
-		if not first or #all > 1 then return results.later(tools, told, results.failed("there is one table in this file")) end
+		if not first or #all > 1 then return results.deliver_later(tools, told, results.failed("there is one table in this file")) end
 		return change(tools, look, options, first, function(changed)
-			if changed.is ~= "done" then return told(changed) end
-			told(results.done({ changed.value }))
+			if changed.discriminator ~= "done" then return told(changed) end
+			told(results.success({ changed.value }))
 		end)
 	end } --: is(result, tables.Tables)
 	return result
 end
 
 function M.tables(tools, folder, options)
-	--: is(tools, results.Tools); is(folder, folders.Folder); is(options, Options)
+	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(options, Options)
 	--: returns(tables.Tables)
 	local function is_named(name)
 		--: is(name, String)
@@ -601,28 +601,28 @@ function M.tables(tools, folder, options)
 	end
 	local function look_for(table_name)
 		--: is(table_name, String)
-		--: returns(Look)
+		--: returns(GetCurrentFile)
 		local name = is_named(table_name) and table_name or table_name .. ".csv"
 		return function(heard)
-			--: is(heard, results.Told(files.File))
-			return folders.find(folder, name, function(found)
-				if found.is ~= "done" then return heard(found) end
+			--: is(heard, results.ResultCallback(files.File))
+			return folders.get_entry(folder, name, function(found)
+				if found.discriminator ~= "done" then return heard(found) end
 				local entry = found.value
-				if entry.is == "file" then return heard(results.done(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
+				if entry.discriminator == "file" then return heard(results.success(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
 			end)
 		end
 	end
 	local function open_table(name, told)
-		--: is(name, String); is(told, results.Told(tables.Table))
-		--: returns(results.Running)
+		--: is(name, String); is(told, results.ResultCallback(tables.Table))
+		--: returns(results.Operation)
 		return open(tools, look_for(name), { name = name, separator = options.separator, has_names = options.has_names }, told)
 	end
 	local add_file = folder.add_file
 	return { list = function(told)
-		--: is(told, results.Told(tables.Listing))
+		--: is(told, results.ResultCallback(tables.Listing))
 		return results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local names, all = {}, {}
 			--: is(names, List(String)); is(all, List(tables.Named))
 			-- "a.csv.csv" keeps all of it, so that it isn't taken for "a.csv".
@@ -632,32 +632,32 @@ function M.tables(tools, folder, options)
 				local short = name:gsub("%.csv$", "")
 				names[#names + 1] = is_named(short) and name or short
 			end
-			for _, entry in ipairs(listed.value) do if entry.is == "file" then if is_named(entry.name) then add(entry.name) end else continue end end
+			for _, entry in ipairs(listed.value) do if entry.discriminator == "file" then if is_named(entry.name) then add(entry.name) end else continue end end
 			table.sort(names)
 			for i, name in ipairs(names) do all[i] = { name = name, is_hidden = false } end
-			local listing = { tables = all, at_first = nil } --: is(listing, tables.Listing)
-			told(results.done(listing))
+			local listing = { tables = all, active_table_name = nil } --: is(listing, tables.Listing)
+			told(results.success(listing))
 		end)
 	end, open = open_table, change = function(all, told)
-		--: is(all, List(tables.Changes)); is(told, results.Told(List(tables.Called)))
+		--: is(all, List(tables.TableChanges)); is(told, results.ResultCallback(List(tables.Called)))
 		local first = all[1]
-		if not first or #all > 1 then return results.later(tools, told, results.failed("only one table can be changed at a time: each is a separate file")) end
+		if not first or #all > 1 then return results.deliver_later(tools, told, results.failed("only one table can be changed at a time: each is a separate file")) end
 		return change(tools, look_for(first.table_name), { name = first.table_name, separator = options.separator, has_names = options.has_names }, first, function(changed)
-			if changed.is ~= "done" then return told(changed) end
-			told(results.done({ changed.value }))
+			if changed.discriminator ~= "done" then return told(changed) end
+			told(results.success({ changed.value }))
 		end)
 	end, add_table = options.has_names and add_file and function(new, told)
-		--: is(new, tables.NewTable); is(told, results.Told(tables.Table))
-		if #new.column_names == 0 then return results.later(tools, told, results.failed("a table needs a column")) end
+		--: is(new, tables.NewTable); is(told, results.ResultCallback(tables.Table))
+		if #new.column_names == 0 then return results.deliver_later(tools, told, results.failed("a table needs a column")) end
 		local values = {}
 		--: is(values, List(tables.Value))
 		for i, name in ipairs(new.column_names) do values[i] = name end
-		local steps = results.steps()
-		steps.now(add_file({ name = new.name .. ".csv", content = line_of(values, options.separator or ",") .. "\r\n" }, function(added)
-			if added.is ~= "done" then return told(added) end
-			steps.now(open_table(new.name, told))
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(add_file({ name = new.name .. ".csv", content = line_of(values, options.separator or ",") .. "\r\n" }, function(added)
+			if added.discriminator ~= "done" then return told(added) end
+			steps.set_current_operation(open_table(new.name, told))
 		end))
-		return steps.running
+		return steps.operation
 	end or nil }
 end
 

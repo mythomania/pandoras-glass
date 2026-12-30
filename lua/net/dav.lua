@@ -2,7 +2,7 @@
 -- What is sent and what comes back is typed by the DTDs in these RFCs, which data/net has. Which method takes which of
 -- them, and which headers, they have in prose, so that is the table here.
 --
---   dav.service(texts, methods) -> a Read: { about, routes }, for net.routes, or rather dav.connect. texts: { dav, calendar, contacts, sync, kinds, added }: the
+--   dav.service(texts, methods) -> a Read: { service_description, routes }, for net.routes, or rather dav.connect. texts: { dav, calendar, contacts, sync, kinds, added }: the
 --     files rfc4918.dtd, rfc4791.dtd, rfc6352.dtd, rfc6578.dtd, rfc5689.dtd and dav.added.dtd. methods: http-methods.txt
 --   dav.connect(tools, reach, read, options) -> a Connection (net.service). options: net.routes'; base has to be ""
 --
@@ -15,7 +15,7 @@ local routes = require("net.routes")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 local xml = require("net.xml")
 local xml_values = require("net.xml_values")
 
@@ -24,14 +24,14 @@ local M = {}
 --: local Json = json.Json
 --: local Type = types.Type
 --: Texts = { dav = String, calendar = String, contacts = String, sync = String, kinds = String, added = String }
---: Read = { about = services.Service, routes = routes.Routes }
+--: Read = { service_description = services.Service, routes = routes.Routes }
 
 local DAV, CALENDAR, CONTACTS = "DAV:", "urn:ietf:params:xml:ns:caldav", "urn:ietf:params:xml:ns:carddav"
-local TEXT, BYTES = { is = "text" }, { is = "bytes" }
+local TEXT, BYTES = { discriminator = "text" }, { discriminator = "bytes" }
 --: is(TEXT, Type); is(BYTES, Type)
-local DEPTH = { is = "text", choices = { "0", "1", "infinity" } }
+local DEPTH = { discriminator = "text", choices = { "0", "1", "infinity" } }
 --: is(DEPTH, Type)
-local YES_NO = { is = "text", choices = { "T", "F" } }
+local YES_NO = { discriminator = "text", choices = { "T", "F" } }
 --: is(YES_NO, Type)
 
 -- RFC 4918, section 10, and RFC 9110. By the name of the argument: the header, and its type.
@@ -91,15 +91,15 @@ function M.service(texts, methods)
 		if spaces[name] then return end
 		spaces[name] = space
 		known[#known + 1] = name
-		fields[#fields + 1] = { name = name, type = { is = "named", name = dtd.name(space, name) }, is_required = false, xml = { name = name, space = space, is_attribute = false, is_flat = false } }
+		fields[#fields + 1] = { name = name, data_type = { discriminator = "named", name = dtd.name(space, name) }, is_required = false, xml = { name = name, space = space, is_attribute = false, is_flat = false } }
 	end
 	for _, one in ipairs(reader.properties) do add(one.space, one.name) end
 	-- They aren't properties, but come in the same place (RFC 4791, section 9.6; RFC 6352, section 10.4).
 	add(CALENDAR, "calendar-data")
 	add(CONTACTS, "address-data")
 	-- "ANY", in the DTD.
-	names[PROP] = { is = "record", fields = fields, others = types.anything("a property that no RFC here has") }
-	names[WANTED] = { is = "list", of = { is = "either", types = { { is = "text", choices = known }, { is = "text", pattern = "^{.*}.+$" } } } }
+	names[PROP] = { discriminator = "record", fields = fields, additional_fields_type = types.anything("a property that no RFC here has") }
+	names[WANTED] = { discriminator = "list", element_type = { discriminator = "either", types = { { discriminator = "text", choices = known }, { discriminator = "text", pattern = "^{.*}.+$" } } } }
 
 	-- What is asked for are names; what is set, and what comes back, are values.
 	local function asking(type_)
@@ -110,10 +110,10 @@ function M.service(texts, methods)
 		local own = {}
 		--: is(own, List(types.Field))
 		for i, one in ipairs(record.fields) do
-			local is_prop = one.name == "prop" and one.type.is == "named" and one.type.name == PROP
-			own[i] = is_prop and { name = "prop", type = { is = "named", name = WANTED }, is_required = one.is_required, xml = one.xml } or one
+			local is_prop = one.name == "prop" and one.data_type.discriminator == "named" and one.data_type.name == PROP
+			own[i] = is_prop and { name = "prop", data_type = { discriminator = "named", name = WANTED }, is_required = one.is_required, xml = one.xml } or one
 		end
-		return { is = "record", fields = own, others = nil }
+		return { discriminator = "record", fields = own, additional_fields_type = nil }
 	end
 
 	-- From the registry of IANA: "PROPFIND yes yes": safe, and the same if done twice.
@@ -127,29 +127,29 @@ function M.service(texts, methods)
 	local operations, list = {}, {}
 	--: is(operations, List(services.Operation)); is(list, routes.Routes)
 	for _, one in ipairs(TABLE) do
-		local takes = { { name = "href", type = TEXT, is_required = true } }
+		local takes = { { name = "href", data_type = TEXT, is_required = true } }
 		--: is(takes, List(types.Field))
-		local route = { method = one.method, path = "{href+}", places = { { field = "href", name = "href", is = "path", style = "simple", is_exploded = false } }, answers = {}, keys = { { "password" } }, headers = {} }
+		local route = { method = one.method, path = "{href+}", places = { { field = "href", name = "href", discriminator = "path", style = "simple", is_exploded = false } }, answers = {}, keys = { { "password" } }, headers = {} }
 		--: is(route, routes.Route)
 		for name, mark in one.headers:gmatch("([%w-]+)(!?)") do
 			--: is(name, String)
 			local header = HEADERS[name]
 			if header then
-				takes[#takes + 1] = { name = name, type = header[2], is_required = mark == "!" }
-				route.places[#route.places + 1] = { field = name, name = header[1], is = "header", style = "simple", is_exploded = false }
+				takes[#takes + 1] = { name = name, data_type = header[2], is_required = mark == "!" }
+				route.places[#route.places + 1] = { field = name, name = header[1], discriminator = "header", style = "simple", is_exploded = false }
 			end
 		end
 		local sends, gives = one.sends, one.gives
 		if sends and sends[2] == "bytes" then
-			takes[#takes + 1] = { name = "content", type = BYTES, is_required = true }
+			takes[#takes + 1] = { name = "content", data_type = BYTES, is_required = true }
 			route.body = { field = "content", media = "application/octet-stream", type = BYTES }
 		elseif sends then
 			local space, name = sends[1], sends[2]
-			local real = { is = "named", name = dtd.name(space, name) }
+			local real = { discriminator = "named", name = dtd.name(space, name) }
 			--: is(real, Type)
 			local is_asking = one.method == "PROPFIND" or one.method == "REPORT"
 			local type_ = is_asking and asking(real) or real
-			takes[#takes + 1] = { name = name, type = type_, is_required = not one.is_bare }
+			takes[#takes + 1] = { name = name, data_type = type_, is_required = not one.is_bare }
 			route.body = { field = name, media = "application/xml; charset=utf-8", type = type_, write = function(value)
 				local own = schema.fields(value) or NONE
 				local wanted = is_asking and schema.items(own.prop)
@@ -158,61 +158,61 @@ function M.service(texts, methods)
 				for _, each in ipairs(wanted) do
 					local text = type(each) == "string" and each or ""
 					local other_space, other = text:match("^{(.*)}(.+)$")
-					xml.add(prop, xml.element(other or text, other_space or spaces[text] or DAV))
+					xml.append_element(prop, xml.element(other or text, other_space or spaces[text] or DAV))
 				end
 				local others = {}
 				--: is(others, schema.Fields)
 				for key, item in pairs(own) do if key ~= "prop" then others[key] = item end end
-				local element, whole = xml_values.write({ is = "object", fields = others }, real, names, name, space), xml.element(name, space)
+				local element, whole = xml_values.write({ discriminator = "object", fields = others }, real, names, name, space), xml.element(name, space)
 				-- A DTD has an order, and servers can insist on it. "prop" is last only in sync-collection.
-				if name ~= "sync-collection" then xml.add(whole, prop) end
-				for _, inner in ipairs(xml.children(element)) do xml.add(whole, inner) end
-				if name == "sync-collection" then xml.add(whole, prop) end
+				if name ~= "sync-collection" then xml.append_element(whole, prop) end
+				for _, inner in ipairs(xml.children(element)) do xml.append_element(whole, inner) end
+				if name == "sync-collection" then xml.append_element(whole, prop) end
 				return xml.write(whole)
 			end }
 		end
-		local result = { is = "record", fields = { { name = "etag", type = TEXT, is_required = false }, { name = "content", type = BYTES, is_required = false } }, others = nil }
+		local result = { discriminator = "record", fields = { { name = "etag", data_type = TEXT, is_required = false }, { name = "content", data_type = BYTES, is_required = false } }, additional_fields_type = nil }
 		--: is(result, Type)
 		if gives and gives[2] == "bytes" then
-			route.answers[1] = { status = "2XX", media = "*/*", type = BYTES, field = "content", headers = { { field = "etag", name = "ETag", is = "header", style = "simple", is_exploded = false } } }
+			route.answers[1] = { status = "2XX", media = "*/*", type = BYTES, field = "content", headers = { { field = "etag", name = "ETag", discriminator = "header", style = "simple", is_exploded = false } } }
 		elseif gives then
 			-- All went well, with nothing to say, or it says for each what happened.
-			result = { is = "either", types = { { is = "named", name = dtd.name(gives[1], gives[2]) }, { is = "null" } } }
+			result = { discriminator = "either", types = { { discriminator = "named", name = dtd.name(gives[1], gives[2]) }, { discriminator = "null" } } }
 			local is_status = gives[2] == "multistatus"
-			route.answers[1] = { status = is_status and "207" or "2XX", media = "application/xml", type = { is = "named", name = dtd.name(gives[1], gives[2]) }, headers = {} }
+			route.answers[1] = { status = is_status and "207" or "2XX", media = "application/xml", type = { discriminator = "named", name = dtd.name(gives[1], gives[2]) }, headers = {} }
 			-- What some say for people, such as "Created".
 			if is_status then route.answers[2] = { status = "2XX", media = "*/*", type = types.anything("nothing that matters"), headers = {} } end
-			if is_status then result = { is = "named", name = dtd.name(gives[1], gives[2]) } end
-			if one.method ~= "PROPFIND" and one.method ~= "REPORT" and is_status then result = { is = "either", types = { result, types.anything("all went well") } } end
+			if is_status then result = { discriminator = "named", name = dtd.name(gives[1], gives[2]) } end
+			if one.method ~= "PROPFIND" and one.method ~= "REPORT" and is_status then result = { discriminator = "either", types = { result, types.anything("all went well") } } end
 		else
-			local told = { { name = "etag", type = TEXT, is_required = false }, { name = "dav", type = TEXT, is_required = false }, { name = "allow", type = TEXT, is_required = false }, { name = "length", type = TEXT, is_required = false },
-				{ name = "content-type", type = TEXT, is_required = false } }
+			local told = { { name = "etag", data_type = TEXT, is_required = false }, { name = "dav", data_type = TEXT, is_required = false }, { name = "allow", data_type = TEXT, is_required = false }, { name = "length", data_type = TEXT, is_required = false },
+				{ name = "content-type", data_type = TEXT, is_required = false } }
 			--: is(told, List(types.Field))
-			result = { is = "record", fields = told, others = types.anything("") }
+			result = { discriminator = "record", fields = told, additional_fields_type = types.anything("") }
 			local places = {}
 			--: is(places, List(routes.Place))
 			for i, called in ipairs({ "ETag", "DAV", "Allow", "Content-Length", "Content-Type" }) do
 				local field = told[i]
-				if field then places[i] = { field = field.name, name = called, is = "header", style = "simple", is_exploded = false } end
+				if field then places[i] = { field = field.name, name = called, discriminator = "header", style = "simple", is_exploded = false } end
 			end
 			route.answers[1] = { status = "2XX", media = "", type = types.anything(""), field = "content", headers = places }
 		end
 		list[one.name] = route
 		-- A report only looks, as far as those here go; the registry has to speak of all.
-		operations[#operations + 1] = { name = one.name, about = one.about, takes = { is = "record", fields = takes, others = nil }, gives = result, effect = one.method == "REPORT" and "none" or effects[one.method] or "unknown",
+		operations[#operations + 1] = { name = one.name, about = one.about, takes = { discriminator = "record", fields = takes, additional_fields_type = nil }, gives = result, effect = one.method == "REPORT" and "none" or effects[one.method] or "unknown",
 			is_in_parts = gives ~= nil and gives[2] == "bytes", is_old = false }
 	end
-	return { about = { name = "WebDAV", about = "", operations = operations, names = names, gaps = {} }, routes = list }
+	return { service_description = { name = "WebDAV", description = "", operations = operations, names = names, gaps = {} }, routes = list }
 end
 
 function M.connect(tools, reach, read, options)
-	--: is(tools, routes.Tools)
-	--: is(reach, streams.Reach)
+	--: is(tools, routes.HttpServiceDependencies)
+	--: is(reach, streams.Connector)
 	--: is(read, Read)
 	--: is(options, routes.Options)
 	--: returns(services.Connection)
-	local below = routes.connect(tools, reach, read.about, read.routes, options)
-	return { about = below.about, call = function(name, arguments, hearing)
+	local below = routes.connect(tools, reach, read.service_description, read.routes, options)
+	return { service_description = below.service_description, call = function(name, arguments, hearing)
 		-- The path is escaped again on its way.
 		local own, href = {}, arguments.href
 		--: is(own, services.Arguments)

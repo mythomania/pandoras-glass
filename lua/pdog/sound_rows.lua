@@ -1,9 +1,9 @@
--- What gives and takes sound, as a list that can be followed (finding.listing): a row for each tile that the view "Sound connections" has with everything shown
+-- What gives and takes sound, as a list that can be followed (search.item_list): a row for each tile that the view "Sound connections" has with everything shown
 -- (pdog.sound_connections), called as the tile is. It's for finding a thing and seeing what it's connected to; connecting is the view's.
 --
---   Listing: as finding.listing's, of these rows (pdog.listed_sounds makes it). It looks only when what gives and takes sound says that something is
+--   Listing: as search.item_list's, of these rows (pdog.sound_stream_list makes it). It looks only when what gives and takes sound says that something is
 --     different, and only while it's followed. How loud a thing is isn't in a row: that is told many times a second
---   Row: key, name, properties: as finding.listing's. The key is its first thing's, written so that it can be part of an address.
+--   Row: key, name, properties: as search.item_list's. The key is its first thing's, written so that it can be part of an address.
 --     disconnect_all_audio(told): ends every connection of its things, one after the other; nil if it has none. What the session's manager connects again by its
 --       rules is connected again
 --   Properties, of which a row has those that are known:
@@ -13,17 +13,17 @@
 --     connected_to: the names of the rows that it gives to or takes from, with ", " between them. is_active: whether sound goes through it now, silence too
 --
 -- Not a row: what an app put there for its own use ("made here"), such as its level meters, and the end of a remembered connection that isn't there.
-local listing = require("finding.listing")
-local property = require("finding.property")
+local listing = require("search.item_list")
+local property = require("search.property")
 local results = require("results")
 
---: local Running = results.Running
---: local Nothing = results.Nothing
+--: local Running = results.Operation
+--: local Nothing = results.NoValue
 --: Row = {
 --:   key = results.Key(String),
 --:   name = String,
 --:   properties = List(property.Property),
---:   disconnect_all_audio = Optional(results.Idempotent(Function({ results.Told(Nothing) }, { Running }))),
+--:   disconnect_all_audio = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))),
 --: }
 --: extends(Row, listing.Row)
 --: Changes = {
@@ -31,8 +31,8 @@ local results = require("results")
 --:   gone = List(String),
 --: }
 --: Listing = {
---:   list = results.ReadOnly(Function({ results.Told(results.Part(Row)) }, { Running })),
---:   find_one = results.ReadOnly(Function({ String, results.Told(Optional(Row)) }, { Running })),
+--:   list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Row)) }, { Running })),
+--:   find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Row)) }, { Running })),
 --:   follow_changes = Optional(results.ReadOnly(Function({ results.Follower(Changes) }, { Running }))),
 --: }
 

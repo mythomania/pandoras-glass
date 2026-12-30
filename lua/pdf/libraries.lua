@@ -1,19 +1,19 @@
 -- Where PDFium is. It's too large to come with the program, so it's downloaded when somebody first wants to see a PDF file and agrees: as Benoit Blanchon builds it from Google's source
--- (github.com/bblanchon/pdfium-binaries), and only exactly the one that was looked at here. It runs in a locked process (pdf.work), so it gets no more than the file that it reads.
+-- (github.com/bblanchon/pdfium-binaries), and only exactly the one that was looked at here. It runs in a locked process (pdf.sandboxed_pdf_reader), so it gets no more than the file that it reads.
 --
 --   libraries.find({ files, platform, folder }) -> a Library, or nil if there is none for this platform. platform: as lua/bind has it. folder: where the person's libraries are, or nil: nowhere
 --     path() -> as linux.lua and windows.lua take it, or nil as long as it isn't there. It's looked for each time
 --     address, bytes: what is downloaded, and how much that is. host: for people. licenses: the folder with their texts, once it's there
 --   libraries.fetch({ visitor, saving, tools, library }, told) -> a Running. Tells what path() gives then
---     visitor: a net.visiting's. saving: a files.saving. tools: with memory
-local addresses = require("net.addresses")
+--     visitor: a net.fetch_url's. saving: a files.save_queue. tools: with memory
+local addresses = require("net.urls")
 local hash = require("web.hash")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local results = require("results")
-local savings = require("files.saving")
-local unpacked = require("files.unpacked")
-local visiting = require("net.visiting")
+local savings = require("files.save_queue")
+local unpacked = require("files.decompressed_random_access")
+local visiting = require("net.fetch_url")
 local inflates = require("inflate")
 
 local M = {}
@@ -39,12 +39,12 @@ local BLOCK = 512
 
 --: Library = { path = Function({}, { Optional(String) }), address = addresses.Address, bytes = Number, host = String, licenses = String, build = Build, folder = String }
 --: Options = { files = on_disk.Files, platform = String, folder = Optional(String) }
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
---: extends(Tools, results.Tools)
---: Fetching = { visitor = visiting.Visitor, saving = savings.Saving, tools = Tools, library = Library }
+--: PdfiumDownloadDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), memory = memories.Memory }
+--: extends(PdfiumDownloadDependencies, results.EventLoop)
+--: Fetching = { visitor = visiting.Visitor, saving = savings.Saving, dependencies = PdfiumDownloadDependencies, library = Library }
 --: Member = { path = String, left = Number, padding = Number, parts = List(String) }
 
-function M.find(o)
+function M.find_library(o)
 	--: is(o, Options)
 	--: returns(Optional(Library))
 	local build = BUILDS[o.platform]
@@ -114,12 +114,12 @@ local function untar(wanted, file)
 end
 
 function M.fetch(o, told)
-	--: is(o, Fetching); is(told, results.Told(String))
-	--: returns(results.Running)
-	local library, steps = o.library, results.steps()
+	--: is(o, Fetching); is(told, results.ResultCallback(String))
+	--: returns(results.Operation)
+	local library, steps = o.library, results.create_operation_sequence()
 	local build = library.build
-	steps.now(o.visitor.fetch(library.address, build.bytes, function(got)
-		if got.is ~= "done" then return told(got) end
+	steps.set_current_operation(o.visitor.fetch(library.address, build.bytes, function(got)
+		if got.discriminator ~= "done" then return told(got) end
 		local content, sum = got.value.content, hash.sha256_in_pieces()
 		local found, texts = nil, {} --: is(found, Optional(String)); is(texts, List({ path = String, content = String }))
 		local function save()
@@ -131,12 +131,12 @@ function M.fetch(o, told)
 			local function next_one()
 				--: returns()
 				index = index + 1
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				local text, path = texts[index], library.folder .. "/" .. build.file
 				o.saving.replace(text and library.folder .. "/" .. text.path or path, text and text.content or whole, function(ok, why)
 					if not ok then return told(results.failed("Can't save PDFium: " .. (why or ""))) end
 					if text then return next_one() end
-					told(results.done("pdfium=" .. path))
+					told(results.success("pdfium=" .. path))
 				end)
 			end
 			next_one()
@@ -144,28 +144,28 @@ function M.fetch(o, told)
 		local function unpack_()
 			--: returns()
 			if hash.hex(sum.finish()) ~= build.sha256 then return told(results.failed("The PDFium download has the wrong checksum.")) end
-			local decoder = inflates(o.tools.memory).decoder()
+			local decoder = inflates(o.dependencies.memory).decoder()
 			local take = untar(function(path) return path == build.member or path:find("^licenses/[%w_.-]+$") ~= nil or path == "LICENSE" end, function(path, one)
 				if path == build.member then found = M.shortened(build, one) else texts[#texts + 1] = { path = path == "LICENSE" and "licenses/pdfium-binaries.txt" or path, content = one } end
 			end)
-			unpacked.slowly(o.tools, steps, content, function(piece)
+			unpacked.slowly(o.dependencies, steps, content, function(piece)
 				local ok, why = decoder:push(piece, take)
 				return not ok and (why or "it's damaged") or nil
 			end, function(why)
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				if why then return told(results.failed("Can't unpack the download: " .. why)) end
 				save()
 			end)
 		end
-		unpacked.slowly(o.tools, steps, content, function(piece)
+		unpacked.slowly(o.dependencies, steps, content, function(piece)
 			sum.add(piece)
 			return nil
 		end, function()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			unpack_()
 		end)
 	end))
-	return steps.running
+	return steps.operation
 end
 
 return M

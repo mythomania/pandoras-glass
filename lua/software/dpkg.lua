@@ -10,10 +10,10 @@
 -- Since when: the time of that .list file, which dpkg writes again whenever it unpacks the package; dpkg keeps no date of its own outside its log, so this is the last
 -- unpacking, not the first.
 local results = require("results")
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 --: Options = {
---:   tools = results.Tools,
+--:   event_loop = results.EventLoop,
 --:   disk = sources.Disk,
 --:   root = String,
 --:   admin = String,
@@ -55,7 +55,7 @@ return function(o)
 		--: is(name, String); is(architecture, String)
 		--: returns(String)
 		local with = admin .. "/info/" .. name .. ":" .. architecture .. ".list"
-		if disk.kind(with) then return with end
+		if disk.find_file_type(with) then return with end
 		return admin .. "/info/" .. name .. ".list"
 	end
 
@@ -90,7 +90,7 @@ return function(o)
 				if virtual then by_name[virtual] = by_name[virtual] or key end
 			end
 			all[#all + 1] = { key = key, name = name, version = one.Version, about = (one.Description or ""):match("^[^\n]+"), size_bytes = size and size * 1024 or nil,
-				installed_unix_seconds = disk.changed(file), is_requested = is_requested, is_request_guessed = nil, origin = nil, folders = {}, settings = nil, needs = {}, program = nil, entry = nil }
+				installed_unix_seconds = disk.read_modified_unix_seconds(file), is_requested = is_requested, is_request_guessed = nil, origin = nil, folders = {}, settings = nil, needs = {}, program = nil, entry = nil }
 			fields[#all] = one
 		end
 		for i, package in ipairs(all) do
@@ -113,10 +113,10 @@ return function(o)
 	end
 
 	local own = { id = "dpkg", name = "dpkg", list = function(told)
-		--: is(told, results.Told(results.WithLosses(List(sources.Package))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(sources.Package))))
 		local all, why = read()
-		if not all then return results.later(o.tools, told, results.failed(why or "")) end
-		return results.later(o.tools, told, results.with_losses(all, {}))
+		if not all then return results.deliver_later(o.event_loop, told, results.failed(why or "")) end
+		return results.deliver_later(o.event_loop, told, results.with_losses(all, {}))
 	end, find_owner = function(path)
 		--: is(path, String)
 		local known = owners

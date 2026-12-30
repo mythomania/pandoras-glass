@@ -6,27 +6,27 @@
 --     read() -> the file's bytes, or nil. write(bytes, done): done(ok, why); from then on, read() gives these bytes, unless it failed. Before: not
 --     problem() -> why the file can't be written, or nil. told(why): the file can't be read, so the previous settings stay, or it contains invalid values, which are ignored
 --   Settings:
---     now() -> pdog.declared_settings' Settings: the same table until they change
+--     now() -> pdog.settings_schema' Settings: the same table until they change
 --     follow(f) -> stop: f(now()), now and after any change. It gives back what it can't use, for the person
 --     fields(): as they are in the file. is_readable(): whether the file can be read now. If not, now() has the settings from before, or none at the start
 --     change(changes) -> why it isn't possible, or nil. They're made with those of now(), such as { now().desktop.accept_drops_on_desktop.to(true) }
 --     again(): the file may have changed
---     applied: for the window that shows the file (pdog.way)
+--     applied: for the window that shows the file (pdog.viewer)
 --     flush(): writes pending changes
 --     out(), restore(kept), changed(f): keep pending changes in the program's state. f() is called when they change
 
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
+local declared_settings = require("pdog.settings_schema")
 local descriptions = require("data.description")
 local json = require("web.json")
 local languages = require("data.languages")
-local parts = require("data.parts")
-local selections = require("window.selections")
+local parts = require("data.edit_parts")
+local selections = require("window.data_exchange")
 local setting = require("data.setting")
 
-local data_value = require("data.value")
-local values = require("web.values")
-local way = require("pdog.way")
+local data_value = require("data.data_value")
+local values = require("web.argument_validation")
+local way = require("pdog.viewer")
 
 local M = {}
 
@@ -41,12 +41,12 @@ local M = {}
 -- The pause after the last change (ms), because changes often come in groups.
 local SAVE_MS = 3000
 M.NAME = "settings.toml"
-local spoken = assert(languages.of(M.NAME)).language
+local spoken = assert(languages.find_format_by_file_name(M.NAME)).language
 
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- As data.setting takes it. What isn't a record comes first, so that TOML can have the others as tables below it.
@@ -54,17 +54,17 @@ local function in_a_line(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) ~= "table" then return json.write(value) end
-	if value.is == "list" then
+	if value.discriminator == "list" then
 		local out = {} --: is(out, List(String))
 		for i, one in ipairs(value.items) do out[i] = in_a_line(one) end
 		return "[" .. table.concat(out, ", ") .. "]"
-	elseif value.is ~= "object" then return json.write(value) end
+	elseif value.discriminator ~= "object" then return json.write(value) end
 	local names, out = {}, {} --: is(names, List(String)); is(out, List(String))
 	local function is_table(name)
 		--: is(name, String)
 		--: returns(Boolean)
 		local one = value.fields[name]
-		return type(one) == "table" and one.is == "object" and next(one.fields) ~= nil
+		return type(one) == "table" and one.discriminator == "object" and next(one.fields) ~= nil
 	end
 	for name in pairs(value.fields) do names[#names + 1] = name end
 	table.sort(names, function(a, b)
@@ -83,7 +83,7 @@ end
 local function added(before, after)
 	--: is(before, Optional(Json)); is(after, Optional(Json))
 	--: returns(Optional(List(Json)))
-	if type(before) ~= "table" or before.is ~= "list" or type(after) ~= "table" or after.is ~= "list" then return nil end
+	if type(before) ~= "table" or before.discriminator ~= "list" or type(after) ~= "table" or after.discriminator ~= "list" then return nil end
 	local from, to, out = before.items, after.items, {} --: is(out, List(Json))
 	if #from == 0 or #to <= #from then return nil end
 	for i, one in ipairs(to) do
@@ -104,14 +104,14 @@ local function changed_text(text, all)
 			for i, each in ipairs(more) do pieces[i] = "{ \"value\": " .. in_a_line(each) .. " }" end
 			now = setting.append(spoken, text, one.names, pieces)
 		end
-		if now then no = nil elseif value == nil then now, no = setting.drop(spoken, text, one.names)
+		if now then no = nil elseif value == nil then now, no = setting.remove_value(spoken, text, one.names)
 		else
 			local piece = "{ \"value\": " .. in_a_line(value) .. " }"
-			now, no = setting.put(spoken, text, one.names, piece)
+			now, no = setting.set_value(spoken, text, one.names, piece)
 			if not now then
 				-- A table of TOML has lines in several places, so it's taken out as a whole before another value comes there.
-				local without = setting.drop(spoken, text, one.names)
-				if without and without ~= text then now, no = setting.put(spoken, without, one.names, piece) end
+				local without = setting.remove_value(spoken, text, one.names)
+				if without and without ~= text then now, no = setting.set_value(spoken, without, one.names, piece) end
 			end
 		end
 		if not now then return nil, no or parts.FAILED end
@@ -274,7 +274,7 @@ function M.new(o)
 	end, fields = function() return fields end, is_readable = function() return is_readable(text_now()) end, change = function(changes)
 		local all = {} --: is(all, List(Change))
 		for _, one in ipairs(changes) do
-			local before = declared.at(fields, one.names)
+			local before = declared.find_value(fields, one.names)
 			-- What isn't there can't be taken out.
 			if one.value ~= nil or before ~= nil then all[#all + 1] = { names = one.names, value = one.value, added = added(before, one.value) } end
 		end

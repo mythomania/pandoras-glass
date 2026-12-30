@@ -10,12 +10,12 @@ local layers = arg[1]
 local MEANS = {
 	{ "registry", "The registry has it, too: types, lengths, allowed values, what comes from the same card. The bindings hold it" },
 	{ "bound", "The bindings refuse it, or keep what is still needed: lua/bind" },
-	{ "constant", "It's about what lua/gpu/from_khronos/chosen.lua leaves out, such as extensions, or always says the same way" },
+	{ "constant", "It's about what lua/gpu/from_khronos/allowed_calls.lua leaves out, such as extensions, or always says the same way" },
 	{ "start", "The calls that open a card: the same each time, and the layers look at them" },
-	{ "compared", "lua/gpu/card.lua compares the numbers before the call" },
-	{ "derived", "lua/gpu/card.lua works it out from what is read and written" },
-	{ "same", "lua/gpu/card.lua makes these calls in one way in one place, whatever is drawn" },
-	{ "read", "lua/gpu/loops.lua reads it off the compiled shader, and refuses others" },
+	{ "compared", "lua/gpu/vulkan_device.lua compares the numbers before the call" },
+	{ "derived", "lua/gpu/vulkan_device.lua works it out from what is read and written" },
+	{ "same", "lua/gpu/vulkan_device.lua makes these calls in one way in one place, whatever is drawn" },
+	{ "read", "lua/gpu/shader_termination.lua reads it off the compiled shader, and refuses others" },
 }
 local known, count = {}, {}
 for _, one in ipairs(MEANS) do count[one[1]] = 0 end

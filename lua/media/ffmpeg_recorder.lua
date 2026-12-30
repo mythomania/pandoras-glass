@@ -1,16 +1,16 @@
 -- Records with FFmpeg: files of Matroska with FFV1 or H.264, and samples as floats.
 --
---   ffmpeg_recorder(workshop, memory) -> a Recorder (media.recording). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_recorder(workshop, memory) -> a Recorder (media.recording). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   Each piece is encoded by a program of its own while it comes. With "bits per second", pictures have 8 bits and no opacity
 local ffmpeg = require("commands.made.ffmpeg")
 local files = require("files.file")
 local folders = require("folders.folder")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local matroska = require("media.matroska")
 local memories = require("bind.memory")
 local recording = require("media.recording")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local command = ffmpeg.itself
 -- What may wait for the program (bytes), before pictures are left out: a quarter of a second of 1920 x 1080 px.
@@ -23,13 +23,13 @@ return function(workshop, memory)
 		local is_clear = false
 		return recording.record(workshop.tools, memory, wanted, { ending = "mkv", has_pictures = true, begin = function(piece)
 			local shown, sounding, quality, count_samples = piece.shown, piece.sounding, piece.quality, 0
-			local bits = quality.is == "exact" and 16 or 8
+			local bits = quality.discriminator == "exact" and 16 or 8
 			local waiting, first, last, is_done, asked = {}, 1, 0, false, nil
 			--: is(waiting, Map(Number, String))
 			--: is(asked, Optional(Function({ Optional(String) }, {})))
 			local bytes, ending, gave_up, result = 0, nil, nil, nil
-			--: is(ending, Optional(results.Told(files.File)))
-			--: is(gave_up, Optional(results.Told(results.Nothing)))
+			--: is(ending, Optional(results.ResultCallback(files.File)))
+			--: is(gave_up, Optional(results.ResultCallback(results.NoValue)))
 			--: is(result, Optional(results.Result(files.File)))
 			local function hand_over()
 				--: returns()
@@ -61,7 +61,7 @@ return function(workshop, memory)
 					finished(there)
 				elseif left then
 					gave_up = nil
-					left(results.nothing)
+					left(results.success_without_value)
 				end
 			end
 
@@ -75,7 +75,7 @@ return function(workshop, memory)
 				-- The option -r sometimes takes the next picture for one that is missing.
 				local steady = ("fps=%.9g:start_time=0:round=near"):format(piece.pictures_per_second)
 				more("-map", "0:v:0", "-fps_mode", "passthrough")
-				if quality.is == "exact" then more("-vf", steady, "-c:v", "ffv1", "-pix_fmt", "gbrap16le")
+				if quality.discriminator == "exact" then more("-vf", steady, "-c:v", "ffv1", "-pix_fmt", "gbrap16le")
 				else
 					more("-vf", steady .. (",pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709"),
 						"-c:v", "libx264", "-preset", "veryfast", "-b:v", ("%d"):format(quality.pictures))
@@ -92,11 +92,11 @@ return function(workshop, memory)
 					asked = give
 					hand_over()
 				end, function()
-					if gave_up then return bench.tell({ is = "stopped" }) end
+					if gave_up then return bench.tell({ discriminator = "stopped" }) end
 					bench.find(name, function(file)
-						bench.steps.now(folders.add_copy(file, piece.place, function(copied)
-							if copied.is ~= "done" then return bench.tell(copied) end
-							bench.tell(results.done(copied.value.value.file))
+						bench.steps.set_current_operation(folders.add_copy(file, piece.place, function(copied)
+							if copied.discriminator ~= "done" then return bench.tell(copied) end
+							bench.tell(results.success(copied.value.value.file))
 						end))
 					end)
 				end)
@@ -119,18 +119,18 @@ return function(workshop, memory)
 			end, is_full = function() return bytes > MOST_WAITING end, finish = function(finished)
 				is_done, ending = true, finished
 				hand_over()
-				if result then workshop.tools.wake(look_for_end, workshop.tools.now_ms()) end
+				if result then workshop.tools.schedule(look_for_end, workshop.tools.now_ms()) end
 			end, give_up = function(left)
 				is_done, gave_up = true, left
-				running.stop()
-				if result then workshop.tools.wake(look_for_end, workshop.tools.now_ms()) end
+				running.cancel()
+				if result then workshop.tools.schedule(look_for_end, workshop.tools.now_ms()) end
 			end }
 		end }, function(recorded)
-			if recorded.is ~= "done" then return told(recorded) end
+			if recorded.discriminator ~= "done" then return told(recorded) end
 			if not is_clear then return told(recorded) end
-			local losses = {} --: is(losses, List(results.Loss))
+			local losses = {} --: is(losses, List(results.DataLoss))
 			for i, one in ipairs(recorded.value.losses) do losses[i] = one end
-			losses[#losses + 1] = { what = "what could be seen through its pictures", why = "H.264 has no opacity here. There's black behind them now" }
+			losses[#losses + 1] = { lost_item_description = "what could be seen through its pictures", reason = "H.264 has no opacity here. There's black behind them now" }
 			told(results.with_losses(recorded.value.value, losses))
 		end)
 	end }

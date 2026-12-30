@@ -1,4 +1,4 @@
--- What llvm says, read by lua/bind/from_headers/write.lua from https://github.com/llvm/llvm-project
+-- What llvm says, read by lua/bind/from_headers/write_claims.lua from https://github.com/llvm/llvm-project
 -- Changes go into looked-up.claims, as this file is written again.
 
 --: function c.access(_1, _2)

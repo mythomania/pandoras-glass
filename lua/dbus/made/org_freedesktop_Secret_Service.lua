@@ -1,11 +1,11 @@
--- org.freedesktop.Secret.Service, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.Secret.Service.xml. Changes belong there.
+-- org.freedesktop.Secret.Service, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.Secret.Service.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.Secret.Service"
 
@@ -33,7 +33,7 @@ local writing = {}
 function reading.ao(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.o)
+	local list = wire.items(from, 4, calls.readers.o)
 	--: is(list, List(String))
 	return list
 end
@@ -50,7 +50,7 @@ end
 function reading.aDoSoayaysEE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, Struct_oayays))
-	local map = wire.map(from, calls.reading.o, reading.SoayaysE)
+	local map = wire.map(from, calls.readers.o, reading.SoayaysE)
 	--: is(map, Map(String, Struct_oayays))
 	return map
 end
@@ -77,13 +77,13 @@ function writing.ao(to, value)
 end
 
 function call.OpenSession(object, algorithm, input, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(algorithm, String)
 	--: is(input, values.Variant)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(OpenSessionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "OpenSession", signature = "sv", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "OpenSession", signature = "sv", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(algorithm)
@@ -97,13 +97,13 @@ function call.OpenSession(object, algorithm, input, options, done)
 end
 
 function call.CreateCollection(object, properties, alias, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(properties, Map(String, values.Variant))
 	--: is(alias, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(CreateCollectionAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "CreateCollection", signature = "a{sv}s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "CreateCollection", signature = "a{sv}s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDsvE(to, properties)
@@ -117,12 +117,12 @@ function call.CreateCollection(object, properties, alias, options, done)
 end
 
 function call.SearchItems(object, attributes, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(attributes, Map(String, String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(SearchItemsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SearchItems", signature = "a{ss}", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SearchItems", signature = "a{ss}", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.aDssE(to, attributes)
@@ -135,12 +135,12 @@ function call.SearchItems(object, attributes, options, done)
 end
 
 function call.Unlock(object, objects, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(objects, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(UnlockAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Unlock", signature = "ao", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Unlock", signature = "ao", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.ao(to, objects)
@@ -153,12 +153,12 @@ function call.Unlock(object, objects, options, done)
 end
 
 function call.Lock(object, objects, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(objects, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(LockAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Lock", signature = "ao", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "Lock", signature = "ao", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.ao(to, objects)
@@ -171,13 +171,13 @@ function call.Lock(object, objects, options, done)
 end
 
 function call.GetSecrets(object, items, session, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(items, List(String))
 	--: is(session, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetSecretsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetSecrets", signature = "aoo", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetSecrets", signature = "aoo", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		writing.ao(to, items)
@@ -191,12 +191,12 @@ function call.GetSecrets(object, items, session, options, done)
 end
 
 function call.ReadAlias(object, name, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReadAliasAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReadAlias", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReadAlias", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
@@ -209,25 +209,25 @@ function call.ReadAlias(object, name, options, done)
 end
 
 function call.SetAlias(object, name, collection, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(name, String)
 	--: is(collection, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetAlias", signature = "so", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetAlias", signature = "so", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(name)
 		to:o(collection)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function hear.CollectionCreated(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(CollectionCreatedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "CollectionCreated", "o", function(from)
+	return calls.subscribe_to_signal(object, NAME, "CollectionCreated", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { collection = from:o() }
 		--: is(all, CollectionCreatedSignal)
@@ -236,10 +236,10 @@ function hear.CollectionCreated(object, heard)
 end
 
 function hear.CollectionDeleted(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(CollectionDeletedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "CollectionDeleted", "o", function(from)
+	return calls.subscribe_to_signal(object, NAME, "CollectionDeleted", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { collection = from:o() }
 		--: is(all, CollectionDeletedSignal)
@@ -248,10 +248,10 @@ function hear.CollectionDeleted(object, heard)
 end
 
 function hear.CollectionChanged(object, heard)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(heard, Function({ Optional(CollectionChangedSignal), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.hear(object, NAME, "CollectionChanged", "o", function(from)
+	return calls.subscribe_to_signal(object, NAME, "CollectionChanged", "o", function(from)
 		--: is(from, wire.Reader)
 		local all = { collection = from:o() }
 		--: is(all, CollectionChangedSignal)
@@ -260,8 +260,8 @@ function hear.CollectionChanged(object, heard)
 end
 
 function read.Collections(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Collections", "ao", reading.ao, options, done)
@@ -293,15 +293,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, hear = hear, NAME = NAME, follow = follow }

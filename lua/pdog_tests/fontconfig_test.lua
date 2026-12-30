@@ -26,7 +26,7 @@ local function memfs(files)
 			if files[p] then return files[p] end
 			return nil, "cannot open " .. p
 		end,
-		kind = function(p)
+		find_file_type = function(p)
 			if files[p] then return "file" end
 			if dirs[p] then return "dir" end
 		end,
@@ -40,7 +40,7 @@ local function memfs(files)
 			local out = {}
 			for p in pairs(files) do
 				local name = p:match("^" .. dir:gsub("%p", "%%%0") .. "/([^/]+)$")
-				if name then out[#out + 1] = { name = name, kind = "file" } end
+				if name then out[#out + 1] = { name = name, file_type = "file" } end
 			end
 			table.sort(out, function(a, b) return a.name < b.name end)
 			return out

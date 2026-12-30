@@ -12,7 +12,7 @@ local SCHEMA = '{ "type": "object", "properties": { "color": { "enum": ["red", "
 -- A function that asks a TextHelping and returns the answer, and which schemas were asked for.
 local function made(own)
 	local waiting, asked = {}, {}
-	local tools = { now_ms = support.now_ms, wake = function(act, at) waiting[act] = at end }
+	local tools = { now_ms = support.now_ms, schedule = function(act, at) waiting[act] = at end }
 	local texts = helping_texts(device_helpers(tools, { settings = function() return own end, list = function() return nil end, kept = function(address)
 		asked[#asked + 1] = address
 		return address == "https://example.com/s.json" and SCHEMA or nil
@@ -39,7 +39,7 @@ function T.problems_fixes_suggestions_and_explanations()
 	local answer = made(settings.none())
 	local text = '{\n  "$schema": "https://example.com/s.json",\n  "color": "blue",\n  "count": 1\n}\n'
 	local found = answer("list_problems", { name = "a.json", text = text })
-	eq(found.is, "done")
+	eq(found.discriminator, "done")
 	eq(#found.value.problems, 1)
 	local one = found.value.problems[1]
 	eq(text:sub(one.from_byte + 1, one.to_byte), '"blue"')

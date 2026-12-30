@@ -5,11 +5,11 @@ local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 local display = require("draw.list")
 local fonts = require("text.fonts")
 local formulas = require("pages.formulas")
-local laid_out = require("pages.formulas.laid")
+local laid_out = require("pages.formulas.formula_layout")
 local layouts = require("text.layout")
-local letters = require("pages.formulas.letters")
+local letters = require("pages.formulas.mathematical_alphanumerics")
 local raster = require("draw.raster")
-local trees = require("pages.tree")
+local trees = require("pages.dom_tree")
 local utf8 = require("unicode.utf8")
 
 --: extends(fonts.FontList, layouts.Fonts)
@@ -50,7 +50,7 @@ end
 local function written(node)
 	--: is(node, trees.Node)
 	--: returns(String)
-	if node.is == "text" then
+	if node.discriminator == "text" then
 		local parent, text = node.parent, node.text
 		local cps = utf8.decode(text)
 		local only = #cps == 1 and cps[1]
@@ -108,7 +108,7 @@ end
 function M.what_is_not_laid_out_is_named()
 	local function outside(source, notation)
 		local out = {}
-		for i, one in ipairs(formulas.outside(assert((formulas.read(source, notation))))) do out[i] = one.what end
+		for i, one in ipairs(formulas.find_unsupported_features(assert((formulas.read(source, notation))))) do out[i] = one.what end
 		table.sort(out)
 		return table.concat(out, ", ")
 	end

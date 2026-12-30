@@ -12,7 +12,7 @@ local streams = require("net.streams")
 local M = {}
 
 --: Trust = { library = c_tls.Library, memory = memories.Memory, certificates = c_tls.tls_trust }
---: Tools = { wake = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
+--: EventLoop = { schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }) }
 
 -- What waits below before no more is taken (bytes).
 local MOST_WAITING = 262144
@@ -22,7 +22,7 @@ local CUT = "the connection was closed"
 local Inside = {}
 Inside.__index = Inside
 
-function M.trust(library, memory, pem)
+function M.trust_store_from_pem(library, memory, pem)
 	--: is(library, c_tls.Library)
 	--: is(memory, memories.Memory)
 	--: is(pem, String)
@@ -54,7 +54,7 @@ local function tell(self)
 	--: returns()
 	if self.is_told then return end
 	self.is_told = true
-	self.tools.wake(function()
+	self.tools.schedule(function()
 		self.is_told, self.has_more = false, false
 		local on_ready = self.on_ready
 		if on_ready and not self.is_closed then
@@ -68,7 +68,7 @@ function Inside:read(count)
 	--: is(count, Number)
 	--: returns(Optional(String), Optional(String))
 	if self.is_closed then return nil, "closed" end
-	local n, code = self.library.tls_read(self.session, self.room:part(0, math.min(count, ROOM)))
+	local n, code = self.library.tls_read(self.session, self.room:subarray(0, math.min(count, ROOM)))
 	pump(self)
 	if not n then
 		if code == self.library.TLS_ENDED then return nil, "closed" end
@@ -89,7 +89,7 @@ function Inside:write(data)
 	local link, over = self.link, self.over
 	if self.is_closed or not link then return nil, "closed" end
 	if over then return nil, over end
-	if link:waiting() > MOST_WAITING then return 0, nil end
+	if link:get_buffered_byte_count() > MOST_WAITING then return 0, nil end
 	local n = self.library.tls_write(self.session, self.memory.view(data))
 	if not n then return nil, why(self) end
 	pump(self)
@@ -120,17 +120,17 @@ end
 --: extends(Inside, streams.Stream)
 
 function M.upgrade(tools, trust, stream, host, done)
-	--: is(tools, Tools)
+	--: is(tools, EventLoop)
 	--: is(trust, Trust)
 	--: is(stream, streams.Stream)
 	--: is(host, String)
-	--: is(done, streams.Opened)
+	--: is(done, streams.StreamCallback)
 	--: returns(Function({}, {}))
 	local library = trust.library
 	local session = library.tls_open(trust.certificates, host)
 	if not session then
 		stream:close()
-		tools.wake(function() done(nil, "'" .. host .. "' isn't a host name") end, tools.now_ms())
+		tools.schedule(function() done(nil, "'" .. host .. "' isn't a host name") end, tools.now_ms())
 		return function() end
 	end
 	local self = setmetatable({ tools = tools, library = library, memory = trust.memory, session = session, room = trust.memory.Bytes(ROOM), link = nil, on_ready = nil,
@@ -153,22 +153,22 @@ function M.upgrade(tools, trust, stream, host, done)
 		end
 	end
 	self.link = streams.link(stream, {
-		got = function(data)
+		on_data = function(data)
 			--: is(data, String)
 			library.tls_came(session, trust.memory.view(data))
 			pump(self)
 			check()
 			if not self.is_closed then tell(self) end
 		end,
-		ended = function(reason)
+		on_ended = function(reason)
 			--: is(reason, String)
 			self.over = reason
 			check()
 			if not self.is_closed then tell(self) end
 		end,
-		sent = function()
+		on_bytes_sent = function()
 			local link = self.link
-			if link and not self.is_closed and link:waiting() < MOST_WAITING then tell(self) end
+			if link and not self.is_closed and link:get_buffered_byte_count() < MOST_WAITING then tell(self) end
 		end,
 	})
 	pump(self)
@@ -179,14 +179,14 @@ function M.upgrade(tools, trust, stream, host, done)
 	end
 end
 
-function M.over(tools, trust, reach, host)
-	--: is(tools, Tools)
+function M.create_tls_connector(tools, trust, reach, host)
+	--: is(tools, EventLoop)
 	--: is(trust, Trust)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(host, String)
-	--: returns(streams.Reach)
+	--: returns(streams.Connector)
 	return { name = reach.name, open = function(done)
-		--: is(done, streams.Opened)
+		--: is(done, streams.StreamCallback)
 		local stop = function() end
 		stop = reach.open(function(stream, reason)
 			if stream then stop = M.upgrade(tools, trust, stream, host, done) else done(nil, reason) end

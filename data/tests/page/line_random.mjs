@@ -1,5 +1,5 @@
-// line_random.mjs <directory with the page> <handed.lua> <first seed> <last seed> [show]: page/line.js against lua/web/line.lua,
-// which runs in LuaJIT (computer.lua), over a network that breaks (simulated.mjs), and the program is started again, with or without what it had saved. In
+// line_random.mjs <directory with the page> <handed.lua> <first seed> <last seed> [show]: page/line.js against lua/web/page_connection.lua,
+// which runs in LuaJIT (platform.lua), over a network that breaks (simulated.mjs), and the program is started again, with or without what it had saved. In
 // the end all is quiet, and the page has to show what the computer has. show: prints all that crossed the line.
 import { resolve } from "node:path";
 import { computer, randomly, simulated } from "./simulated.mjs";
@@ -7,12 +7,12 @@ const [page, made, first, last, show] = process.argv.slice(2);
 const load = (name) => import(resolve(page, name));
 const { line } = await load("line.js");
 const { default: stand_ins } = await load("handed.js");
-const { reader, reading } = await load("things/changes.js");
+const { reader, track_reads } = await load("object_store/change_tracking.js");
 
 const PLACES = [
 	["p", "p"], [7, "7"], [true, "true"],
-	[{ is: "tree", tree: { name: "r", inside: [{ name: "l", inside: [] }] } }, "tree 1"],
-	[{ is: "song", song: { id: "s", title: "T", seconds: undefined } }, "song T"],
+	[{ discriminator: "tree", tree: { name: "r", inside: [{ name: "l", inside: [] }] } }, "tree 1"],
+	[{ discriminator: "song", song: { id: "s", title: "T", seconds: undefined } }, "song T"],
 ];
 const totals = { done: 0, refused: 0, unknown: 0, answered: 0, dropped: 0, connections: 0 };
 
@@ -30,7 +30,7 @@ async function run(seed) {
 	const { at, pick, tell, until, crossed } = world;
 	const the_line = line({
 		stamp: "s1", now: () => world.now, later: at, soon: (act) => at(0, act), random, reload: () => false,
-		say: (problem) => problems.push(problem.is), log: (message) => errors.push(new Error(message)),
+		say: (problem) => problems.push(problem.discriminator), log: (message) => errors.push(new Error(message)),
 		new_id: () => Array.from({ length: 32 }, () => "0123456789abcdef"[pick(16)]).join(""),
 		connect: world.connect("device"),
 	});
@@ -44,7 +44,7 @@ async function run(seed) {
 	function look() {
 		if (!is_due) return;
 		is_due = false;
-		reading(part, () => {
+		track_reads(part, () => {
 			seen = {
 				of: shown.map((id) => songs.get(id)), ids: songs.ids(), count: songs.titles.count(),
 				found: songs.find(new Set(shown), shown.length > 1 ? 10 : undefined),
@@ -90,7 +90,7 @@ async function run(seed) {
 	for (let i = 0; i < disturbed; i++) at(pick(100_000), () => disturbances[pick(3)]());
 
 	await until(100_000);
-	// Each "late" is given up after a minute (LONGEST in web.line), and those after it wait so long: one after the other, all of them have to end.
+	// Each "late" is given up after a minute (LONGEST in web.page_connection), and those after it wait so long: one after the other, all of them have to end.
 	await until(260_000 + 61_000 * renames.filter(({ to }) => to === "late").length);
 	await tell("dump");
 	program.end();
@@ -98,19 +98,19 @@ async function run(seed) {
 
 	const bad = [], text = JSON.stringify;
 	const expect = (is_good, what) => { if (!is_good) bad.push(what); };
-	expect(the_line.state().is === "here", `it is ${text(the_line.state())}`);
+	expect(the_line.state().discriminator === "here", `it is ${text(the_line.state())}`);
 	const all = Object.keys(there.songs).sort();
 	shown.forEach((id, i) => {
 		const got = seen.of[i], title = there.songs[id];
-		expect(id === "bad" ? got.is === "waiting" : title === undefined ? got.is === "gone" : got.is === "here" && got.song.title === title, `${id} is ${text(got)}, not ${title}`);
+		expect(id === "bad" ? got.discriminator === "waiting" : title === undefined ? got.discriminator === "gone" : got.discriminator === "here" && got.song.title === title, `${id} is ${text(got)}, not ${title}`);
 	});
-	expect(seen.ids.is === "here" && seen.ids.ids.join() === all.join(), `ids: ${text(seen.ids)}, not ${all}`);
-	expect(there.moved === 0 ? seen.count.is === "waiting" : seen.count === there.moved, `count: ${text(seen.count)}, not ${there.moved}`);
+	expect(seen.ids.discriminator === "here" && seen.ids.ids.join() === all.join(), `ids: ${text(seen.ids)}, not ${all}`);
+	expect(there.moved === 0 ? seen.count.discriminator === "waiting" : seen.count === there.moved, `count: ${text(seen.count)}, not ${there.moved}`);
 	const found = all.filter((id) => shown.includes(id));
-	expect(seen.found.is === "found" && [...seen.found.by].every(([n, song]) => all[n - 1 - (shown.length > 1 ? 10 : 0)] === song.id && song.title === there.songs[song.id])
+	expect(seen.found.discriminator === "found" && [...seen.found.by].every(([n, song]) => all[n - 1 - (shown.length > 1 ? 10 : 0)] === song.id && song.title === there.songs[song.id])
 		&& seen.found.by.size === found.length && seen.found.first === found[0] && seen.found.who === (shown.length > 1 ? "me" : "you"), `found: ${text(seen.found)}`);
 	for (const { to, ended } of renames) {
-		const how = ended[0]?.is, times = there.done.filter((one) => one === to).length;
+		const how = ended[0]?.discriminator, times = there.done.filter((one) => one === to).length;
 		totals[how]++;
 		expect(ended.length === 1, `"${to}" ended ${ended.length} times`);
 		expect(disturbed > 0 || how === "done" || how === "refused", `"${to}": ${how}, with nothing in its way`);

@@ -1,10 +1,10 @@
 -- Which brackets of a text belong together: ( ), [ ] and { }.
 --
 --   brackets.beside(content, at) -> where the bracket is that the caret is at: the one after it, or else the one before it. nil: none
---   brackets.partner(content, at, marks, most) -> where the other one of the bracket at `at` is, or nil if there is none within `most` bytes. marks: a writing.coloring, so that brackets in strings and
+--   brackets.partner(content, at, marks, most) -> where the other one of the bracket at `at` is, or nil if there is none within `most` bytes. marks: a writing.live_highlighting, so that brackets in strings and
 --     comments don't count for those outside of them; nil: all count
-local colorings = require("writing.coloring")
-local pieces = require("text.pieces")
+local colorings = require("writing.live_highlighting")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -13,11 +13,11 @@ local OPENS = { [")"] = "(", ["]"] = "[", ["}"] = "{" } --: is(OPENS, Map(String
 -- How much is looked at in one go.
 local WINDOW = 8192
 
-function M.beside(content, at)
-	--: is(content, pieces.Pieces); is(at, Number)
+function M.find_adjacent(content, at)
+	--: is(content, pieces.PieceTree); is(at, Number)
 	--: returns(Optional(Number))
 	for _, place in ipairs({ at, at - 1 }) do
-		local one = place >= 0 and pieces.between(content, place, place + 1) or ""
+		local one = place >= 0 and pieces.get_text_range(content, place, place + 1) or ""
 		if CLOSES[one] or OPENS[one] then return place end
 	end
 	return nil
@@ -27,7 +27,7 @@ end
 local function kinds_of(marks, from, to, is_back)
 	--: is(marks, Optional(colorings.Coloring)); is(from, Number); is(to, Number); is(is_back, Boolean)
 	--: returns(Function({ Number }, { String }))
-	local list = marks and marks:between(from, to) or {}
+	local list = marks and marks:get_ranges_between(from, to) or {}
 	local i = is_back and #list or 1
 	return function(at)
 		--: is(at, Number)
@@ -43,9 +43,9 @@ local function kinds_of(marks, from, to, is_back)
 end
 
 function M.partner(content, at, marks, most)
-	--: is(content, pieces.Pieces); is(at, Number); is(marks, Optional(colorings.Coloring)); is(most, Number)
+	--: is(content, pieces.PieceTree); is(at, Number); is(marks, Optional(colorings.Coloring)); is(most, Number)
 	--: returns(Optional(Number))
-	local own = pieces.between(content, at, at + 1)
+	local own = pieces.get_text_range(content, at, at + 1)
 	local is_back = OPENS[own] ~= nil
 	local other = CLOSES[own] or OPENS[own]
 	if not other then return nil end
@@ -55,7 +55,7 @@ function M.partner(content, at, marks, most)
 	while math.abs((is_back and from or to) - at) <= most do
 		if is_back then from, to = math.max(0, to - WINDOW), to else from, to = from, math.min(pieces.length(content), from + WINDOW) end
 		if from >= to then return nil end
-		local text, places = pieces.between(content, from, to), {}
+		local text, places = pieces.get_text_range(content, from, to), {}
 		--: is(places, List(Number))
 		local found = text:find(wanted)
 		while found do

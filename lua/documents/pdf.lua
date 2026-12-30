@@ -4,18 +4,18 @@
 --
 -- A PDF only says where on the page each letter is. So paragraphs are guessed from where the lines are, each page is a group, and nothing says what is a heading, a table or a link: that is told as lost. A PDF
 -- can't be changed in place here. One that was scanned has no text at all, which fails: documents.tesseract reads pictures.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local documents = require("documents.document")
 local formats = require("documents.formats")
 local made = require("commands.made.pdftotext")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
-local running = require("repositories.running")
-local tags = require("documents.tags")
+local running = require("repositories.command_queue")
+local tags = require("documents.source_mapped_xml")
 
 local M = {}
 
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place }
 
 local pdftotext = made.itself
 local children, attribute = tags.children, tags.attribute
@@ -28,15 +28,15 @@ end
 
 function M.reader(options)
 	--: is(options, Options)
-	--: returns(documents.Reader)
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, environment = {}, is_busy = function() return false end })
+	--: returns(documents.DocumentReader)
+	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, environment = {}, is_busy_message = function() return false end })
 	return { formats = { formats.pdf }, read = function(original, told)
 		--: is(original, documents.Original)
-		--: is(told, results.Told(results.WithLosses(documents.Document)))
-		if original.format.name ~= "PDF" then return results.later(options.tools, told, results.failed("this Reader only knows PDF")) end
+		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
+		if original.format.name ~= "PDF" then return results.deliver_later(options.tools, told, results.failed("this Reader only knows PDF")) end
 		return running.queued(runner, function(steps, done)
-			--: is(steps, results.Steps); is(done, results.Told(results.WithLosses(documents.Document)))
-			running.ask(runner, steps, pdftotext.call({ pdftotext.bbox_layout(), pdftotext.enc("UTF-8"), pdftotext.raw("-"), pdftotext.raw("-") }), { is_change = false, input = original.content }, done, function(output)
+			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(results.WithDataLosses(documents.Document)))
+			running.ask(runner, steps, pdftotext.call({ pdftotext.bbox_layout(), pdftotext.enc("UTF-8"), pdftotext.raw("-"), pdftotext.raw("-") }), { has_side_effects = false, input = original.content }, done, function(output)
 				local top, why = tags.read(output, false, false)
 				if not top then return done(results.failed(why or "")) end
 				local blocks, names, title, has_text = {}, {}, nil, false
@@ -62,10 +62,10 @@ function M.reader(options)
 								end
 							end
 							has_text = has_text or #text > 0
-							inner[#inner + 1] = { is = "paragraph", text = table.concat(text), marks = {} }
+							inner[#inner + 1] = { discriminator = "paragraph", text = table.concat(text), marks = {} }
 						end
 					end
-					blocks[#blocks + 1] = { is = "group", what = "page", blocks = inner }
+					blocks[#blocks + 1] = { discriminator = "group", group_role = "page", blocks = inner }
 				end
 				local function look(element)
 					--: is(element, tags.Element)
@@ -81,10 +81,10 @@ function M.reader(options)
 				end
 				look(top)
 				if not has_text then return done(results.failed("there is no text in it, only pictures")) end
-				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, leads_to = nil }
+				local document = { format = original.format, content = original.content, title = title, author_names = names, blocks = blocks, change = nil, suggest = nil, read_picture = nil, find_in_source = nil, link_targets = nil }
 				--: is(document, documents.Document)
-				local losses = { { what = "headings, lists, tables, links and pictures", why = "a PDF only says where each letter is" } }
-				--: is(losses, List(results.Loss))
+				local losses = { { lost_item_description = "headings, lists, tables, links and pictures", reason = "a PDF only says where each letter is" } }
+				--: is(losses, List(results.DataLoss))
 				done(results.with_losses(document, losses))
 			end)
 		end, told)

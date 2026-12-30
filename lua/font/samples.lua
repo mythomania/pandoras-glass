@@ -43,7 +43,7 @@ local EMOJI = "😀😍😎🤔🥳👋👍🐈🌻🍕🚀🎉"
 -- How many of its own characters it gets without a sentence.
 local COUNT = 24
 
-function M.has(ranges, code)
+function M.has_code_point(ranges, code)
 	--: is(ranges, List(Number)); is(code, Number)
 	--: returns(Boolean)
 	local low, high = 1, math.floor(#ranges / 2)
@@ -59,7 +59,7 @@ local function has_all(ranges, text)
 	--: is(ranges, List(Number)); is(text, String)
 	--: returns(Boolean)
 	for _, code in ipairs((utf8.decode(text))) do
-		if code ~= 32 and not M.has(ranges, code) then return false end
+		if code ~= 32 and not M.has_code_point(ranges, code) then return false end
 	end
 	return true
 end
@@ -94,7 +94,7 @@ local function own(ranges, count)
 	return table.concat(out)
 end
 
-function M.of(ranges, languages)
+function M.get_sample_text(ranges, languages)
 	--: is(ranges, List(Number)); is(languages, Map(String, Number))
 	--: returns(String)
 	local one = best(ranges, languages)

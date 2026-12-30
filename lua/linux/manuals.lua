@@ -7,7 +7,7 @@
 --     couldn't be read. `git` also reads git-log and the others.
 local description = require("commands.description")
 local path = require("path")
-local sources = require("commands.sources")
+local sources = require("commands.reader_selection")
 
 -- Sections of the manual that are about commands: for everybody, games, and for who looks after the system.
 local SECTIONS = { "man1", "man6", "man8" }
@@ -78,7 +78,7 @@ return function(opts)
 				else
 					for _, command in ipairs(sources.read((where:match("[^/]*$") or where):gsub("%.gz$", ""), text, included)) do
 						-- git-lfs.1 can be a program of its own.
-						if command.words[1] == program then commands[#commands + 1] = command end
+						if command.command_path[1] == program then commands[#commands + 1] = command end
 					end
 				end
 			end

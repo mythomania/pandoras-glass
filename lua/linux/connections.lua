@@ -1,4 +1,4 @@
--- A connection that a program reads and writes without ever waiting: what linux.listeners takes and linux.dialing makes, and
+-- A connection that a program reads and writes without ever waiting: what linux.listeners takes and linux.tcp_client makes, and
 -- also a pipe to another program.
 --
 --   connections(c, memory, sockets) -> connection(fd) -> a Connection; fd: a stream socket that doesn't block
@@ -31,7 +31,7 @@ return function(c, memory, socket)
 	local function room_for(max)
 		--: is(max, Number)
 		if shared:size() < max then shared = memory.Bytes(max) end
-		return shared:part(0, max)
+		return shared:subarray(0, max)
 	end
 
 	local Connection = {}

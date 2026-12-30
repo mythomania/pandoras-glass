@@ -19,8 +19,8 @@ local floor = math.floor
 local PART, PRIME = 16384, 65521
 
 --: Options = { w = Number, h = Number, bits = Number, is_gray = Boolean, has_alpha = Boolean, chunks = List(png_file.Chunk), has_color = Boolean }
---: Read = Function({ Number, memories.Int32s }, {})
---: Rows = { add = Function({ Read, Number, Function({}, {}) }, {}), finish = Function({}, { String }) }
+--: PixelRowReader = Function({ Number, memories.Int32s }, {})
+--: Rows = { write_rows = Function({ PixelRowReader, Number, Function({}, {}) }, {}), finish = Function({}, { String }) }
 
 return function(memory)
 	--: is(memory, memories.Memory)
@@ -35,7 +35,7 @@ return function(memory)
 		local bytes, size, a, b, w = memory.Bytes(PART), 0, 1, 0, o.w
 		local out = { "\137PNG\r\n\26\n", chunk("IHDR", four(w) .. four(o.h) .. string.char(o.bits, (o.is_gray and 0 or 2) + (o.has_alpha and 4 or 0)) .. "\0\0\0") } --: is(out, List(String))
 		if not o.has_color then out[#out + 1] = chunk("sRGB", "\0") end
-		for _, one in ipairs(o.chunks) do out[#out + 1] = chunk(one.kind, one.data) end
+		for _, one in ipairs(o.chunks) do out[#out + 1] = chunk(one.chunk_type, one.data) end
 		local begins = "\120\1"
 		local function flush(is_last)
 			--: is(is_last, Boolean)
@@ -79,7 +79,7 @@ return function(memory)
 			return count
 		end
 		local rows = {
-			add = function(read, count, pause)
+			write_rows = function(read, count, pause)
 				for y = 0, count - 1 do
 					read(y, row)
 					put(1)

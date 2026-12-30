@@ -1,18 +1,18 @@
 -- Opens pictures with ImageMagick 7: also SVG, and with what the file says of itself.
 --
---   magick_opener(workshop, memory) -> a PictureOpener (media.opening). workshop: media.workshop's, with the program `magick`
+--   magick_opener(workshop, memory) -> a PictureOpener (media.open_media). workshop: media.media_tool_sandbox's, with the program `magick`
 --   The program has to be shut in (linux.commands), as a file can be from anybody: it gets that one file and no network, so an SVG that names others shows nothing there
-local films = require("media.films")
+local films = require("media.videos")
 local files = require("files.file")
-local images = require("media.images")
+local images = require("media.pixel_buffer")
 local magick = require("commands.made.magick")
 local memories = require("bind.memory")
-local opening = require("media.opening")
-local pictures = require("media.pictures")
-local profiles = require("media.profiles")
-local recognizing = require("media.recognizing")
+local opening = require("media.open_media")
+local pictures = require("media.images")
+local profiles = require("media.embedded_profiles")
+local recognizing = require("media.format_detection")
 local results = require("results")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 --: Arguments = List(magick.OfMagick)
 -- seconds: how long this one is seen, or 0 if there's only one
@@ -62,7 +62,7 @@ return function(workshop, memory)
 		--: is(inputs, List(workshops.Input))
 		if changes_colors then inputs[2] = { ending = "icc", content = profiles.srgb() } end
 		for _, one in ipairs(all) do sum = sum + one.seconds end
-		return { is = "given", source = { width_px = width, height_px = height, seconds = #all > 1 and sum or nil, read = function(at, told)
+		return { discriminator = "given", source = { width_px = width, height_px = height, seconds = #all > 1 and sum or nil, read = function(at, told)
 			local number, start = 0, 0
 			for i, one in ipairs(all) do
 				if at >= start then number = i - 1 end
@@ -76,7 +76,7 @@ return function(workshop, memory)
 				for _, one in ipairs({ command.auto_orient(), command.colorspace("sRGB"), command.depth("16"), command.endian("LSB"), command.raw("rgba:-") }) do list[#list + 1] = one end
 				bench.run(command.call(list), nil, function(output)
 					local image = images.of_text(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height }, output)
-					bench.tell(image and results.done(image) or results.failed("ImageMagick gave a picture of another size"))
+					bench.tell(image and results.success(image) or results.failed("ImageMagick gave a picture of another size"))
 				end)
 			end, told)
 		end } }
@@ -84,14 +84,14 @@ return function(workshop, memory)
 
 	return { open = function(file, told)
 		--: is(file, files.File)
-		local steps = results.steps()
-		steps.now(file.read(function(read)
-			if read.is ~= "done" then return told(read) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(file.read(function(read)
+			if read.discriminator ~= "done" then return told(read) end
 			local content = read.value
 			local known = recognizing.picture(content:sub(1, recognizing.MOST_BYTES))
 			if not known then return told(results.failed("this is no picture, or none of a format that is known here")) end
 			local kind = known
-			steps.now(workshops.work(workshop, { { ending = "picture", content = content } }, function(bench)
+			steps.set_current_operation(workshops.work(workshop, { { ending = "picture", content = content } }, function(bench)
 				-- It would find out by itself, but take a script for one, too.
 				local name = kind .. ":" .. (bench.names[1] or "")
 				bench.run(command.call({ command.raw(name), command.format("%m\n%w\n%h\n%W\n%H\n%T\n%[orientation]\n"), command.raw("info:-") }), nil, function(output)
@@ -106,16 +106,16 @@ return function(workshop, memory)
 					bench.run(command.call({ command.raw(name .. "[0]"), command.format("%[profile:icc]\n%[EXIF:*]%[*]"), command.raw("info:-") }), nil, function(said)
 						local described, rest = said:match("^([^\n]*)\n(.*)$")
 						local losses, about = {}, about_of(rest or "")
-						--: is(losses, List(results.Loss))
-						if (not described or described == "") and (first.format == "AVIF" or first.format == "HEIC") then losses[1] = { what = "what its colors mean, if it says so without a profile", why = "ImageMagick doesn't tell, and takes them for sRGB" } end
+						--: is(losses, List(results.DataLoss))
+						if (not described or described == "") and (first.format == "AVIF" or first.format == "HEIC") then losses[1] = { lost_item_description = "what its colors mean, if it says so without a profile", reason = "ImageMagick doesn't tell, and takes them for sRGB" } end
 						local width, height = first.width, first.height
 						if TURNED[first.orientation] then width, height = height, width end
 						local function look_for_exif(profile)
 							--: is(profile, Optional(String))
 							--: returns()
 							local is_usable = profile ~= nil and profiles.is_usable(profile)
-							if profile and not is_usable then losses[#losses + 1] = { what = "what its colors mean", why = "its profile isn't one that is known here. They are taken for sRGB" } end
-							local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height, is_usable) --: is(picture, pictures.Picture)
+							if profile and not is_usable then losses[#losses + 1] = { lost_item_description = "what its colors mean", reason = "its profile isn't one that is known here. They are taken for sRGB" } end
+							local picture = first.format == "SVG" and { discriminator = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height, is_usable) --: is(picture, pictures.Picture)
 							local function tell(exif)
 								--: is(exif, Optional(String))
 								--: returns()
@@ -131,6 +131,6 @@ return function(workshop, memory)
 				end)
 			end, told))
 		end))
-		return steps.running
+		return steps.operation
 	end }
 end

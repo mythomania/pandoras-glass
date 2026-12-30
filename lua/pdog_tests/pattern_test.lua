@@ -1,6 +1,6 @@
--- Regular expressions (text.pattern).
+-- Regular expressions (text.regular_expression).
 local handed = require("pdog_tests.handed")
-local pattern = require("text.pattern")
+local pattern = require("text.regular_expression")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq = support.eq
@@ -10,12 +10,12 @@ local T = {}
 local function all(source, text, ignores_case)
 	local one, why = pattern.new(source, ignores_case or false)
 	assert(one, why or "")
-	local seen, out, at = pattern.seen(text, ignores_case or false), {}, 0
+	local seen, out, at = pattern.prepare_search_text(text, ignores_case or false), {}, 0
 	while at <= #text do
 		local match = one.find(seen, at)
 		if not match then break end
-		out[#out + 1] = text:sub(match.from + 1, match.to)
-		at = math.max(match.to, match.from + 1)
+		out[#out + 1] = text:sub(match.start_byte + 1, match.end_byte)
+		at = math.max(match.end_byte, match.start_byte + 1)
 	end
 	return table.concat(out, "|")
 end
@@ -40,14 +40,14 @@ function T.capitals()
 	eq(all("éCOLE", "École école ÉCOLE", true), "École|école|ÉCOLE")
 	eq(all("[A-Z]+", "abC1", true), "abC") eq(all("[A-Z]+", "abC1"), "C")
 	-- The same places, also where small letters would have another length.
-	eq(#pattern.seen("Straße İx ﬁ", true), #"Straße İx ﬁ")
+	eq(#pattern.prepare_search_text("Straße İx ﬁ", true), #"Straße İx ﬁ")
 	eq(all("σοφός", "ΣΟΦΌΣ σοφός", true), "ΣΟΦΌΣ|σοφός")
 end
 
 function T.groups()
 	local match = assert((assert((pattern.new("(\\w+)=(\\d+)|(x)", false))).find("a b=12", 0)))
 	local name, number = assert(match.groups[1]), assert(match.groups[2])
-	eq(match.from, 2) eq(name.to, 3) eq(number.from, 4) eq(match.groups[3] == nil, true)
+	eq(match.start_byte, 2) eq(name.end_byte, 3) eq(number.start_byte, 4) eq(match.groups[3] == nil, true)
 	-- What a branch saved that led nowhere isn't there afterwards.
 	eq(assert((assert((pattern.new("(?:(a)b|ac)", false))).find("ac", 0))).groups[1] == nil, true)
 	eq(assert((pattern.new("hel+o wor", false))).needs, "o wor") eq(assert((pattern.new("a|b", false))).needs, nil)
@@ -63,7 +63,7 @@ end
 -- With backtracking alone these would take years.
 function T.never_long()
 	eq(all("(a*)*b", ("a"):rep(20000)), "") eq(all("(a|a)*b", ("a"):rep(20000)), "") eq(all("(x+x+)+y", ("x"):rep(20000)), "")
-	eq(assert((assert((pattern.new("(a*)*", false))).find("aab", 0))).to, 2)
+	eq(assert((assert((pattern.new("(a*)*", false))).find("aab", 0))).end_byte, 2)
 end
 
 return T

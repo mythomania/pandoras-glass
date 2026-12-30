@@ -1,6 +1,6 @@
-// Writes lua/pages/casing_data.lua: capitals and small letters, as the JavaScript engine that runs this has them.
+// Writes lua/pages/text_transform_data.lua: capitals and small letters, as the JavaScript engine that runs this has them.
 //
-//   node data/browsers/casing.mjs > lua/pages/casing_data.lua
+//   node data/browsers/casing.mjs > lua/pages/text_transform_data.lua
 const pairs = (change) => {
 	const lines = [""];
 	for (let cp = 0x80; cp < 0x1FFFF; cp++) {

@@ -4,7 +4,7 @@
 -- Windows keeps an icon under those that aren't always seen until the person drags it out. A press has no token: whoever is pressed may come to the front.
 local memories = require("bind.memory")
 local tray = require("tray.tray")
-local turns_of = require("windows.turns")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
 
 -- Windows scales what isn't the size of small icons at the density of the taskbar's screen: down from this one, which is that of 200 %.

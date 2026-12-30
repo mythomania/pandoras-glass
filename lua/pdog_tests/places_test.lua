@@ -2,9 +2,9 @@
 -- documentation says, and weren't tried for real.
 local json = require("web.json")
 local made_up_site = require("pdog_tests.made_up_site")
-local map = require("places.map")
+local map = require("geography.map")
 local neighbors = require("pdog_tests.neighbors")
-local places = require("places.place")
+local places = require("geography.geographic_location")
 local support = ...
 local eq = support.eq
 
@@ -24,14 +24,14 @@ local A, B = { latitude = 50, longitude = 8 }, { latitude = 50.01, longitude = 8
 
 local function connect(world, port, description)
 	local read = assert(require("net.openapi").read(assert(json.read(support.read(support.root .. "/data/net/" .. description), 100))))
-	return require("net.routes").connect(world.tools, world.to(port), read.about, read.routes, { base = "", headers = {} })
+	return require("net.routes").connect(world.tools, world.to(port), read.service_description, read.routes, { base = "", headers = {} })
 end
 local function answer_json(text) return 200, { ["Content-Type"] = "application/json" }, text end
 local function town() return assert(map.read(TOWN)) end
 
 -- Places
 local PLACES, FIND = {}, {}
-function PLACES.places_in_a_map(world) return map.places({ tools = world.tools, map = town() }) end
+function PLACES.places_in_a_map(world) return map.create_geocoder({ tools = world.tools, map = town() }) end
 function PLACES.places_by_nominatim(world)
 	local site = made_up_site(world, function(request)
 		local house = '{"place_id":1,"lat":"%s","lon":"%s","category":"amenity","type":"cafe","importance":0.1,"name":"%s","display_name":"%s, South Street, Smalltown","boundingbox":[]}'
@@ -43,7 +43,7 @@ function PLACES.places_by_nominatim(world)
 		if not request.target:find("[?&]q=[Tt]ea") then return answer_json("[]") end
 		return answer_json("[" .. (request.target:find("viewbox=", 1, true) and old .. "," .. new or new .. "," .. old) .. "]")
 	end)
-	return require("places.nominatim")({ connection = connect(world, site.port, "nominatim.json"), language = "en" })
+	return require("geography.nominatim")({ connection = connect(world, site.port, "nominatim.json"), language = "en" })
 end
 function FIND.finding(world, own)
 	local all = world.value(function(told) return own.find({ words = "tea" }, told) end).items
@@ -57,12 +57,12 @@ function FIND.finding(world, own)
 end
 function FIND.what_is_there(world, own)
 	eq(world.value(function(told) return own.find_at({ latitude = 50.0001, longitude = 8.0099 }, told) end).name, "Tea House")
-	eq(world.ask(function(told) return own.find_at({ latitude = 10, longitude = 8 }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.find_at({ latitude = 10, longitude = 8 }, told) end).discriminator, "failed")
 end
 
 -- Ways
 local WAYS, GO = {}, {}
-function WAYS.ways_in_a_map(world) return function(by) return map.ways({ tools = world.tools, map = town(), by = by }) end end
+function WAYS.ways_in_a_map(world) return function(by) return map.create_route_planner({ tools = world.tools, map = town(), by = by }) end end
 local function roads(way)
 	local all = {}
 	for i, one in ipairs(way.steps) do all[i] = one.road end
@@ -78,8 +78,8 @@ function GO.by_car(world, make)
 	eq(#way.line, 3)
 	assert(math.abs(way.line[2].longitude - 8.01) < 1e-4)
 	-- Back, the street is one way, and the other road is closed.
-	eq(world.ask(function(told) return own.find_ways({ from = B, to = A }, told) end).is, "failed")
-	eq(world.ask(function(told) return own.find_ways({ from = A, to = { latitude = 50.03, longitude = 8.02 } }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.find_ways({ from = B, to = A }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.find_ways({ from = A, to = { latitude = 50.03, longitude = 8.02 } }, told) end).discriminator, "failed")
 end
 function GO.on_foot(world, make)
 	local way = world.value(function(told) return make("foot").find_ways({ from = B, to = { latitude = 50.01, longitude = 8 } }, told) end)[1]
@@ -94,7 +94,7 @@ function WEATHER.weather_by_open_meteo(world)
 		assert(request.target:find("latitude=50.12&longitude=8.99", 1, true), request.target)
 		return answer_json('{"latitude":50.1,"longitude":9,"hourly_units":{},"hourly":{"time":[1772438400,1772442000,1772445600],"temperature_2m":[4.5,5,null],"precipitation":[9,0.3,0],"wind_speed_10m":[2.5,3,3],"weather_code":[61,95,0]}}')
 	end)
-	return { site = site, weather = require("places.open_meteo")({ connection = connect(world, site.port, "open-meteo.json"), days = 7 }), made_by = "Open-Meteo.com" }
+	return { site = site, weather = require("geography.open_meteo")({ connection = connect(world, site.port, "open-meteo.json"), days = 7 }), made_by = "Open-Meteo.com" }
 end
 function WEATHER.weather_by_met_norway(world)
 	local site = made_up_site(world, function(request)
@@ -103,7 +103,7 @@ function WEATHER.weather_by_met_norway(world)
 		return answer_json('{"type":"Feature","properties":{"meta":{},"timeseries":[' .. at("2026-03-02T08:00:00Z", "4.5", "2.5", ',"next_1_hours":{"summary":{"symbol_code":"lightrain"},"details":{"precipitation_amount":0.3}}') .. ","
 			.. at("2026-03-02T09:00:00Z", "5", "3", ',"next_6_hours":{"summary":{"symbol_code":"rainshowersandthunder_day"},"details":{"precipitation_amount":0}}') .. "]}}")
 	end)
-	return { site = site, weather = require("places.met_norway")({ connection = connect(world, site.port, "met-norway.json") }), made_by = "MET Norway" }
+	return { site = site, weather = require("geography.met_norway")({ connection = connect(world, site.port, "met-norway.json") }), made_by = "MET Norway" }
 end
 function LOOK.forecast(world, own)
 	local position = { latitude = 50.123456, longitude = 8.987654 }
@@ -117,10 +117,10 @@ function LOOK.forecast(world, own)
 	eq(first.wind_meters_per_second, 2.5)
 	eq(first.sky .. " " .. second.sky, "rain thunder")
 	own.site.close()
-	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).is, "not now")
+	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).discriminator, "not now")
 end
 
-local watched = require("places.place_watched")
+local watched = require("geography.geographic_location_observer")
 neighbors.add_watched(WEATHER, "weather_by_open_meteo", watched.Weather, "weather")
 function PLACES.places_in_a_map_watched(world) return watched.Places(PLACES.places_in_a_map(world), world.watcher) end
 function WAYS.ways_in_a_map_watched(world) return function(by) return watched.Ways(WAYS.ways_in_a_map(world)(by), world.watcher) end end

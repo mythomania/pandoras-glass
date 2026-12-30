@@ -16,7 +16,7 @@ function M.blocks(text)
 	--: returns(List(documents.Block))
 	local known = language
 	if not known then
-		local own = markdown.language(markdown.usual)
+		local own = markdown.language(markdown.default_syntax)
 		known = function(content)
 			local reading = own.read({ content })
 			return reading and reading.blocks or {}
@@ -26,7 +26,7 @@ function M.blocks(text)
 	return known((text:gsub("\r\n?", "\n")))
 end
 
-function M.cut(text, most)
+function M.truncate(text, most)
 	--: is(text, String); is(most, Number)
 	--: returns(String)
 	if #text <= most then return text end
@@ -43,15 +43,15 @@ end
 function M.plain(text, most)
 	--: is(text, String); is(most, Number)
 	--: returns(String)
-	return M.cut(documents.plain(M.blocks(text)):gsub("%s+$", ""), most)
+	return M.truncate(documents.plain(M.blocks(text)):gsub("%s+$", ""), most)
 end
 
---: Run = { text = String, how = String }
---: Part = { kind = OneOf("text", "heading", "code", "line"), depth = Number, sign = String, runs = List(Run) }
+--: Run = { text = String, text_style = String }
+--: Part = { block_type = OneOf("text", "heading", "code", "line"), depth = Number, sign = String, runs = List(Run) }
 
 local HOW = { strong = "strong", emphasized = "emphasized" } --: is(HOW, Map(String, String))
 
-function M.parts(text, most)
+function M.parse_flat_blocks(text, most)
 	--: is(text, String); is(most, Number)
 	--: returns(List(Part))
 	local out, left = {}, most --: is(out, List(Part)); is(left, Number)
@@ -61,22 +61,22 @@ function M.parts(text, most)
 		--: is(kind, OneOf("text", "heading", "code", "line")); is(depth, Number); is(words, String); is(marks, List(documents.Mark))
 		--: returns()
 		if left <= 0 or kind ~= "line" and not words:find("%S") then return end
-		local shown, sorted, runs, at = M.cut(words, left), {}, {}, 0 --: is(sorted, List(documents.Mark)); is(runs, List(Run))
+		local shown, sorted, runs, at = M.truncate(words, left), {}, {}, 0 --: is(sorted, List(documents.Mark)); is(runs, List(Run))
 		-- The marks of one that was cut could be about what is gone.
 		local is_whole = #words <= left
 		left = left - #words
 		for i, one in ipairs(marks) do sorted[i] = one end
 		table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
 		for _, one in ipairs(is_whole and sorted or {}) do
-			local how = one.is == "look" and HOW[one.look] or one.is == "code" and "code" or one.is == "link" and "link" or nil
+			local how = one.discriminator == "look" and HOW[one.text_style] or one.discriminator == "code" and "code" or one.discriminator == "link" and "link" or nil
 			-- Of several at one place the outermost counts.
 			if how and one.from_byte >= at and one.from_byte < one.to_byte then
-				if one.from_byte > at then runs[#runs + 1] = { text = shown:sub(at + 1, one.from_byte), how = "plain" } end
-				runs[#runs + 1], at = { text = shown:sub(one.from_byte + 1, one.to_byte), how = how }, one.to_byte
+				if one.from_byte > at then runs[#runs + 1] = { text = shown:sub(at + 1, one.from_byte), text_style = "plain" } end
+				runs[#runs + 1], at = { text = shown:sub(one.from_byte + 1, one.to_byte), text_style = how }, one.to_byte
 			end
 		end
-		if at < #shown then runs[#runs + 1] = { text = shown:sub(at + 1), how = "plain" } end
-		out[#out + 1] = { kind = kind, depth = depth, sign = sign, runs = runs }
+		if at < #shown then runs[#runs + 1] = { text = shown:sub(at + 1), text_style = "plain" } end
+		out[#out + 1] = { block_type = kind, depth = depth, sign = sign, runs = runs }
 		sign = ""
 	end
 	local go = nil --: is(go, Optional(Function({ List(documents.Block), Number }, {})))
@@ -88,19 +88,19 @@ function M.parts(text, most)
 	go = function(blocks, depth)
 		for _, one in ipairs(blocks) do
 			if left <= 0 then break end
-			if one.is == "paragraph" then add("text", depth, one.text, one.marks)
-			elseif one.is == "heading" then add("heading", depth, one.text, one.marks)
-			elseif one.is == "code" then add("code", depth, one.text:gsub("\n+$", ""), {})
-			elseif one.is == "line" then add("line", depth, "", {})
-			elseif one.is == "quote" then inside(one.blocks, depth + 1)
-			elseif one.is == "group" then inside(one.blocks, depth)
-			elseif one.is == "list" then
+			if one.discriminator == "paragraph" then add("text", depth, one.text, one.marks)
+			elseif one.discriminator == "heading" then add("heading", depth, one.text, one.marks)
+			elseif one.discriminator == "code" then add("code", depth, one.text:gsub("\n+$", ""), {})
+			elseif one.discriminator == "line" then add("line", depth, "", {})
+			elseif one.discriminator == "quote" then inside(one.blocks, depth + 1)
+			elseif one.discriminator == "group" then inside(one.blocks, depth)
+			elseif one.discriminator == "list" then
 				for i, item in ipairs(one.items) do
 					if item.is_checked ~= nil then sign = item.is_checked and "☑" or "☐" else sign = one.is_numbered and (one.first_number + i - 1) .. "." or "•" end
 					inside(item.blocks, depth + 1)
 				end
 				sign = ""
-			elseif one.is == "table" then
+			elseif one.discriminator == "table" then
 				for _, row in ipairs(one.rows) do
 					local cells = {} --: is(cells, List(String))
 					for i, cell in ipairs(row) do cells[i] = documents.plain(cell.blocks):gsub("\n", " ") end

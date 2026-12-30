@@ -85,13 +85,13 @@ return function(c, memory, watch, share)
 	-- The first size bytes of the file fd, or nil; closes fd either way.
 	-- Another process may have the same descriptor, so where it reads next
 	-- stays as it is.
-	function M.take(fd, size)
+	function M.read_and_close(fd, size)
 		--: is(fd, Descriptor)
 		--: is(size, Number)
 		--: returns(Optional(String))
 		local room, parts, got = memory.Bytes(CHUNK), {}, 0
 		while got < size do
-			local n, reason = c.pread(fd, room:part(0, min(CHUNK, size - got)), got)
+			local n, reason = c.pread(fd, room:subarray(0, min(CHUNK, size - got)), got)
 			if n == 0 or not n and reason ~= c.EINTR then break end
 			if n then
 				parts[#parts + 1] = room:text(0, n)

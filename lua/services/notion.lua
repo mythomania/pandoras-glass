@@ -1,4 +1,4 @@
--- From notion.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From notion.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -32,7 +32,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -78,7 +78,7 @@ function M.write_Get_data_source_gives_properties_value(value)
 	local v2 = value.name
 	if v2 ~= nil then fields.name = M.write_text(v2) end
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Get_data_source_gives_properties_value(value)
 	--: is(value, Optional(Json))
@@ -100,7 +100,7 @@ function M.write_Map_of_Get_data_source_gives_properties_value(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_Get_data_source_gives_properties_value(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_Get_data_source_gives_properties_value(value)
 	--: is(value, Optional(Json))
@@ -124,7 +124,7 @@ function M.write_Get_data_source_gives(value)
 	local v1 = value.id
 	if v1 ~= nil then fields.id = M.write_text(v1) end
 	fields.properties = M.write_Map_of_Get_data_source_gives_properties_value(value.properties)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Get_data_source_gives(value)
 	--: is(value, Optional(Json))
@@ -149,7 +149,7 @@ function M.write_List_pages_body(value)
 	if v2 ~= nil then fields.result_type = M.write_text(v2) end
 	local v3 = value.start_cursor
 	if v3 ~= nil then fields.start_cursor = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_pages_body(value)
 	--: is(value, Optional(Json))
@@ -171,7 +171,7 @@ function M.write_Map_of_any(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
@@ -200,7 +200,7 @@ function M.write_Page(value)
 	fields.properties = M.write_Map_of_any(value.properties)
 	local v5 = value.url
 	if v5 ~= nil then fields.url = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Page(value)
 	--: is(value, Optional(Json))
@@ -226,7 +226,7 @@ function M.write_List_of_Page(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Page(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Page(value)
 	--: is(value, Optional(Json))
@@ -251,7 +251,7 @@ function M.write_List_pages_gives(value)
 	local v2 = value.next_cursor
 	if v2 ~= nil then fields.next_cursor = M.write_text(v2) end
 	fields.results = M.write_List_of_Page(value.results)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_pages_gives(value)
 	--: is(value, Optional(Json))
@@ -274,7 +274,7 @@ function M.write_Add_page_body_parent(value)
 	--: is(fields, schema.Fields)
 	fields.data_source_id = M.write_text(value.data_source_id)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Add_page_body_parent(value)
 	--: is(value, Optional(Json))
@@ -299,7 +299,7 @@ function M.write_Add_page_body(value)
 	if v2 ~= nil then fields.markdown_version = M.write_text(v2) end
 	fields.parent = M.write_Add_page_body_parent(value.parent)
 	fields.properties = M.write_Map_of_any(value.properties)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Add_page_body(value)
 	--: is(value, Optional(Json))
@@ -326,7 +326,7 @@ function M.write_Change_page_body(value)
 	if v1 ~= nil then fields.in_trash = M.write_boolean(v1) end
 	local v2 = value.properties
 	if v2 ~= nil then fields.properties = M.write_Map_of_any(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Change_page_body(value)
 	--: is(value, Optional(Json))
@@ -346,7 +346,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -373,7 +373,7 @@ function M.write_Markdown(value)
 	fields.truncated = M.write_boolean(value.truncated)
 	local v4 = value.unknown_block_ids
 	if v4 ~= nil then fields.unknown_block_ids = M.write_List_of_text(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Markdown(value)
 	--: is(value, Optional(Json))
@@ -397,7 +397,7 @@ function M.write_Change_markdown_body_insert_content_position(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.type = M.write_text(value.type)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Change_markdown_body_insert_content_position(value)
 	--: is(value, Optional(Json))
@@ -417,7 +417,7 @@ function M.write_Change_markdown_body_insert_content(value)
 	fields.content = M.write_text(value.content)
 	local v2 = value.position
 	if v2 ~= nil then fields.position = M.write_Change_markdown_body_insert_content_position(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Change_markdown_body_insert_content(value)
 	--: is(value, Optional(Json))
@@ -438,7 +438,7 @@ function M.write_Replacement(value)
 	--: is(fields, schema.Fields)
 	fields.new_str = M.write_text(value.new_str)
 	fields.old_str = M.write_text(value.old_str)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Replacement(value)
 	--: is(value, Optional(Json))
@@ -458,7 +458,7 @@ function M.write_List_of_Replacement(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Replacement(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Replacement(value)
 	--: is(value, Optional(Json))
@@ -482,7 +482,7 @@ function M.write_Change_markdown_body_update_content(value)
 	local v1 = value.allow_deleting_content
 	if v1 ~= nil then fields.allow_deleting_content = M.write_boolean(v1) end
 	fields.content_updates = M.write_List_of_Replacement(value.content_updates)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Change_markdown_body_update_content(value)
 	--: is(value, Optional(Json))
@@ -508,7 +508,7 @@ function M.write_Change_markdown_body(value)
 	fields.type = M.write_text(value.type)
 	local v4 = value.update_content
 	if v4 ~= nil then fields.update_content = M.write_Change_markdown_body_update_content(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Change_markdown_body(value)
 	--: is(value, Optional(Json))
@@ -529,79 +529,79 @@ end
 function M.get_data_source(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_data_source_takes)
-	--: is(done, Function({ Optional(Get_data_source_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Get_data_source_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.data_source_id = M.write_text(arguments.data_source_id)
-	return connection.call("get_data_source", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Get_data_source_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("get_data_source", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Get_data_source_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.list_pages(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, List_pages_takes)
-	--: is(done, Function({ Optional(List_pages_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(List_pages_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.data_source_id = M.write_text(arguments.data_source_id)
 	own.body = M.write_List_pages_body(arguments.body)
-	return connection.call("list_pages", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_pages_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("list_pages", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_List_pages_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.add_page(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Add_page_takes)
-	--: is(done, Function({ Optional(Page), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Page), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_page_body(arguments.body)
-	return connection.call("add_page", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("add_page", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.get_page(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_page_takes)
-	--: is(done, Function({ Optional(Page), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Page), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.page_id = M.write_text(arguments.page_id)
-	return connection.call("get_page", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("get_page", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.change_page(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Change_page_takes)
-	--: is(done, Function({ Optional(Page), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Page), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.page_id = M.write_text(arguments.page_id)
 	own.body = M.write_Change_page_body(arguments.body)
-	return connection.call("change_page", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("change_page", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Page(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.get_markdown(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Get_markdown_takes)
-	--: is(done, Function({ Optional(Markdown), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Markdown), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -609,8 +609,8 @@ function M.get_markdown(connection, arguments, done, hearing)
 	own.page_id = M.write_text(arguments.page_id)
 	local v2 = arguments.markdown_version
 	if v2 ~= nil then own.markdown_version = M.write_text(v2) end
-	return connection.call("get_markdown", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Markdown(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("get_markdown", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Markdown(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -618,15 +618,15 @@ end
 function M.change_markdown(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Change_markdown_takes)
-	--: is(done, Function({ Optional(Markdown), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Markdown), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.page_id = M.write_text(arguments.page_id)
 	own.body = M.write_Change_markdown_body(arguments.body)
-	return connection.call("change_markdown", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Markdown(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("change_markdown", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Markdown(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

@@ -1,63 +1,63 @@
--- From lua/pdog/font_views.lua. Made by lua/web/carried_from_annotations/write.lua: don't change it here.
-local described = require("web.described")
+-- From lua/pdog/font_views.lua. Made by lua/web/carried_from_annotations/write_codecs.lua: don't change it here.
+local described = require("web.type_descriptions")
 local file_types = require("files.file_types")
 
 local own = {
-	["pdog.font_views.Section"] = { is = "record",
+	["pdog.font_views.Section"] = { discriminator = "record",
 		fields = {
-			{ name = "name", kind = { is = "text", holds = "nothing private" } },
-			{ name = "first", kind = { is = "number" } },
-			{ name = "count", kind = { is = "number" } },
+			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "first", data_type = { discriminator = "number" } },
+			{ name = "count", data_type = { discriminator = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.ToDescribe"] = { is = "record",
+	["pdog.font_views.ToDescribe"] = { discriminator = "record",
 		fields = {
-			{ name = "file", kind = { is = "type", name = "files.file.File" } },
-			{ name = "index", kind = { is = "number" } },
+			{ name = "file", data_type = { discriminator = "type", name = "files.file.File" } },
+			{ name = "index", data_type = { discriminator = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.Described"] = { is = "record",
+	["pdog.font_views.FontDescription"] = { discriminator = "record",
 		fields = {
-			{ name = "faces", kind = { is = "number" } },
-			{ name = "names", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
-			{ name = "face", kind = { is = "text", holds = "content" } },
-			{ name = "sections", kind = { is = "list", of = { is = "type", name = "pdog.font_views.Section" } } },
+			{ name = "faces", data_type = { discriminator = "number" } },
+			{ name = "names", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
+			{ name = "face", data_type = { discriminator = "text", sensitivity = "content" } },
+			{ name = "sections", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "pdog.font_views.Section" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.Codes"] = { is = "record",
+	["pdog.font_views.Codes"] = { discriminator = "record",
 		fields = {
-			{ name = "codes", kind = { is = "list", of = { is = "number" } } },
+			{ name = "codes", data_type = { discriminator = "list", element_type = { discriminator = "number" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.Named"] = { is = "record",
+	["pdog.font_views.Named"] = { discriminator = "record",
 		fields = {
-			{ name = "names", kind = { is = "list", of = { is = "text", holds = "nothing private" } } },
+			{ name = "names", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.Letters"] = { is = "record",
+	["pdog.font_views.Letters"] = { discriminator = "record",
 		fields = {
-			{ name = "text", kind = { is = "text", holds = "nothing private" } },
-			{ name = "path", kind = { is = "text", holds = "nothing private" } },
-			{ name = "left", kind = { is = "number" } },
-			{ name = "top", kind = { is = "number" } },
-			{ name = "width", kind = { is = "number" } },
-			{ name = "height", kind = { is = "number" } },
+			{ name = "text", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "path", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "left", data_type = { discriminator = "number" } },
+			{ name = "top", data_type = { discriminator = "number" } },
+			{ name = "width", data_type = { discriminator = "number" } },
+			{ name = "height", data_type = { discriminator = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.font_views.FontViews"] = { is = "record",
+	["pdog.font_views.FontViews"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "describe", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.font_views.ToDescribe" }, gives = { is = "type", name = "pdog.font_views.Described" }, is_optional = false },
-			{ name = "names", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "pdog.font_views.Codes" }, gives = { is = "type", name = "pdog.font_views.Named" }, is_optional = false },
-			{ name = "letters", does = "reads", destroys = false, way = "called", takes = { is = "type", name = "files.file.File" }, gives = { is = "type", name = "pdog.font_views.Letters" }, is_optional = false },
+			{ name = "describe", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.font_views.ToDescribe" }, result_type = { discriminator = "type", name = "pdog.font_views.FontDescription" }, is_optional = false },
+			{ name = "names", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.font_views.Codes" }, result_type = { discriminator = "type", name = "pdog.font_views.Named" }, is_optional = false },
+			{ name = "letters", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "pdog.font_views.Letters" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)
 
-return described.with(own, { file_types })
+return described.merge(own, { file_types })

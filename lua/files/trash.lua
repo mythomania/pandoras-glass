@@ -11,25 +11,25 @@
 --     folders() -> the folders that have the items directly in them now, for following changes
 --     list, noted, folders: nil where the trash can only be put into
 --   Noted: path: where it is in the trash. origin: the path that it had. trashed_at_unix_seconds: nil: unknown
--- Paths: as in files.on_disk. seen: the told_by of the folder.Entry when the user saw it; fails if another item is there now. nil: any item
+-- Paths: as in files.file_system. seen: the entity_tag of the folder.Entry when the user saw it; fails if another item is there now. nil: any item
 
 local results = require("results")
 
---: Put = Function({ Optional(String), String }, {})
---: Told = Function({ Optional(String) }, {})
---: Noted = {
+--: TrashedPathCallback = Function({ Optional(String), String }, {})
+--: TrashCompletionCallback = Function({ Optional(String) }, {})
+--: TrashInfo = {
 --:   path = String,
 --:   origin = String,
 --:   trashed_at_unix_seconds = Optional(Number),
 --: }
 --: Trash = {
---:   put = Function({ String, Optional(String), Put, Optional(Noted) }, {}),
---:   put_back = Function({ String, String, Optional(String), Told }, {}),
---:   add = Function({ String, String, Put }, {}),
---:   delete = Function({ String, Optional(String), Told }, { results.Running }),
---:   is_in = Function({ String }, { Boolean }),
---:   list = Optional(Function({ Function({ List(Noted) }, {}) }, {})),
---:   noted = Optional(Function({ String }, { Optional(Noted) })),
+--:   move_path_to_trash = Function({ String, Optional(String), TrashedPathCallback, Optional(TrashInfo) }, {}),
+--:   restore_from_trash = Function({ String, String, Optional(String), TrashCompletionCallback }, {}),
+--:   add_file_content = Function({ String, String, TrashedPathCallback }, {}),
+--:   delete = Function({ String, Optional(String), TrashCompletionCallback }, { results.Operation }),
+--:   is_in_trash = Function({ String }, { Boolean }),
+--:   list = Optional(Function({ Function({ List(TrashInfo) }, {}) }, {})),
+--:   noted = Optional(Function({ String }, { Optional(TrashInfo) })),
 --:   folders = Optional(Function({}, { List(String) })),
 --: }
 

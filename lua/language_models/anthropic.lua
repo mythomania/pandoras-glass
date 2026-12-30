@@ -13,7 +13,7 @@ local schema = require("net.schema")
 local streams = require("net.streams")
 
 --: local Json = json.Json
---: Options = { tools = http.Tools, reach = streams.Reach, key = results.Password(String), silent_ms = Number, effort = Optional(OneOf("low", "medium", "high")) }
+--: Options = { tools = http.HttpClientDependencies, reach = streams.Connector, key = results.Password(String), silent_ms = Number, effort = Optional(OneOf("low", "medium", "high")) }
 
 local VERSION = "2026-10-21"
 -- One has to be said. More than an answer usually needs, as what it thinks counts, too.
@@ -27,7 +27,7 @@ local STATUS = { rate_limit_error = 429, api_error = 500, timeout_error = 504, o
 local function object(fields)
 	--: is(fields, schema.Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 return function(options)
@@ -45,16 +45,16 @@ return function(options)
 				local parts = {}
 				--: is(parts, List(Json))
 				for k, part in ipairs(one.parts) do
-					if part.is == "text" then parts[k] = object({ type = "text", text = part.text })
+					if part.discriminator == "text" then parts[k] = object({ type = "text", text = part.text })
 					else parts[k] = object({ type = "image", source = object({ type = "base64", media_type = part.content_type, data = hash.base64(part.content) }) }) end
 				end
-				messages[i] = object({ role = one.by == "person" and "user" or "assistant", content = { is = "list", items = parts } })
+				messages[i] = object({ role = one.by == "person" and "user" or "assistant", content = { discriminator = "list", items = parts } })
 			end
-			return events.ask(how, { model = id, max_tokens = question.most_tokens or math.min(most, MOST_TOKENS), stream = true, system = question.instructions ~= "" and question.instructions or nil, messages = { is = "list", items = messages },
+			return events.ask(how, { model = id, max_tokens = question.most_tokens or math.min(most, MOST_TOKENS), stream = true, system = question.instructions ~= "" and question.instructions or nil, messages = { discriminator = "list", items = messages },
 				output_config = options.effort and object({ effort = options.effort }) or nil }, function(fields)
 				if fields.type == "error" then
 					local problem = schema.fields(fields.error)
-					return { trouble = events.trouble(STATUS[problem and schema.text(problem.type) or ""] or 400, fields, {}) }
+					return { trouble = events.error_result_from_response(STATUS[problem and schema.text(problem.type) or ""] or 400, fields, {}) }
 				end
 				local delta = schema.fields(fields.delta)
 				if fields.type == "content_block_delta" then return { text = delta and delta.type == "text_delta" and schema.text(delta.text) or nil } end
@@ -64,23 +64,23 @@ return function(options)
 		end }
 	end
 	return { list_models = function(told)
-		local steps, all = results.steps(), {}
+		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(model.Model))
 		local function go(after)
 			--: is(after, String)
 			--: returns()
-			steps.now(events.get(how, "/v1/models?limit=100" .. after, function(result)
-				if result.is ~= "done" then return told(result) end
+			steps.set_current_operation(events.get_json(how, "/v1/models?limit=100" .. after, function(result)
+				if result.discriminator ~= "done" then return told(result) end
 				for _, one in ipairs(schema.items(result.value.data) or {}) do
 					local own = schema.fields(one)
 					local id = own and schema.text(own.id)
 					if own and id then all[#all + 1] = model_of(id, schema.text(own.display_name) or id, schema.number(own.max_tokens) or 4096) end
 				end
 				local last = schema.text(result.value.last_id)
-				if result.value.has_more == true and last then go("&after_id=" .. http.escape(last)) else told(results.done(all)) end
+				if result.value.has_more == true and last then go("&after_id=" .. http.escape(last)) else told(results.success(all)) end
 			end))
 		end
 		go("")
-		return steps.running
+		return steps.operation
 	end }
 end

@@ -3,7 +3,7 @@
 local support = ...
 local bit = require("bit")
 local display = require("draw.list")
-local on_processor = require("draw.on_processor")
+local on_processor = require("draw.cpu_painter")
 local raster = require("draw.raster")
 local layout = require("text.layout")
 local band, bor, rshift, lshift = bit.band, bit.bor, bit.rshift, bit.lshift

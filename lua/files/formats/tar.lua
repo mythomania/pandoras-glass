@@ -1,4 +1,4 @@
--- tar archives: a Format of lua/files/inside.lua. POSIX ustar and pax (IEEE Std 1003.1-2024, "pax"), and the long names and large numbers of GNU tar.
+-- tar archives: a Format of lua/files/container_formats.lua. POSIX ustar and pax (IEEE Std 1003.1-2024, "pax"), and the long names and large numbers of GNU tar.
 --
 --   tar(tools) -> the Format. tools: { now_ms, wake, unix_time() }. An empty file is an archive with nothing in it
 --
@@ -10,9 +10,9 @@ local files = require("files.file")
 local heads = require("files.formats.tar_heads")
 local results = require("results")
 
---: local Running = results.Running
---: Tools = { now_ms = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
---: extends(Tools, results.Tools)
+--: local Running = results.Operation
+--: EventLoopWithUnixTime = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), unix_time = Function({}, { Number }) }
+--: extends(EventLoopWithUnixTime, results.EventLoop)
 -- One in the archive. at: where it begins, with what is only about it; next_at: where that of the next one begins. records: what pax says about it. first: whose content it has. leads_to: of a link that is there once more
 --: Entry = { header = String, records = Map(String, String), at = Number, content_at = Number, count_bytes = Number, next_at = Number, path = String, first = Optional(archives.Item), problem = Optional(String), leads_to = Optional(String) }
 -- In the order of the archive. count_bytes > 0: what is for all that follow, and stays
@@ -81,14 +81,14 @@ end
 
 
 return function(tools)
-	--: is(tools, Tools)
+	--: is(tools, EventLoopWithUnixTime)
 	local blocks_of = weak_map() --: is(blocks_of, Map(archives.Listing, List(Block)))
 	local known = weak_map() --: is(known, Map(archives.Item, Entry))
 
 	local function list(steps, file, fail, next_)
-		--: is(steps, results.Steps)
+		--: is(steps, results.OperationSequence)
 		--: is(file, files.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
 		local items, blocks, problems, by_path = {}, {}, {}, {}
@@ -103,8 +103,8 @@ return function(tools)
 			--: is(take, Function({ String }, {}))
 			--: returns()
 			if at >= ahead_at and at + count <= ahead_at + #ahead then return take(ahead:sub(at - ahead_at + 1, at - ahead_at + count)) end
-			steps.now(file.read_part({ from_byte = at, count_bytes = math.max(count, AHEAD) }, function(got)
-				if got.is ~= "done" then return fail(got) end
+			steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = math.max(count, AHEAD) }, function(got)
+				if got.discriminator ~= "done" then return fail(got) end
 				ahead, ahead_at = got.value, at
 				take(ahead:sub(1, count))
 			end))
@@ -130,23 +130,23 @@ return function(tools)
 			-- Links and folders have none, whatever they say (as GNU tar and libarchive read them).
 			if kind == SAME_FILE or kind == LINK or kind == FOLDER or kind == "3" or kind == "4" or kind == "6" then size = 0 end
 			local mode = number(header, 100, 8)
-			local item = { path = path, is = "other", size_bytes = nil, changed_at_unix_seconds = tonumber(records.mtime or "") or number(header, 136, 12), is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+			local item = { path = path, discriminator = "other", size_bytes = nil, changed_at_unix_seconds = tonumber(records.mtime or "") or number(header, 136, 12), is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
 			local entry = { header = header, records = given, at = begins_at, content_at = at + BLOCK + map_bytes, count_bytes = size, next_at = at + BLOCK + map_bytes + math.ceil(size / BLOCK) * BLOCK, path = path, first = nil, problem = nil, leads_to = nil } --: is(entry, Entry)
 			local clean = archives.clean(path) or path
-			if kind == FOLDER or path:sub(-1) == "/" and kind ~= LINK and kind ~= SAME_FILE then item.is = "folder"
-			elseif kind == LINK then item.is, item.leads_to = "link", leads_to
+			if kind == FOLDER or path:sub(-1) == "/" and kind ~= LINK and kind ~= SAME_FILE then item.discriminator = "folder"
+			elseif kind == LINK then item.discriminator, item.leads_to = "link", leads_to
 			elseif kind == SAME_FILE then
 				local other = by_path[archives.clean(leads_to) or leads_to]
 				local first = other and known[other]
-				if other and first and other.is == "file" then
+				if other and first and other.discriminator == "file" then
 					entry.first = first.first or other
-					item.is, item.size_bytes, item.is_program, item.file_id = "file", other.size_bytes, other.is_program, other.file_id
-				elseif other and other.is == "link" then
+					item.discriminator, item.size_bytes, item.is_program, item.file_id = "file", other.size_bytes, other.is_program, other.file_id
+				elseif other and other.discriminator == "link" then
 					-- GNU tar writes one that it comes to again like this, too.
-					item.is, item.leads_to, entry.leads_to = "link", other.leads_to, other.leads_to
+					item.discriminator, item.leads_to, entry.leads_to = "link", other.leads_to, other.leads_to
 				else problems[#problems + 1] = path .. " is a hard link to " .. leads_to .. ", which isn't a file earlier in the archive" end
 			elseif kind == FILE or kind == "\0" or kind == "7" or kind == "S" then
-				item.is, item.size_bytes, item.is_program, item.file_id = "file", size, math.floor(mode / 64) % 2 == 1, tostring(#items + 1)
+				item.discriminator, item.size_bytes, item.is_program, item.file_id = "file", size, math.floor(mode / 64) % 2 == 1, tostring(#items + 1)
 				if kind == "S" or records["GNU.sparse.major"] or records["GNU.sparse.map"] then entry.problem, item.size_bytes = "it's a sparse file, which isn't supported", nil end
 			end
 			items[#items + 1], known[item], by_path[clean] = item, entry, item
@@ -207,10 +207,10 @@ return function(tools)
 		end
 		function go_on()
 			looked = looked + 1
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			if #items > archives.MOST_ITEMS then return fail(results.failed("it contains too many files to list")) end
 			-- Others have their turn.
-			if looked % 100 == 0 then return tools.wake(function() with(BLOCK, look) end, tools.now_ms()) end
+			if looked % 100 == 0 then return tools.schedule(function() with(BLOCK, look) end, tools.now_ms()) end
 			with(BLOCK, look)
 		end
 		go_on()
@@ -224,18 +224,18 @@ return function(tools)
 		local entry = own.first and known[own.first] or own
 		local before = file.unpacks_before_bytes
 		return { unpacks_before_bytes = before and before + entry.content_at, read_part = function(range, told)
-			if entry.problem then return results.later(tools, told, results.failed(entry.problem)) end
+			if entry.problem then return results.deliver_later(tools, told, results.failed(entry.problem)) end
 			local count = math.max(0, math.min(range.count_bytes, entry.count_bytes - range.from_byte))
 			-- Even if there is nothing to read, as the archive can have been changed.
 			return file.read_part({ from_byte = count > 0 and entry.content_at + range.from_byte or 0, count_bytes = count }, function(got)
-				if got.is == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
+				if got.discriminator == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
 			end)
 		end }
 	end
 
 	local function write(_, job, fail, next_)
 		--: is(job, archives.Job)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ archives.Writer }, {}))
 		--: returns()
 		local new, before, stays, holders = job.new, {}, {}, {}
@@ -244,7 +244,7 @@ return function(tools)
 		for _, block in ipairs(assert(blocks_of[job.listing])) do
 			local item = block.item
 			local kept = item and stays[item]
-			if not item then before[#before + 1] = archives.part(block.at, block.count_bytes)
+			if not item then before[#before + 1] = archives.create_range_segment(block.at, block.count_bytes)
 			elseif kept then
 				local entry = assert(known[item])
 				local first = entry.first
@@ -262,18 +262,18 @@ return function(tools)
 					local header = with_content.header
 					if kept.is_program ~= nil then header = with_mode(header, kept.is_program) end
 					before[#before + 1] = archives.text(write_head(header, records, path, nil))
-					before[#before + 1] = archives.part(with_content.content_at, with_content.next_at - with_content.content_at)
+					before[#before + 1] = archives.create_range_segment(with_content.content_at, with_content.next_at - with_content.content_at)
 				else
 					if not first then holders[item] = path end
 					local link = text(entry.header, LINK_NAME)
 					local leads_to = holder or entry.records.linkpath or link ~= "" and link or nil
 					local is_same = kept.path == nil and kept.is_program == nil and (not first or archives.clean(entry.records.linkpath or link) == archives.clean(holder or ""))
-					if is_same then before[#before + 1] = archives.part(entry.at, entry.next_at - entry.at)
+					if is_same then before[#before + 1] = archives.create_range_segment(entry.at, entry.next_at - entry.at)
 					else
 						local header = entry.header
 						if kept.is_program ~= nil then header = with_mode(header, kept.is_program) end
-						before[#before + 1] = archives.text(write_head(header, entry.records, item.is == "folder" and path:gsub("/*$", "/") or path, leads_to))
-						before[#before + 1] = archives.part(entry.content_at, entry.next_at - entry.content_at)
+						before[#before + 1] = archives.text(write_head(header, entry.records, item.discriminator == "folder" and path:gsub("/*$", "/") or path, leads_to))
+						before[#before + 1] = archives.create_range_segment(entry.content_at, entry.next_at - entry.content_at)
 					end
 				end
 			end
@@ -281,7 +281,7 @@ return function(tools)
 		local total = 0
 		local function after()
 			--: returns(List(archives.Segment))
-			local filled = new and new.is == "file" and not new.same_as and padding(new.content and #new.content or new.size_bytes or 0) or ""
+			local filled = new and new.discriminator == "file" and not new.same_as and padding(new.content and #new.content or new.size_bytes or 0) or ""
 			return { archives.text(filled .. ("\0"):rep(2 * BLOCK)) }
 		end
 		if new then
@@ -293,10 +293,10 @@ return function(tools)
 				local entry = assert(known[same_as])
 				leads_to, kind, content_bytes = holders[entry.first or same_as], SAME_FILE, 0
 				if not leads_to then return fail(results.failed("that file is no longer in this archive")) end
-			elseif new.is == "folder" then path, kind, content_bytes = path .. "/", FOLDER, 0
-			elseif new.is == "link" then kind, content_bytes = LINK, 0 end
+			elseif new.discriminator == "folder" then path, kind, content_bytes = path .. "/", FOLDER, 0
+			elseif new.discriminator == "link" then kind, content_bytes = LINK, 0 end
 			if content_bytes > LARGEST then records.size = ("%.0f"):format(content_bytes) end
-			before[#before + 1] = archives.text(write_head(new_header(kind, (new.is == "folder" or new.is_program) and 493 or new.is == "link" and 511 or 420, content_bytes, math.floor(now)), records, path, leads_to))
+			before[#before + 1] = archives.text(write_head(new_header(kind, (new.discriminator == "folder" or new.is_program) and 493 or new.discriminator == "link" and 511 or 420, content_bytes, math.floor(now)), records, path, leads_to))
 			if new.content then before[#before + 1] = archives.text(new.content) end
 			if not new.content then total = content_bytes end
 		end
@@ -306,6 +306,6 @@ return function(tools)
 	end
 
 	return archives.format({ tools = tools, codec = { name = "tar", needs_size = true, takes_pieces = true, has_links = true, has_programs = true, has_same_files = true, list = list, content = content, write = write, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = BLOCK }, function(got) if got.is == "done" then told(results.done(is_header(got.value))) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = BLOCK }, function(got) if got.discriminator == "done" then told(results.success(is_header(got.value))) else told(got) end end)
 	end } })
 end

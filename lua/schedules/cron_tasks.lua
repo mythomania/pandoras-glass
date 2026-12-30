@@ -13,20 +13,20 @@
 -- that isn't logged, and if the file can't be written, there is no noting_ends. A shell that is killed says nothing: that run stays "unknown".
 --
 -- A Task is a line, and called what it runs; about: the comment just above. What is held has HELD before it, for cron a comment. Changing a line fails if somebody else changed the file just then.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local cron_times = require("schedules.cron_times")
 local files = require("files.file")
 local folders = require("folders.folder")
 local local_times = require("schedules.local_times")
 local logs = require("logs.log")
-local places = require("commands.places")
-local plans = require("plans.plan")
-local property = require("finding.property")
+local places = require("commands.path_capabilities")
+local plans = require("change_plans.change_plan")
+local property = require("search.property")
 local results = require("results")
 local tasks = require("schedules.task")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
---: Options = { tools = results.Tools, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(Function({ String }, { Optional(local_times.Zone) })), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
+--: Options = { tools = results.EventLoop, folder = folders.Folder, name = String, user_name = String, has_users = Boolean, zone = local_times.Zone, zone_named = Optional(Function({ String }, { Optional(local_times.Zone) })), shell = commands.Program, place = places.Place, log = Optional(logs.Log) }
 -- index: which of the lines that are alike
 --: Line = { text = String, index = Number }
 
@@ -97,16 +97,16 @@ return function(options)
 	local tools, log, user_name = options.tools, options.log, options.user_name
 
 	local function read(steps, fail, next_)
-		--: is(steps, results.Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(steps, results.OperationSequence)
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ files.File, String }, {}))
 		--: returns()
-		steps.now(folders.find(options.folder, options.name, function(found)
-			if found.is ~= "done" then return fail(found) end
+		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
+			if found.discriminator ~= "done" then return fail(found) end
 			local placed = found.value
-			if placed.is ~= "file" then return fail(results.failed(options.name .. " is no file")) end
+			if placed.discriminator ~= "file" then return fail(results.failed(options.name .. " is no file")) end
 			local file = placed.file
-			steps.now(file.read(function(content) if content.is == "done" then next_(file, content.value) else fail(content) end end))
+			steps.set_current_operation(file.read(function(content) if content.discriminator == "done" then next_(file, content.value) else fail(content) end end))
 		end))
 	end
 
@@ -135,10 +135,10 @@ return function(options)
 		local function changing(to, only_from)
 			--: is(to, String)
 			--: is(only_from, Optional(String))
-			--: returns(Function({ results.Told(results.Nothing) }, { results.Running }))
+			--: returns(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))
 			return function(told)
-				--: is(told, results.Told(results.Nothing))
-				local steps = results.steps()
+				--: is(told, results.ResultCallback(results.NoValue))
+				local steps = results.create_operation_sequence()
 				read(steps, told, function(file, content)
 					local lines, index, is_changed, is_so = {}, 0, false, false
 					--: is(lines, List(String))
@@ -152,26 +152,26 @@ return function(options)
 						end
 						lines[#lines + 1] = one
 					end
-					if is_so then return told(results.nothing) end
+					if is_so then return told(results.success_without_value) end
 					if not is_changed then return told(results.failed("the crontab doesn't have this any more")) end
 					local replace = file.replace
 					if not replace then return told(results.failed("the crontab can't be written")) end
-					steps.now(replace(table.concat(lines, "\n") .. "\n", function(replaced)
-						if replaced.is == "done" then told(results.nothing) else told(replaced) end
+					steps.set_current_operation(replace(table.concat(lines, "\n") .. "\n", function(replaced)
+						if replaced.discriminator == "done" then told(results.success_without_value) else told(replaced) end
 					end))
 				end)
-				return steps.running
+				return steps.operation
 			end
 		end
 
 		local wanted_shell = (environment.SHELL or "/bin/sh"):match("[^/]*$") or ""
 		local noting = can_write and log ~= nil and is_logged and (SHELLS[wanted_shell] or reports) and { is_noted = reports, plan_change = function(whether, told)
 			--: is(whether, Boolean)
-			--: is(told, results.Told(plans.Plan))
-			local plan = { changes = {}, losses = {}, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(hear) return results.later(tools, hear, results.nothing) end), give_up = nil } --: is(plan, plans.Plan)
+			--: is(told, results.ResultCallback(plans.Plan))
+			local plan = { changes = {}, losses = {}, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(hear) return results.deliver_later(tools, hear, results.success_without_value) end), discard = nil } --: is(plan, plans.Plan)
 			if whether ~= reports then
 				local to = (is_held and HELD or "") .. plain:sub(1, #plain - #command) .. (whether and REPORT .. command or command:sub(#REPORT + 1))
-				plan.changes[1] = { is = "changes", what = "a line in the crontab " .. options.name, from = line.text, to = to, waits_for_restart = false }
+				plan.changes[1] = { discriminator = "changes", label = "a line in the crontab " .. options.name, previous_value = line.text, new_value = to, waits_for_restart = false }
 				if whether then
 					plan.unknowns[1] = "whether cron finds the program `logger`: without it nothing is noted"
 					if name_of_it:find("%f[%w_]exec%f[^%w_]") or name_of_it:find("%f[%w_]trap%f[^%w_]") then
@@ -180,66 +180,66 @@ return function(options)
 				end
 				plan.carry_out = plans.once(tools, changing(to, line.text))
 			end
-			return results.later(tools, told, results.done(plan))
+			return results.deliver_later(tools, told, results.success(plan))
 		end } or nil
 		--: is(noting, Optional(tasks.NotingEnds))
 		local task = { name = name_of_it, about = about, times = times_text, makes_up_for_missed = false, list_due = function(span, told)
 			--: is(span, tasks.Span)
-			--: is(told, results.Told(List(Number)))
+			--: is(told, results.ResultCallback(List(Number)))
 			local zone, name = options.zone, environment.CRON_TZ
 			if name then
 				local named = options.zone_named and options.zone_named(name)
-				if not named then return results.later(tools, told, results.failed("unknown time zone: " .. name)) end
+				if not named then return results.deliver_later(tools, told, results.failed("unknown time zone: " .. name)) end
 				zone = named
 			end
-			local due, why = cron_times.due(times, zone, span.from_unix_seconds, span.to_unix_seconds, tasks.MOST_DUE)
-			if not due then return results.later(tools, told, results.failed(why or "the time is unknown")) end
-			return results.later(tools, told, results.done(due))
+			local due, why = cron_times.list_due_times(times, zone, span.from_unix_seconds, span.to_unix_seconds, tasks.MOST_DUE)
+			if not due then return results.deliver_later(tools, told, results.failed(why or "the time is unknown")) end
+			return results.deliver_later(tools, told, results.success(due))
 		end, list_runs = log and is_logged and function(told)
-			--: is(told, results.Told(tasks.History))
-			local steps, own_log = results.steps(), log
+			--: is(told, results.ResultCallback(tasks.History))
+			local steps, own_log = results.create_operation_sequence(), log
 			local function find(condition, next_)
 				--: is(condition, property.Condition)
 				--: is(next_, Function({ List(logs.Entry) }, {}))
 				--: returns()
-				steps.now(results.list_all(function(hear) return own_log.find({ condition }, hear) end, function(found)
+				steps.set_current_operation(results.list_all(function(hear) return own_log.find_entries({ condition }, hear) end, function(found)
 					--: is(found, results.Result(List(logs.Entry)))
-					if found.is == "done" then next_(found.value) else told(found) end
+					if found.discriminator == "done" then next_(found.value) else told(found) end
 				end))
 			end
-			find({ is = "text has", name = "text", text = "(" .. user .. ") CMD" }, function(said)
-				find({ is = "text has", name = "text", text = "(CRON) STARTUP" }, function(starts)
+			find({ discriminator = "text has", name = "text", text = "(" .. user .. ") CMD" }, function(said)
+				find({ discriminator = "text has", name = "text", text = "(CRON) STARTUP" }, function(starts)
 					-- After the others, so that no report is missing of what they say has ended.
-					find({ is = "text is", name = "program_name", text = REPORTER }, function(reported)
-						told(results.done(history_of(said, starts, reported, user, { logged(name_of_it), logged(REPORT .. name_of_it) })))
+					find({ discriminator = "text is", name = "program_name", text = REPORTER }, function(reported)
+						told(results.success(history_of(said, starts, reported, user, { logged(name_of_it), logged(REPORT .. name_of_it) })))
 					end)
 				end)
 			end)
-			return steps.running
+			return steps.operation
 		end or nil, run_now = function(told)
-			--: is(told, results.Told(results.Nothing))
+			--: is(told, results.ResultCallback(results.NoValue))
 			local shell, wanted = options.shell, wanted_shell
-			if user ~= user_name then return results.later(tools, told, results.failed("only cron can run it as " .. user)) end
-			if wanted ~= shell.name then return results.later(tools, told, results.failed("it needs the shell " .. wanted)) end
+			if user ~= user_name then return results.deliver_later(tools, told, results.failed("only cron can run it as " .. user)) end
+			if wanted ~= shell.name then return results.deliver_later(tools, told, results.failed("it needs the shell " .. wanted)) end
 			local list = {} --: is(list, List(String))
 			for name, value in pairs(environment) do list[#list + 1] = name .. "=" .. value end
-			local own, why, refusal = shell:run(words.call(shell.name, {}, { words.raw("-c"), words.raw(name_of_it) }), { directory = options.place, environment = list, input = input ~= nil, network = nil, notes_files = nil }, { output = nil, said = nil, ended = function() end })
+			local own, why, refusal = shell:run(words.call(shell.name, {}, { words.raw("-c"), words.raw(name_of_it) }), { directory = options.place, environment = list, input = input ~= nil, network = nil, notes_files = nil }, { output = nil, on_stderr = nil, on_exit = function() end })
 			if own and input then
 				own:write(input .. "\n")
 				own:finish_input()
 			end
 			local reason = why or "it can't be started"
-			if own then return results.later(tools, told, results.nothing) end
-			if refusal == "not_now" then return results.later(tools, told, { is = "not now", why = reason, again_in_ms = nil }) end
-			return results.later(tools, told, results.failed(reason))
+			if own then return results.deliver_later(tools, told, results.success_without_value) end
+			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, again_in_ms = nil }) end
+			return results.deliver_later(tools, told, results.failed(reason))
 		end, holding = can_write and { is_held = is_held, hold = changing(HELD .. plain, nil), let_go = changing(plain, nil) } or nil, noting_ends = noting }
 		--: is(task, tasks.Task)
 		return task
 	end
 
 	return { list = function(told)
-		--: is(told, results.Told(List(tasks.Task)))
-		local steps = results.steps()
+		--: is(told, results.ResultCallback(List(tasks.Task)))
+		local steps = results.create_operation_sequence()
 		read(steps, told, function(file, content)
 			local all, environment, seen, comment = {}, {}, {}, nil
 			--: is(all, List(tasks.Task)); is(environment, Map(String, String)); is(seen, Map(String, Number)); is(comment, Optional(String))
@@ -263,8 +263,8 @@ return function(options)
 					end
 				end
 			end
-			told(results.done(all))
+			told(results.success(all))
 		end)
-		return steps.running
+		return steps.operation
 	end }
 end

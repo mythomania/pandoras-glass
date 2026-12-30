@@ -20,7 +20,7 @@ local NONE = {} --: is(NONE, Fields)
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(json.Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function M.introduction(client_version)
@@ -49,7 +49,7 @@ function M.of_answer(value)
 end
 
 function M.why_failed(failure, abilities)
-	--: is(failure, rpc.Failure); is(abilities, Optional(AcpAbilities))
+	--: is(failure, rpc.ErrorObject); is(abilities, Optional(AcpAbilities))
 	--: returns(String)
 	if failure.code ~= NEEDS_SIGN_IN then return failure.message end
 	local ways = abilities and table.concat(abilities.sign_ins, ", ") or ""

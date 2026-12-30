@@ -1,24 +1,24 @@
--- A list that isn't a folder (finding.listing) as a source of the search window (pdog.sources): its rows, found by their names and by the texts of their properties, as
+-- A list that isn't a folder (search.item_list) as a source of the search window (pdog.palette_sources): its rows, found by their names and by the texts of their properties, as
 -- the search has one text for everything that is said of a thing. Any kind of list gets its source from this; what differs between kinds is in the options.
 --
 --   listing_source.new(o) -> a sources.Source. o:
 --     id, label, scope: as a Source has them. said: what one row is, in the result's note ("Running program")
---     kind: the list's (pdog.arranging). shows: ids of its parts whose values the note has too, after `said`, each as label and value ("PID 4321"), so that rows with
---       the same name can be told apart. written(name, value): as pdog.words writes a value
---     list(told): the listing's `list`. row_of(one) -> one of its rows as a finding.listing Row
+--     kind: the list's (pdog.list_sorting). shows: ids of its parts whose values the note has too, after `said`, each as label and value ("PID 4321"), so that rows with
+--       the same name can be told apart. written(name, value): as pdog.display_text writes a value
+--     list(told): the listing's `list`. row_of(one) -> one of its rows as a search.item_list Row
 --     at_of(key) -> the address of the row with this key. open(at, name): shows what is at an address
 --
 -- Cost: nothing until a text is typed, and nothing for an empty one. Each other text lists once, which is what the listing takes to say what there is now (for processes one
 -- pass over /proc, or nothing if it looked within its interval), and then O(rows) to compare names, with the texts of a row's properties for a row whose name doesn't fit (folded once
 -- per row: 3,000 rows of 270 bytes took 0.8 ms), and O(fitting × log fitting) to order them. Nothing is followed, so a listing
--- that measures only while it's followed (running.process_rows) does nothing between two texts and after the window has closed. A text that is replaced while the listing
+-- that measures only while it's followed (processes.process_rows) does nothing between two texts and after the window has closed. A text that is replaced while the listing
 -- still looks gets no answer; what the listing had begun, it ends by itself.
-local arranging = require("pdog.arranging")
-local listing = require("finding.listing")
+local arranging = require("pdog.list_sorting")
+local listing = require("search.item_list")
 local palettes = require("ui.palette")
 local results = require("results")
-local sources = require("pdog.sources")
-local texts = require("unicode.texts")
+local sources = require("pdog.palette_sources")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -29,8 +29,8 @@ local M = {}
 --:   said = String,
 --:   kind = arranging.Kind,
 --:   shows = List(String),
---:   written = arranging.Written,
---:   list = Function({ results.Told(results.Part(T)) }, { results.Running }),
+--:   written = arranging.PropertyFormatter,
+--:   list = Function({ results.ResultCallback(results.ListPage(T)) }, { results.Operation }),
 --:   row_of = Function({ T }, { listing.Row }),
 --:   at_of = Function({ String }, { String }),
 --:   open = Function({ String, String }, {}),
@@ -51,7 +51,7 @@ local function fits_properties(row, folded)
 	--: returns(Boolean)
 	local said, numbers = { row.name }, {} --: is(said, List(String)); is(numbers, Set(String))
 	for _, one in ipairs(row.properties) do
-		if one.is == "text" then said[#said + 1] = one.text elseif one.is == "number" then numbers[tostring(one.number)] = true else continue end
+		if one.discriminator == "text" then said[#said + 1] = one.text elseif one.discriminator == "number" then numbers[tostring(one.number)] = true else continue end
 	end
 	local own = texts.fold(table.concat(said, "\n"))
 	for _, word in ipairs(folded) do if not own:find(word, 1, true) and not numbers[word] then return false end end
@@ -72,13 +72,13 @@ function M.new(o)
 			for _, one in ipairs(part and row.properties or {}) do
 				if not part or one.name ~= id then continue end
 				local value = nil --: is(value, Optional(OneOf(String, Number)))
-				if one.is == "text" then value = one.text elseif one.is == "number" then value = one.number else value = nil end
+				if one.discriminator == "text" then value = one.text elseif one.discriminator == "number" then value = one.number else value = nil end
 				if value ~= nil then parts[#parts + 1] = part.label .. " " .. (o.written(part.name, value) or tostring(value)) end
 			end
 		end
 		return table.concat(parts, " · ")
 	end
-	return { id = o.id, label = o.label, scope = o.scope, asked = "always", open = function(_)
+	return { id = o.id, label = o.label, scope = o.scope, activation_condition = "always", open = function(_)
 		return { ask = function(words, add, ended)
 			--: is(words, String); is(add, Function({ List(sources.Entry) }, {})); is(ended, Function({ Optional(String) }, {}))
 			local folded = {} --: is(folded, List(String))
@@ -87,11 +87,11 @@ function M.new(o)
 				ended()
 				return nil
 			end
-			local fitting, running, is_stopped = {}, nil, false --: is(fitting, List(Fitting)); is(running, Optional(results.Running))
+			local fitting, running, is_stopped = {}, nil, false --: is(fitting, List(Fitting)); is(running, Optional(results.Operation))
 			local function hear(part)
-				--: is(part, results.Result(results.Part(T)))
+				--: is(part, results.Result(results.ListPage(T)))
 				if is_stopped then return end
-				if part.is ~= "done" then return ended(results.why(part)) end
+				if part.discriminator ~= "done" then return ended(results.error_message_from_result(part)) end
 				for _, one in ipairs(part.value.items) do
 					local row = o.row_of(one)
 					local fit = sources.fit(row.name, folded) or fits_properties(row, folded) and BY_PROPERTIES or nil
@@ -113,18 +113,18 @@ function M.new(o)
 					if not found then break end
 					local row = found.row
 					local at, name = o.at_of(row.key), row.name
-					local item = { key = at, label = name, note = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.Item)
+					local item = { key = at, label = name, secondary_text = note_of(row), run = function() o.open(at, name) end } --: is(item, palettes.Item)
 					out[i] = { item = item, fit = found.fit, opens = at }
 				end
 				add(out)
 				ended()
 			end
-			--: is(hear, results.Told(results.Part(T)))
+			--: is(hear, results.ResultCallback(results.ListPage(T)))
 			running = o.list(hear)
-			return { stop = function()
+			return { cancel = function()
 				local now = running
 				is_stopped = true
-				if now then now.stop() end
+				if now then now.cancel() end
 			end }
 		end }, nil
 	end }

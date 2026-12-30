@@ -1,4 +1,4 @@
--- The extensions of all programs that were found, as one list (finding.listing): a row for each extension in each program, so one that two programs have is two rows.
+-- The extensions of all programs that were found, as one list (search.item_list): a row for each extension in each program, so one that two programs have is two rows.
 --
 --   listed_extensions(tools, programs) -> ExtensionsOfAll. programs: extensions.extensible's, in the order in which they're shown
 --     rows_of_all: the Listing. Each `list` asks all programs again. It tells who follows it what look_at finds to be different; what other programs change in between is only seen by the next `list`
@@ -10,20 +10,20 @@
 --     app: the program. program: its program_id. version. identifier: the extension's id. note: what it says it is. folder: where its files are
 --     fixed: why it can't be changed or removed here, as extensions.extensible has it
 local extensible = require("extensions.extensible")
-local property = require("finding.property")
+local property = require("search.property")
 local results = require("results")
-local rows = require("finding.listing")
+local rows = require("search.item_list")
 
 --: local Extensible = extensible.ExtensibleProgram
 --: local Installed = extensible.InstalledExtension
 --: local There = extensible.InstalledThere
---: ExtensionThere = { in_program = Extensible, there_extension = Installed }
+--: ProgramExtension = { in_program = Extensible, there_extension = Installed }
 --: ExtensionsOfAll = {
 --:   rows_of_all = rows.Listing,
---:   list_known_rows = Function({ results.Told(results.Part(rows.Row)) }, { results.Running }),
---:   look_at = Function({ Extensible, results.Told(results.WithLosses(There)) }, { results.Running }),
+--:   list_known_rows = Function({ results.ResultCallback(results.ListPage(rows.Row)) }, { results.Operation }),
+--:   look_at = Function({ Extensible, results.ResultCallback(results.WithDataLosses(There)) }, { results.Operation }),
 --:   known_in = Function({ Extensible }, { Optional(There) }),
---:   extension_at = Function({ String }, { Optional(ExtensionThere) }),
+--:   extension_at = Function({ String }, { Optional(ProgramExtension) }),
 --: }
 
 -- A key is part of an address, so it has letters, digits, "." and "-" as they are, and every other byte as "_" and two digits.
@@ -40,7 +40,7 @@ local function row_of(program, one)
 	local function add(name, value)
 		--: is(name, String); is(value, Optional(String))
 		--: returns()
-		if value then properties[#properties + 1] = { is = "text", name = name, text = value } end
+		if value then properties[#properties + 1] = { discriminator = "text", name = name, text = value } end
 	end
 	add("app", program.app_name)
 	add("program", program.program_id)
@@ -60,15 +60,15 @@ local function is_same(one, other)
 end
 
 return function(tools, programs)
-	--: is(tools, results.Tools); is(programs, List(Extensible))
+	--: is(tools, results.EventLoop); is(programs, List(Extensible))
 	local states = {} --: is(states, Map(String, There))
-	local followers = {} --: is(followers, List(results.Follower(rows.Changes)))
+	local followers = {} --: is(followers, List(results.Follower(rows.ListChanges)))
 
 	local function look(program, told)
-		--: is(program, Extensible); is(told, results.Told(results.WithLosses(There)))
-		--: returns(results.Running)
+		--: is(program, Extensible); is(told, results.ResultCallback(results.WithDataLosses(There)))
+		--: returns(results.Operation)
 		return program.list_extensions(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local before, now = states[program.program_id], listed.value.value
 			states[program.program_id] = now
 			if before and #followers > 0 then
@@ -80,7 +80,7 @@ return function(tools, programs)
 					was[one.extension_id] = nil
 				end
 				for id in pairs(was) do gone[#gone + 1] = key_of(program, id) end
-				if #changed + #gone > 0 then for _, one in ipairs({ unpack(followers) }) do one.heard({ rows = changed, gone = gone }) end end
+				if #changed + #gone > 0 then for _, one in ipairs({ unpack(followers) }) do one.on_event({ rows = changed, deleted_keys = gone }) end end
 			end
 			told(listed)
 		end)
@@ -88,10 +88,10 @@ return function(tools, programs)
 
 	-- All programs at once, as each takes a second or more. asks_again: also those that answered before.
 	local function list(told, asks_again)
-		--: is(told, results.Told(results.Part(rows.Row))); is(asks_again, Boolean)
-		--: returns(results.Running)
-		local running, left, is_stopped = {}, #programs, false --: is(running, List(results.Running))
-		local losses = {} --: is(losses, List(results.Loss))
+		--: is(told, results.ResultCallback(results.ListPage(rows.Row))); is(asks_again, Boolean)
+		--: returns(results.Operation)
+		local running, left, is_stopped = {}, #programs, false --: is(running, List(results.Operation))
+		local losses = {} --: is(losses, List(results.DataLoss))
 		local function finish()
 			--: returns()
 			local all = {} --: is(all, List(rows.Row))
@@ -99,9 +99,9 @@ return function(tools, programs)
 				local state = states[program.program_id]
 				for _, one in ipairs(state and state.extensions or {}) do all[#all + 1] = row_of(program, one) end
 			end
-			told(results.part(all, nil, losses))
+			told(results.list_page_result(all, nil, losses))
 		end
-		if left == 0 then return results.later(tools, told, results.part({}, nil, losses)) end
+		if left == 0 then return results.deliver_later(tools, told, results.list_page_result({}, nil, losses)) end
 		local function over()
 			--: returns()
 			left = left - 1
@@ -109,29 +109,29 @@ return function(tools, programs)
 		end
 		for _, program in ipairs(programs) do
 			if states[program.program_id] and not asks_again then
-				tools.wake(function() over() end, tools.now_ms())
+				tools.schedule(function() over() end, tools.now_ms())
 				continue
 			end
 			running[#running + 1] = look(program, function(listed)
-				if listed.is == "done" then for _, one in ipairs(listed.value.losses) do losses[#losses + 1] = one end
+				if listed.discriminator == "done" then for _, one in ipairs(listed.value.losses) do losses[#losses + 1] = one end
 				else
 					states[program.program_id] = nil
-					losses[#losses + 1] = { what = "the extensions of " .. program.app_name, why = results.why(listed) }
+					losses[#losses + 1] = { lost_item_description = "the extensions of " .. program.app_name, reason = results.error_message_from_result(listed) }
 				end
 				over()
 			end)
 		end
-		return { stop = function()
+		return { cancel = function()
 			if is_stopped or left == 0 then return end
 			is_stopped = true
-			for _, one in ipairs(running) do one.stop() end
-			told({ is = "stopped" })
+			for _, one in ipairs(running) do one.cancel() end
+			told({ discriminator = "stopped" })
 		end }
 	end
 
 	local function find(key)
 		--: is(key, String)
-		--: returns(Optional(ExtensionThere))
+		--: returns(Optional(ProgramExtension))
 		for _, program in ipairs(programs) do
 			local state = states[program.program_id]
 			for _, one in ipairs(state and state.extensions or {}) do if key_of(program, one.extension_id) == key then return { in_program = program, there_extension = one } end end
@@ -140,17 +140,17 @@ return function(tools, programs)
 	end
 
 	local listing = { list = function(told) return list(told, true) end, find_one = function(key, told)
-		local steps = results.steps()
-		steps.now(list(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(list(function(listed)
+			if listed.discriminator ~= "done" then return told(listed) end
 			local found = find(key)
-			told(results.done(found and row_of(found.in_program, found.there_extension) or nil))
+			told(results.success(found and row_of(found.in_program, found.there_extension) or nil))
 		end, false))
-		return steps.running
+		return steps.operation
 	end, follow_changes = function(follower)
 		followers[#followers + 1] = follower
-		tools.wake(function() follower.started({ can_have_missed_some = false }) end, tools.now_ms())
-		return { stop = function() for i, one in ipairs(followers) do if one == follower then table.remove(followers, i) break end end end }
+		tools.schedule(function() follower.started({ can_have_missed_events = false }) end, tools.now_ms())
+		return { cancel = function() for i, one in ipairs(followers) do if one == follower then table.remove(followers, i) break end end end }
 	end } --: is(listing, rows.Listing)
 	local own = { rows_of_all = listing, list_known_rows = function(told) return list(told, false) end, look_at = look, known_in = function(program) return states[program.program_id] end, extension_at = find } --: is(own, ExtensionsOfAll)
 	return own

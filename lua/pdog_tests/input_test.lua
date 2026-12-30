@@ -157,7 +157,7 @@ function T.fcitx()
 	eq(e.commit, "日") eq(e.preedit.text, "本x") eq(e.preedit.cursor_begin, 3)
 	eq(e.preedit.segments[1].style, "highlight") eq(e.preedit.segments[1].finish, 3)
 	bus.signals.DeleteSurroundingText({ number(-1), number(1) }) bus.handler()
-	eq(got.events[2].delete.before, 2, "in bytes") eq(got.events[2].delete.after, 0)
+	eq(got.events[2].delete.before_length_bytes, 2, "in bytes") eq(got.events[2].delete.after_length_bytes, 0)
 	-- Keys wait for the answer, in order.
 	local typed = {}
 	im:key({ keysym = 0x61, keycode = 38, state = 0, release = false, time = 0, ["repeat"] = false }, function() typed[#typed + 1] = "a" end)

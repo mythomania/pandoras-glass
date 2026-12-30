@@ -2,7 +2,7 @@
 -- own description has it (data/net/butlerd.json).
 --
 --   butlerd.read(document) -> a Service (net.service), with what a program asks of it. document: Json
---   butlerd.connect(tools, reach, about, options) -> a Connection. reach: the address that it says when it starts. options: { secret, answer, hear }
+--   butlerd.connect(tools, reach, service_description, options) -> a Connection. reach: the address that it says when it starts. options: { secret, answer, hear }
 --     secret: what it says besides, without which it answers nobody
 --     answer(name, arguments) -> the value, or nil: what it asks in between, such as whether a license is accepted
 --     hear(name, arguments): what it says in between
@@ -12,26 +12,26 @@ local connections = require("net.rpc_connection")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
 --: Options = { secret = String, answer = Function({ String, schema.Fields }, { Optional(Json) }), hear = Function({ String, schema.Fields }, {}) }
 
-local SIMPLE = { string = { is = "text" }, number = { is = "number", is_whole = false }, boolean = { is = "boolean" }, any = { is = "anything", why = "" }, RFCDate = { is = "text", format = "date-time" },
+local SIMPLE = { string = { discriminator = "text" }, number = { discriminator = "number", is_integer = false }, boolean = { discriminator = "boolean" }, any = { discriminator = "anything", why = "" }, RFCDate = { discriminator = "text", format = "date-time" },
 	-- Named in it, but not described.
-	Cursor = { is = "text" } }
+	Cursor = { discriminator = "text" } }
 --: is(SIMPLE, Map(String, types.Type))
 
 local function type_of(text)
 	--: is(text, String)
 	--: returns(types.Type)
 	local inner = text:match("^(.*)%[%]$")
-	if inner then return { is = "list", of = type_of(inner) } end
+	if inner then return { discriminator = "list", element_type = type_of(inner) } end
 	local value = text:match("^{ %[key: string%]: (.*) }$")
-	if value then return { is = "record", fields = {}, others = type_of(value) } end
-	return SIMPLE[text] or { is = "named", name = text }
+	if value then return { discriminator = "record", fields = {}, additional_fields_type = type_of(value) } end
+	return SIMPLE[text] or { discriminator = "named", name = text }
 end
 
 -- is_asked: what is missing in what it says is "" or 0, and left out by some of its versions.
@@ -45,9 +45,9 @@ local function record_of(value, is_asked)
 	for _, one in ipairs(own and schema.items(own.fields) or {}) do
 		local field = schema.fields(one)
 		local name, kind = field and schema.text(field.name), field and schema.text(field.type)
-		if field and name and kind then all[#all + 1] = { name = name, type = type_of(kind), is_required = is_asked and field.optional ~= true } end
+		if field and name and kind then all[#all + 1] = { name = name, data_type = type_of(kind), is_required = is_asked and field.optional ~= true } end
 	end
-	return { is = "record", fields = all, others = { is = "anything", why = "" } }
+	return { discriminator = "record", fields = all, additional_fields_type = { discriminator = "anything", why = "" } }
 end
 
 function M.read(document)
@@ -71,7 +71,7 @@ function M.read(document)
 			if value and type(value.value) == "number" then is_number = true end
 		end
 		-- Which values there are grows with each version.
-		if name then names[name] = is_number and { is = "number", is_whole = true } or { is = "text" } end
+		if name then names[name] = is_number and { discriminator = "number", is_integer = true } or { discriminator = "text" } end
 	end
 	for _, one in ipairs(schema.items(all.requests) or {}) do
 		local own = schema.fields(one)
@@ -80,16 +80,16 @@ function M.read(document)
 			operations[#operations + 1] = { name = name, about = schema.text(own.doc) or "", takes = record_of(own.params, true), gives = record_of(own.result, false), effect = name:find("^Fetch%.") and "none" or "each", is_in_parts = false, is_old = false }
 		end
 	end
-	return { name = "butlerd", about = "", operations = operations, names = names, gaps = {} }
+	return { name = "butlerd", description = "", operations = operations, names = names, gaps = {} }
 end
 
-function M.connect(tools, reach, about, options)
+function M.connect(tools, reach, service_description, options)
 	--: is(tools, connections.Tools)
-	--: is(reach, streams.Reach)
-	--: is(about, services.Service)
+	--: is(reach, streams.Connector)
+	--: is(service_description, services.Service)
 	--: is(options, Options)
 	--: returns(services.Connection)
-	return connections.connect(tools, reach, about, { answer = options.answer, hear = options.hear, lost = function() end, begin = function(peer, done)
+	return connections.connect(tools, reach, service_description, { answer = options.answer, hear = options.hear, lost = function() end, begin = function(peer, done)
 		peer.ask("Meta.Authenticate", { secret = options.secret }, function(_, failure) done(failure and "it doesn't take the secret") end)
 	end })
 end

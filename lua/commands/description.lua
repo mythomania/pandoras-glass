@@ -20,7 +20,7 @@
 --: Status = { code = String, text = String }
 -- Something with a name and an explanation: a command below this one, a variable, or a letter of a format such as %H
 --: Named = { name = String, text = String }
---: Command = { words = List(String), summary = String, forms = List(Form), options = List(Option), commands = List(Named),
+--: Command = { command_path = List(String), summary = String, forms = List(Form), options = List(Option), commands = List(Named),
 --:     statuses = List(Status), variables = List(Named), directives = List(Named), problems = List(String), sources = List(String) }
 
 local M = {}
@@ -29,7 +29,7 @@ function M.new(words, source)
 	--: is(words, List(String))
 	--: is(source, String)
 	--: returns(Command)
-	return { words = words, summary = "", forms = {}, options = {}, commands = {}, statuses = {}, variables = {}, directives = {}, problems = {}, sources = { source } }
+	return { command_path = words, summary = "", forms = {}, options = {}, commands = {}, statuses = {}, variables = {}, directives = {}, problems = {}, sources = { source } }
 end
 
 local PATHS = {
@@ -39,7 +39,7 @@ local PATHS = {
 local NUMBERS = { n = true, num = true, number = true, int = true, integer = true, count = true, nr = true, uint = true, ["#"] = true }
 --: is(NUMBERS, Set(String))
 
-function M.kind(name)
+function M.value_type_from_name(name)
 	--: is(name, String)
 	--: returns(ValueKind)
 	local last = name:lower():match("([%w#]+)[^%w#]*$") or ""
@@ -51,11 +51,11 @@ function M.value(name, is_optional)
 	--: is(name, String)
 	--: is(is_optional, Boolean)
 	--: returns(Value)
-	return { name = name, kind = M.kind(name), choices = {}, is_closed = false, is_optional = is_optional, is_many = false }
+	return { name = name, kind = M.value_type_from_name(name), choices = {}, is_closed = false, is_optional = is_optional, is_many = false }
 end
 
 -- The option that has this name, and the name.
-function M.find(command, text)
+function M.find_option(command, text)
 	--: is(command, Command)
 	--: is(text, String)
 	--: returns(Optional(Option), Optional(Name))
@@ -91,7 +91,7 @@ function M.join(into, other)
 		local missing = {} --: is(missing, List(Name))
 		local known = nil --: is(known, Optional(Option))
 		for _, name in ipairs(option.names) do
-			local there, its = M.find(into, name.text)
+			local there, its = M.find_option(into, name.text)
 			if there and its then
 				known = known or there
 				if #its.values == 0 and #name.values > 0 then

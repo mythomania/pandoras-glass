@@ -19,7 +19,7 @@ end
 local function list(world, folder) return named(world.value(function(told) return results.list_all(folder.list, told) end)) end
 local function names(world, folder)
 	local all = {}
-	for name, one in pairs(list(world, folder)) do all[#all + 1] = one.is .. " " .. name end
+	for name, one in pairs(list(world, folder)) do all[#all + 1] = one.discriminator .. " " .. name end
 	table.sort(all)
 	return table.concat(all, ", ")
 end
@@ -33,7 +33,7 @@ function CHECKS.what_was_added_is_there(world, own, eq)
 	-- What paths, addresses and XML have other uses for, and bytes that aren't text.
 	local name, content = "a b?#%41&<é>+;=.txt", "one\r\n\0\255 two\n"
 	local file = add(world, folder, name, content)
-	eq(file.is, "file")
+	eq(file.discriminator, "file")
 	eq(file.name, name)
 	eq(file.file.size_bytes, #content)
 	eq(read(world, file), content)
@@ -56,13 +56,13 @@ function CHECKS.nothing_is_overwritten(world, own, eq)
 	local folder = own.folder
 	add(world, folder, "a", "first")
 	local result = world.ask(function(told) return folder.add_file({ name = "a", content = "second" }, told) end)
-	eq(result.is, "failed")
-	assert(result.why:find("already", 1, true), result.why)
-	eq(world.ask(function(told) return folder.add_folder("a", told) end).is, "failed")
+	eq(result.discriminator, "failed")
+	assert(result.error_message:find("already", 1, true), result.error_message)
+	eq(world.ask(function(told) return folder.add_folder("a", told) end).discriminator, "failed")
 	eq(read(world, list(world, folder).a), "first")
 	world.value(function(told) return folder.add_folder("b", told) end)
-	eq(world.ask(function(told) return folder.add_folder("b", told) end).is, "failed")
-	eq(world.ask(function(told) return folder.add_file({ name = "b", content = "" }, told) end).is, "failed")
+	eq(world.ask(function(told) return folder.add_folder("b", told) end).discriminator, "failed")
+	eq(world.ask(function(told) return folder.add_file({ name = "b", content = "" }, told) end).discriminator, "failed")
 	eq(names(world, folder), "file a, folder b")
 end
 
@@ -76,25 +76,25 @@ function CHECKS.only_what_was_seen_is_replaced(world, own, eq)
 	-- It's the same file at the same place, with something else in it.
 	eq(second.is_same_as(first), true)
 	eq(list(world, own.folder).a.is_same_place(placed), true)
-	eq(world.ask(function(told) return first.replace("x", told) end).is, "failed")
+	eq(world.ask(function(told) return first.replace("x", told) end).discriminator, "failed")
 	placed = list(world, own.folder).a
 	own.put("a", "by somebody else")
-	eq(world.ask(function(told) return second.replace("x", told) end).is, "failed")
-	eq(world.ask(placed.remove).is, "failed")
+	eq(world.ask(function(told) return second.replace("x", told) end).discriminator, "failed")
+	eq(world.ask(placed.remove).discriminator, "failed")
 	local third = list(world, own.folder).a
 	eq(read(world, third), "by somebody else")
 	world.value(third.remove)
 	eq(names(world, own.folder), "")
-	eq(world.ask(third.file.read).is, "failed")
-	eq(world.ask(third.remove).is, "failed")
-	eq(world.ask(function(told) return third.file.replace("x", told) end).is, "failed")
+	eq(world.ask(third.file.read).discriminator, "failed")
+	eq(world.ask(third.remove).discriminator, "failed")
+	eq(world.ask(function(told) return third.file.replace("x", told) end).discriminator, "failed")
 	eq(names(world, own.folder), "")
 end
 
 -- Whoever changes a file and then its place knows both, and nobody else's change is lost.
 function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
 	local function add(name) return world.value(function(told) return own.folder.add_file({ name = name, content = "one" }, told) end) end
-	local function find(name) return world.value(function(told) return folders.find(own.folder, name, told) end) end
+	local function find(name) return world.value(function(told) return folders.get_entry(own.folder, name, told) end) end
 	local function replace(file, content) return world.value(function(told) return file.replace(content, told) end) end
 	local placed = add("a")
 	replace(replace(placed.file, "second"), "and third")
@@ -103,8 +103,8 @@ function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
 		eq(world.value(renamed.file.read), "and third")
 		if renamed.file.set_is_program then world.value(function(told) return renamed.file.set_is_program(true, told) end) end
 		replace(find("b").file, "of somebody else")
-		eq(world.ask(function(told) return renamed.rename("c", told) end).is, "failed")
-		eq(world.ask(renamed.remove).is, "failed")
+		eq(world.ask(function(told) return renamed.rename("c", told) end).discriminator, "failed")
+		eq(world.ask(renamed.remove).discriminator, "failed")
 		placed = find("b")
 		replace(placed.file, "the last")
 	end
@@ -114,12 +114,12 @@ function CHECKS.changing_a_file_and_then_its_place(world, own, eq)
 	placed = add("d")
 	replace(placed.file, "second")
 	replace(find("d").file, "of somebody else")
-	eq(world.ask(placed.remove).is, "failed")
+	eq(world.ask(placed.remove).discriminator, "failed")
 	eq(world.value(find("d").file.read), "of somebody else")
 	-- What somebody else did is not one's own, whoever is told of it.
 	local other = find("d")
 	replace(other.file, "once more, longer")
-	eq(world.ask(placed.remove).is, "failed")
+	eq(world.ask(placed.remove).discriminator, "failed")
 	world.value(other.remove)
 end
 
@@ -157,7 +157,7 @@ function CHECKS.one_file_at_two_places(world, own, eq)
 	first = list(world, folder).a
 	eq(first.count_places, 2)
 	eq(first.file.is_same_as(second.file), true)
-	eq(world.ask(function(told) return add_same_file({ file = first.file, name = "inner" }, told) end).is, "failed")
+	eq(world.ask(function(told) return add_same_file({ file = first.file, name = "inner" }, told) end).discriminator, "failed")
 	-- It could only be replaced at one of them.
 	eq(first.file.replace, nil)
 	eq(first.file.replace_in_pieces, nil)
@@ -192,7 +192,7 @@ function CHECKS.folders_in_folders(world, own, eq)
 	inner = list(world, folder)["in ner"]
 	eq(names(world, inner), "file a, folder deep")
 	eq(read(world, list(world, list(world, inner).deep).b), "2")
-	eq(world.ask(inner.remove_if_empty).is, "failed")
+	eq(world.ask(inner.remove_if_empty).discriminator, "failed")
 	eq(names(world, inner), "file a, folder deep")
 	world.value(function(told) return folders.remove_with_contents(inner, told) end)
 	eq(names(world, folder), "file in ner 2")
@@ -200,8 +200,8 @@ end
 
 function CHECKS.names_that_lead_elsewhere(world, own, eq)
 	for _, name in ipairs({ "", ".", "..", "a/b", "../a", "/a", "a\0b" }) do
-		eq(world.ask(function(told) return own.folder.add_file({ name = name, content = "" }, told) end).is, "failed", name)
-		eq(world.ask(function(told) return own.folder.add_folder(name, told) end).is, "failed", name)
+		eq(world.ask(function(told) return own.folder.add_file({ name = name, content = "" }, told) end).discriminator, "failed", name)
+		eq(world.ask(function(told) return own.folder.add_folder(name, told) end).discriminator, "failed", name)
 	end
 	eq(names(world, own.folder), "")
 end
@@ -217,7 +217,7 @@ function CHECKS.much(world, own, eq)
 	local all, count = list(world, own.folder), 0
 	for _ in pairs(all) do count = count + 1 end
 	eq(count, 1101)
-	eq(all["1100"].is, "file")
+	eq(all["1100"].discriminator, "file")
 end
 
 function CHECKS.stopping(world, own, eq)
@@ -226,16 +226,16 @@ function CHECKS.stopping(world, own, eq)
 	local file = add(world, folder, "a", content)
 	local function stopped_at_once(start) return world.ask(function(told)
 		local running = start(told)
-		world.tools.wake(function() running.stop() running.stop() end, 0)
+		world.tools.schedule(function() running.cancel() running.cancel() end, 0)
 		return running
 	end) end
 	local result = stopped_at_once(file.file.read)
-	assert(result.is == "stopped" or result.is == "done", result.is)
+	assert(result.discriminator == "stopped" or result.discriminator == "done", result.discriminator)
 	result = stopped_at_once(function(told) return folder.add_file({ name = "b", content = content }, told) end)
-	assert(result.is == "stopped" or result.is == "done" or result.is == "unclear", result.is)
+	assert(result.discriminator == "stopped" or result.discriminator == "done" or result.discriminator == "unclear", result.discriminator)
 	-- All of it or nothing.
 	local found = list(world, folder).b
-	if result.is ~= "unclear" then eq(found ~= nil, result.is == "done") end
+	if result.discriminator ~= "unclear" then eq(found ~= nil, result.discriminator == "done") end
 	if found then eq(found.file.size_bytes, #content) end
 end
 
@@ -249,11 +249,11 @@ function CHECKS.a_part_of_a_file(world, own, eq)
 	local file = add(world, own.folder, "a", content)
 	for _, one in ipairs({ { 0, 1 }, { 0, 200000 }, { 70001, 100000 }, { 199999, 1 }, { 199990, 100 }, { 200000, 5 }, { 300000, 5 }, { 5, 0 } }) do
 		local got = part(world, file, one[1], one[2])
-		eq(got.is, "done", got.why)
+		eq(got.discriminator, "done", got.error_message)
 		eq(got.value == content:sub(one[1] + 1, one[1] + one[2]), true, one[1] .. ", " .. one[2])
 	end
 	local changed = world.value(function(told) return file.file.replace("another", told) end)
-	eq(part(world, file, 0, 5).is, "failed")
+	eq(part(world, file, 0, 5).discriminator, "failed")
 	eq(part(world, changed, 1, 3).value, "not")
 	eq(part(world, add(world, own.folder, "empty", ""), 0, 5).value, "")
 end
@@ -280,14 +280,14 @@ function CHECKS.writing_in_pieces(world, own, eq)
 	eq(read(world, file) == piece:rep(6) .. "the end", true)
 	eq(part(world, file, 6 * #piece - 1, 8).value, piece:sub(-1) .. "the end")
 	-- What is there already, at the beginning and at the end.
-	eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = "a", size_bytes = 1 }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = "a", size_bytes = 1 }, told) end).discriminator, "failed")
 	for _, size in ipairs({ 3, 9 * 2 ^ 20 }) do
 		local name = "b" .. size
 		local late = new(name, size)
 		write(world, late, ("x"):rep(size))
 		own.put(name, "by somebody else")
-		eq(world.ask(late.finish).is, "failed")
-		world.value(late.give_up)
+		eq(world.ask(late.finish).discriminator, "failed")
+		world.value(late.cancel)
 		eq(read(world, list(world, own.folder)[name]), "by somebody else")
 		local other = again(name, size + 1)
 		write(world, other, ("y"):rep(size))
@@ -298,21 +298,21 @@ function CHECKS.writing_in_pieces(world, own, eq)
 		other = again(name, size)
 		write(world, other, ("w"):rep(size))
 		own.put(name, "by somebody else again")
-		eq(world.ask(other.finish).is, "failed")
-		world.value(other.give_up)
+		eq(world.ask(other.finish).discriminator, "failed")
+		world.value(other.cancel)
 		eq(read(world, list(world, own.folder)[name]), "by somebody else again")
 	end
 	-- Without the size, or with a wrong one.
 	local any = own.folder.add_file_in_pieces
 	local begun = world.ask(function(told) return any({ name = "c", size_bytes = nil }, told) end)
-	eq(begun.is, list(world, own.folder).a.file.is_size_needed_first and "failed" or "done")
-	if begun.is == "done" then world.value(begun.value.give_up) end
+	eq(begun.discriminator, list(world, own.folder).a.file.is_size_needed_first and "failed" or "done")
+	if begun.discriminator == "done" then world.value(begun.value.cancel) end
 	local given_up = new("c", #piece)
 	write(world, given_up, piece)
-	world.value(given_up.give_up)
+	world.value(given_up.cancel)
 	eq(world.value(new("empty", 0).finish).file.size_bytes, 0)
 	eq(names(world, own.folder), "file a, file b3, file b9437184, file empty")
-	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = name, size_bytes = 1 }, told) end).is, "failed", name) end
+	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return own.folder.add_file_in_pieces({ name = name, size_bytes = 1 }, told) end).discriminator, "failed", name) end
 end
 
 function CHECKS.renaming_and_moving(world, own, eq)
@@ -324,24 +324,24 @@ function CHECKS.renaming_and_moving(world, own, eq)
 	eq(renamed.name, "c d#")
 	eq(read(world, renamed), "1")
 	eq(names(world, folder), "file b, file c d#")
-	eq(world.ask(function(told) return file.rename("e", told) end).is, "failed")
-	eq(world.ask(function(told) return renamed.rename("b", told) end).is, "failed")
-	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return renamed.rename(name, told) end).is, "failed", name) end
+	eq(world.ask(function(told) return file.rename("e", told) end).discriminator, "failed")
+	eq(world.ask(function(told) return renamed.rename("b", told) end).discriminator, "failed")
+	for _, name in ipairs({ "", "..", "a/b" }) do eq(world.ask(function(told) return renamed.rename(name, told) end).discriminator, "failed", name) end
 	eq(read(world, list(world, folder).b), "2")
 	local inner = world.value(function(told) return folder.add_folder("inner", told) end)
 	local second = world.value(function(told) return folder.add_folder("second", told) end)
 	local moved = world.value(function(told) return renamed.move_to({ folder = inner, name = "a" }, told) end)
 	eq(moved.name, "a")
 	eq(names(world, inner), "file a")
-	eq(world.ask(function(told) return other.move_to({ folder = inner, name = "a" }, told) end).is, "failed")
+	eq(world.ask(function(told) return other.move_to({ folder = inner, name = "a" }, told) end).discriminator, "failed")
 	-- As one of another place would be.
 	local foreign = {}
 	for key, value in pairs(inner) do foreign[key] = value end
-	eq(world.ask(function(told) return other.move_to({ folder = foreign, name = "x" }, told) end).is, "failed")
+	eq(world.ask(function(told) return other.move_to({ folder = foreign, name = "x" }, told) end).discriminator, "failed")
 	eq(names(world, folder), "file b, folder inner, folder second")
 	-- Folders, with what is in them. Not even an empty one is replaced.
-	eq(world.ask(function(told) return inner.rename("second", told) end).is, "failed")
-	eq(world.ask(function(told) return inner.rename("b", told) end).is, "failed")
+	eq(world.ask(function(told) return inner.rename("second", told) end).discriminator, "failed")
+	eq(world.ask(function(told) return inner.rename("b", told) end).discriminator, "failed")
 	inner = world.value(function(told) return inner.rename("third", told) end)
 	eq(read(world, list(world, inner).a), "1")
 	inner = world.value(function(told) return inner.move_to({ folder = second, name = "in ner" }, told) end)
@@ -358,21 +358,21 @@ function CHECKS.links(world, own, eq)
 	local folder = own.folder
 	local add_link = folder.add_link
 	if not add_link then return end
-	local function new(name, leads_to) return world.ask(function(told) return add_link({ name = name, leads_to = leads_to }, told) end) end
+	local function new(name, leads_to) return world.ask(function(told) return add_link({ name = name, link_target = leads_to }, told) end) end
 	add(world, folder, "a", "1")
 	local inner = world.value(function(told) return folder.add_folder("inner", told) end)
 	add(world, inner, "b", "2")
 	for name, leads_to in pairs({ to_a = "a", to_inner = "inner", nowhere = "../no such <thing>/é", absolute = "/nonexistent" }) do
 		local made = new(name, leads_to)
-		eq(made.is, "done", made.why)
-		eq(made.value.leads_to, leads_to)
-		eq(list(world, folder)[name].leads_to, leads_to)
+		eq(made.discriminator, "done", made.error_message)
+		eq(made.value.link_target, leads_to)
+		eq(list(world, folder)[name].link_target, leads_to)
 	end
 	eq(names(world, folder), "file a, folder inner, link absolute, link nowhere, link to_a, link to_inner")
-	eq(new("a", "inner").is, "failed")
-	eq(new("to_a", "inner").is, "failed")
-	eq(new("x", "").is, "failed")
-	eq(new("a/b", "a").is, "failed")
+	eq(new("a", "inner").discriminator, "failed")
+	eq(new("to_a", "inner").discriminator, "failed")
+	eq(new("x", "").discriminator, "failed")
+	eq(new("a/b", "a").discriminator, "failed")
 	world.value(list(world, folder).to_a.remove)
 	world.value(list(world, folder).to_inner.remove)
 	eq(names(world, folder), "file a, folder inner, link absolute, link nowhere")
@@ -393,8 +393,8 @@ function CHECKS.programs(world, own, eq)
 	file = world.value(function(told) return file.set_is_program(false, told) end)
 	eq(file.is_program, false)
 	eq(read(world, file), "22")
-	eq(world.ask(function(told) return (list(world, own.folder).b or list(world, own.folder).a).file.replace("333", told) end).is, "done")
-	eq(world.ask(function(told) return file.set_is_program(true, told) end).is, "failed")
+	eq(world.ask(function(told) return (list(world, own.folder).b or list(world, own.folder).a).file.replace("333", told) end).discriminator, "done")
+	eq(world.ask(function(told) return file.set_is_program(true, told) end).discriminator, "failed")
 end
 
 function CHECKS.hearing_of_changes(world, own, eq)
@@ -402,7 +402,7 @@ function CHECKS.hearing_of_changes(world, own, eq)
 	local follow = folder.follow_changes
 	if not follow then return end
 	local heard, is_started = {}, false
-	local running = follow({ started = function() is_started = true end, heard = function(name) heard[name] = true end, interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.is] = true end })
+	local running = follow({ started = function() is_started = true end, on_event = function(name) heard[name] = true end, interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.discriminator] = true end })
 	world.run(function() return is_started end)
 	local file = add(world, folder, "a", "1")
 	world.run(function() return heard.a end)
@@ -417,7 +417,7 @@ function CHECKS.hearing_of_changes(world, own, eq)
 	heard = {}
 	world.value(list(world, folder).c.remove)
 	world.run(function() return heard.c end)
-	running.stop()
+	running.cancel()
 	heard = {}
 	add(world, folder, "d", "1")
 	eq(next(heard), nil)
@@ -436,23 +436,23 @@ function CHECKS.copying(world, own, eq)
 		return running
 	end) end
 	local copied = copy("copy")
-	eq(copied.is, "done", copied.why)
+	eq(copied.discriminator, "done", copied.error_message)
 	eq(copied.value.value.file.size_bytes, #content)
 	eq(copied.value.value.file.is_program, copied.value.value.file.set_is_program and true or nil)
 	eq(#copied.value.losses, copied.value.value.file.set_is_program and 0 or 1)
 	eq(read(world, copied.value.value) == content, true)
-	if folder.add_file_in_pieces then eq(progress.done, #content) eq(progress.total, #content) end
-	eq(copy("copy").is, "failed")
+	if folder.add_file_in_pieces then eq(progress.completed_count, #content) eq(progress.total, #content) end
+	eq(copy("copy").discriminator, "failed")
 	local inner = world.value(function(told) return source.add_folder("inner", told) end)
 	local deep = world.value(function(told) return inner.add_folder("deep", told) end)
 	add(world, deep, "b", "2")
-	world.value(function(told) return inner.add_link({ name = "to b", leads_to = "deep/b" }, told) end)
-	world.value(function(told) return deep.add_link({ name = "back", leads_to = "../deep/b" }, told) end)
-	for name, leads_to in pairs({ out = "../large", ["far out"] = "/etc" }) do world.value(function(told) return inner.add_link({ name = name, leads_to = leads_to }, told) end) end
+	world.value(function(told) return inner.add_link({ name = "to b", link_target = "deep/b" }, told) end)
+	world.value(function(told) return deep.add_link({ name = "back", link_target = "../deep/b" }, told) end)
+	for name, leads_to in pairs({ out = "../large", ["far out"] = "/etc" }) do world.value(function(told) return inner.add_link({ name = name, link_target = leads_to }, told) end) end
 	local whole = world.value(function(told) return folders.copy_folder(inner, { folder = folder, name = "whole" }, nil, told) end)
 	if folder.add_link then
 		eq(#whole.losses, 2)
-		for _, loss in ipairs(whole.losses) do eq(loss.what:match("out$") and loss.why, "it points outside of the copied folder") end
+		for _, loss in ipairs(whole.losses) do eq(loss.lost_item_description:match("out$") and loss.reason, "it points outside of the copied folder") end
 		eq(names(world, whole.value), "folder deep, link to b")
 	else
 		eq(#whole.losses, 4)
@@ -461,7 +461,7 @@ function CHECKS.copying(world, own, eq)
 	eq(read(world, list(world, list(world, whole.value).deep).b), "2")
 	-- What can't be renamed can still be moved by who knows that it's a copy.
 	-- Not more than was allowed.
-	eq(world.ask(function(told) return folders.copy_folder(source, { folder = folder, name = "limited" }, 2000000, told) end).is, "failed")
+	eq(world.ask(function(told) return folders.copy_folder(source, { folder = folder, name = "limited" }, 2000000, told) end).discriminator, "failed")
 	world.value(function(told) return folders.remove_with_contents(list(world, folder).limited, told) end)
 	local moved = world.value(function(told) return folders.move_by_copying(list(world, folder).copy, { folder = whole.value, name = "moved" }, told) end)
 	eq(moved.value.file.size_bytes, #content)

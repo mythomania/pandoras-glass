@@ -27,18 +27,18 @@ Chromium, NVK and NVIDIA's developer, I read excerpts that a search gave, not th
 
 ### How a picture is enlarged and shrunk
 
-From the user: "interpolation should be relatively cheap right? what about changing default/current interpolation mode". Built, in `draw/scaling.lua` (the ways) and `draw/scaled.lua` (who does it). Without a word about it, a picture is enlarged between four pixels and shrunk by the mean of the area.
+From the user: "interpolation should be relatively cheap right? what about changing default/current interpolation mode". Built, in `draw/resampling.lua` (the ways) and `draw/resampled_image.lua` (who does it). Without a word about it, a picture is enlarged between four pixels and shrunk by the mean of the area.
 
 **Whoever makes the list says it, for each picture,** and leaves it out for what is done today. Which one is the default, and for what, is up to the program.
 
 ```lua
--- draw/scaling.lua: nearest, linear, bicubic, lanczos
+-- draw/resampling.lua: nearest, linear, bicubic, lanczos
 --: Kernel = { reach = Number, weight = Function({ Number, Number }, { Number }) }
 --   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. reach: beyond this it's 0
 --: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
 --   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
-{ kind = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
-{ kind = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
+{ discriminator = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
+{ discriminator = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
 ```
 
 A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.
@@ -63,7 +63,7 @@ Shrinking stretches the kernel by as much as the picture gets smaller. If the we
   between other things, and once all are there, they're drawn again. If the picture changes or is zoomed before that, the rest is given up. Only windows do that; elsewhere it's made at once.
 - **The edges of tiles:** the painter puts them together. It takes up to 3 pixels from the neighbors of the same step, and up to 12 for shrinking. If a neighbor isn't there yet, the last pixel is repeated, and it's drawn again when the neighbor comes. Each pixel of the screen belongs to one tile, by its middle, so there are no lines between them, at any angle. Whole pictures repeat
   their last pixel, too.
-- **In which light:** in the values as they're stored, for all of them. That's what `paint.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
+- **In which light:** in the values as they're stored, for all of them. That's what `gradients_and_images.lua` does, and what the steps are made with. It isn't quite right when shrinking: fine light and dark lines come out darker than from a
   distance. mpv shrinks in linear light by default, and advises against that for enlarging, where Lanczos leaves halos. [R] Linear light for shrinking would need steps made that way too, so it's a choice for all steps of a picture and not only for the painter.
 
 ### Who does what
@@ -152,7 +152,7 @@ existing ones (fill, round rectangle, stroke, text, image) without changing thos
 
 - **A shape** (`draw/shape.lua`) is a box with corners, or an outline of lines and curves (`path`). It may be only its `border`, may be blurred
   (`blur`), and may have a `hole`, another shape.
-- **A paint** (`draw/paint.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
+- **A paint** (`draw/gradients_and_images.lua`) is a color, a gradient (linear, radial, conic, repeating or not), or a picture (in a box, tiled, or cut in nine).
 
 | A look says | It's drawn as |
 |---|---|
@@ -587,7 +587,7 @@ draws today").
 **Where a compositor draws a window's popups above all windows, what is beside a window is a part of it instead** (a `wl_subsurface`),
 so that it is behind whatever the window is behind. The popup is the same object for whoever opened it (`wayland/popup.lua`, `attach`).
 
-- **Which compositor, says its adapter:** `popups_over_windows` in `wayland/placing.lua`'s `Desktop`. Sway has it: all popups of
+- **Which compositor, says its adapter:** `popups_over_windows` in `wayland/window_positions.lua`'s `Desktop`. Sway has it: all popups of
   toplevels are in one layer above every window (1.12, `handle_new_popup` in `sway/desktop/xdg_shell.c`), and hovering a floating
   window gives it the keyboard without raising it. Hyprland draws a floating window with its popups (0.57.2, `renderWorkspaceWindows`),
   and gives the pointer outside of a window only to its popups, so it keeps popups. KWin and GNOME keep popups; neither was tried here.
@@ -609,7 +609,7 @@ so that it is behind whatever the window is behind. The popup is the same object
 ### Pinned to the screen
 
 What can be shown in a window can lie at an edge of the screen instead, above or behind the windows. **Where it is belongs to the spot**: it is data
-(`lua/window/places.lua`), handed to `windows:open(options, where)` and `opened.put(where)`, and what is drawn is never told. So there are no kinds of windows for bars, widgets or
+(`lua/window/pinning.lua`), handed to `windows:open(options, where)` and `opened.put(where)`, and what is drawn is never told. So there are no kinds of windows for bars, widgets or
 launchers. A place is either ordinary or pinned, and pinned is six things that don't depend on each other: how high it lies, at which edges, how far from them, how large, whether it keeps room
 free, and whether it gets the keyboard; and, if somebody wants a certain one, the screen. A bar lies at `left`, `top` and `right` and keeps free as much as it's thick; a launcher lies at
 no edge, above all, with all of the keyboard; a wallpaper lies at all four, behind all.
@@ -668,7 +668,7 @@ workspace, it tells the program the place where the window will be, or quitting 
 
 ### Keys from anywhere
 
-`lua/keys/keys.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_keys.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
+`lua/keys/global_shortcuts.lua` is the interface: which keys a program wants and what they do, and each press. `lua/keys/portal_keys.lua` is the impl for the portal GlobalShortcuts. GNOME asks once, with our wish filled in, and the person can take another key,
 then or later in the settings. It wants a file `pdog.desktop` among the applications, else it refuses. Tried: asked, agreed, pressed, and pressed again after a new start, without a question.
 
 | | |
@@ -697,7 +697,7 @@ program is gone. Not tried: GNOME's and KDE's own menus.
 ### The tray icon
 
 `lua/tray/tray.lua` is the interface. `lua/tray/status_notifier.lua` is the impl for Linux (StatusNotifierItem, with its menu as com.canonical.dbusmenu), `lua/windows/notification_icon.lua` the one for Windows, which isn't connected yet ([windows.md](windows.md), "What is still to come"). A press opens the search window; the menu has what needs no window (`tray` in
-`pdog/shipped.lua`). All of it is in the search window too, as GNOME shows no tray without an extension. The setting `desktop.tray_icon`, or “Hide tray icon”, turns it off. It doesn't keep the app running: that is `keep_running_without_windows`.
+`pdog/default_configuration.lua`). All of it is in the search window too, as GNOME shows no tray without an extension. The setting `desktop.tray_icon`, or “Hide tray icon”, turns it off. It doesn't keep the app running: that is `keep_running_without_windows`.
 
 It is the app's icon of clear glass, with darker edges only here, the same on every bar. The user chose it: "nah the transparent stuff for the tray plz", and of the variants with darker edges, "third it is". Its pixels, at 16, 22, 24, 32 and 48, come from `data/built_from_source/tray.ico`, which `lua/windows/packaged/icon.lua` draws and `lua/pdog/icon_file.lua` reads. If that can't be read, there is no tray icon, and the log says why.
 
@@ -734,7 +734,7 @@ Some of that is waiting that happens without us as well; I didn't measure Firefo
 | windows, popups, subsurfaces | each popup is a thing in the scene of its own, placed by the forward direction of section 4. So it can leave its window's bend, or follow it |
 | keyboard, pointer, touch | through section 4. The keymap is passed on |
 | input methods | `text-input-v3` towards the program; our own `text_input.lua` or IBus on the other side, with the caret's place translated |
-| clipboard | passed on, the data through pipes as in `selections.lua`. Reading needs the focus |
+| clipboard | passed on, the data through pipes as in `data_exchange.lua`. Reading needs the focus |
 | drag and drop | the display carries it, asks section 4 what's below, and passes it to the real desktop at the edge of our window |
 | scale | `fractional-scale` and `viewporter`: a program is told the size at which it's really shown |
 | accessibility | Firefox gives its tree over D-Bus with places relative to its window. I'd give each program a bus of its own, and present its tree as a part of ours, with places translated. **Not tried, and the least certain part** |
@@ -808,17 +808,17 @@ window", "also what about momentum :0", and "i prefer transparent background". T
 
 | Today | What it has in it | Instead |
 |---|---|---|
-| `list:replay(surface, …, glyphs)`; `draw/list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/on_processor.lua` and `draw/on_card.lua` draw it |
+| `list:replay(surface, …, glyphs)`; `draw/list.lua` loads `raster` and `glyphs` | the processor | a list is data. `draw/cpu_painter.lua` and `draw/gpu_painter.lua` draw it |
 | `window:buffer()` gives pixels, `present(rects)` shows them; popups and `UI:draw(surface)` the same | the processor | `window:show(list, changed)` |
 | `window:picture()`, and an icon's `draw(surface)` for dragging | pixels in our memory | a small picture of something is its list, in a group that makes it smaller |
 | `list:image`: one of its pixels for one of the screen | the screen | a picture lies in a box. If that's exactly as large as the picture, its pixels stay as they are |
 | a group copies all entries of the list in it | work that grows with all there is | a list that was shown or is in a group can't be changed any more, so a group only refers to it |
-| a group that is only moved isn't fitted to whole pixels, so `ui/shifted.lua` writes the entire list anew | the same | a group can have an origin (`at`) that keeps the fitting |
+| a group that is only moved isn't fitted to whole pixels, so `ui/offset_drawing.lua` writes the entire list anew | the same | a group can have an origin (`at`) that keeps the fitting |
 
 **What moves** is a group with a `movable`:
 
 ```lua
-local movable = movables.new()                  -- draw/movable.lua
+local movable = movables.new()                  -- draw/movable_group.lua
 outer:group(inner, { movable = movable })
 movable:put(map, true)                          -- six numbers, and whether it goes on moving
 ```
@@ -838,7 +838,7 @@ Pointing at something goes through the inverse of the map (section 4).
 - **If only a part changed,** only its rectangles are drawn, as today. Each picture of a window remembers what it still lacks.
 - **If nothing changes, there's no frame,** no timer and no question to the card. A frame is drawn when the desktop asks for one and there's something new. Where the desktop doesn't ask for hidden windows, they aren't drawn.
 
-What `ui/tree.lua` does for each frame isn't covered by this: it walks through all elements on the screen. A `movable` lets it skip that while something moves.
+What `ui/element_tree.lua` does for each frame isn't covered by this: it walks through all elements on the screen. A `movable` lets it skip that while something moves.
 
 ### Shapes and letters
 
@@ -846,10 +846,10 @@ What `ui/tree.lua` does for each frame isn't covered by this: it walks through a
 |---|---|
 | boxes with corners, borders, holes | from a formula in the box's own coordinates, so they're sharp at any size and angle, also while moving |
 | shadows | the Gaussian over a box; along round corners as a sum of a few steps |
-| gradients | with the table of colors that `paint.lua` makes |
-| pictures | on the card once, read as `paint.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
+| gradients | with the table of colors that `gradients_and_images.lua` makes |
+| pictures | on the card once, read as `gradients_and_images.lua` reads them: between four pixels, or the mean of what a pixel stands for. Large ones come in tiles of several sizes (`media.md`), and which are needed is only decided when they're drawn, so zooming needs no new list |
 | **letters** | the masks of `text/glyphs.lua`, together in large pictures. The card finds which quarter of a pixel a letter falls on, so a text is written down only once |
-| other outlines, strokes | masks from `draw/cover.lua` and `raster.lua`, only along the edge. What is wholly covered is a rectangle |
+| other outlines, strokes | masks from `draw/shape_coverage.lua` and `raster.lua`, only along the edge. What is wholly covered is a rectangle |
 | emoji | pictures, as today |
 | a film | each picture is copied to the card, which scales and turns it. Colors are still converted by the media process |
 | a group that is cut or let through | as `raster.lua` does it: what was there is kept, the group is drawn, and what was there comes back. For a cut only at the corners |
@@ -863,7 +863,7 @@ frame, and short enough at rest. It should be spread over several frames, with t
 
 | | What it does | Compared with this |
 |---|---|---|
-| [Vello](https://github.com/linebender/vello/blob/main/ARCHITECTURE.md) | the original does nearly everything in compute shaders. Its authors call that one experimental. The one that is to become the main one prepares outlines on the processor and draws them as strips, without compute shaders [R] | **nearly what is proposed here.** `cover.lua` already gives rows with a solid middle |
+| [Vello](https://github.com/linebender/vello/blob/main/ARCHITECTURE.md) | the original does nearly everything in compute shaders. Its authors call that one experimental. The one that is to become the main one prepares outlines on the processor and draws them as strips, without compute shaders [R] | **nearly what is proposed here.** `shape_coverage.lua` already gives rows with a solid middle |
 | [Pathfinder](https://github.com/servo/pathfinder) | tiles, with or without compute shaders [R] | the same idea. It says of itself that it's incomplete |
 | [Skia's Graphite](https://blog.chromium.org/2025/07/introducing-skia-graphite-chromes.html) | several samples for each pixel, "often limited to 4"; where that is too slow or takes too much memory, masks from the processor [R] | coarser edges, and another picture than the processor's |
 | [Slug](https://github.com/EricLengyel/Slug) | letters from their curves, for each pixel [R] | letters would stay sharp while they're zoomed. But it "ignores font hinting", so at rest the masks are needed anyway. **It can be added later without changing anything else.** The patent (US 10,373,352) isn't in the way: its author writes that it "has been dedicated to the public domain". Google Patents still shows it as active |
@@ -874,7 +874,7 @@ frame, and short enough at rest. It should be spread over several frames, with t
 
 - **Our process** has the lists, fonts and masks, and all that is needed to start over. It decides what is drawn.
 - **The card's process** (`lua/gpu/`, on the second LuaJIT, for glibc) has the driver. There's one for all windows. It gets records, pictures and masks through shared memory, and an order: this picture, these
-  rectangles, these draws. It never hears of keys or texts. On Linux it's locked by `lua/apart/lock.lua`, as those of libraries are, but may use the card.
+  rectangles, these draws. It never hears of keys or texts. On Linux it's locked by `lua/library_process/sandbox.lua`, as those of libraries are, but may use the card.
 - **Which card:** the one that the compositor names, so that no second one wakes up. A driver that only calculates on the processor is for tests; ours takes its place.
 - **At the start** the processor draws, so nobody waits for a driver (17 to 72 ms [T]). The card takes over when it's ready.
 - **Which painter draws a window at rest** is open: a blinking caret may take less power on the processor. That is measured, and the rule lies in one place.
@@ -907,15 +907,15 @@ What is typed lives in our process, with its undo and its saving. No key waits f
 | a frame isn't finished within a second | a pause of a second, then the same | the process is ended |
 | all of the card hangs | everything stands still, other programs too, until the kernel has reset it | our process goes on and saves. A program can't do more |
 | the card is unplugged, or the driver was updated | as with a crash | drivers are looked for again |
-| **the compositor ends or is restarted** | the windows go, and come back with it | our process keeps running, reconnects, and opens its windows again with the same contents (`lua/wayland/lasting.lua`). Popups are closed. Qt does this too, since [6.6](https://planet.kde.org/david-edmundson-2023-09-11-qtwayland-6-6-brings-robustness-through-compositor-handoffs) [R]. They're only in their old places if the compositor remembers them (`xdg_session_manager_v1`) |
+| **the compositor ends or is restarted** | the windows go, and come back with it | our process keeps running, reconnects, and opens its windows again with the same contents (`lua/wayland/reconnecting_window.lua`). Popups are closed. Qt does this too, since [6.6](https://planet.kde.org/david-edmundson-2023-09-11-qtwayland-6-6-brings-robustness-through-compositor-handoffs) [R]. They're only in their old places if the compositor remembers them (`xdg_session_manager_v1`) |
 | a mistake in our shader or records | something wrong in the picture | reading beyond a buffer does no harm with `robustBufferAccess` |
 
 **What stays possible:** any program that uses the card can make the whole desktop stop, through a mistake in the driver. To make that less likely, no loop in a shader is without a fixed end, and large work goes in pieces.
 
 ### Calling Vulkan
 
-`lua/gpu/from_khronos/write.lua` makes the functions from what Khronos publishes for programs to read (`vk.xml`), and not from the header as for other libraries (`c.md`). There, the length of each array, what may be left out, and what ends
-an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `lua/gpu/from_khronos/chosen.lua` names the few calls, members and values that can be used
+`lua/gpu/from_khronos/write_bindings.lua` makes the functions from what Khronos publishes for programs to read (`vk.xml`), and not from the header as for other libraries (`c.md`). There, the length of each array, what may be left out, and what ends
+an object are written down already, for all of Vulkan in one form. For other libraries, that's what the claims are for, and they're written by hand. `lua/gpu/from_khronos/allowed_calls.lua` names the few calls, members and values that can be used
 at all.
 
 **Vulkan checks nothing itself.** For the calls used here there are 3,282 rules, each with an id. `data/vulkan/held` says for each what holds it, and `lua/gpu/from_khronos/rules.lua` stops if one is missing there, as after an update:
@@ -925,12 +925,12 @@ at all.
 | 2,109 | they're about what can't be said here, such as extensions, or about what is always the same |
 | 592 | the bindings: types, lengths, values, two cards mixed up, something ended while the card still uses it |
 | 310 | the calls that open a card. They're the same each time, and Khronos' validation layers look at them |
-| 171 | calls that `lua/gpu/card.lua` makes in one way in one place, whatever is drawn |
-| 81 | numbers that `card.lua` compares before the call |
+| 171 | calls that `lua/gpu/vulkan_device.lua` makes in one way in one place, whatever is drawn |
+| 81 | numbers that `gpu_process.lua` compares before the call |
 | 17 | worked out from what is read and written: what waits for what, and how a picture lies in memory meanwhile |
-| 2 | read off the compiled shader: every run of it has to end. `lua/gpu/loops.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
+| 2 | read off the compiled shader: every run of it has to end. `lua/gpu/shader_termination.lua` only takes loops that count up to a number written into them, and refuses the shader otherwise |
 
-`lua/gpu/card.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 17 can't be broken from there. They could be by a mistake in `card.lua` itself: that waiting is complete has no
+`lua/gpu/vulkan_device.lua` is the only file that calls Vulkan. Above it, one can only say what is drawn from what into what, so the 17 can't be broken from there. They could be by a mistake in `gpu_process.lua` itself: that waiting is complete has no
 single id, and only the layers see it. They run along during development, with synchronization, and once with the checks that run on the card. On the first try they found one such mistake.
 
 What no rule is about: how long drawing takes, and mistakes in the driver.
@@ -955,16 +955,16 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 | File | |
 |---|---|
 | `lua/draw/list.lua` | walks through a list, for both painters: what is seen, what is fitted to whole pixels, which mask a letter gets |
-| `lua/draw/painter.lua` | what a painter has to do; `on_processor.lua` and `on_card.lua` do it |
-| `lua/draw/scaled.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
-| `lua/linux/card.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
-| `lua/gpu/start.lua` | that process |
+| `lua/draw/painter.lua` | what a painter has to do; `cpu_painter.lua` and `gpu_painter.lua` do it |
+| `lua/draw/resampled_image.lua` | which pixels of which tiles make those of the screen, for both; and calculates them for the processor |
+| `lua/linux/gpu_process.lua` | our side of the card's process: starts it, sends orders, notices when it's gone |
+| `lua/gpu/gpu_process_start.lua` | that process |
 | `lua/wayland/buffers.lua` | who draws a window's picture, and hands it to the compositor |
 | `lua/wayland/dmabuf.lua` | passes buffers that lie on the card to the compositor (`zwp_linux_dmabuf_v1`) |
-| `lua/wayland/lasting.lua` | reconnects a window after a compositor restart |
+| `lua/wayland/reconnecting_window.lua` | reconnects a window after a compositor restart |
 | `lua/gpu/interface.lua` | what a record consists of. The shaders get it from there, and `lua/gpu/spirv.lua` compares the compiled ones with it |
-| `lua/gpu/orders.lua` | what our process tells that of the card, as bytes |
-| `lua/gpu/card.lua` | calls Vulkan |
+| `lua/gpu/command_protocol.lua` | what our process tells that of the card, as bytes |
+| `lua/gpu/vulkan_device.lua` | calls Vulkan |
 
 **Which card draws** is `graphics_card` in the [settings](settings.md), and applies at once:
 
@@ -977,11 +977,11 @@ A picture of 1500x1100 that is zoomed takes our process 20.5 ms a frame with the
 - **No other card is ever used instead.** If the chosen one is missing or fails, the window says so and the processor draws. If nobody has chosen one and there is none that can be used, the processor draws and only the log says so. If one has drawn and then fails for good, the window always says so.
 - **Models** are drawn by the same card in a process of their own. If it can't be used, a Vulkan driver that calculates on the processor draws them (`lua/linux/models.lua`).
 - **On Windows** the processor always draws, whatever the setting says.
-- **The start doesn't wait for a card.** The card's process for windows starts 1 s after the first picture was asked for (`starts_after_ms` in `lua/linux/card.lua`). A start takes 371 ms until the first picture is handed over, and 370 with `"none"` (medians of 11). If the card takes over during the start, the first picture is shown about 30 ms later, as everything is recorded anew for it. That now falls on the first picture that is drawn after the start.
-- **Cards are listed from `/sys/class/drm`** (`lua/gpu/cards.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
+- **The start doesn't wait for a card.** The card's process for windows starts 1 s after the first picture was asked for (`starts_after_ms` in `lua/linux/gpu_process.lua`). A start takes 371 ms until the first picture is handed over, and 370 with `"none"` (medians of 11). If the card takes over during the start, the first picture is shown about 30 ms later, as everything is recorded anew for it. That now falls on the first picture that is drawn after the start.
+- **Cards are listed from `/sys/class/drm`** (`lua/gpu/gpu_list.lua`), as drivers open every card they know to list them. The process of the card can only open the files of the chosen one in `/dev/dri`, and only loads Vulkan drivers that fit the kernel's.
 - **`DRAWS_ON` in the environment** overrides the setting, with the same values. `DRAWS_ON=software` uses a Vulkan driver that calculates on the processor.
 
-**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all, and a frame of a film five times: out of the decoder's own memory without the padding of its rows, into the memory shared with us, from there into ours, and these two. Pixels that are written again, such as those of a film, are noted in `draw/rewritten.lua`, so that the card gets them again.
+**How the pixels get there:** an order is written to a file in memory, which is used again for later ones, and read from there into memory that the card sees. A picture is copied twice in all, and a frame of a film five times: out of the decoder's own memory without the padding of its rows, into the memory shared with us, from there into ours, and these two. Pixels that are written again, such as those of a film, are noted in `draw/changed_pixels.lua`, so that the card gets them again.
 
 Measured on the built-in graphics, in a private sway on the same card, 1920×1080, with 4 cores while other programs used the computer (2026-12):
 
@@ -1018,7 +1018,7 @@ Measured on the same graphics and in the same private sway, at 60 refreshes per 
 - **At 144 refreshes per second** our parts take about the same time, and the compositor's 90 % for zooming is 1.5 ms instead of 11.6. So that part is waiting for the refresh, and the others aren't.
 - **What this can't show:** a private sway has no screen. At rest it draws at once and calls that shown, without waiting for a refresh. On a real screen that wait is added.
 - **What is over the median in scrolling:** about every ninth step, a further stretch of the text is prepared at once, which takes 5 to 9 ms. More than a quarter of that is choosing the font of each line number again. The rest is mostly Lua's collector: each allocation while it's at work has to pay for a part of it.
-- **A floating window that changes its size with the picture** takes longer: 13.8 and 21.2 ms while zooming, and 24 of 200 pictures are replaced by the next one before they're shown. The controls beside it are closed and opened again at each step, with about 25 orders instead of one. These also push the picture out of the card's memory (`STAYS` in `draw/on_card.lua`), so that all of its 41 MB are sent again.
+- **A floating window that changes its size with the picture** takes longer: 13.8 and 21.2 ms while zooming, and 24 of 200 pictures are replaced by the next one before they're shown. The controls beside it are closed and opened again at each step, with about 25 orders instead of one. These also push the picture out of the card's memory (`STAYS` in `draw/gpu_painter.lua`), so that all of its 41 MB are sent again.
 
 **What keeps this short:**
 
@@ -1047,7 +1047,7 @@ The pictures are the same as before, to the pixel. A film of 120 pictures per se
 
 **Collecting garbage** took 0.1 s at a time. In a pause of 0.4 s it still happens at once. If there's no pause for 10 s, as during a film, it goes on in steps of at most 3 ms between two frames (`lua/ui/window.lua`, `sys.collect_for`). The longest single step during a film of 40 s took 2.3 ms.
 
-**Saving the program's own files** never holds up a frame: `lua/files/saving.lua` does it in a helper process, as `fsync` can take most of a second.
+**Saving the program's own files** never holds up a frame: `lua/files/save_queue.lua` does it in a helper process, as `fsync` can take most of a second.
 
 **Passing the picture to the compositor:** the finished picture stays on the card. The compositor's buffers are dma-bufs, and only the rectangles that changed are copied into them. If the compositor uses another card, or doesn't accept the buffer, the picture is read back and goes through shared memory. [T] with weston and a software driver.
 
@@ -1105,7 +1105,7 @@ Agreed with the agent for `on-windows`, who knows it from documentation and hasn
 | **6. Older GPUs without Vulkan 1.3?** | most of them are used now, as section 7 needs only 1.1 | for the rest the processor draws |
 | **7. libinput, or our own code for input devices?** | libinput | your rule is to need little from C. This is 61,109 lines of knowledge about devices |
 | **8. Which comes after the first step?** | Firefox inside | it's the riskiest that is left, and the web engine depends on it |
-| **9. May rules of Vulkan stay on trust?** | no longer a question: none is left (section 7, "Calling Vulkan") | what remains are mistakes in `card.lua` and in the driver. They reach what the card shows and the kernel's driver, but not our memory |
+| **9. May rules of Vulkan stay on trust?** | no longer a question: none is left (section 7, "Calling Vulkan") | what remains are mistakes in `gpu_process.lua` and in the driver. They reach what the card shows and the kernel's driver, but not our memory |
 | **10. May our own few shaders be written in GLSL?** | yes, for these fixed ones | the type checker doesn't read it. The other way is the small language of section 1, which would have to be built first; then drawing on the card waits for it |
 
 ## 9. What I couldn't find out
@@ -1144,9 +1144,9 @@ In `/tmp/claude-1000/s/208316410056/scratchpad/screens/trial/`. The scratchpad c
 
 A lens (`lens.lens`) is a round area that shows the content under it changed, such as larger. One function says which point of the content is shown at each point of the lens. Both drawing and the pointer use it, so a click hits what is seen there. Each kind of lens is an entry in a list in `pdog.start`, with its label for the command palette.
 
-`lens.over_windows` puts one over all windows of the program. It's a small layer-shell surface on each screen that the lens reaches, moved by its margins in the same commit as its picture. Three things follow from how Wayland works:
+`lens.desktop_lens` puts one over all windows of the program. It's a small layer-shell surface on each screen that the lens reaches, moved by its margins in the same commit as its picture. Three things follow from how Wayland works:
 
-- A program isn't told where its windows are. `window.stands` asks the desktop: Hyprland over its control socket (`j/clients`, `j/monitors`), sway with `get_tree`. Neither sends an event for every move, so they're asked again every 100 ms, and every 16 ms while something moves. Our windows are recognized by their `xdg-toplevel-tag-v1` tag and the process id. (Windows does tell: docs/windows.md.)
+- A program isn't told where its windows are. `window.desktop_window_positions` asks the desktop: Hyprland over its control socket (`j/clients`, `j/monitors`), sway with `get_tree`. Neither sends an event for every move, so they're asked again every 100 ms, and every 16 ms while something moves. Our windows are recognized by their `xdg-toplevel-tag-v1` tag and the process id. (Windows does tell: docs/windows.md.)
 - Most of our windows aren't opaque, so the original would show behind the lens. Each window leaves out the circle under it. Those are separate surfaces, so while the lens is dragged the hole can be one frame ahead or behind. It ends near the inner edge of the ring, which hides most of that.
 - Positions of the pointer are relative to the lens's surface, which moves while it's dragged. sway counts them from where the surface was at the press, KWin from where it is when the event is sent. For the latter, `wl_display.sync` after each commit says which margins an event belongs to. Hyprland animates the surface to its new margins, and the positions are relative to where it is during the animation. There the surface covers the whole screen and doesn't move; only what changed is drawn. [T] with Hyprland 0.57.2: before, a quick drag left the lens 30 to 40 pixels off the pointer.
 
@@ -1154,11 +1154,11 @@ Other programs' windows can't be read, so the lens is clear there and lets the p
 
 If the desktop doesn't answer within a second, can't say where our windows are, or has the pointer somewhere else than the lens expects while it's dragged (Hyprland only, `j/cursorpos`), the lens closes and opens again inside of one window. It stays with that until the program ends, and the log says why. Escape closes the lens in any window that it lies over.
 
-On all other desktops, `lens.in_window` shows it inside of one window.
+On all other desktops, `lens.window_lens` shows it inside of one window.
 
 The kinds are a magnifier, a fisheye, glass with a rounded edge, and a black hole that bends light around it. Only the magnifier is meant for reading, so clicks hit what it shows. Clicks go straight through the others, as if they weren't there; that's the `clicks` of the kind.
 
-A magnifier is a group with a map. The others distort, for which a list has `bend`. `draw.bend` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.bent`, the card in `bent` of `item.frag`.
+A magnifier is a group with a map. The others distort, for which a list has `bend`. `draw.distortion` evaluates the lens's function every 4 device pixels and interpolates between those points. The content is drawn at several sizes, each twice the one before, and each cell uses the one closest to its magnification, so magnified text stays sharp. Both painters use the same plan: the processor reads the pixels in `raster.bent`, the card in `bent` of `item.frag`.
 
 On the processor, a distorting lens of 220 px takes about 6 ms for each frame at scale 1, about half of it for the content. One that covers more than 400 by 400 device pixels is drawn at half resolution while it's dragged, and sharp once it's released. On the card it's always sharp.
 

@@ -7,7 +7,7 @@
 --       nil: it runs in `place`, and its HOME is the /tmp that it has for itself, so nothing of it stays
 --     call: how it's started, with whatever else it's to be given. It's started with the first text, ends with the last one, and is started again for the next. One that ended by itself MOST_ENDS times within
 --       ENDS_MS isn't started until that time is over
---     most_memory_bytes: commands.running's limit; nil: none
+--     most_memory_bytes: commands.process_runner's limit; nil: none
 --     follow_files(hear) -> stop: while it runs, hear(changes) is called with the files of the folder that others changed, by their names in it; hear(nil): nobody knows which. nil: it isn't told of any
 --     found_more(): what is wrong may be something else now, though no text has changed; or the server ended, and the texts have to be opened again
 --     languages: what the server calls the language of a file, by its extension without the dot. patience_ms: how long it may take to say what is wrong. A server that is asked says so when
@@ -18,23 +18,23 @@
 -- (harper-ls) nobody knows which version it means, unless it has only ever seen one: so for each changed text whose problems are asked for, another one is started that sees nothing but that.
 -- What the server can't do is nil in its OpenTexts. What it wants to change by itself, or to have shown, is refused. Why it refuses something isn't told in its words, as they can have the text in them.
 local folders = require("folders.folder")
-local followed_files = require("folders.followed_files")
-local helpers = require("writing.helper")
-local commands = require("commands.running")
+local followed_files = require("folders.file_watcher")
+local helpers = require("writing.language_assistant")
+local commands = require("commands.process_runner")
 local json = require("web.json")
 local lsp_texts = require("writing.lsp_texts")
-local places_of = require("commands.places")
+local places_of = require("commands.path_capabilities")
 local results = require("results")
 local rpc = require("net.rpc")
 local schema = require("net.schema")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
 --: local FollowFiles = followed_files.FollowFiles
---: Options = { tools = results.Tools, server_name = Optional(String), program = commands.Program, call = words.Call, folder = folders.Folder, place = places_of.Place, work = Optional(places_of.Place), languages = Map(String, String), patience_ms = Number, most_memory_bytes = Optional(Number), follow_files = Optional(FollowFiles), found_more = Optional(Function({}, {})) }
+--: Options = { event_loop = results.EventLoop, server_name = Optional(String), program = commands.Program, call = words.Call, folder = folders.Folder, folder_capability = places_of.Place, work = Optional(places_of.Place), languages = Map(String, String), patience_ms = Number, most_memory_bytes = Optional(Number), follow_files = Optional(FollowFiles), on_refresh_needed = Optional(Function({}, {})) }
 -- A server that runs. can: nil until it has said so
 --: Server = { peer = rpc.Peer, stop = Function({}, {}) }
 -- versions: the last one of each text that was ever open, as a text that is opened again must not have one that was there before. count_changes: how often any text was opened, changed or closed. is_versionless: whether it
@@ -58,16 +58,16 @@ local WATCHED = "workspace/didChangeWatchedFiles"
 
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
 local NOTHING = {} --: is(NOTHING, Fields)
-local NULL = { is = "null" } --: is(NULL, Json)
+local NULL = { discriminator = "null" } --: is(NULL, Json)
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 local escaped, plain_uri = lsp_texts.escaped, lsp_texts.plain
@@ -109,9 +109,9 @@ end
 
 function M.helper(options)
 	--: is(options, Options)
-	--: returns(helpers.Helper)
-	local tools, server_name = options.tools, options.server_name or "The language server"
-	local before = "file://" .. escaped((options.place.path:gsub("/$", ""))) .. "/"
+	--: returns(helpers.LanguageAssistant)
+	local tools, server_name = options.event_loop, options.server_name or "The language server"
+	local before = "file://" .. escaped((options.folder_capability.path:gsub("/$", ""))) .. "/"
 	local function uri_of(name)
 		--: is(name, String)
 		--: returns(String)
@@ -131,7 +131,7 @@ function M.helper(options)
 	local ends, wants_files = {}, false
 	--: is(ends, List(Number)); is(wants_files, Boolean)
 	local function find_more()
-		local found_more = options.found_more
+		local found_more = options.on_refresh_needed
 		if found_more and not is_closed then found_more() end
 	end
 	local function forget(own)
@@ -179,8 +179,8 @@ function M.helper(options)
 		--: returns(Function({}, {}))
 		local program, given, is_over = options.program, {}, false
 		--: is(given, List(places_of.Place))
-		for _, one in ipairs(options.call.places) do given[#given + 1] = one end
-		given[#given + 1] = options.place
+		for _, one in ipairs(options.call.path_capabilities) do given[#given + 1] = one end
+		given[#given + 1] = options.folder_capability
 		local work, memory_bytes = options.work, options.most_memory_bytes
 		local peer, stop = nil, nil
 		--: is(peer, Optional(rpc.Peer)); is(stop, Optional(Function({}, {})))
@@ -198,13 +198,13 @@ function M.helper(options)
 		local push = lsp_texts.framed(function(message)
 			local own_peer = peer
 			if not own_peer or is_over then return end
-			if not pcall(function() own_peer.got(message) end) then broken() end
+			if not pcall(function() own_peer.handle_message(message) end) then broken() end
 		end, broken)
-		local run, why = program:run({ program = options.call.program, words = options.call.words, places = given }, { directory = work or options.place, environment = { "HOME=" .. (work and work.path or "/tmp") }, input = true, network = false, notes_files = nil,
+		local run, why = program:run({ program = options.call.program, arguments = options.call.arguments, path_capabilities = given }, { directory = work or options.folder_capability, environment = { "HOME=" .. (work and work.path or "/tmp") }, input = true, network = false, notes_files = nil,
 			limits = memory_bytes and { memory_bytes = memory_bytes, seconds = nil } or nil }, {
-			output = function(bytes) if not is_over then push(bytes) end end, said = nil, ended = function() finish(server_name .. " ended unexpectedly") end })
+			output = function(bytes) if not is_over then push(bytes) end end, on_stderr = nil, on_exit = function() finish(server_name .. " ended unexpectedly") end })
 		if not run then
-			tools.wake(function() finish(server_name .. " can't be started" .. (why and ": " .. why or "")) end, tools.now_ms())
+			tools.schedule(function() finish(server_name .. " can't be started" .. (why and ": " .. why or "")) end, tools.now_ms())
 			return function() finish(nil) end
 		end
 		local own_run = run
@@ -215,7 +215,7 @@ function M.helper(options)
 		local root = before:gsub("/$", "")
 		local new = rpc.peer(function(text)
 			own_run:write(lsp_texts.frame(text))
-			if own_run:waiting() > MOST_WAITING then tools.wake(function() finish(server_name .. " doesn't respond") end, tools.now_ms()) end
+			if own_run:get_buffered_byte_count() > MOST_WAITING then tools.schedule(function() finish(server_name .. " doesn't respond") end, tools.now_ms()) end
 		end, heard, function(method, params)
 			--: is(method, String); is(params, Fields)
 			-- What it asks: nothing is set, and what it wants to be told of is taken note of.
@@ -243,17 +243,17 @@ function M.helper(options)
 			local about = fields_of(result)
 			if failure or not about then return finish(server_name .. " can't be started") end
 			has_begun = true
-			new.note("initialized", {})
+			new.send_notification("initialized", {})
 			ready({ peer = new, stop = function() finish(nil) end }, fields_of(about.capabilities) or NOTHING)
 		end)
-		tools.wake(function() if not has_begun then finish(server_name .. " doesn't respond") end end, tools.now_ms() + options.patience_ms)
+		tools.schedule(function() if not has_begun then finish(server_name .. " doesn't respond") end end, tools.now_ms() + options.patience_ms)
 		return function() finish(nil) end
 	end
 
 	local function opened_in(peer, text, version)
 		--: is(peer, rpc.Peer); is(text, Text); is(version, Number)
 		--: returns()
-		peer.note("textDocument/didOpen", { textDocument = object({ uri = text.uri, languageId = text.language, version = version, text = text.content }) })
+		peer.send_notification("textDocument/didOpen", { textDocument = object({ uri = text.uri, languageId = text.language, version = version, text = text.content }) })
 	end
 	local function accept(text, version, problems)
 		--: is(text, Text); is(version, Number); is(problems, List(Json))
@@ -289,7 +289,7 @@ function M.helper(options)
 			opened_in(server.peer, text, 1)
 		end)
 		text.look = finish
-		tools.wake(function() if text.look == finish then finish() end end, tools.now_ms() + options.patience_ms)
+		tools.schedule(function() if text.look == finish then finish() end end, tools.now_ms() + options.patience_ms)
 	end
 
 	-- Others changed files of the folder.
@@ -307,10 +307,10 @@ function M.helper(options)
 		if wants_files then
 			local all = {}
 			--: is(all, List(Json))
-			for i, one in ipairs(changed) do all[i] = object({ uri = uri_of(one.path), type = CHANGE_TYPES[one.how] or 2 }) end
-			own.peer.note(WATCHED, { changes = list(all) })
+			for i, one in ipairs(changed) do all[i] = object({ uri = uri_of(one.path), type = CHANGE_TYPES[one.change_type] or 2 }) end
+			own.peer.send_notification(WATCHED, { changes = list(all) })
 		-- clangd doesn't ask for files, but looks at them again when any text was saved (ClangdLSPServer::onDocumentDidSave).
-		else for _, text in pairs(own.texts) do own.peer.note("textDocument/didSave", { textDocument = object({ uri = text.uri }) }) end end
+		else for _, text in pairs(own.texts) do own.peer.send_notification("textDocument/didSave", { textDocument = object({ uri = text.uri }) }) end end
 		find_more()
 	end
 
@@ -366,24 +366,24 @@ function M.helper(options)
 		return leave
 	end
 
-	-- As helper.lua has it: the text has to be opened again.
+	-- As language_assistant.lua has it: the text has to be opened again.
 	local function no_server()
-		--: returns(results.NotNow)
-		return { is = "not now", why = server_name .. " ended", again_in_ms = nil }
+		--: returns(results.Unavailable)
+		return { discriminator = "not now", error_message = server_name .. " ended", again_in_ms = nil }
 	end
 	-- What is asked, as a Running. A server that ended is asked nothing any more, and nobody else is.
 	local function ask(own, method, params, told, next_)
-		--: is(own, Session); is(method, String); is(params, Fields); is(told, results.Told(T)); is(next_, Function({ Json }, {}))
-		--: returns(results.Running)
+		--: is(own, Session); is(method, String); is(params, Fields); is(told, results.ResultCallback(T)); is(next_, Function({ Json }, {}))
+		--: returns(results.Operation)
 		local is_over, id = false, nil
 		--: is(id, Optional(Number))
-		if session ~= own then return results.later(tools, told, no_server()) end
+		if session ~= own then return results.deliver_later(tools, told, no_server()) end
 		id = own.peer.ask(method, params, function(result, failure)
 			if is_over then return end
 			is_over = true
 			if failure then
 				-- -32801: the text changed; -32802: it has better things to do; -32002: it isn't ready yet (3.17, "Response Message").
-				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ is = "not now", why = server_name .. " isn't ready yet", again_in_ms = 500 }) end
+				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ discriminator = "not now", error_message = server_name .. " isn't ready yet", again_in_ms = 500 }) end
 				-- RequestFailed: nothing is wrong with the question, but there is no answer, such as while another file has a syntax error.
 				if failure.code == -32803 then return told(results.failed(server_name .. " can't answer this now")) end
 				return told(results.failed(("%s reported error %d"):format(server_name, failure.code)))
@@ -391,27 +391,27 @@ function M.helper(options)
 			if result == nil then return told(no_server()) end
 			next_(result)
 		end)
-		tools.wake(function()
+		tools.schedule(function()
 			local number = id
 			if is_over or not number then return end
 			is_over = true
 			own.peer.forget(number)
-			own.peer.note("$/cancelRequest", { id = number })
-			told({ is = "not now", why = server_name .. " doesn't respond", again_in_ms = options.patience_ms })
+			own.peer.send_notification("$/cancelRequest", { id = number })
+			told({ discriminator = "not now", error_message = server_name .. " doesn't respond", again_in_ms = options.patience_ms })
 		end, tools.now_ms() + options.patience_ms)
-		return { stop = function()
+		return { cancel = function()
 			local number = id
 			if is_over or not number then return end
 			is_over = true
 			own.peer.forget(number)
-			own.peer.note("$/cancelRequest", { id = number })
-			tools.wake(function() told({ is = "stopped" }) end, tools.now_ms())
+			own.peer.send_notification("$/cancelRequest", { id = number })
+			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end
 
 	-- The content of files that places are in: what is open, or what is in the folder.
 	local function read_files(own, uris, steps, fail, next_)
-		--: is(own, Session); is(uris, List(String)); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ Map(String, String) }, {}))
+		--: is(own, Session); is(uris, List(String)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Map(String, String) }, {}))
 		--: returns()
 		local contents, left, seen = {}, {}, {}
 		--: is(contents, Map(String, String)); is(left, List(String)); is(seen, Set(String))
@@ -430,13 +430,13 @@ function M.helper(options)
 			local function find(at, i)
 				--: is(at, folders.Folder); is(i, Number)
 				--: returns()
-				steps.now(folders.find(at, names[i] or "", function(found)
-					if found.is ~= "done" then return fail(found) end
+				steps.set_current_operation(folders.get_entry(at, names[i] or "", function(found)
+					if found.discriminator ~= "done" then return fail(found) end
 					local entry = found.value
-					if entry.is == "folder" then return find(entry, i + 1) end
-					if entry.is ~= "file" then return fail(results.failed((names[i] or "") .. " isn't a file")) end
-					steps.now(entry.file.read(function(content)
-						if content.is ~= "done" then return fail(content) end
+					if entry.discriminator == "folder" then return find(entry, i + 1) end
+					if entry.discriminator ~= "file" then return fail(results.failed((names[i] or "") .. " isn't a file")) end
+					steps.set_current_operation(entry.file.read(function(content)
+						if content.discriminator ~= "done" then return fail(content) end
 						contents[uri] = content.value
 						go()
 					end))
@@ -449,7 +449,7 @@ function M.helper(options)
 
 	-- count: own.count_changes when it was asked. The places are only right for the texts as they were then.
 	local function changes_of(own, spots, count, steps, fail, next_)
-		--: is(own, Session); is(spots, List(Spot)); is(count, Number); is(steps, results.Steps); is(fail, Function({ results.Trouble }, {})); is(next_, Function({ List(helpers.TextChange), Map(String, String) }, {}))
+		--: is(own, Session); is(spots, List(Spot)); is(count, Number); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ List(helpers.TextChange), Map(String, String) }, {}))
 		--: returns()
 		local uris, is_other = {}, own.count_changes ~= count
 		--: is(uris, List(String))
@@ -458,7 +458,7 @@ function M.helper(options)
 			local open = own.texts[plain_uri(one.uri)]
 			is_other = is_other or one.version ~= nil and open ~= nil and one.version ~= open.version
 		end
-		local function changed() fail({ is = "not now", why = "a text was changed while the server answered", again_in_ms = 0 }) end
+		local function changed() fail({ discriminator = "not now", error_message = "a text was changed while the server answered", again_in_ms = 0 }) end
 		if is_other then return changed() end
 		read_files(own, uris, steps, fail, function(contents)
 			if own.count_changes ~= count then return changed() end
@@ -531,7 +531,7 @@ function M.helper(options)
 		local waiting, look = text.waiting, text.look
 		text.waiting, own.versions[plain_uri(text.uri)], own.count_changes = {}, text.version, own.count_changes + 1
 		if look then look() end
-		own.peer.note("textDocument/didChange", { textDocument = object({ uri = text.uri, version = text.version }), contentChanges = list({ object({ text = new }) }) })
+		own.peer.send_notification("textDocument/didChange", { textDocument = object({ uri = text.uri, version = text.version }), contentChanges = list({ object({ text = new }) }) })
 		for _, one in ipairs(waiting) do one({}) end
 	end
 	local function release(own, text, hold)
@@ -545,7 +545,7 @@ function M.helper(options)
 		own.texts[key], text.waiting, own.count_changes = nil, {}, own.count_changes + 1
 		if look then look() end
 		for _, one in ipairs(waiting) do one({}) end
-		own.peer.note("textDocument/didClose", { textDocument = object({ uri = text.uri }) })
+		own.peer.send_notification("textDocument/didClose", { textDocument = object({ uri = text.uri }) })
 		end_unused(own)
 	end
 
@@ -560,15 +560,15 @@ function M.helper(options)
 			return session == own and own.texts[plain_uri(uri)] == text and text.version == version
 		end
 		local function trouble()
-			--: returns(results.Trouble)
+			--: returns(results.ErrorResult)
 			if session ~= own then return no_server() end
 			return results.failed("this text was changed or closed since")
 		end
 		-- As ask, but an answer that comes after this text has changed is one about another. next(the answer, own.count_changes when it was asked)
 		local function ask_now(method, params, told, next_)
-			--: is(method, String); is(params, Fields); is(told, results.Told(T)); is(next_, Function({ Json, Number }, {}))
-			--: returns(results.Running)
-			if not is_current() then return results.later(tools, told, trouble()) end
+			--: is(method, String); is(params, Fields); is(told, results.ResultCallback(T)); is(next_, Function({ Json, Number }, {}))
+			--: returns(results.Operation)
+			if not is_current() then return results.deliver_later(tools, told, trouble()) end
 			local count = own.count_changes
 			return ask(own, method, params, told, function(answer)
 				if not is_current() then return told(trouble()) end
@@ -588,14 +588,14 @@ function M.helper(options)
 
 		local function places(method, more)
 			--: is(method, String); is(more, Fields)
-			--: returns(Function({ Number, results.Told(List(helpers.TextPlace)) }, { results.Running }))
+			--: returns(Function({ Number, results.ResultCallback(List(helpers.TextPlace)) }, { results.Operation }))
 			return function(at_byte, told)
-				--: is(at_byte, Number); is(told, results.Told(List(helpers.TextPlace)))
-				local steps = results.steps()
+				--: is(at_byte, Number); is(told, results.ResultCallback(List(helpers.TextPlace)))
+				local steps = results.create_operation_sequence()
 				local params = { textDocument = document, position = position_of(content, at_byte, own.is_utf8) }
 				--: is(params, Fields)
 				for key, value in pairs(more) do params[key] = value end
-				steps.now(ask_now(method, params, told, function(result, count)
+				steps.set_current_operation(ask_now(method, params, told, function(result, count)
 					local spots, found, is_outside = {}, items_of(result) or { result }, false
 					--: is(spots, List(Spot))
 					for _, one in ipairs(found) do
@@ -614,14 +614,14 @@ function M.helper(options)
 							if not seen[key] then
 								seen[key] = true
 								local text_there = by_name[one.name]
-								all[#all + 1] = { name = one.name, from_byte = one.from_byte, to_byte = one.to_byte, seen_place = text_there and seen_at(text_there, one.from_byte, one.to_byte) }
+								all[#all + 1] = { name = one.name, from_byte = one.from_byte, to_byte = one.to_byte, source_excerpt = text_there and seen_at(text_there, one.from_byte, one.to_byte) }
 							end
 						end
 						table.sort(all, function(a, b) if a.name ~= b.name then return a.name < b.name end return a.from_byte < b.from_byte end)
-						told(results.done(all))
+						told(results.success(all))
 					end)
 				end))
-				return steps.running
+				return steps.operation
 			end
 		end
 
@@ -631,21 +631,21 @@ function M.helper(options)
 			local said = fields_of(value) or NOTHING
 			local range = fields_of(said.range) or NOTHING
 			local severity = number_of(said.severity) or 1
-			local problem = { from_byte = byte_of(content, range.start, own.is_utf8), to_byte = byte_of(content, range["end"], own.is_utf8), kind = severity == 1 and "mistake" or severity == 2 and "doubt" or "hint", message = text_of(said.message) or "", list_fixes = function(told)
-				--: is(told, results.Told(List(helpers.Fix)))
-				if not is_current() then return results.later(tools, told, trouble()) end
+			local problem = { from_byte = byte_of(content, range.start, own.is_utf8), to_byte = byte_of(content, range["end"], own.is_utf8), diagnostic_severity = severity == 1 and "mistake" or severity == 2 and "doubt" or "hint", message = text_of(said.message) or "", list_fixes = function(told)
+				--: is(told, results.ResultCallback(List(helpers.Fix)))
+				if not is_current() then return results.deliver_later(tools, told, trouble()) end
 				local none = {}
 				--: is(none, List(helpers.Fix))
-				if not has("codeActionProvider") then return results.later(tools, told, results.done(none)) end
-				local steps = results.steps()
-				steps.now(ask_now("textDocument/codeAction", { textDocument = document, range = said.range or NULL, context = object({ diagnostics = list({ value }), only = list({ "quickfix" }) }) }, told, function(result, count)
+				if not has("codeActionProvider") then return results.deliver_later(tools, told, results.success(none)) end
+				local steps = results.create_operation_sequence()
+				steps.set_current_operation(ask_now("textDocument/codeAction", { textDocument = document, range = said.range or NULL, context = object({ diagnostics = list({ value }), only = list({ "quickfix" }) }) }, told, function(result, count)
 					local all, left = {}, items_of(result) or {}
 					--: is(all, List(helpers.Fix))
 					local function go(i)
 						--: is(i, Number)
 						--: returns()
 						local one = left[i]
-						if one == nil then return told(results.done(all)) end
+						if one == nil then return told(results.success(all)) end
 						local action = fields_of(one) or NOTHING
 						local spots = action.edit ~= nil and spots_of(action.edit)
 						-- What the server would do by itself, such as adding a word to its own dictionary, isn't a change of the text.
@@ -657,16 +657,16 @@ function M.helper(options)
 					end
 					go(1)
 				end))
-				return steps.running
+				return steps.operation
 			end }
 			--: is(problem, helpers.Problem)
 			return problem
 		end
 
 		local function list_problems(told)
-			--: is(told, results.Told(List(helpers.Problem)))
-			--: returns(results.Running)
-			if not is_current() then return results.later(tools, told, trouble()) end
+			--: is(told, results.ResultCallback(List(helpers.Problem)))
+			--: returns(results.Operation)
+			if not is_current() then return results.deliver_later(tools, told, trouble()) end
 			local function tell(problems)
 				--: is(problems, List(Json))
 				--: returns()
@@ -674,12 +674,12 @@ function M.helper(options)
 				--: is(all, List(helpers.Problem))
 				for i, one in ipairs(problems) do all[i] = problem_of(one) end
 				table.sort(all, function(a, b) if a.from_byte ~= b.from_byte then return a.from_byte < b.from_byte end return a.to_byte < b.to_byte end)
-				told(results.done(all))
+				told(results.success(all))
 			end
 			if has("diagnosticProvider") then return ask_now("textDocument/diagnostic", { textDocument = document }, told, function(result) tell(items_of((fields_of(result) or NOTHING).items) or {}) end) end
 			local is_over = false
 			local function finish(result)
-				--: is(result, results.Trouble)
+				--: is(result, results.ErrorResult)
 				--: returns()
 				if is_over then return end
 				is_over = true
@@ -696,34 +696,34 @@ function M.helper(options)
 				is_over = true
 				tell(problems)
 			end
-			if known then tools.wake(function() hear(known) end, tools.now_ms())
+			if known then tools.schedule(function() hear(known) end, tools.now_ms())
 			else
 				own.stops[stop] = true
 				text.waiting[#text.waiting + 1] = hear
 				if own.is_versionless and version ~= 1 then look_at(own, text) end
 				-- It says so by itself when it has looked, and never that it won't.
-				tools.wake(function()
+				tools.schedule(function()
 					own.stops[stop] = nil
-					finish({ is = "not now", why = server_name .. " is still checking", again_in_ms = 500 })
+					finish({ discriminator = "not now", error_message = server_name .. " is still checking", again_in_ms = 500 })
 				end, tools.now_ms() + options.patience_ms)
 			end
-			return { stop = function() tools.wake(function() finish({ is = "stopped" }) end, tools.now_ms()) end }
+			return { cancel = function() tools.schedule(function() finish({ discriminator = "stopped" }) end, tools.now_ms()) end }
 		end
 
 		local result = { name = name, content = content, list_problems = list_problems, change = function(new, told)
-			--: is(new, String); is(told, results.Told(helpers.OpenText))
+			--: is(new, String); is(told, results.ResultCallback(helpers.OpenText))
 			if not is_current() then
 				-- Another opening changed it, so whoever has this one opens it again.
 				if hold.at_version == version then release(own, text, hold) end
-				return results.later(tools, told, trouble())
+				return results.deliver_later(tools, told, trouble())
 			end
 			put(own, text, new)
-			return results.later(tools, told, results.done(text_of_session(own, name, text, hold)))
+			return results.deliver_later(tools, told, results.success(text_of_session(own, name, text, hold)))
 		end, close = function(told)
 			if hold.at_version == version then release(own, text, hold) end
-			return results.later(tools, told, results.nothing)
+			return results.deliver_later(tools, told, results.success_without_value)
 		end, complete = has("completionProvider") and function(at_byte, told)
-			--: is(at_byte, Number); is(told, results.Told(List(helpers.Completion)))
+			--: is(at_byte, Number); is(told, results.ResultCallback(List(helpers.Completion)))
 			local own_document, position = where(at_byte)
 			return ask_now("textDocument/completion", { textDocument = own_document, position = position }, told, function(answer)
 				local all, found = {}, {}
@@ -748,36 +748,36 @@ function M.helper(options)
 					local explanation = item.documentation ~= nil and said_in(item.documentation) or text_of(item.detail)
 					all[#all + 1] = { label = label, explanation = explanation ~= "" and explanation or nil, changes = { change } }
 				end
-				told(results.done(all))
+				told(results.success(all))
 			end)
 		end or nil, find_definitions = has("definitionProvider") and places("textDocument/definition", {}) or nil, find_uses = has("referencesProvider") and places("textDocument/references", { context = object({ includeDeclaration = true }) }) or nil,
 		explain = has("hoverProvider") and function(at_byte, told)
-			--: is(at_byte, Number); is(told, results.Told(String))
+			--: is(at_byte, Number); is(told, results.ResultCallback(String))
 			local own_document, position = where(at_byte)
-			return ask_now("textDocument/hover", { textDocument = own_document, position = position }, told, function(answer) told(results.done(said_in((fields_of(answer) or NOTHING).contents))) end)
+			return ask_now("textDocument/hover", { textDocument = own_document, position = position }, told, function(answer) told(results.success(said_in((fields_of(answer) or NOTHING).contents))) end)
 		end or nil, rename = has("renameProvider") and function(renaming, told)
-			--: is(renaming, helpers.Renaming); is(told, results.Told(List(helpers.TextChange)))
-			local steps = results.steps()
+			--: is(renaming, helpers.Renaming); is(told, results.ResultCallback(List(helpers.TextChange)))
+			local steps = results.create_operation_sequence()
 			local own_document, position = where(renaming.at_byte)
-			steps.now(ask_now("textDocument/rename", { textDocument = own_document, position = position, newName = renaming.new_name }, told, function(answer, count)
+			steps.set_current_operation(ask_now("textDocument/rename", { textDocument = own_document, position = position, newName = renaming.new_name }, told, function(answer, count)
 				local spots = spots_of(answer)
 				if not spots then return told(results.failed("files would have to be renamed for this, too")) end
 				if #spots == 0 then return told(results.failed("there is nothing to rename here")) end
 				changes_of(own, spots, count, steps, told, function(changes)
 					if #changes < #spots then return told(results.failed("something would have to change outside of the folder")) end
-					told(results.done(changes))
+					told(results.success(changes))
 				end)
 			end))
-			return steps.running
+			return steps.operation
 		end or nil }
 		--: is(result, helpers.OpenText)
 		return result
 	end
 
 	return { open = function(new, told)
-		--: is(new, helpers.NewText); is(told, results.Told(helpers.OpenText))
-		if is_closed then return results.later(tools, told, results.failed("it's closed")) end
-		if not options.program.is_shut_in then return results.later(tools, told, results.failed("a language server has to be shut in")) end
+		--: is(new, helpers.NewText); is(told, results.ResultCallback(helpers.OpenText))
+		if is_closed then return results.deliver_later(tools, told, results.failed("it's closed")) end
+		if not options.program.is_shut_in then return results.deliver_later(tools, told, results.failed("a language server has to be shut in")) end
 		local is_over, leave = false, nil
 		--: is(leave, Optional(Function({}, {})))
 		local function finish(result)
@@ -787,11 +787,11 @@ function M.helper(options)
 			is_over = true
 			told(result)
 		end
-		tools.wake(function()
+		tools.schedule(function()
 			if is_over then return end
 			leave = connect(function(own, why)
 				if is_over then return end
-				if not own then return finish({ is = "not now", why = why, again_in_ms = nil }) end
+				if not own then return finish({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 				local uri = uri_of(new.name)
 				local key, hold = plain_uri(uri), { at_version = nil }
 				--: is(hold, TextHold)
@@ -799,20 +799,20 @@ function M.helper(options)
 				if known then
 					known.count_holds = known.count_holds + 1
 					if known.content ~= new.content then put(own, known, new.content) end
-					return finish(results.done(text_of_session(own, new.name, known, hold)))
+					return finish(results.success(text_of_session(own, new.name, known, hold)))
 				end
 				local version = (own.versions[key] or 0) + 1
 				local text = { uri = uri, language = options.languages[new.name:match("%.([^./]+)$") or ""] or "plaintext", version = version, content = new.content, problems = nil, waiting = {}, look = nil, count_holds = 1 }
 				--: is(text, Text)
 				own.texts[key], own.versions[key], own.count_changes = text, version, own.count_changes + 1
 				opened_in(own.peer, text, version)
-				finish(results.done(text_of_session(own, new.name, text, hold)))
+				finish(results.success(text_of_session(own, new.name, text, hold)))
 			end)
 		end, tools.now_ms())
-		return { stop = function()
-			tools.wake(function()
+		return { cancel = function()
+			tools.schedule(function()
 				if is_over then return end
-				finish({ is = "stopped" })
+				finish({ discriminator = "stopped" })
 				if leave then leave() end
 			end, tools.now_ms())
 		end }
@@ -823,7 +823,7 @@ function M.helper(options)
 		if stop then stop() end
 		lost("it's closed")
 		if own then own.stop() end
-		return results.later(tools, told, results.nothing)
+		return results.deliver_later(tools, told, results.success_without_value)
 	end }
 end
 

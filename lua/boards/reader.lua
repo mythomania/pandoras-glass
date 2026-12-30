@@ -8,9 +8,9 @@ local results = require("results")
 
 local M = {}
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
---: extends(Tools, results.Tools)
---: Reader = {
+--: BoardReaderDependencies = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), random = Function({ Number }, { String }) }
+--: extends(BoardReaderDependencies, results.EventLoop)
+--: BoardCodec = {
 --:   format = String,
 --:   read = Function({ results.Content(String), Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }),
 --:   write = Function({ results.Content(String), boards.Board, Optional(Function({}, {})) }, { Optional(boards.File), Optional(String) }),

@@ -1,7 +1,7 @@
 -- What the page has by hand: unicode/texts and the order of texts, remainders and patterns, on random values, as text.
 -- lua/annotated_lua/javascript/tests runs it in LuaJIT and in a page, where it has to say the same.
-local changes = require("things.changes")
-local texts = require("unicode.texts")
+local changes = require("object_store.change_tracking")
+local texts = require("unicode.text_operations")
 
 local M = {}
 
@@ -69,7 +69,7 @@ local function through(n)
 		--: is(part, Part)
 		return part
 	end
-	local part = changes.aside(make)
+	local part = changes.run_untracked(make)
 	change(part, n)
 	return part.side .. " " .. part.name
 end
@@ -108,7 +108,7 @@ function M.run(seed, count, line)
 			line(step .. " fold " .. texts.fold(text(8)))
 		elseif kind == 3 then
 			local part = text(2)
-			line(step .. " repeats " .. tostring(texts.repeats(pick(2) == 1 and part .. part .. part or text(3), part)))
+			line(step .. " repeats " .. tostring(texts.is_repetition_of(pick(2) == 1 and part .. part .. part or text(3), part)))
 		elseif kind == 4 then
 			local list = {}
 			for index = 1, pick(6) do

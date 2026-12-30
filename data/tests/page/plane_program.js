@@ -1,8 +1,8 @@
 // The page of lua/pdog_tests/by_hand/plane_test.lua, with plane.lua's description.
-import { Changes } from "./things/changes.js";
-import * as keeping from "./ui/kept.js";
+import { Changes } from "./object_store/change_tracking.js";
+import * as keeping from "./ui/persistent_state.js";
 import * as plane_page from "./pdog_tests/page/plane.js";
-import * as showing from "./in_page/showing.js";
+import * as showing from "./browser_client/dom_renderer.js";
 import { native } from "./native.js";
 
 // JSON knows no maps.
@@ -14,11 +14,11 @@ const list = plane_page.list(kept), plane = kept.plane("map"), [area, give] = pl
 	plane, w: 1200, h: 1800,
 	turned: () => (noted.read("turned"), turned),
 	/** @param {number} by */
-	turn(by) { turned += by; noted.wrote("turned"); },
+	turn(by) { turned += by; noted.record_change("turned"); },
 };
 const { keep } = showing.new(window, native, { kept, page: () => plane_page.page(model), root: document.body, prefix: "", signal: new AbortController().signal, wear: () => false,
 	pictures: () => ({ address: "map.bmp", w: 12, h: 18 }), large: () => undefined, drawn: () => undefined, share: () => 1 });
-Object.assign(globalThis, { area, chosen: () => list.chosen().join(" ") || "none", keep: () => {
+Object.assign(globalThis, { area, chosen: () => list.list_selected_keys().join(" ") || "none", keep: () => {
 	keep();
-	sessionStorage.setItem("kept", JSON.stringify(kept.out(), (_, value) => value instanceof Map ? { entries: [...value] } : value));
+	sessionStorage.setItem("kept", JSON.stringify(kept.create_snapshot(), (_, value) => value instanceof Map ? { entries: [...value] } : value));
 } });

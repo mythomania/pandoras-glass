@@ -23,9 +23,9 @@
 --     begins with what CROSS says.
 local ROOT = arg[0]:match("^(.*)/lua/built_from_source/[^/]*$") or "."
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")
-local programs = dofile(ROOT .. "/lua/programs.lua")(ROOT, modules)
-local sources = modules.load(ROOT .. "/lua/built_from_source/sources.lua")()(programs)
-local platforms = modules.load(ROOT .. "/lua/built_from_source/platforms.lua")()(programs)
+local programs = dofile(ROOT .. "/lua/script_host.lua")(ROOT, modules)
+local sources = modules.load(ROOT .. "/lua/built_from_source/pinned_downloads.lua")()(programs)
+local platforms = modules.load(ROOT .. "/lua/built_from_source/build_platforms.lua")()(programs)
 local files, get, must = programs.files, programs.get, programs.must
 local here = programs.root .. "/data/built_from_source"
 
@@ -75,8 +75,8 @@ local function build(out, target, work)
 		local function lead_inside(folder)
 			for _, entry in ipairs(assert(files.list(folder))) do
 				local path = folder .. "/" .. entry.name
-				if entry.kind == "dir" then lead_inside(path)
-				elseif entry.kind == "link" then
+				if entry.file_type == "dir" then lead_inside(path)
+				elseif entry.file_type == "link" then
 					local to = assert(files.read_link(path))
 					if to:sub(1, 1) == "/" then
 						assert(files.remove(path))

@@ -109,7 +109,7 @@ local function parts_of(path)
 	return parts
 end
 
-function fields.inner(record, path)
+function fields.find_nested(record, path)
 	--: is(record, Record); is(path, String)
 	--: returns(Optional(Found))
 	local own, offset, found = record, 0, nil
@@ -189,10 +189,10 @@ local function walk(start, parts, about, is_address)
 			--: returns(Optional(String))
 			for _, only in ipairs(list) do
 				local base = bases[only.level]
-				local decides = base and fields.inner(base.record, only.path)
+				local decides = base and fields.find_nested(base.record, only.path)
 				local number = decides and fields.value_type(decides.type) or ""
 				if not base or not decides or not number:find("int") or resolve(decides.type).size > 4 then
-					return claims.show(only.claim) .. " isn't about a number in the same struct that Lua can compare"
+					return claims.serialize(only.claim) .. " isn't about a number in the same struct that Lua can compare"
 				end
 				found.conditions[#found.conditions + 1] = { access = number .. " " .. base.access .. "+" .. base.offset + decides.offset, claim = only.claim }
 				-- It doesn't apply to unions that contain the struct itself.
@@ -259,7 +259,7 @@ local function walk(start, parts, about, is_address)
 			local counted_from = bases[said.level]
 			if what == "list" and counted_from then
 				-- The number of elements is next to the address. For an array of addresses, it's an array too.
-				local counter = fields.inner(counted_from.record, said.length)
+				local counter = fields.find_nested(counted_from.record, said.length)
 				local counted = counter and resolve(counter.type)
 				local to_number = counted and counted.kind == "array" and counted.to or nil
 				local step = to_number and is_indexed and "#" .. size_of(to_number) or ""
@@ -273,7 +273,7 @@ local function walk(start, parts, about, is_address)
 				local accesses = {}
 				--: is(accesses, List(String))
 				for index, factor in ipairs({ said.length, said.times }) do
-					local counter = fields.inner(counted_from.record, factor)
+					local counter = fields.find_nested(counted_from.record, factor)
 					local number = counter and fields.value_type(counter.type) or ""
 					if not counter or not number:find("int") or resolve(counter.type).size > 4 or is_indexed then
 						return nil, "`" .. factor .. "` isn't a number that can be the length of `" .. name .. "`"

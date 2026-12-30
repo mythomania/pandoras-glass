@@ -1,11 +1,11 @@
--- The files of this computer, as files.on_disk says, on Linux.
+-- The files of this computer, as files.file_system says, on Linux.
 --
 --   files(c, memory) -> the functions below; c: the C library (c.libc);
 --     memory: bind.memory
 local libc = require("c.libc")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
-local opened = require("linux.opened")
+local on_disk = require("files.file_system")
+local opened = require("linux.file_descriptors")
 local path = require("path")
 
 -- What is read at once from a file whose size isn't known.
@@ -17,7 +17,7 @@ local CHUNK = 65536
 --: local Entry = path.Entry
 --: local Attribute = on_disk.Attribute
 --: local Status = on_disk.Status
---: local Held = on_disk.Held
+--: local Held = on_disk.ItemHandle
 
 -- What C is given for p. No file has a zero byte in its name, but a
 -- configuration file or a theme can name one that does: that is given as a
@@ -53,7 +53,7 @@ return function(c, memory)
 		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
 		local got = 0
 		while got < room:size() do
-			local n, reason = c.read(fd, room:part(got, room:size() - got))
+			local n, reason = c.read(fd, room:subarray(got, room:size() - got))
 			if n == 0 then break end
 			if n then
 				got = got + n
@@ -99,7 +99,7 @@ return function(c, memory)
 		if not fd then return nil, "cannot read " .. self.path .. ": it is closed" end
 		local room, got = memory.Bytes(count), 0
 		while got < count do
-			local n, reason = c.pread(fd, room:part(got, count - got), from + got)
+			local n, reason = c.pread(fd, room:subarray(got, count - got), from + got)
 			if n == 0 then break end
 			if n then
 				got = got + n
@@ -121,7 +121,7 @@ return function(c, memory)
 		--: is(p, String)
 		--: returns(File)
 		local file = setmetatable({ fd = fd, path = p }, File)
-		opened.note(file, fd)
+		opened.register_descriptor(file, fd)
 		return file
 	end
 
@@ -178,8 +178,8 @@ return function(c, memory)
 			if not ok then return nil, message("cannot read file information of", p, why) end
 			local mode, says_born = st:get_stx_mode(0), st:get_stx_mask(0) / c.STATX_BTIME % 2 >= 1
 			local kind = mode - mode % 4096
-			return { kind = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, is_sticky = math.floor(mode / 512) % 2 == 1 or nil, number = st:get_stx_ino(0),
-				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), places = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_ns = st:get_stx_mtime_tv_nsec(0),
+			return { file_type = kind == c.S_IFREG and "file" or kind == c.S_IFDIR and "dir" or kind == c.S_IFLNK and "link" or "other", rights = mode % 512, is_sticky = math.floor(mode / 512) % 2 == 1 or nil, number = st:get_stx_ino(0),
+				device = st:get_stx_dev_major(0) * 2 ^ 32 + st:get_stx_dev_minor(0), hard_link_count = st:get_stx_nlink(0), size = st:get_stx_size(0), mtime = st:get_stx_mtime_tv_sec(0), mtime_ns = st:get_stx_mtime_tv_nsec(0),
 				ctime = st:get_stx_ctime_tv_sec(0), ctime_ns = st:get_stx_ctime_tv_nsec(0), born = says_born and ("%.0f.%09.0f"):format(st:get_stx_btime_tv_sec(0), st:get_stx_btime_tv_nsec(0)) or "" }
 		end, close = function() c.close(own) end }
 	end
@@ -248,7 +248,7 @@ return function(c, memory)
 	end
 
 	-- "dir", "file" (anything else that exists) or nil, following links.
-	function M.kind(p)
+	function M.find_file_type(p)
 		--: is(p, String)
 		local dir = c.opendir(named(p))
 		if dir then
@@ -284,9 +284,9 @@ return function(c, memory)
 					kind = "link"
 				else -- a file system that doesn't say
 					local full = path.join(p, name)
-					kind = M.is_link(full) and "link" or M.kind(full) or "file"
+					kind = M.is_link(full) and "link" or M.find_file_type(full) or "file"
 				end
-				out[#out + 1] = { name = name, kind = kind }
+				out[#out + 1] = { name = name, file_type = kind }
 			end
 			e = c.readdir(dir)
 		end
@@ -295,14 +295,14 @@ return function(c, memory)
 		return out
 	end
 
-	-- What a directory holds, with the size of each file, read as it's asked for and not sorted: for going through very many (files.on_disk's list_sized).
+	-- What a directory holds, with the size of each file, read as it's asked for and not sorted: for going through very many (files.file_system's list_sized).
 	-- One call of the kernel gives all names that fit into NAMES bytes, with what kind each is, so only a file is asked about by itself, and by its name in the open
 	-- directory, not by a path from the root. The memory for the names is used again by the next directory that is opened after this one is closed.
 	local NAMES = 65536
 	local spare, sized_st = {}, c.new.statx(1) --: is(spare, List(memories.Bytes))
 	function M.list_sized(p)
 		--: is(p, String)
-		--: returns(Optional(on_disk.Sized), Optional(String))
+		--: returns(Optional(on_disk.DirectoryIterator), Optional(String))
 		local fd, reason = c.open(named(p), c.O_RDONLY + c.O_DIRECTORY + c.O_CLOEXEC + c.O_NOFOLLOW)
 		if not fd then return nil, message("cannot list", p, reason) end
 		local st = sized_st
@@ -400,7 +400,7 @@ return function(c, memory)
 		--: is(p, String)
 		--: is(mode, Optional(Number))
 		--: returns(Optional(Boolean), Optional(String))
-		if M.kind(p) == "dir" then return true end
+		if M.find_file_type(p) == "dir" then return true end
 		local up = path.dirname(p)
 		if up ~= p then
 			local ok, err = make_dirs(up, nil)
@@ -408,7 +408,7 @@ return function(c, memory)
 		end
 		local ok, reason = c.mkdir(p, mode or 511) -- 0777, less the umask
 		if ok then return sync_dir(up) end
-		if M.kind(p) == "dir" then return true end
+		if M.find_file_type(p) == "dir" then return true end
 		return nil, message("cannot create directory", p, reason)
 	end
 
@@ -749,10 +749,10 @@ return function(c, memory)
 	end
 
 	--: extends(File, on_disk.File)
-	-- These, as files.on_disk has them.
+	-- These, as files.file_system has them.
 	function M.on_disk()
 		--: returns(on_disk.Files)
-		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, kind = M.kind, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, hold = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, shown = M.shown, written = M.written }
+		return { volume = M.volume, is_in_memory = M.is_in_memory, open = M.open, create = M.create, in_memory = M.in_memory, read_file = M.read_file, replace_file = M.replace_file, stat = M.stat, status = M.status, find_file_type = M.find_file_type, is_link = M.is_link, is_free = M.is_free, list = M.list, list_sized = M.list_sized, realpath = M.realpath, cwd = M.cwd, sync_dir = M.sync_dir, make_private = M.make_private, rename = M.rename, rename_to_free = M.rename_to_free, is_encrypted = M.is_encrypted, exchange = M.exchange, open_item_handle = M.hold, add_name = M.add_name, make_link = M.make_link, read_link = M.read_link, attributes = M.attributes, set_attribute = M.set_attribute, remove_attribute = M.remove_attribute, can_write = M.can_write, set_rights = M.set_rights, make_dir = M.make_dir, make_unsynced_dir = M.make_unsynced_dir, make_unsynced_link = M.make_unsynced_link, sync_file_system = M.sync_file_system, set_changed = M.set_changed, remove_dir = M.remove_dir, remove = M.remove, native_path_from_path = M.shown, path_from_native_path = M.written }
 	end
 
 	return M

@@ -1,10 +1,10 @@
--- org.freedesktop.UPower.Device, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.UPower.Device.xml. Changes belong there.
+-- org.freedesktop.UPower.Device, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.UPower.Device.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.UPower.Device"
 
@@ -17,7 +17,7 @@ local NAME = "org.freedesktop.UPower.Device"
 --:     Vendor = Optional(String),
 --:     Model = Optional(String),
 --:     Serial = Optional(String),
---:     UpdateTime = Optional(wire.Whole),
+--:     UpdateTime = Optional(wire.Integer64),
 --:     Type = Optional(Number),
 --:     PowerSupply = Optional(Boolean),
 --:     HasHistory = Optional(Boolean),
@@ -31,8 +31,8 @@ local NAME = "org.freedesktop.UPower.Device"
 --:     Voltage = Optional(Number),
 --:     ChargeCycles = Optional(Number),
 --:     Luminosity = Optional(Number),
---:     TimeToEmpty = Optional(wire.Whole),
---:     TimeToFull = Optional(wire.Whole),
+--:     TimeToEmpty = Optional(wire.Integer64),
+--:     TimeToFull = Optional(wire.Integer64),
 --:     Percentage = Optional(Number),
 --:     Temperature = Optional(Number),
 --:     IsPresent = Optional(Boolean),
@@ -92,23 +92,23 @@ function reading.aSddE(from)
 end
 
 function call.Refresh(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "Refresh", signature = "", within = options.within, no_start = options.no_start,
-		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.nothing, done)
+	return calls.call(object, { interface = NAME, member = "Refresh", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
+		may_ask = options.may_ask, write = calls.write_nothing }, "", calls.read_empty_reply, done)
 end
 
 function call.GetHistory(object, type_, timespan, resolution, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(type_, String)
 	--: is(timespan, Number)
 	--: is(resolution, Number)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetHistoryAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetHistory", signature = "suu", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetHistory", signature = "suu", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(type_)
@@ -123,12 +123,12 @@ function call.GetHistory(object, type_, timespan, resolution, options, done)
 end
 
 function call.GetStatistics(object, type_, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(type_, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetStatisticsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetStatistics", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetStatistics", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(type_)
@@ -141,320 +141,320 @@ function call.GetStatistics(object, type_, options, done)
 end
 
 function call.EnableChargeThreshold(object, chargeThreshold, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(chargeThreshold, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "EnableChargeThreshold", signature = "b", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "EnableChargeThreshold", signature = "b", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:b(chargeThreshold)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.NativePath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NativePath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "NativePath", "s", calls.readers.s, options, done)
 end
 
 function read.Vendor(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Vendor", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Vendor", "s", calls.readers.s, options, done)
 end
 
 function read.Model(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Model", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Model", "s", calls.readers.s, options, done)
 end
 
 function read.Serial(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Serial", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Serial", "s", calls.readers.s, options, done)
 end
 
 function read.UpdateTime(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UpdateTime", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "UpdateTime", "t", calls.readers.t, options, done)
 end
 
 function read.Type(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Type", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Type", "u", calls.readers.u, options, done)
 end
 
 function read.PowerSupply(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PowerSupply", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PowerSupply", "b", calls.readers.b, options, done)
 end
 
 function read.HasHistory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HasHistory", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "HasHistory", "b", calls.readers.b, options, done)
 end
 
 function read.HasStatistics(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "HasStatistics", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "HasStatistics", "b", calls.readers.b, options, done)
 end
 
 function read.Online(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Online", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Online", "b", calls.readers.b, options, done)
 end
 
 function read.Energy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Energy", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Energy", "d", calls.readers.d, options, done)
 end
 
 function read.EnergyEmpty(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EnergyEmpty", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "EnergyEmpty", "d", calls.readers.d, options, done)
 end
 
 function read.EnergyFull(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EnergyFull", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "EnergyFull", "d", calls.readers.d, options, done)
 end
 
 function read.EnergyFullDesign(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EnergyFullDesign", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "EnergyFullDesign", "d", calls.readers.d, options, done)
 end
 
 function read.EnergyRate(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EnergyRate", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "EnergyRate", "d", calls.readers.d, options, done)
 end
 
 function read.Voltage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Voltage", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Voltage", "d", calls.readers.d, options, done)
 end
 
 function read.ChargeCycles(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ChargeCycles", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "ChargeCycles", "i", calls.readers.i, options, done)
 end
 
 function read.Luminosity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Luminosity", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Luminosity", "d", calls.readers.d, options, done)
 end
 
 function read.TimeToEmpty(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimeToEmpty", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "TimeToEmpty", "x", calls.readers.x, options, done)
 end
 
 function read.TimeToFull(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimeToFull", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "TimeToFull", "x", calls.readers.x, options, done)
 end
 
 function read.Percentage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Percentage", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Percentage", "d", calls.readers.d, options, done)
 end
 
 function read.Temperature(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Temperature", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Temperature", "d", calls.readers.d, options, done)
 end
 
 function read.IsPresent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IsPresent", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "IsPresent", "b", calls.readers.b, options, done)
 end
 
 function read.State(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "State", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "State", "u", calls.readers.u, options, done)
 end
 
 function read.IsRechargeable(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IsRechargeable", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "IsRechargeable", "b", calls.readers.b, options, done)
 end
 
 function read.Capacity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Capacity", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "Capacity", "d", calls.readers.d, options, done)
 end
 
 function read.Technology(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Technology", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Technology", "u", calls.readers.u, options, done)
 end
 
 function read.WarningLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WarningLevel", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "WarningLevel", "u", calls.readers.u, options, done)
 end
 
 function read.BatteryLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BatteryLevel", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "BatteryLevel", "u", calls.readers.u, options, done)
 end
 
 function read.IconName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IconName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IconName", "s", calls.readers.s, options, done)
 end
 
 function read.ChargeStartThreshold(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ChargeStartThreshold", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ChargeStartThreshold", "u", calls.readers.u, options, done)
 end
 
 function read.ChargeEndThreshold(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ChargeEndThreshold", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ChargeEndThreshold", "u", calls.readers.u, options, done)
 end
 
 function read.ChargeThresholdEnabled(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ChargeThresholdEnabled", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ChargeThresholdEnabled", "b", calls.readers.b, options, done)
 end
 
 function read.ChargeThresholdSupported(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ChargeThresholdSupported", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ChargeThresholdSupported", "b", calls.readers.b, options, done)
 end
 
 function read.ChargeThresholdSettingsSupported(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ChargeThresholdSettingsSupported", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ChargeThresholdSettingsSupported", "u", calls.readers.u, options, done)
 end
 
 function read.VoltageMinDesign(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "VoltageMinDesign", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "VoltageMinDesign", "d", calls.readers.d, options, done)
 end
 
 function read.VoltageMaxDesign(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "VoltageMaxDesign", "d", calls.reading.d, options, done)
+	return calls.read(object, NAME, "VoltageMaxDesign", "d", calls.readers.d, options, done)
 end
 
 function read.CapacityLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CapacityLevel", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "CapacityLevel", "s", calls.readers.s, options, done)
 end
 
 local ROWS = {
@@ -705,15 +705,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

@@ -1,5 +1,5 @@
 -- The libraries whose headers and claims ship with this: entries for library.lua. `root` is the directory of data/.
-local kept = require("bind.kept")
+local kept = require("bind.binding_cache")
 
 --: local Entry = kept.Entry
 
@@ -29,7 +29,7 @@ return function(root)
 			directories = { c .. "ffmpeg/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/ffmpeg/looked-up.claims" },
 			platforms = all, root = root, kept = c .. "kept/ffmpeg.PLATFORM", builds = {},
-			-- ffmpeg_small, and the full one as lua/built_from_source/films.lua builds it (lua/built_from_source/native.lua).
+			-- ffmpeg_small, and the full one as lua/built_from_source/ffmpeg_build.lua builds it (lua/built_from_source/native.lua).
 			also = { ["linux-x86_64"] = { "c89f75cdb81509de", "b6630be1f7f711c4" } } },
 		box3d = { name = "box3d", version = "box3d 0.1.0", headers = { "box3d.h" },
 			directories = { c .. "box3d/", c .. "LIBC/" }, defines = {},
@@ -59,7 +59,7 @@ return function(root)
 			directories = { c .. "colors/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/colors/looked-up.claims" }, platforms = all,
 			root = root, kept = c .. "kept/colors.PLATFORM", builds = {} },
-		-- Not in native/: lua/built_from_source/pictures.lua builds it on the person's computer, always the same, and this is that build.
+		-- Not in native/: lua/built_from_source/image_encoder_build.lua builds it on the person's computer, always the same, and this is that build.
 		write = { name = "write", version = "write 1", headers = { "write.h" },
 			directories = { c .. "write/", c .. "LIBC/" }, defines = {},
 			claims = { c .. "claims/write/looked-up.claims" }, platforms = { "linux-x86_64" },

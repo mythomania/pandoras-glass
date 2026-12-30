@@ -1,0 +1,170 @@
+-- From lua/files/trashed.lua. Made by lua/watching_from_annotations/write_wrappers.lua: don't change it here.
+local trashed = require("files.trashed")
+local results = require("results")
+local call_observer = require("call_observer")
+local property = require("search.property")
+local property_observer = require("search.property_observer")
+
+--: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
+--: Row = { key = String, name = String, properties = List(property_observer.Property) }
+--: Changes = { rows = List(Row), gone = List(String) }
+--: Listing_list = { does = "trashed.Listing.list", on = trashed.Listing, part = Number, result = Optional(results.Result(call_observer.ObservedListPage(Row))) }
+--: Listing_find_one = { does = "trashed.Listing.find_one", on = trashed.Listing, given = String, result = Optional(results.Result(Optional(Row))) }
+--: Listing_follow_changes = { does = "trashed.Listing.follow_changes", on = trashed.Listing, heard = Optional(call_observer.SubscriptionEvent(Changes)) }
+--: Call = OneOf(Listing_list, Listing_find_one, Listing_follow_changes, property_observer.Call)
+--: Watcher = { began = call_observer.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
+--: Visitor = { Listing = Optional(Function({ trashed.Listing }, {})), UnreadText = Optional(Function({ property.UnreadText }, {})) }
+
+local kinds, texts, walks, M = {}, {}, {}, {}
+-- What each wrapped one was, for when it's given back.
+local Listing_originals = weak_map() --: is(Listing_originals, Map(trashed.Listing, trashed.Listing))
+
+local function keeps(watcher, place)
+	--: is(watcher, Watcher)
+	--: is(place, Place)
+	--: returns(Boolean)
+	local keeps_content = watcher.keeps_content
+	return keeps_content ~= nil and keeps_content(place)
+end
+
+local function property_watcher(watcher)
+	--: is(watcher, Watcher)
+	--: returns(property_observer.Watcher)
+	return { began = watcher.began, keeps_content = watcher.keeps_content }
+end
+local function property_visitor(visitor)
+	--: is(visitor, Visitor)
+	--: returns(property_observer.Visitor)
+	return { UnreadText = visitor.UnreadText }
+end
+local function kind_property_Property(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(property.Property, property_observer.Property))
+	return property_observer.kinds.Property(property_watcher(watcher))
+end
+
+function kinds.Row(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(trashed.Row, Row))
+	local function create_observed_value(value)
+		--: is(value, trashed.Row)
+		--: returns(Row)
+		local own = { key = value.key, name = value.name, properties = call_observer.list(kind_property_Property(watcher)).create_observed_value(value.properties) } --: is(own, Row)
+		return own
+	end
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
+end
+function texts.Row(value)
+	--: is(value, Row)
+	--: returns(String)
+	return call_observer.fields("Row", call_observer.field("key", call_observer.quoted(value.key)) .. call_observer.field("name", call_observer.quoted(value.name)) .. call_observer.field("properties", call_observer.list_text(property_observer.texts.Property)(value.properties)))
+end
+
+function kinds.Changes(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(trashed.Changes, Changes))
+	local function create_observed_value(value)
+		--: is(value, trashed.Changes)
+		--: returns(Changes)
+		local own = { rows = call_observer.list(kinds.Row(watcher)).create_observed_value(value.rows), gone = value.gone } --: is(own, Changes)
+		return own
+	end
+	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
+end
+function texts.Changes(value)
+	--: is(value, Changes)
+	--: returns(String)
+	return call_observer.fields("Changes", call_observer.field("rows", call_observer.list_text(texts.Row)(value.rows)) .. call_observer.field("gone", call_observer.list_text(call_observer.quoted)(value.gone)))
+end
+
+function kinds.Listing(watcher)
+	--: is(watcher, Watcher)
+	--: returns(call_observer.ValueWrapper(trashed.Listing, trashed.Listing))
+	local function unwrap(value)
+		--: is(value, trashed.Listing)
+		--: returns(trashed.Listing)
+		return Listing_originals[value] or value
+	end
+	local function wrap(value)
+		--: is(value, trashed.Listing)
+		--: returns(trashed.Listing)
+		local own_list = value.list
+		local own_find_one = value.find_one
+		local own_follow_changes = value.follow_changes
+		local kept = {} --: is(kept, List(trashed.Listing))
+		local function on() return kept[1] or value end
+		local wrapped = {
+			list = call_observer.wrap_list_function(own_list, kinds.Row(watcher), watcher.began, function(part, result)
+				local call = { does = "trashed.Listing.list", on = on(), part = part, result = result } --: is(call, Listing_list)
+				return call
+			end, 1),
+			find_one = function(given, told)
+			local given_noted = call_observer.text.create_observed_value(given)
+			return call_observer.wrap_async_function(function(own_told) return own_find_one(call_observer.text.unwrap(given), own_told) end, call_observer.optional(kinds.Row(watcher)), watcher.began, function(result)
+				local call = { does = "trashed.Listing.find_one", on = on(), given = given_noted, result = result } --: is(call, Listing_find_one)
+				return call
+			end)(told)
+		end,
+			follow_changes = own_follow_changes and call_observer.observe_subscription(own_follow_changes, kinds.Changes(watcher), watcher.began, function(heard)
+				local call = { does = "trashed.Listing.follow_changes", on = on(), heard = heard } --: is(call, Listing_follow_changes)
+				return call
+			end) or nil,
+		} --: is(wrapped, trashed.Listing)
+		kept[1] = wrapped
+		Listing_originals[wrapped] = value
+		return wrapped
+	end
+	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
+end
+function texts.Listing(_)
+	--: is(_, trashed.Listing)
+	--: returns(String)
+	return "Listing"
+end
+function walks.Listing(value, visitor)
+	--: is(value, trashed.Listing)
+	--: is(visitor, Visitor)
+	--: returns()
+	local take = visitor.Listing
+	if take then take(value) end
+end
+
+function M.Listing(value, watcher)
+	--: is(value, trashed.Listing)
+	--: is(watcher, Watcher)
+	--: returns(trashed.Listing)
+	return kinds.Listing(watcher).wrap(value)
+end
+
+function M.visit(call, visitor)
+	--: is(call, Call)
+	--: is(visitor, Visitor)
+	--: returns()
+	if call.does == "property.UnreadText.read" then
+		property_observer.visit(call, property_visitor(visitor))
+	elseif call.does == "trashed.Listing.list" then
+		walks.Listing(call.on, visitor)
+	elseif call.does == "trashed.Listing.find_one" then
+		walks.Listing(call.on, visitor)
+	else
+		walks.Listing(call.on, visitor)
+	end
+end
+
+function M.to_text(call)
+	--: is(call, Call)
+	--: returns(String)
+	if call.does == "property.UnreadText.read" then
+		return property_observer.to_text(call)
+	elseif call.does == "trashed.Listing.list" then
+		return texts.Listing(call.on) .. ": list(part " .. call.part .. ")" .. call_observer.result_text(call_observer.some_text(texts.Row))(call.result)
+	elseif call.does == "trashed.Listing.find_one" then
+		return texts.Listing(call.on) .. ": find_one(" .. call_observer.quoted(call.given) .. ")" .. call_observer.result_text(call_observer.optional_text(texts.Row))(call.result)
+	else
+		return texts.Listing(call.on) .. ": follow_changes()" .. call_observer.heard_text(texts.Changes)(call.heard)
+	end
+end
+
+-- For the wrappers of interfaces that have these types in them.
+M.kinds, M.texts, M.walks = kinds, texts, walks
+return M

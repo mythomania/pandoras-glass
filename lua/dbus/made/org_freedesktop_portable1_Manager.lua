@@ -1,16 +1,16 @@
--- org.freedesktop.portable1.Manager, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.portable1.Manager.xml. Changes belong there.
+-- org.freedesktop.portable1.Manager, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.portable1.Manager.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: PoolPath PoolUsage PoolLimit Profiles
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.portable1.Manager"
 
 --: GetImageAnswer = { object_ = String }
---: Struct_ssbtttso = { item1 = String, item2 = String, item3 = Boolean, item4 = wire.Whole, item5 = wire.Whole, item6 = wire.Whole, item7 = String, item8 = String }
+--: Struct_ssbtttso = { item1 = String, item2 = String, item3 = Boolean, item4 = wire.Integer64, item5 = wire.Integer64, item6 = wire.Integer64, item7 = String, item8 = String }
 --: ListImagesAnswer = { images = List(Struct_ssbtttso) }
 --: GetImageOSReleaseAnswer = { os_release = Map(String, String) }
 --: GetImageMetadataAnswer = { image = String, os_release = String, units = Map(String, String) }
@@ -26,8 +26,8 @@ local NAME = "org.freedesktop.portable1.Manager"
 --: ReattachImageWithExtensionsAnswer = { changes_removed = List(Struct_sss), changes_updated = List(Struct_sss) }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { PoolPath = Optional(String),
---:     PoolUsage = Optional(wire.Whole),
---:     PoolLimit = Optional(wire.Whole),
+--:     PoolUsage = Optional(wire.Integer64),
+--:     PoolLimit = Optional(wire.Integer64),
 --:     Profiles = Optional(List(String)) }
 --: Row = { signature = String, read = Function({ wire.Reader, Properties }, {}) }
 
@@ -56,7 +56,7 @@ end
 function reading.aDssE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, String))
-	local map = wire.map(from, calls.reading.s, calls.reading.s)
+	local map = wire.map(from, calls.readers.s, calls.readers.s)
 	--: is(map, Map(String, String))
 	return map
 end
@@ -64,7 +64,7 @@ end
 function reading.aDsayE(from)
 	--: is(from, wire.Reader)
 	--: returns(Map(String, String))
-	local map = wire.map(from, calls.reading.s, calls.reading.ay)
+	local map = wire.map(from, calls.readers.s, calls.readers.ay)
 	--: is(map, Map(String, String))
 	return map
 end
@@ -89,7 +89,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -102,12 +102,12 @@ function writing.as(to, value)
 end
 
 function call.GetImage(object, image, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImage", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImage", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -120,11 +120,11 @@ function call.GetImage(object, image, options, done)
 end
 
 function call.ListImages(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ListImagesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ListImages", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ListImages", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(ssbtttso)", function(from)
 		--: is(from, wire.Reader)
 		local all = { images = reading.aSssbtttsoE(from) }
@@ -134,12 +134,12 @@ function call.ListImages(object, options, done)
 end
 
 function call.GetImageOSRelease(object, image, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageOSReleaseAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageOSRelease", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageOSRelease", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -152,13 +152,13 @@ function call.GetImageOSRelease(object, image, options, done)
 end
 
 function call.GetImageMetadata(object, image, matches, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(matches, List(String))
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageMetadataAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageMetadata", signature = "sas", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageMetadata", signature = "sas", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -172,15 +172,15 @@ function call.GetImageMetadata(object, image, matches, options, done)
 end
 
 function call.GetImageMetadataWithExtensions(object, image, extensions, matches, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(extensions, List(String))
 	--: is(matches, List(String))
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageMetadataWithExtensionsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageMetadataWithExtensions", signature = "sasast", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageMetadataWithExtensions", signature = "sasast", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -196,12 +196,12 @@ function call.GetImageMetadataWithExtensions(object, image, extensions, matches,
 end
 
 function call.GetImageState(object, image, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageStateAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageState", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageState", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -214,14 +214,14 @@ function call.GetImageState(object, image, options, done)
 end
 
 function call.GetImageStateWithExtensions(object, image, extensions, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(extensions, List(String))
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetImageStateWithExtensionsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetImageStateWithExtensions", signature = "sast", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetImageStateWithExtensions", signature = "sast", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -236,16 +236,16 @@ function call.GetImageStateWithExtensions(object, image, extensions, flags, opti
 end
 
 function call.AttachImage(object, image, matches, profile, runtime, copy_mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(matches, List(String))
 	--: is(profile, String)
 	--: is(runtime, Boolean)
 	--: is(copy_mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AttachImageAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AttachImage", signature = "sassbs", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AttachImage", signature = "sassbs", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -262,17 +262,17 @@ function call.AttachImage(object, image, matches, profile, runtime, copy_mode, o
 end
 
 function call.AttachImageWithExtensions(object, image, extensions, matches, profile, copy_mode, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(extensions, List(String))
 	--: is(matches, List(String))
 	--: is(profile, String)
 	--: is(copy_mode, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(AttachImageWithExtensionsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AttachImageWithExtensions", signature = "sasassst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AttachImageWithExtensions", signature = "sasassst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -290,13 +290,13 @@ function call.AttachImageWithExtensions(object, image, extensions, matches, prof
 end
 
 function call.DetachImage(object, image, runtime, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(runtime, Boolean)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DetachImageAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DetachImage", signature = "sb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DetachImage", signature = "sb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -310,14 +310,14 @@ function call.DetachImage(object, image, runtime, options, done)
 end
 
 function call.DetachImageWithExtensions(object, image, extensions, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(extensions, List(String))
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(DetachImageWithExtensionsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "DetachImageWithExtensions", signature = "sast", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "DetachImageWithExtensions", signature = "sast", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -332,16 +332,16 @@ function call.DetachImageWithExtensions(object, image, extensions, flags, option
 end
 
 function call.ReattachImage(object, image, matches, profile, runtime, copy_mode, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(matches, List(String))
 	--: is(profile, String)
 	--: is(runtime, Boolean)
 	--: is(copy_mode, String)
-	--: is(options, services.Options)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReattachImageAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReattachImage", signature = "sassbs", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReattachImage", signature = "sassbs", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -358,17 +358,17 @@ function call.ReattachImage(object, image, matches, profile, runtime, copy_mode,
 end
 
 function call.ReattachImageWithExtensions(object, image, extensions, matches, profile, copy_mode, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(extensions, List(String))
 	--: is(matches, List(String))
 	--: is(profile, String)
 	--: is(copy_mode, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(ReattachImageWithExtensionsAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "ReattachImageWithExtensions", signature = "sasassst", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "ReattachImageWithExtensions", signature = "sasassst", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
@@ -386,88 +386,88 @@ function call.ReattachImageWithExtensions(object, image, extensions, matches, pr
 end
 
 function call.RemoveImage(object, image, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RemoveImage", signature = "s", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RemoveImage", signature = "s", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.MarkImageReadOnly(object, image, read_only, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
 	--: is(read_only, Boolean)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "MarkImageReadOnly", signature = "sb", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "MarkImageReadOnly", signature = "sb", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
 		to:b(read_only)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetImageLimit(object, image, limit, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(image, String)
-	--: is(limit, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(limit, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetImageLimit", signature = "st", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetImageLimit", signature = "st", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(image)
 		to:t(limit)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.SetPoolLimit(object, limit, options, done)
-	--: is(object, services.Object)
-	--: is(limit, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(limit, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "SetPoolLimit", signature = "t", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "SetPoolLimit", signature = "t", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:t(limit)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.PoolPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolPath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PoolPath", "s", calls.readers.s, options, done)
 end
 
 function read.PoolUsage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolUsage", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PoolUsage", "t", calls.readers.t, options, done)
 end
 
 function read.PoolLimit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PoolLimit", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PoolLimit", "t", calls.readers.t, options, done)
 end
 
 function read.Profiles(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Profiles", "as", reading.as, options, done)
@@ -517,15 +517,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

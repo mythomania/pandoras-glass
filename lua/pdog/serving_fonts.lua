@@ -1,13 +1,13 @@
 -- Has the FontViews (pdog.font_views) for the font files of this computer: what a page needs besides the file, which its browser reads itself.
 --
---   serving_fonts.new({ tools, reader, path_of, names, line }) -> a FontViews. reader: font.reading's. path_of(file): where one of the files that the device got is, or nil. names(): unicode.names'. line: of serving_fonts.line(), for all devices: how many files are read at the same time
+--   serving_fonts.new({ tools, reader, path_of, names, line }) -> a FontViews. reader: font.font_reader's. path_of(file): where one of the files that the device got is, or nil. names(): unicode.names'. line: of serving_fonts.line(), for all devices: how many files are read at the same time
 local characters = require("font.characters")
-local faces = require("font.face")
+local faces = require("font.font_face")
 local files = require("files.file")
 local harfbuzz = require("text.harfbuzz")
-local letters = require("font.letters")
+local letters = require("font.font_thumbnail")
 local names = require("unicode.names")
-local readings = require("font.reading")
+local readings = require("font.font_reader")
 local results = require("results")
 local views = require("pdog.font_views")
 
@@ -15,13 +15,13 @@ local M = {}
 
 -- running: how many files are read now. waits: what begins when one of them is done.
 --: Line = { running = Number, waits = List(Function({}, {})) }
---: Options = { line = Line, tools = results.Tools, reader = readings.Reader, path_of = Function({ files.File }, { Optional(String) }), names = Function({}, { names.Names }) }
+--: Options = { line = Line, tools = results.EventLoop, reader = readings.FontReader, path_of = Function({ files.File }, { Optional(String) }), names = Function({}, { names.Names }) }
 
 local FAR = "This font can't be read here."
 
 -- The outlines as an SVG path, with one digit after the point: a hundredth of the size at which they're seen in a preview.
 local function path_of_letters(placed, scale)
-	--: is(placed, List(letters.Placed)); is(scale, Number)
+	--: is(placed, List(letters.PositionedGlyph)); is(scale, Number)
 	--: returns(String)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(placed) do
@@ -36,7 +36,7 @@ local function path_of_letters(placed, scale)
 				out[#out + 1] = "M" .. at(first)
 				for i = 2, #contour + 1 do
 					local point = contour[i] or first
-					-- On the curve, or a control point: font.reading has checked that there are one or two of these before the next one on it.
+					-- On the curve, or a control point: font.font_reader has checked that there are one or two of these before the next one on it.
 					if i > #contour or point[3] == 1 or point[3] == 3 then
 						local word = #controls == 0 and "L" or #controls == 1 and "Q" or "C"
 						controls[#controls + 1] = at(point)
@@ -75,13 +75,13 @@ function M.new(o)
 	end
 	-- Tells one of the two, later. then_(font, face, its text, close): close() comes before what is told, as the font can't be used after it.
 	local function with_face(file, index, steps, lost, then_)
-		--: is(file, files.File); is(index, Number); is(steps, results.Steps); is(lost, Function({ results.Trouble }, {})); is(then_, Function({ readings.Font, faces.Face, String, Function({}, {}) }, {}))
+		--: is(file, files.File); is(index, Number); is(steps, results.OperationSequence); is(lost, Function({ results.ErrorResult }, {})); is(then_, Function({ readings.Font, faces.Face, String, Function({}, {}) }, {}))
 		--: returns()
 		line.waits[#line.waits + 1] = function()
 			local function over()
 				--: returns()
 				line.running = line.running - 1
-				tools.wake(next_one, tools.now_ms())
+				tools.schedule(next_one, tools.now_ms())
 			end
 			local function fail(why)
 				--: is(why, String)
@@ -92,7 +92,7 @@ function M.new(o)
 			local path = o.path_of(file)
 			if steps.is_stopped() then
 				over()
-				return lost({ is = "stopped" })
+				return lost({ discriminator = "stopped" })
 			end
 			if not path then return fail("it can't be read here") end
 			o.reader.open(path, function(font, why)
@@ -114,41 +114,41 @@ function M.new(o)
 				end)
 			end)
 		end
-		tools.wake(next_one, tools.now_ms())
+		tools.schedule(next_one, tools.now_ms())
 	end
 
 	local own = { describe = function(wanted, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		with_face(wanted.file, wanted.index, steps, told, function(font, face, text, close)
 			local function tell(all)
 				--: is(all, List(String))
 				--: returns()
 				local sections = {} --: is(sections, List(views.Section))
-				for i, one in ipairs(characters.sections(face.ranges, o.names().blocks)) do sections[i] = { name = one.name, first = one.first, count = one.count } end
-				local out = { faces = font.faces, names = all, face = text, sections = sections } --: is(out, views.Described)
+				for i, one in ipairs(characters.sections(face.ranges, o.names().blocks)) do sections[i] = { name = one.name, first = one.first_character_index, count = one.count } end
+				local out = { faces = font.faces, names = all, face = text, sections = sections } --: is(out, views.FontDescription)
 				close()
-				told(results.done(out))
+				told(results.success(out))
 			end
 			if font.faces > 1 then font.names(tell) else tell({}) end
 		end)
-		return steps.running
+		return steps.operation
 	end, names = function(wanted, told)
-		if #wanted.codes > views.MOST then return results.later(tools, told, results.failed("That's too many characters at once.")) end
+		if #wanted.codes > views.MOST then return results.deliver_later(tools, told, results.failed("That's too many characters at once.")) end
 		local out, known = {}, o.names() --: is(out, List(String))
-		for i, code in ipairs(wanted.codes) do out[i] = known.of(code) or "" end
+		for i, code in ipairs(wanted.codes) do out[i] = known.find_name(code) or "" end
 		local all = { names = out } --: is(all, views.Named)
-		return results.later(tools, told, results.done(all))
+		return results.deliver_later(tools, told, results.success(all))
 	end, letters = function(file, told)
-		local steps = results.steps()
+		local steps = results.create_operation_sequence()
 		with_face(file, 1, steps, told, function(font, face, _, close)
 			letters.outlined(font, face, function(placed, bounds, colored_id)
 				local out = { text = colored_id and face.letters or "", path = "", left = 0, top = 0, width = 0, height = 0 } --: is(out, views.Letters)
 				if placed and bounds then out = { text = face.letters, path = path_of_letters(placed, letters.SIZE / face.units), left = bounds.x0, top = bounds.y0, width = bounds.x1 - bounds.x0, height = bounds.y1 - bounds.y0 } end
 				close()
-				told(results.done(out))
+				told(results.success(out))
 			end)
 		end)
-		return steps.running
+		return steps.operation
 	end } --: is(own, views.FontViews)
 	return own
 end

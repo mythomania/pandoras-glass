@@ -1,12 +1,12 @@
--- Long texts, of which only what is visible is laid out (text.long), against text.layout, which lays out everything.
+-- Long texts, of which only what is visible is laid out (text.virtualized_layout), against text.layout, which lays out everything.
 local layout = require("text.layout")
-local long = require("text.long")
-local pieces = require("text.pieces")
+local long = require("text.virtualized_layout")
+local pieces = require("text.piece_tree")
 local support = ...
 
 local eq = support.eq
 local style = support.style(16)
-style.hangs = true
+style.should_indent_wrapped_lines = true
 
 local T = {}
 
@@ -26,8 +26,8 @@ end
 
 -- What is laid out is this part of the text, cut where it may be, and lines and y follow on each other.
 local function check(all, text)
-	assert(pieces.whole(all.content) == text)
-	local seen, at, y = all.seen, all.seen.from_byte, all.seen.from_y
+	assert(pieces.get_text(all.content) == text)
+	local seen, at, y = all.viewport_layout, all.viewport_layout.from_byte, all.viewport_layout.from_y
 	for i, par in ipairs(seen.pars) do
 		eq(par.start, at) eq(par.index, i)
 		assert(par.text == text:sub(at + 1, at + #par.text), "a paragraph shows its text")
@@ -45,7 +45,7 @@ end
 function T.positions_are_those_of_a_whole_layout()
 	for _ = 1, 40 do
 		local text, width = words(random(400)), 60 + random(400)
-		local whole, all = layout.new(text, style):set_width(width), long.new(pieces.of(text), style)
+		local whole, all = layout.new(text, style):set_width(width), long.new(pieces.from_text(text), style)
 		all:set_width(width)
 		for _ = 1, 40 do
 			local at = random(#text + 1)
@@ -76,7 +76,7 @@ function T.edits_and_scrolling()
 		-- Every third is one of few long lines.
 		local text = words(random(6000))
 		if round % 3 == 0 then text = text:gsub("[\r\n\133]", " "):gsub("\194", "") .. "\n" .. text end
-		local all, top, high = long.new(pieces.of(text), style), 0, 300
+		local all, top, high = long.new(pieces.from_text(text), style), 0, 300
 		all:set_width(200 + random(300))
 		for step = 1, 150 do
 			local kind = random(10)
@@ -98,18 +98,18 @@ function T.edits_and_scrolling()
 			for _ = 1, 10 do
 				local line = all.anchor
 				local before, at = line.y - all.moved - top, line.at
-				local jumps = all.seen.pars[1] == nil or top + all.moved > all.seen.from_y + all.seen.height or top + all.moved + high < all.seen.from_y
+				local jumps = all.viewport_layout.pars[1] == nil or top + all.moved > all.viewport_layout.from_y + all.viewport_layout.height or top + all.moved + high < all.viewport_layout.from_y
 				local by = all:show(top, top + high)
 				if not jumps then
-					local found = all.seen:line_of(at, "down")
-					if all:is_seen(at) then assert(math.abs(found.top - (top + by) - before) < 1e-6, ("round %d, step %d: it jumped by %g"):format(round, step, found.top - top - by - before)) end
+					local found = all.viewport_layout:line_of(at, "down")
+					if all:is_laid_out(at) then assert(math.abs(found.top - (top + by) - before) < 1e-6, ("round %d, step %d: it jumped by %g"):format(round, step, found.top - top - by - before)) end
 				end
 				local moved = math.max(0, math.min(top + by, all:height() - high))
 				if moved == top then break end
 				top = moved
 			end
 			check(all, text)
-			local seen = all.seen
+			local seen = all.viewport_layout
 			assert(seen.from_y <= top + 1e-6, "from the top on")
 			assert(seen.from_y + seen.height >= math.min(top + high, all:height()) - 1e-6, "to the bottom")
 		end
@@ -120,7 +120,7 @@ end
 function T.scrolls_to_where_another_layout_was()
 	local text = words(6000)
 	for _ = 1, 20 do
-		local one, other, top = long.new(pieces.of(text), style), long.new(pieces.of(text), style), 0
+		local one, other, top = long.new(pieces.from_text(text), style), long.new(pieces.from_text(text), style), 0
 		one:set_width(240) other:set_width(240)
 		for _ = 1, 3 do
 			top = random(math.floor(one:height()))
@@ -128,10 +128,10 @@ function T.scrolls_to_where_another_layout_was()
 		end
 		local was, start = one:top(), random(3000)
 		other:begin_at(was)
-		eq(other:top().at, was.at)
+		eq(other:top().line_start_byte, was.line_start_byte)
 		local now = start + other:show(start, start + 300)
-		eq(other:top().at, was.at)
-		assert(math.abs(other:line_of(was.at, "down").top - now - (one:line_of(was.at, "down").top - top)) < 1e-6)
+		eq(other:top().line_start_byte, was.line_start_byte)
+		assert(math.abs(other:line_of(was.line_start_byte, "down").top - now - (one:line_of(was.line_start_byte, "down").top - top)) < 1e-6)
 		eq(other:show(now, now + 300), 0)
 	end
 end
@@ -139,7 +139,7 @@ end
 function T.rows_between_paragraphs()
 	for round = 1, 30 do
 		local text = words(random(1500)) .. "\n"
-		local all, top, high = long.new(pieces.of(text), style), 0, 300
+		local all, top, high = long.new(pieces.from_text(text), style), 0, 300
 		all:set_width(200 + random(300))
 		local function starts_of()
 			local out = { 0 }
@@ -151,7 +151,7 @@ function T.rows_between_paragraphs()
 			while i <= #starts do
 				if random(4) == 0 then
 					local upto = random(2) == 0 and i or math.min(#starts, i + random(6))
-					rows[#rows + 1] = { from = starts[i], to = starts[upto], height = 5 + random(60), name = "row" }
+					rows[#rows + 1] = { start_byte = starts[i], to = starts[upto], height = 5 + random(60), name = "row" }
 					i = upto
 				end
 				i = i + 1
@@ -162,7 +162,7 @@ function T.rows_between_paragraphs()
 			local kind = random(8)
 			local at, before = all.anchor.at, all.anchor.y - all.moved - top
 			if kind == 0 then
-				local line, was_hidden = all.anchor, #all.seen.pars == 0
+				local line, was_hidden = all.anchor, #all.viewport_layout.pars == 0
 				all:set_rows(some_rows())
 				if not was_hidden and line.at == at then assert(math.abs(all.anchor.y - all.moved - top - before) < 1e-6, "the first line stays") end
 			elseif kind < 4 then
@@ -183,7 +183,7 @@ function T.rows_between_paragraphs()
 			end
 			local place = ("round %d, step %d"):format(round, step)
 			for _, row in ipairs(all.rows) do
-				for _, one in ipairs({ row.from, row.to }) do assert(one == 0 or text:sub(one, one):find("[\n\r\133]"), place .. ": a row at a paragraph") end
+				for _, one in ipairs({ row.start_byte, row.to }) do assert(one == 0 or text:sub(one, one):find("[\n\r\133]"), place .. ": a row at a paragraph") end
 			end
 			-- All of it at once: paragraphs that aren't hidden, one after another, and each row once.
 			if step % 8 == 0 then
@@ -192,7 +192,7 @@ function T.rows_between_paragraphs()
 				eq(#placed, #all.rows, place)
 				for i, one in ipairs(placed) do eq(one.row, all.rows[i], place) end
 				for _, row in ipairs(all.rows) do height = height + row.height end
-				for _, par in ipairs(all.seen.pars) do
+				for _, par in ipairs(all.viewport_layout.pars) do
 					at_byte, y = at_byte + par.skipped, y + par.above
 					eq(par.start, at_byte, place) assert(math.abs(par.top - y) < 1e-6, place)
 					assert(par.text == "" or not all:is_hidden(at_byte), place .. ": it isn't hidden")
@@ -220,41 +220,41 @@ function T.wrapped_lines_hang_at_their_indentation()
 	eq(whole.lines[#whole.lines].x, 100)
 	local plain = {}
 	for k, v in pairs(style) do plain[k] = v end
-	plain.hangs = nil
+	plain.should_indent_wrapped_lines = nil
 	for _, line in ipairs(layout.new(text, plain):set_width(200).lines) do eq(line.x, 0) end
 end
 
 function T.bold_and_italic_change_only_their_letters()
 	local text = "some bold and italic words\n" .. ("and more of them "):rep(20)
-	local all, now = long.new(pieces.of(text), style), {}
+	local all, now = long.new(pieces.from_text(text), style), {}
 	all:set_width(300)
 	all.emphasis = function() return now end
 	all:show(0, 300)
 	local function faces(par)
 		local out, seen = {}, {}
 		for _, line in ipairs(par.lines) do
-			for _, run in ipairs(line.runs) do
+			for _, run in ipairs(line.glyph_runs) do
 				if not seen[run.face.id] then out[#out + 1], seen[run.face.id] = run.face.id, true end
 			end
 		end
 		return #out
 	end
-	eq(faces(all.seen.pars[1]), 1)
-	local second = all.seen.pars[2]
-	now = { { from = 5, to = 9, kind = "bold" }, { from = 14, to = 20, kind = "italic" } }
+	eq(faces(all.viewport_layout.pars[1]), 1)
+	local second = all.viewport_layout.pars[2]
+	now = { { start_byte = 5, end_byte = 9, font_style = "bold" }, { start_byte = 14, end_byte = 20, font_style = "italic" } }
 	all:emphasize() check(all, text)
-	eq(faces(all.seen.pars[1]), 3) eq(all.seen.pars[2], second, "the others stay as they are")
+	eq(faces(all.viewport_layout.pars[1]), 3) eq(all.viewport_layout.pars[2], second, "the others stay as they are")
 	local x = all:caret_rect(5, "down")
 	-- Also in what is typed anew.
-	now = { { from = 6, to = 10, kind = "bold" }, { from = 15, to = 21, kind = "italic" } }
+	now = { { start_byte = 6, end_byte = 10, font_style = "bold" }, { start_byte = 15, end_byte = 21, font_style = "italic" } }
 	all:replace(0, 0, "x")
-	eq(faces(all.seen.pars[1]), 3) assert(all:caret_rect(6, "down") > x)
+	eq(faces(all.viewport_layout.pars[1]), 3) assert(all:caret_rect(6, "down") > x)
 	now = {}
-	all:emphasize() eq(faces(all.seen.pars[1]), 1)
+	all:emphasize() eq(faces(all.viewport_layout.pars[1]), 1)
 end
 
 function T.numbers_of_lines()
-	local all = long.new(pieces.of("a\nb\r\nc\rd"), style)
+	local all = long.new(pieces.from_text("a\nb\r\nc\rd"), style)
 	eq(all:line_number(0), 1) eq(all:line_number(1), 1) eq(all:line_number(2), 2) eq(all:line_number(5), 3) eq(all:line_number(8), 4)
 end
 

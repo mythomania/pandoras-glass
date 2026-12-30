@@ -7,7 +7,7 @@
 -- those that aren't callable.
 local outside = ...
 local name = outside.arguments[1]
-local derive = require("bind.derive")
+local derive = require("bind.call_plan_builder")
 local wrappers = require("bind.wrappers")
 
 -- What a function can still be called without. Each only lets it accept more, or makes a result say more: may_be_null and
@@ -19,7 +19,7 @@ local HARMLESS = { may_be_null = true, takes_reference = true, is_flags = true, 
 	is_new = true, never_null = true, sets_errno = true, is_boolean = true, is_zero_on_success = true, tells_version = true,
 	is_called_through = true, empties_place = true, is_written_on_failure = true }
 -- What takes less than its type allows, or gives less than it seems. Nothing in a header hints at that, so nobody asks for it
--- when it's missing: lua/bind/from_headers/checks.lua reads these in source code that checks its arguments, and lua/pdog_tests/bind/any.lua finds
+-- when it's missing: lua/bind/from_headers/c_assertions.lua reads these in source code that checks its arguments, and lua/pdog_tests/bind/any.lua finds
 -- by trying what is still missing.
 for word in ([[are_apart are_apart_in_turn are_below are_together_between belongs_to changes_limits is_another is_at_most
 	is_between is_bits is_called_on_other_threads is_false is_finished is_id is_never is_never_after is_never_for is_only_for is_only_through

@@ -16,7 +16,7 @@ local function copy_to(folder)
 	programs.copy(root .. "/lua", folder .. "/lua")
 	for _, within in ipairs({ "/data/", "/data/c/" }) do
 		for _, name in ipairs(programs.names(root .. within)) do
-			if not files.kind(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
+			if not files.find_file_type(folder .. within .. name) then assert(files.make_link(root .. within .. name, folder .. within .. name)) end
 		end
 	end
 end
@@ -51,7 +51,7 @@ local function plant(number, victims)
 		local function bind(name, words) try(name, building.bind(words, folder)) end
 		if by_whom ~= "random" then
 			-- What is kept holds for one lua/bind only.
-			try("lua/bind/from_headers/keep.lua", programs.luajit({ folder .. "/lua/bind/from_headers/keep.lua" }))
+			try("lua/bind/from_headers/write_bindings.lua", programs.luajit({ folder .. "/lua/bind/from_headers/write_bindings.lua" }))
 			try("lua/pdog_tests/bind_test.lua", programs.luajit({ folder .. "/lua/pdog_tests/run.lua", "bind" }), { KEEP = "no" })
 			bind("cases", { "cases", victims .. "/reuse.so" })
 			bind("words", { "words" })

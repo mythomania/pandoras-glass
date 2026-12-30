@@ -9,13 +9,13 @@ local graphql = require("net.graphql")
 local imap = require("net.imap")
 local ipp = require("net.ipp")
 local json = require("web.json")
-local modules = require("net.modules")
+local modules = require("net.service_module")
 local routes = require("net.routes")
 local schema = require("net.schema")
 local services = require("net.service")
 local sigv4 = require("net.sigv4")
 local smithy = require("net.smithy")
-local types = require("net.types")
+local types = require("net.service_types")
 local yaml = require("net.yaml")
 
 local function text(name) return support.read(support.root .. "/data/net/" .. name) end
@@ -39,14 +39,14 @@ return {
 	a_module_with_types = function()
 		support.bind()
 		local own = assert(graphql.parse("type Query { user(id: ID!, order: Order): User } enum Order { UP DOWN } type User { name: String! end: Int old: [String!] }"))
-		local written = modules.write(own.about, nil, "From a test.")
+		local written = modules.write(own.service_description, nil, "From a test.")
 		assert(written:find('User_takes = { id = Json, order = Optional(OneOf("UP", "DOWN"))', 1, true), written)
 		assert(written:find('User = { name = Optional(String), ["end"] = Optional(Number), old = Optional(List(String)) }', 1, true), written)
 		local made = assert(support.compile("local require = ... " .. written, "made"))(function(name) return ({ ["web.json"] = json, ["net.schema"] = schema, ["net.service"] = services })[name] end)
 		local answer, asked = value('{"name":"Ann","old":["An"]}'), nil
-		local connection = { about = own.about, call = function(name, arguments, hearing)
-			asked = name .. json.write({ is = "object", fields = arguments })
-			hearing.ended({ is = "answer", value = answer, notes = {} })
+		local connection = { service_description = own.service_description, call = function(name, arguments, hearing)
+			asked = name .. json.write({ discriminator = "object", fields = arguments })
+			hearing.on_ended({ discriminator = "answer", value = answer, notes = {} })
 		end }
 		made.user(connection, { id = "7", order = "UP" }, function(got)
 			eq(got.name .. got.old[1], "AnnAn")
@@ -56,14 +56,14 @@ return {
 		answer = value('{"name":7}')
 		made.user(connection, { id = "7" }, function(got, outcome)
 			eq(got, nil)
-			eq(outcome.is, "answer")
+			eq(outcome.discriminator, "answer")
 		end)
 	end,
 
 	graphql_selects_what_is_there = function()
 		local own = assert(graphql.parse("type Query { user(id: ID!): User } type User { name: String! friends(first: Int!): [User!]! home: Place } type Place { city: String }"))
 		local query, variables = graphql.request(own, "user", { id = "7" }, 3)
-		eq(json.write({ is = "object", fields = variables }), '{"id":"7"}')
+		eq(json.write({ discriminator = "object", fields = variables }), '{"id":"7"}')
 		assert(query:find("name", 1, true) and query:find("home%s*{%s*city%s*}") and not query:find("friends", 1, true), query)
 	end,
 
@@ -72,8 +72,8 @@ return {
 			"a#S": { "type": "service", "version": "1", "operations": [{ "target": "a#Get" }], "traits": { "aws.protocols#restJson1": {}, "aws.auth#sigv4": { "name": "a" } } },
 			"a#Get": { "type": "operation", "input": { "target": "a#In" }, "traits": { "smithy.api#http": { "method": "GET", "uri": "/things/{id}", "code": 200 }, "smithy.api#readonly": {} } },
 			"a#In": { "type": "structure", "members": { "id": { "target": "smithy.api#String", "traits": { "smithy.api#required": {}, "smithy.api#httpLabel": {} } }, "most": { "target": "smithy.api#Integer", "traits": { "smithy.api#httpQuery": "max" } } } } } }]])))
-		eq(read.about.operations[1].effect, "none")
-		eq(routes.request(read.routes.Get, { id = "a b", most = 3 }, read.about.names, "").target, "/things/a%20b?max=3")
+		eq(read.service_description.operations[1].effect, "none")
+		eq(routes.request(read.routes.Get, { id = "a b", most = 3 }, read.service_description.names, "").target, "/things/a%20b?max=3")
 	end,
 
 	a_grammar_reads_and_writes = function()
@@ -95,12 +95,12 @@ return {
 
 	dav_asks_for_names = function()
 		local read = dav.service({ dav = text("rfc4918.dtd"), calendar = text("rfc4791.dtd"), contacts = text("rfc6352.dtd"), sync = text("rfc6578.dtd"), kinds = text("rfc5689.dtd"), added = text("dav.added.dtd") }, text("http-methods.txt"))
-		eq(#read.about.operations, 19)
-		eq(lists_of(read.about).effect, "none")
-		local request = routes.request(read.routes.propfind, { href = "/a/", depth = "1", propfind = value('{"prop":["getetag","{urn:x}y"]}') }, read.about.names, "")
+		eq(#read.service_description.operations, 19)
+		eq(lists_of(read.service_description).effect, "none")
+		local request = routes.request(read.routes.propfind, { href = "/a/", depth = "1", propfind = value('{"prop":["getetag","{urn:x}y"]}') }, read.service_description.names, "")
 		eq(request.method, "PROPFIND")
 		assert(request.body:find("getetag", 1, true) and request.body:find("urn:x", 1, true), request.body)
-		local problems = services.checked(read.about, "propfind", { href = "/", depth = "2" })
+		local problems = services.check_arguments(read.service_description, "propfind", { href = "/", depth = "2" })
 		assert(problems and #problems == 2, "depth can't be 2, and propfind is missing")
 	end,
 
@@ -110,14 +110,14 @@ return {
 			.. ("é"):rep(33) .. "\r\n " .. ("é"):rep(9) .. "\\; so\r\nUID:1\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
 		local got, notes = content_lines.parse(format, written)
 		eq(#notes, 0)
-		eq(#types.check(got[1], format.names.VCALENDAR, format.names), 0)
+		eq(#types.validate_value(got[1], format.names.VCALENDAR, format.names), 0)
 		local event = got[1].fields.VEVENT.items[1].fields
 		eq(json.write(event.CATEGORIES), '[{"value":["a","b,c"]}]')
 		eq(event.SUMMARY.fields.value, ("é"):rep(42) .. "; so")
 		eq(event.DTSTART.fields.parameters.fields.TZID, "Europe/Berlin")
 		eq(content_lines.write(format, got[1]), written)
 		event.UID = nil
-		eq(types.check(got[1], format.names.VCALENDAR, format.names)[1], "VEVENT[1].UID: missing")
+		eq(types.validate_value(got[1], format.names.VCALENDAR, format.names)[1], "VEVENT[1].UID: missing")
 
 		local cards = content_lines.read(text("vcard.abnf"))
 		local card = "BEGIN:VCARD\r\nVERSION:4.0\r\nitem1.EMAIL;TYPE=\"a,b\":a@example.org\r\nFN:Ann\r\nN:Lee;Ann;Jo,Mary;;\r\nEND:VCARD\r\n"
@@ -148,7 +148,7 @@ return {
 		eq(ipp.parse(registry, asked:sub(1, 40)), nil)
 		local about = ipp.describe(registry, value('{"operations-supported":["Print-Job"],"sides-supported":["one-sided"],"copies-supported":{"from":1,"to":9}}').fields)
 		eq(#about.operations, 1)
-		eq(services.checked(about, "Print-Job", { document = "", ["job-attributes"] = value('{"copies":10}') })[1], "job-attributes.copies: more than 9")
+		eq(services.check_arguments(about, "Print-Job", { document = "", ["job-attributes"] = value('{"copies":10}') })[1], "job-attributes.copies: more than 9")
 	end,
 
 

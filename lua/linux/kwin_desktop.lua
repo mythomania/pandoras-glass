@@ -1,10 +1,10 @@
 -- Asks KWin for something that only its scripts can do: each question is a script of its own, which KWin reads from a file, and which answers with a call over D-Bus. There is no other way in: what KWin offers on the bus itself knows
 -- no windows, and a script that stays couldn't be asked anything.
 --
---   kwin_desktop({ bus, script, files, directory, pid, wake, now_ms, log }) -> ask, for wayland.scripted. bus: dbus.service's Bus of the session, which is used for nothing else. script: the text of data/kwin/placing.js. directory: where
+--   kwin_desktop({ bus, script, files, directory, pid, wake, now_ms, log }) -> ask, for wayland.desktop_script_positions. bus: dbus.service's Bus of the session, which is used for nothing else. script: the text of data/kwin/placing.js. directory: where
 --     a script can lie for a moment; only this user can read it
 local json = require("web.json")
-local scripted = require("wayland.scripted")
+local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
 --: Files = { replace_file = Function({ String, String, Optional(Boolean) }, { Optional(Boolean), Optional(String) }), remove = Function({ String }, { Optional(Boolean), Optional(String) }) }
@@ -17,7 +17,7 @@ local PATIENCE_MS = 2000
 
 local function kwin_desktop(o)
 	--: is(o, Options)
-	--: returns(scripted.Ask)
+	--: returns(scripted.DesktopScriptRequestFunction)
 	local service = o.bus.service("org.kde.KWin")
 	local scripting = service.object("/Scripting")
 	local own_name = "pdog.Placing.p" .. o.pid
@@ -39,7 +39,7 @@ local function kwin_desktop(o)
 	o.bus.offer(own_name, function(call)
 		if call.message.member ~= "Answer" then return call.refuse("org.freedesktop.DBus.Error.UnknownMethod", "there is only Answer") end
 		local id, answer = call.body:s(), call.body:s()
-		call.answer("", function() end)
+		call.reply("", function() end)
 		finish(id, answer, nil)
 	end, function(problem)
 		trouble = problem and problem.text
@@ -79,7 +79,7 @@ local function kwin_desktop(o)
 			run("/Scripting/Script" .. number, function() run("/" .. number, function(why_not) finish(id, nil, why_not) end) end)
 		end)
 	end
-	--: is(ask, scripted.Ask)
+	--: is(ask, scripted.DesktopScriptRequestFunction)
 	return ask
 end
 

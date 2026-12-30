@@ -14,8 +14,8 @@ function M.new(real)
 		if time then turn = turn + 1 end
 		waiting[f] = time and { time = time, turn = turn } or nil
 	end
-	local tools = { now_ms = function() return now end, unix_time = function() return 1767225600 + now / 1000 end, wake = wake, decoder = function() error("nothing is packed here") end }
-	if real then tools, wake = real, real.wake end
+	local tools = { now_ms = function() return now end, unix_time = function() return 1767225600 + now / 1000 end, schedule = wake, decoder = function() error("nothing is packed here") end }
+	if real then tools, wake = real, real.schedule end
 	local function run(is_done)
 		while not is_done() do
 			local first, at

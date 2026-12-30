@@ -14,9 +14,9 @@ local random = outside.random(seed)
 local made = new_random(function(n) return random(n) end, count)
 local repository = require("pdog.conventions")
 
-local TEXTS, UTF8 = "lua/unicode/texts.lua", "lua/unicode/utf8.lua"
+local TEXTS, UTF8 = "lua/unicode/text_operations.lua", "lua/unicode/utf8.lua"
 -- What a page has in the place of TEXTS, which the compiler holds to it.
-local TEXTS_BY_HAND = "page/unicode/texts.js"
+local TEXTS_BY_HAND = "page/unicode/text_operations.js"
 local kept = { [TEXTS] = outside.read(TEXTS), [TEXTS_BY_HAND] = outside.read(TEXTS_BY_HAND), [UTF8] = outside.read(UTF8) }
 local left_out, refused, slow, source = {}, 0, 0, nil
 local function read(path)

@@ -1,6 +1,6 @@
--- Made by lua/commands/from_manuals/typed.lua from sv.8. Change that or its sources, not this.
-local words = require("commands.words")
-local places = require("commands.places")
+-- Made by lua/commands/from_manuals/write_lua.lua from sv.8. Change that or its sources, not this.
+local words = require("commands.argument_list")
+local places = require("commands.path_capabilities")
 
 --: local Place = places.Place
 --: local Call = words.Call

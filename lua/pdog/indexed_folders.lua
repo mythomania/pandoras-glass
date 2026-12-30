@@ -2,8 +2,8 @@
 --
 --   indexed_folders.new(options) -> IndexedFolders; options:
 --     settings: pdog.settings'
---     open(path, on_change) -> what it takes to open a folders.indexed Index there: path, filed and so on are filled in here
---     keeps_apart: open_index gives files with `kept`, so the indexes are kept up to date in the process that writes them (finding.keeping), and here they're only searched
+--     open(path, on_change) -> what it takes to open a folders.folder_index Index there: path, filed and so on are filled in here
+--     keeps_apart: open_index gives files with `kept`, so the indexes are kept up to date in the process that writes them (search.index_maintenance), and here they're only searched
 --     folder_at(path): with low priority. open_index(path), place_of(path, directory): of the system. make_private(path)
 --     directory: for the indexes, which are only for this user to read. list_files(), remove_file(name), size_of(name): what is in it
 --     power: power.power_supply's, or nil. room() -> free bytes where the indexes are, or nil if unknown. most_followed: for all indexes together
@@ -16,33 +16,33 @@
 --     remove(path): deletes its index. pause(path, so)
 --     list() -> an Info for each. is_automatic(), set_automatic(so): whether folders are indexed after the first search in them, if `offer` has no `why`
 --     problem(): why the settings can't be used or changed, or nil. close()
---     changes: things.changes, "folders"
+--     changes: object_store.change_tracking, "folders"
 --   Info: said: its state in words. bytes: of the index. replaced: names of the folders in it that were indexed separately before, until the program ends
-local changes = require("things.changes")
-local file_finding = require("files.finding")
+local changes = require("object_store.change_tracking")
+local file_finding = require("files.file_search")
 local file_search = require("pdog.file_search")
-local filing = require("finding.filing")
-local finding_indexed = require("finding.indexed")
-local folder_indexed = require("folders.indexed")
-local ignoring = require("files.ignoring")
+local filing = require("search.index_process")
+local finding_indexed = require("search.indexed_source")
+local folder_indexed = require("folders.folder_index")
+local ignoring = require("files.gitignore")
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
+local declared_settings = require("pdog.settings_schema")
 local own_settings = require("pdog.settings")
-local left_out = require("folders.left_out")
+local left_out = require("folders.ignore_rules")
 local hash = require("web.hash")
 local supplies = require("power.power_supply")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 
 -- is_allowed: somebody agreed that a copy of its texts is kept on this computer although it's encrypted, removable and so on
 --: Entry = { path = String, is_allowed = Boolean, is_paused = Boolean }
 --: Settings = { is_automatic = Boolean, private = String, folders = List(Entry) }
---: Open = { entry = Entry, index = folder_indexed.Index, name = String, counts = Optional(folder_indexed.Counts), bytes = Number, is_counting = Boolean, is_due = Boolean, stopped = Boolean }
+--: Open = { entry = Entry, index = folder_indexed.Index, name = String, counts = Optional(folder_indexed.IndexCounts), bytes = Number, is_counting = Boolean, is_due = Boolean, stopped = Boolean }
 --: Offer = { why = Optional(String) }
 --: Info = { path = String, said = String, is_paused = Boolean, is_done = Boolean, bytes = Number, private = Number, replaced = List(String) }
---: Options = { keeps_apart = Boolean, tools = finding_indexed.Tools, settings = own_settings.Settings, folder_at = left_out.FolderAt, is_folder = Function({ String }, { Boolean }),
---:     open_index = Function({ String }, { filing.Filed }), place_of = Function({ String, String }, { finding_indexed.Place }), prepare = Function({}, { Optional(String) }), directory = String, list_files = Function({}, { List(String) }),
+--: Options = { keeps_apart = Boolean, tools = finding_indexed.EventLoopWithUnixTime, settings = own_settings.Settings, folder_at = left_out.GetFolder, is_folder = Function({ String }, { Boolean }),
+--:     open_index = Function({ String }, { filing.IndexFileClient }), place_of = Function({ String, String }, { finding_indexed.StorageProperties }), prepare = Function({}, { Optional(String) }), directory = String, list_files = Function({}, { List(String) }),
 --:     remove_file = Function({ String }, {}), size_of = Function({ String }, { Number }), power = Optional(supplies.PowerSupply), room = Function({}, { Optional(Number) }), most_followed = Number,
 --:     read_text = Function({ String }, { Optional(String), String }), most_searched = Number, read_properties = Optional(file_finding.ReadProperties), log = Function({ String }, {}) }
 --: IndexedFolders = { place = Function({ String }, { Optional(file_search.Place) }), offer = Function({ String }, { Optional(Offer) }), can_add = Function({ String }, { Boolean }), add = Function({ String, Boolean }, { Optional(String) }), remove = Function({ String }, {}), deleted = Function({ String }, {}), pause = Function({ String, Boolean }, {}),
@@ -58,7 +58,7 @@ local function read_settings(own)
 	--: returns(Settings, List(String))
 	local settings, faults = { is_automatic = own.index_after_first_search.value, private = table.concat(own.excluded_file_names.value, ", "), folders = {} }, {} --: is(settings, Settings); is(faults, List(String))
 	for _, path in ipairs(own.folders.names) do
-		local one = own.folders.at(path)
+		local one = own.folders.get_table(path)
 		if path:sub(1, 1) == "/" then settings.folders[#settings.folders + 1] = { path = path, is_allowed = one.allow_readable_copy.value, is_paused = one.paused.value }
 		else faults[#faults + 1] = "search_index.folders: expected an absolute path, not “" .. path .. "”" end
 	end
@@ -84,7 +84,7 @@ local function is_in(path, outer)
 end
 
 local function why_not(place)
-	--: is(place, finding_indexed.Place)
+	--: is(place, finding_indexed.StorageProperties)
 	--: returns(Optional(String))
 	local kept = " The index would keep a readable copy of its text on this computer."
 	if place.is_encrypted then return "This folder is encrypted." .. kept end
@@ -116,8 +116,8 @@ function M.new(o)
 	--: is(problem, Optional(String)); is(on_battery, Boolean); is(is_full, Boolean); is(is_closed, Boolean)
 
 	local function hold_all()
-		for _, one in pairs(open) do one.index.hold(one.entry.is_paused or on_battery or is_full) end
-		noted:wrote("folders")
+		for _, one in pairs(open) do one.index.set_indexing_paused(one.entry.is_paused or on_battery or is_full) end
+		noted:record_change("folders")
 	end
 	local look_at_room
 	look_at_room = function()
@@ -125,7 +125,7 @@ function M.new(o)
 		local is_working = false
 		for _, one in pairs(open) do
 			local counts = one.counts
-			is_working = is_working or not one.index.state().is_whole or counts ~= nil and counts.count_unread > 0
+			is_working = is_working or not one.index.state().has_completed_pass or counts ~= nil and counts.count_unread > 0
 		end
 		-- While there's nothing to write, nobody has to look.
 		if not is_working then return end
@@ -135,7 +135,7 @@ function M.new(o)
 			is_full = now
 			hold_all()
 		end
-		tools.wake(look_at_room, tools.now_ms() + ROOM_MS)
+		tools.schedule(look_at_room, tools.now_ms() + ROOM_MS)
 	end
 
 	-- Asks what is in the index after a change, but not after each of many.
@@ -148,16 +148,16 @@ function M.new(o)
 			return
 		end
 		one.is_counting = true
-		tools.wake(function() if count and not one.stopped then count(one) end end, tools.now_ms() + COUNTS_MS)
+		tools.schedule(function() if count and not one.stopped then count(one) end end, tools.now_ms() + COUNTS_MS)
 	end
 	count = function(one)
 		one.is_due = false
 		one.index.count(function(now)
 			one.is_counting = false
 			if one.stopped then return end
-			one.counts = now.is == "done" and now.value or one.counts
+			one.counts = now.discriminator == "done" and now.value or one.counts
 			one.bytes = o.size_of(one.name) + o.size_of(one.name .. "-wal")
-			noted:wrote("folders")
+			noted:record_change("folders")
 			if one.is_due then count_soon(one) end
 		end)
 	end
@@ -175,15 +175,15 @@ function M.new(o)
 		--: is(one, Optional(Open))
 		local trouble = why_not(place)
 		if trouble and not entry.is_allowed then return trouble end
-		local index, why = folder_indexed.open({ tools = tools, path = entry.path, folder_at = o.folder_at, private = ignoring.typed(settings.private), filed = o.open_index(o.directory .. "/" .. name), place = place, is_wanted = entry.is_allowed,
-			most_followed = share, read_text = o.read_text, most_bytes = MOST_INDEXED, most_searched = o.most_searched, read_properties = o.read_properties, kept_apart = o.keeps_apart and settings.private or nil, log = function(text) o.log("Index: " .. text) end, changed = function() if one then count_soon(one) end end })
+		local index, why = folder_indexed.open({ dependencies = tools, path = entry.path, get_folder = o.folder_at, private = ignoring.parse_comma_separated(settings.private), index_file = o.open_index(o.directory .. "/" .. name), storage_properties = place, is_index_allowed = entry.is_allowed,
+			max_watched_folders = share, read_text = o.read_text, most_bytes = MOST_INDEXED, max_searched_bytes = o.most_searched, read_properties = o.read_properties, indexer_private_rules_text = o.keeps_apart and settings.private or nil, log = function(text) o.log("Index: " .. text) end, on_index_state_changed = function() if one then count_soon(one) end end })
 		if not index then return why end
 		local new = { entry = entry, index = index, name = name, counts = nil, bytes = 0, is_counting = false, is_due = false, stopped = false } --: is(new, Open)
 		one = new
 		open[entry.path] = new
-		index.hold(entry.is_paused or on_battery or is_full)
+		index.set_indexing_paused(entry.is_paused or on_battery or is_full)
 		count_soon(new)
-		tools.wake(look_at_room, tools.now_ms())
+		tools.schedule(look_at_room, tools.now_ms())
 		return nil
 	end
 	local function drop(path)
@@ -192,7 +192,7 @@ function M.new(o)
 		local one = open[path]
 		if not one then return end
 		open[path], one.stopped = nil, true
-		one.index.give_up(function(done) if done.is == "failed" then o.log("An index couldn't be deleted: " .. done.why) else return end end)
+		one.index.delete_index(function(done) if done.discriminator == "failed" then o.log("An index couldn't be deleted: " .. done.error_message) else return end end)
 	end
 
 	-- Opens and drops indexes until they're those of the settings.
@@ -202,7 +202,7 @@ function M.new(o)
 		for path in pairs(open) do if not wanted[path] then drop(path) end end
 		problem = nil
 		if #settings.folders > 0 then problem = o.prepare() end
-		if problem then return noted:wrote("folders") end
+		if problem then return noted:record_change("folders") end
 		for _, entry in ipairs(settings.folders) do
 			local there = open[entry.path]
 			if there then there.entry = entry else
@@ -218,13 +218,13 @@ function M.new(o)
 		local trouble = o.settings.change(all)
 		if trouble then
 			problem = trouble
-			noted:wrote("folders")
+			noted:record_change("folders")
 			return trouble
 		end
 		return problem
 	end
 	local function folders_now()
-		--: returns(declared.Named(declared_settings.IndexedFolder))
+		--: returns(declared.NamedTables(declared_settings.IndexedFolder))
 		return o.settings.now().search_index.folders
 	end
 	o.settings.follow(function(all)
@@ -245,9 +245,9 @@ function M.new(o)
 	end
 	local power = o.power
 	local follow = power and power.follow
-	local following = follow and follow({ started = function() end, interrupted = function() end, heard = function(state)
+	local following = follow and follow({ started = function() end, interrupted = function() end, on_event = function(state)
 		local now = state.is_plugged_in == false
-		if state.is_plugged_in == nil then for _, one in ipairs(state.batteries) do now = now or one.now == "discharging" end end
+		if state.is_plugged_in == nil then for _, one in ipairs(state.batteries) do now = now or one.charging_state == "discharging" end end
 		if now == on_battery then return end
 		on_battery = now
 		hold_all()
@@ -264,15 +264,15 @@ function M.new(o)
 		--: returns(String, Boolean)
 		local state, counts = one.index.state(), one.counts
 		local left = counts and counts.count_unread or 0
-		if state.why then return "Not up to date: " .. state.why, false end
-		if state.is_whole and left == 0 then
+		if state.error_message then return "Not up to date: " .. state.error_message, false end
+		if state.has_completed_pass and left == 0 then
 			if not state.is_known then return "Checking for changes…", true end
 			local text = counts and counted(counts.count - counts.hidden - counts.ignored) or ""
-			if not state.is_heard then text = text .. " · some folders are rescanned every 15 minutes: inotify watch limit reached" end
+			if not state.is_notified_immediately then text = text .. " · some folders are rescanned every 15 minutes: inotify watch limit reached" end
 			return text, true
 		end
 		local progress = "Looking for files…"
-		if state.is_whole and counts then progress = ("Indexing: %s of %s"):format(grouped(counts.count - left), counted(counts.count)) end
+		if state.has_completed_pass and counts then progress = ("Indexing: %s of %s"):format(grouped(counts.count - left), counted(counts.count)) end
 		if one.entry.is_paused then return "Paused · " .. progress:gsub("^Indexing: ", ""), false end
 		if on_battery then return "Paused while on battery · " .. progress:gsub("^Indexing: ", ""), false end
 		if is_full then return "Paused: less than 5 GB of disk space free", false end
@@ -307,24 +307,24 @@ function M.new(o)
 			if is_in(one.path, path) then
 				replaced[#replaced + 1] = one.path
 				for _, inner in ipairs(replaced_in[one.path] or {}) do replaced[#replaced + 1] = inner end
-				all[#all + 1] = folders.drop(one.path)
+				all[#all + 1] = folders.create_remove_change(one.path)
 			end
 		end
 		replaced_in[path] = replaced
-		all[#all + 1] = is_agreed and folders.at(path).allow_readable_copy.to(true) or folders.add(path)
+		all[#all + 1] = is_agreed and folders.get_table(path).allow_readable_copy.create_change(true) or folders.create_add_change(path)
 		return change(all)
-	end, remove = function(path) change({ folders_now().drop(path) }) end, deleted = function(path)
+	end, remove = function(path) change({ folders_now().create_remove_change(path) }) end, deleted = function(path)
 		local one = covering(path)
 		if one and path ~= one.entry.path then
 			local outer = one.entry.path
-			one.index.take_out({ path:sub(outer == "/" and 2 or #outer + 2) }, function(done) if done.is == "failed" then o.log("The index still has something of a deleted file: " .. done.why) else return end end)
+			one.index.erase_deleted_items({ path:sub(outer == "/" and 2 or #outer + 2) }, function(done) if done.discriminator == "failed" then o.log("The index still has something of a deleted file: " .. done.error_message) else return end end)
 		end
 		local folders, all = folders_now(), {} --: is(all, List(declared.Change))
-		for _, each in ipairs(settings.folders) do if is_in(each.path, path) then all[#all + 1] = folders.drop(each.path) end end
+		for _, each in ipairs(settings.folders) do if is_in(each.path, path) then all[#all + 1] = folders.create_remove_change(each.path) end end
 		if #all > 0 then change(all) end
 	end, pause = function(path, so)
 		-- What isn't said isn't paused, but the folder has to stay in the file.
-		change({ folders_now().at(path).paused.to(so) })
+		change({ folders_now().get_table(path).paused.create_change(so) })
 	end, list = function()
 		noted:read("folders")
 		local all = {} --: is(all, List(Info))
@@ -341,13 +341,13 @@ function M.new(o)
 		noted:read("folders")
 		return settings.is_automatic
 	end, set_automatic = function(so)
-		change({ o.settings.now().search_index.index_after_first_search.to(so) })
+		change({ o.settings.now().search_index.index_after_first_search.create_change(so) })
 	end, problem = function()
 		noted:read("folders")
 		return problem
 	end, close = function()
 		is_closed = true
-		if following then following.stop() end
+		if following then following.cancel() end
 		for _, one in pairs(open) do
 			one.stopped = true
 			one.index.close()

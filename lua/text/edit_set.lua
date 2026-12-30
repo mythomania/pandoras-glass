@@ -12,30 +12,30 @@
 --     entries of the new set are in the same order
 --   edit_set.place(parts, at) -> where the byte `at` of a text is once these parts are applied: those of one text, as edit_set.parts returns them
 --   edit_set.apply(set, chosen, texts) -> done; or nil, why not and the indices of the texts that it's about, and then nothing is changed. texts: by index, the text.edit's Text of each, as it is by now: entries whose
---     lines haven't changed since are moved along. It is one step in the history of each text. The caller tells the ui.field of each
+--     lines haven't changed since are moved along. It is one step in the history of each text. The caller tells the ui.text_field of each
 --   done.back() -> done, or nil, why not and which: takes back all of it, in all texts, also if other places were edited since; the new `done` takes that back. A text that is as it was before is left as it is
 local difference = require("text.difference")
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
 --: EditedText = { address = String, content = String }
 --: EditPart = { text = Number, from_byte = Number, to_byte = Number, replacement = String }
---: EditEntry = { label = Optional(String), parts = List(EditPart) }
+--: EditEntry = { label = Optional(String), edit_parts = List(EditPart) }
 --: Check = Function({ Number, String }, { Optional(String) })
---: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry), check = Optional(Check) }
---: Chosen = Set(Number)
+--: EditSet = { title = String, texts = List(EditedText), entries = List(EditEntry), validate_content = Optional(Check) }
+--: SelectedEntryIndices = Set(Number)
 --: Placed = { part = EditPart, order = Number }
 
-function M.parts(set, chosen)
-	--: is(set, EditSet); is(chosen, Chosen)
-	--: returns(Optional(List(List(edits.Part))), Optional(String))
+function M.compute_replacements_by_text(set, chosen)
+	--: is(set, EditSet); is(chosen, SelectedEntryIndices)
+	--: returns(Optional(List(List(edits.TextReplacement))), Optional(String))
 	local placed, order = {}, 0 --: is(placed, List(List(Placed)))
 	for i in ipairs(set.texts) do placed[i] = {} end
 	for i, entry in ipairs(set.entries) do
 		if chosen[i] then
-			for _, part in ipairs(entry.parts) do
+			for _, part in ipairs(entry.edit_parts) do
 				local list, text = placed[part.text], set.texts[part.text]
 				if not list or not text or part.from_byte < 0 or part.from_byte > part.to_byte or part.to_byte > #text.content then return nil, "An edit is outside its text." end
 				order = order + 1
@@ -43,7 +43,7 @@ function M.parts(set, chosen)
 			end
 		end
 	end
-	local out = {} --: is(out, List(List(edits.Part)))
+	local out = {} --: is(out, List(List(edits.TextReplacement)))
 	for i, list in ipairs(placed) do
 		table.sort(list, function(a, b)
 			--: is(a, Placed); is(b, Placed)
@@ -54,7 +54,7 @@ function M.parts(set, chosen)
 			if is_x ~= is_y then return is_x end
 			return a.order < b.order
 		end)
-		local parts, text, at = {}, set.texts[i], 0 --: is(parts, List(edits.Part))
+		local parts, text, at = {}, set.texts[i], 0 --: is(parts, List(edits.TextReplacement))
 		for _, one in ipairs(list) do
 			local part, last = one.part, parts[#parts]
 			if part.from_byte < at then return nil, "Two edits overlap." end
@@ -70,15 +70,15 @@ function M.parts(set, chosen)
 	return out, nil
 end
 
-function M.result(set, chosen)
-	--: is(set, EditSet); is(chosen, Chosen)
+function M.compute_resulting_contents(set, chosen)
+	--: is(set, EditSet); is(chosen, SelectedEntryIndices)
 	--: returns(Optional(List(String)), Optional(String))
-	local all, why = M.parts(set, chosen)
+	local all, why = M.compute_replacements_by_text(set, chosen)
 	if not all then return nil, why end
-	local out, check = {}, set.check --: is(out, List(String))
+	local out, check = {}, set.validate_content --: is(out, List(String))
 	for i, text in ipairs(set.texts) do
 		local pieces_of, at = {}, 0 --: is(pieces_of, List(String))
-		local parts = all[i] or {} --: is(parts, List(edits.Part))
+		local parts = all[i] or {} --: is(parts, List(edits.TextReplacement))
 		for _, one in ipairs(parts) do
 			pieces_of[#pieces_of + 1], pieces_of[#pieces_of + 2] = text.content:sub(at + 1, one.pos), one.inserted
 			at = one.pos + #one.removed
@@ -92,14 +92,14 @@ function M.result(set, chosen)
 	return out, nil
 end
 
-function M.moved(set, contents)
+function M.rebase(set, contents)
 	--: is(set, EditSet); is(contents, List(String))
 	--: returns(EditSet, List(Number))
 	local all, texts = {}, {} --: is(all, List(List(difference.Region))); is(texts, List(EditedText))
 	for i, text in ipairs(set.texts) do
 		local content = contents[i] or text.content
-		local work = difference.new(pieces.of(text.content), pieces.of(content), { ignores_space = false })
-		while content ~= text.content and not work:step(1e9) do end
+		local work = difference.new(pieces.from_text(text.content), pieces.from_text(content), { ignores_space = false })
+		while content ~= text.content and not work:run_next_step(1e9) do end
 		all[i], texts[i] = work.regions, { address = text.address, content = content }
 	end
 	local function place_of(part)
@@ -107,26 +107,26 @@ function M.moved(set, contents)
 		--: returns(Optional(EditPart))
 		local by = 0
 		for _, one in ipairs(all[part.text] or {}) do
-			if part.from_byte < one.to_before and part.to_byte > one.from_before then return nil end
-			if one.to_before <= part.from_byte then by = one.to_after - one.to_before end
+			if part.from_byte < one.before_end_byte and part.to_byte > one.from_before then return nil end
+			if one.before_end_byte <= part.from_byte then by = one.after_end_byte - one.before_end_byte end
 		end
 		return { text = part.text, from_byte = part.from_byte + by, to_byte = part.to_byte + by, replacement = part.replacement }
 	end
 	local entries, left_out = {}, {} --: is(entries, List(EditEntry)); is(left_out, List(Number))
 	for i, entry in ipairs(set.entries) do
 		local parts = {} --: is(parts, List(EditPart))
-		for _, part in ipairs(entry.parts) do
+		for _, part in ipairs(entry.edit_parts) do
 			local now = place_of(part)
 			if now then parts[#parts + 1] = now end
 		end
-		if #parts == #entry.parts then entries[#entries + 1] = { label = entry.label, parts = parts } else left_out[#left_out + 1] = i end
+		if #parts == #entry.edit_parts then entries[#entries + 1] = { label = entry.label, edit_parts = parts } else left_out[#left_out + 1] = i end
 	end
-	local new = { title = set.title, texts = texts, entries = entries, check = set.check } --: is(new, EditSet)
+	local new = { title = set.title, texts = texts, entries = entries, validate_content = set.validate_content } --: is(new, EditSet)
 	return new, left_out
 end
 
-function M.place(parts, at)
-	--: is(parts, List(edits.Part)); is(at, Number)
+function M.map_position(parts, at)
+	--: is(parts, List(edits.TextReplacement)); is(at, Number)
 	--: returns(Number)
 	local by = 0
 	for _, one in ipairs(parts) do
@@ -138,18 +138,18 @@ function M.place(parts, at)
 end
 
 --: Step = Function({}, { Optional(Done), Optional(String), List(Number) })
---: Done = { back = Step }
+--: Done = { undo = Step }
 
 local function every(entries)
 	--: is(entries, List(EditEntry))
-	--: returns(Chosen)
-	local out = {} --: is(out, Chosen)
+	--: returns(SelectedEntryIndices)
+	local out = {} --: is(out, SelectedEntryIndices)
 	for i in ipairs(entries) do out[i] = true end
 	return out
 end
 
 function M.apply(set, chosen, texts)
-	--: is(set, EditSet); is(chosen, Chosen); is(texts, List(edits.Text))
+	--: is(set, EditSet); is(chosen, SelectedEntryIndices); is(texts, List(edits.Text))
 	--: returns(Optional(Done), Optional(String), List(Number))
 	local contents, is_other = {}, false --: is(contents, List(String))
 	for i, text in ipairs(set.texts) do
@@ -158,8 +158,8 @@ function M.apply(set, chosen, texts)
 		is_other = is_other or contents[i] ~= text.content
 	end
 	if is_other then
-		local now, left_out = M.moved(set, contents)
-		local is_left_out, bad, seen, kept = {}, {}, {}, {} --: is(is_left_out, Set(Number)); is(bad, List(Number)); is(seen, Set(Number)); is(kept, Chosen)
+		local now, left_out = M.rebase(set, contents)
+		local is_left_out, bad, seen, kept = {}, {}, {}, {} --: is(is_left_out, Set(Number)); is(bad, List(Number)); is(seen, Set(Number)); is(kept, SelectedEntryIndices)
 		for _, index in ipairs(left_out) do is_left_out[index] = true end
 		local index = 0
 		for i, entry in ipairs(set.entries) do
@@ -167,7 +167,7 @@ function M.apply(set, chosen, texts)
 				index = index + 1
 				if chosen[i] then kept[index] = true end
 			elseif chosen[i] then
-				for _, part in ipairs(entry.parts) do
+				for _, part in ipairs(entry.edit_parts) do
 					local text = set.texts[part.text]
 					if text and contents[part.text] ~= text.content and not seen[part.text] then bad[#bad + 1], seen[part.text] = part.text, true end
 				end
@@ -176,9 +176,9 @@ function M.apply(set, chosen, texts)
 		if #bad > 0 then return nil, "The text has changed since.", bad end
 		set, chosen = now, kept
 	end
-	local all, why = M.parts(set, chosen)
+	local all, why = M.compute_replacements_by_text(set, chosen)
 	if not all then return nil, why, {} end
-	local result, wrong = M.result(set, chosen)
+	local result, wrong = M.compute_resulting_contents(set, chosen)
 	if not result then return nil, wrong, {} end
 	local locked = {} --: is(locked, List(Number))
 	for i, parts in ipairs(all) do
@@ -189,24 +189,24 @@ function M.apply(set, chosen, texts)
 	local after, entries = {}, {} --: is(after, List(EditedText)); is(entries, List(EditEntry))
 	for i, text in ipairs(set.texts) do
 		local parts, on, by = all[i] or {}, texts[i], 0
-		--: is(parts, List(edits.Part))
+		--: is(parts, List(edits.TextReplacement))
 		if on and #parts > 0 then
 			local selected = {} --: is(selected, List(edits.Selection))
-			for k, one in ipairs(on.selected) do selected[k] = { anchor = M.place(parts, one.anchor), caret = M.place(parts, one.caret), affinity = one.affinity } end
+			for k, one in ipairs(on.selected) do selected[k] = { anchor = M.map_position(parts, one.anchor), caret = M.map_position(parts, one.caret), affinity = one.affinity } end
 			on:change(parts, "set", selected)
 		end
 		after[i] = { address = text.address, content = result[i] or text.content }
 		for _, one in ipairs(parts) do
-			entries[#entries + 1] = { label = nil, parts = { { text = i, from_byte = one.pos + by, to_byte = one.pos + by + #one.inserted, replacement = one.removed } } }
+			entries[#entries + 1] = { label = nil, edit_parts = { { text = i, from_byte = one.pos + by, to_byte = one.pos + by + #one.inserted, replacement = one.removed } } }
 			by = by + #one.inserted - #one.removed
 		end
 	end
-	local reverse, before = { title = set.title, texts = after, entries = entries, check = nil }, set.texts --: is(reverse, EditSet)
-	local done = { back = function()
+	local reverse, before = { title = set.title, texts = after, entries = entries, validate_content = nil }, set.texts --: is(reverse, EditSet)
+	local done = { undo = function()
 		local wanted = every(entries)
 		-- Somebody has taken it back in a text by itself already.
 		for i, entry in ipairs(entries) do
-			local part = entry.parts[1]
+			local part = entry.edit_parts[1]
 			local on, text = part and texts[part.text], part and before[part.text]
 			if on and text and on:text() == text.content then wanted[i] = nil end
 		end

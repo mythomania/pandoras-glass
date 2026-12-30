@@ -1,4 +1,4 @@
--- Tells the person, where they are told things (notifications.notifier), that another program asks them something (pdog.asks), unless they have its window before them anyway.
+-- Tells the person, where they are told things (notifications.notifier), that another program asks them something (pdog.external_questions), unless they have its window before them anyway.
 -- Not of what a program only shows.
 -- The notification goes when the ask is answered, when whoever asked is gone, and when its window has been in front.
 --
@@ -6,7 +6,7 @@
 --     notifier(): where to tell; asked once, when there is first something to tell. nil: nowhere
 --     list(): the asks that wait. says(ask): who asks, as a line. open(ask): brings its window
 --   Notices: follow(): the asks, or what is said of them, may be different now. stop(): nothing is told any more
-local asking = require("pdog.asks")
+local asking = require("pdog.external_questions")
 local notifiers = require("notifications.notifier")
 local results = require("results")
 
@@ -29,7 +29,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Notices)
 	-- shown: what is told now. is_known: what was told, or is going to be: each ask is told once.
-	local shown, is_known = {}, {} --: is(shown, Map(asking.Ask, results.Running)); is(is_known, Set(asking.Ask))
+	local shown, is_known = {}, {} --: is(shown, Map(asking.Ask, results.Operation)); is(is_known, Set(asking.Ask))
 	local notifier, is_asked = nil, false --: is(notifier, Optional(notifiers.Notifier))
 	local function waits(ask)
 		--: is(ask, asking.Ask)
@@ -45,11 +45,11 @@ function M.new(o)
 		local to, question = notifier, ask.how.question
 		if not to or not waits(ask) then return end
 		local is_over = false
-		local running = to.show({ title = o.says(ask), text = question and question .. "\n" .. ask.name or ask.name, urgency = "normal", answers = {}, shown_ms = nil }, function(result)
+		local running = to.show_notification({ title = o.says(ask), text = question and question .. "\n" .. ask.name or ask.name, urgency = "normal", answers = {}, shown_ms = nil }, function(result)
 			is_over, shown[ask] = true, nil
-			local reaction = result.is == "done" and result.value or nil
+			local reaction = result.discriminator == "done" and result.value or nil
 			-- Closed, run out or not shown at all: it still waits, and the list has it.
-			if reaction and reaction.is == "opened" then o.open(ask) else return end
+			if reaction and reaction.discriminator == "opened" then o.open(ask) else return end
 		end)
 		if not is_over then shown[ask] = running end
 	end
@@ -69,12 +69,12 @@ function M.new(o)
 		for _, ask in ipairs(over) do
 			local running = shown[ask]
 			shown[ask] = nil
-			if running then running.stop() end
+			if running then running.cancel() end
 		end
 	end, stop = function()
 		local all = shown
 		shown = {}
-		for _, running in pairs(all) do running.stop() end
+		for _, running in pairs(all) do running.cancel() end
 	end } --: is(out, Notices)
 	return out
 end

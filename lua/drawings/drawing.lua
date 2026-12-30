@@ -7,15 +7,16 @@
 --       size: the width of the lines, which lay inside of the corners. Texts don't say how large they are: measure(text, size of the letters) -> width, height
 --   drawing.size_for(w, h) -> the width of lines that suits something of this size: one of drawing.SIZES, which are offered
 local boards = require("boards.board")
-local board_carried = require("boards.board_carried")
-local carried = require("web.carried")
-local changing = require("boards.changing")
+local board_codec = require("boards.board_codec")
+local carried = require("web.codec")
+local changing = require("boards.dependent_edits")
 local choosers = require("ui.chooser")
 local clipboards = require("drawings.clipboard")
 local json = require("web.json")
-local looks = require("ui.looks")
-local planes = require("ui.plane")
-local values = require("web.values")
+local looks = require("ui.style_sheets")
+local planes = require("ui.zoomable_plane")
+local saved_board = require("boards.saved_board")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -24,12 +25,12 @@ local abs, max, min = math.abs, math.max, math.min
 --: local Json = json.Json
 --: local Item = boards.Item
 --: local Edit = boards.Edit
--- What the tools for drawing are for whoever has something to draw on (drawings.on_picture).
---: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), stays = Optional(Boolean), id = String, says = String, begin = Function({}, {}), finish = Function({}, {}), give_up = Function({}, { Boolean }) }
+-- What the tools for drawing are for whoever has something to draw on (drawings.image_drawing).
+--: Tool = { yields_escape = Optional(Boolean), press = Optional(Function({ String }, { Boolean })), is_active_after_undo = Optional(Boolean), id = String, usage_hint = String, activate = Function({}, {}), finish = Function({}, {}), cancel_current_operation = Function({}, { Boolean }) }
 --: Ask = Function({ String, String, Optional(planes.Area), Function({ String }, {}) }, {})
---: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), over = Function({ Number, Number }, { planes.Over }), choosers = Function({}, { List(choosers.Chooser) }), out = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), is_selected = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}), clipboard = clipboards.Clipboard, hold = Function({ String, Boolean, Optional(String) }, { Boolean }) }
+--: Drawing = { resize = Function({ Number }, {}), tools = List(Tool), create_overlay = Function({ Number, Number }, { planes.PlaneOverlay }), choosers = Function({}, { List(choosers.Chooser) }), serialize_state = Function({}, { Json }), is_drawing = Function({}, { Boolean }), boxes = Function({}, { List(planes.Area) }), is_selecting = Function({}, { Boolean }), is_selected = Function({}, { Boolean }), select_all = Function({}, {}), duplicate = Function({}, {}), clipboard = clipboards.Clipboard, handle_held_key = Function({ String, Boolean, Optional(String) }, { Boolean }) }
 --: Measure = Function({ String, Number }, { Number, Number })
---: Change = { forth = List(Edit), back = List(Edit) }
+--: Change = { redo_edits = List(Edit), undo_edits = List(Edit) }
 
 M.LETTERS = 6
 -- The widths that are offered, in units of what is drawn on.
@@ -41,36 +42,43 @@ local HOLDS = { "text", "shape", "stroke", "line", "turned", "free ends", "shape
 function M.board(items)
 	--: is(items, List(Item))
 	--: returns(boards.Board)
-	return { items = items, holds = HOLDS, background = nil }
+	return { items = items, supported_features = HOLDS, background = nil }
 end
 
-local item_kind, edit_kind = board_carried.Item(carried.DATA), board_carried.Edit(carried.DATA)
+local item_kind, edit_kind = board_codec.Item(carried.DATA), board_codec.Edit(carried.DATA)
+local function saved(text)
+	--: is(text, String)
+	--: returns(Optional(Json))
+	local value = json.read(text)
+	if value == nil then return nil end
+	return saved_board.to_saved(value)
+end
 function M.items_json(items)
 	--: is(items, List(Item))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, one in ipairs(items) do out[#out + 1] = json.read(item_kind.write(one, "")) end
-	return { is = "list", items = out }
+	for _, one in ipairs(items) do out[#out + 1] = saved(item_kind.write(one, "")) end
+	return { discriminator = "list", items = out }
 end
 function M.items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Item))
 	local out = {} --: is(out, List(Item))
-	for i, one in ipairs(values.items(value)) do out[i] = item_kind.read(one) end
+	for i, one in ipairs(values.items(value)) do out[i] = item_kind.read(saved_board.from_saved(one)) end
 	return out
 end
 function M.edits_json(edits)
 	--: is(edits, List(Edit))
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
-	for _, one in ipairs(edits) do out[#out + 1] = json.read(edit_kind.write(one, "")) end
-	return { is = "list", items = out }
+	for _, one in ipairs(edits) do out[#out + 1] = saved(edit_kind.write(one, "")) end
+	return { discriminator = "list", items = out }
 end
 function M.edits_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Edit))
 	local out = {} --: is(out, List(Edit))
-	for i, one in ipairs(values.items(value)) do out[i] = edit_kind.read(one) end
+	for i, one in ipairs(values.items(value)) do out[i] = edit_kind.read(saved_board.from_saved(one)) end
 	return out
 end
 
@@ -86,28 +94,28 @@ local function of_shape(value, measure)
 	if not a then values.wrong("a shape") end
 	local first = a or { x = 0, y = 0 }
 	local last = b or first
-	local place, own = changing.boxed(points) --: is(place, boards.Place)
-	local what = nil --: is(what, Optional(boards.What))
-	local look = { color = looks.hex(values.number(f.stroke)), fill = nil, line_width = size, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(look, boards.Look)
-	if is == "pen" then what = { is = "stroke", points = own, is_free = false }
+	local place, own = changing.boxed(points) --: is(place, boards.RotatedRectangle)
+	local what = nil --: is(what, Optional(boards.ItemContent))
+	local look = { color = looks.hex(values.number(f.stroke)), fill = nil, line_width = size, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(look, boards.ItemStyle)
+	if is == "pen" then what = { discriminator = "stroke", relative_points = own, is_free = false }
 	elseif is == "rectangle" or is == "ellipse" then
 		local w, h = abs(first.x - last.x), abs(first.y - last.y)
 		-- Now the middle of the line is on the edge.
 		local inside = min(size, w, h) / 2
 		place = { x = min(first.x, last.x) + inside, y = min(first.y, last.y) + inside, width = max(0, w - 2 * inside), height = max(0, h - 2 * inside), turned_radians = 0 }
-		what = { is = "shape", shape = is == "ellipse" and "ellipse" or "rectangle", text = nil }
+		what = { discriminator = "shape", shape = is == "ellipse" and "ellipse" or "rectangle", text = nil }
 		look.fill = fill >= 2 ^ 24 and looks.hex(fill) or nil
 	elseif is == "arrow" and b then
-		what = { is = "line", points = own, from = { thing = nil, has_arrow = false, is_aimed = false }, to = { thing = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
+		what = { discriminator = "line", relative_points = own, source_end = { connected_item_id = nil, has_arrow = false, is_aimed = false }, target_end = { connected_item_id = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
 	elseif is == "text" then
 		local letters = size * M.LETTERS
 		local w, h = measure(text, letters)
 		place = { x = first.x, y = first.y, width = w, height = h, turned_radians = 0 }
 		look.text_size, look.line_width = letters, nil
-		what = { is = "text", text = text, is_markdown = false, is_wrapped = false }
+		what = { discriminator = "text", text = text, is_markdown = false, is_wrapped = false }
 	end
 	if not what then values.wrong("a shape") end
-	return { id = ("shape %d"):format(values.number(f.id)), place = place, look = look, belongs = { groups = {}, frame = nil, link = nil, is_locked = false }, what = what or { is = "unknown", name = is } }
+	return { id = ("shape %d"):format(values.number(f.id)), rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = what or { discriminator = "unknown", name = is } }
 end
 
 function M.of_shapes(value, measure)
@@ -135,15 +143,15 @@ function M.of_change(value, measure)
 			local item = of_shape(values.fields(one).shape, measure)
 			if had[item.id] then
 				had[item.id] = nil
-				out[#out + 1] = { is = "place", id = item.id, place = item.place }
-				out[#out + 1] = { is = "what", id = item.id, what = item.what }
-				out[#out + 1] = { is = "look", id = item.id, look = item.look }
-			else out[#out + 1] = { is = "add", item = item, above = nil } end
+				out[#out + 1] = { discriminator = "place", id = item.id, rectangle = item.rectangle }
+				out[#out + 1] = { discriminator = "what", id = item.id, content = item.content }
+				out[#out + 1] = { discriminator = "look", id = item.id, style = item.style }
+			else out[#out + 1] = { discriminator = "add", item = item, above_item_id = nil } end
 		end
-		for id in pairs(had) do out[#out + 1] = { is = "remove", id = id } end
+		for id in pairs(had) do out[#out + 1] = { discriminator = "remove", id = id } end
 		return out
 	end
-	return { forth = edits(f.from, f.to), back = edits(f.to, f.from) }
+	return { redo_edits = edits(f.from, f.to), undo_edits = edits(f.to, f.from) }
 end
 
 function M.size_for(w, h)

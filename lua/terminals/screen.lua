@@ -5,22 +5,22 @@
 --     columns, rows; history_bytes: how much of what has scrolled away is kept
 --     answer(bytes): for the program. Only what it asked, in a form that is fixed: nothing that was ever shown or named is in it
 --     tell(event): an Event: what else happens. A program can say any of it, also one that only shows a stranger's file
---     decompress: for terminals.pictures, or nil: no pictures
+--     decompress: for terminals.kitty_graphics, or nil: no pictures
 --     has_screen_reading: answers DECRQCRA, by which a program can read what is shown. For tests alone
 --   Screen:
 --     write(bytes): from the program
 --     resize(columns, rows, cell_width, cell_height): in cells, and how large one of them is, in pixels, 0 if nobody knows
 --     colors(given): what its own colors are, for programs that ask: a Colors, each as 0xRRGGBB
 --     rows(): those that are seen. cursor(): or nil if it's hidden. input(): how the program wants to be told of keys and the pointer
---     history: terminals.history's. pictures: terminals.pictures'
+--     history: terminals.history's. pictures: terminals.kitty_graphics'
 --     version: another number after each change. is_drawing(): the program has said that what is there isn't whole yet
 --     title, directory: what the program says of itself, without control characters
 local hash = require("web.hash")
 local histories = require("terminals.history")
 local looks = require("terminals.looks")
 local parser = require("terminals.parser")
-local pictures = require("terminals.pictures")
-local rows_of = require("terminals.rows")
+local pictures = require("terminals.kitty_graphics")
+local rows_of = require("terminals.cell_rows")
 local segment = require("unicode.segment")
 local terminal = require("terminals.terminal")
 local utf8 = require("unicode.utf8")
@@ -32,7 +32,7 @@ local byte, char, floor, max, min = string.byte, string.char, math.floor, math.m
 
 --: local Row = rows_of.Row
 --: local Style = looks.Style
---: Event = OneOf({ is = "rang" }, { is = "wants to copy", text = String, is_selection = Boolean }, { is = "notifies", title = String, text = String }, { is = "progress", state = OneOf("none", "going", "failed", "unknown", "paused"), percent = Number }, { is = "waits for a command" }, { is = "command begins" }, { is = "command ended", exit_code = Optional(Number) })
+--: Event = OneOf({ discriminator = "rang" }, { discriminator = "wants to copy", text = String, is_selection = Boolean }, { discriminator = "notifies", title = String, text = String }, { discriminator = "progress", state = OneOf("none", "going", "failed", "unknown", "paused"), percent = Number }, { discriminator = "waits for a command" }, { discriminator = "command begins" }, { discriminator = "command ended", exit_code = Optional(Number) })
 --: Colors = { text = Number, back = Number, cursor = Number, palette = Map(Number, Number), is_dark = Boolean }
 --: Options = { columns = Number, rows = Number, history_bytes = Number, answer = Function({ String }, {}), tell = Function({ Event }, {}), decompress = Optional(Function({ String }, { Optional(String) })), has_screen_reading = Optional(Boolean) }
 --: local CursorShape = terminal.CursorShape
@@ -281,7 +281,7 @@ function Screen:copy_cells(source, target, from, to, at)
 	end
 	if text[1] == "" then text[1] = " " end
 	if source.text[to + 1] == "" then text[#text] = " " end
-	rows_of.part(target, at, at + to - from)
+	rows_of.clear_split_characters(target, at, at + to - from)
 	for i, own in ipairs(text) do
 		target.text[at + i - 1] = own
 		target.styles[at + i - 1] = styles[i] or looks.plain()
@@ -331,7 +331,7 @@ function Screen:put(text, cells)
 	end
 	local row, x, style = self:row(self.y), self.x, self.pen:style()
 	if self.ansi[4] and x >= self.left and x <= self.right and x + cells <= limit then self:copy_cells(row, row, x, limit - cells, x + cells) end
-	rows_of.part(row, x, x + cells - 1)
+	rows_of.clear_split_characters(row, x, x + cells - 1)
 	row.text[x], row.styles[x] = text, style
 	if cells == 2 then row.text[x + 1], row.styles[x + 1] = "", style end
 	if x + cells - 1 > row.used then row.used = x + cells - 1 end
@@ -405,7 +405,7 @@ function Screen:point(cp, text)
 	--: is(text, String)
 	--: returns()
 	if cp < 160 then return end
-	local cells, can_join = widths.of(cp)
+	local cells, can_join = widths.get_cell_width(cp)
 	if (can_join or cells == 0) and self:join(cp, text, cells) or cells == 0 then return end
 	self:put(text, cells)
 	self.single_set = nil
@@ -435,7 +435,7 @@ function Screen:join(cp, text, cells)
 	row.used, row.version = max(row.used, column + was - 1), row.version + 1
 	-- An emoji that would be shown as text otherwise takes two cells as an emoji.
 	if cp == 0xFE0F and was == 1 and self.dec[2027] and not self.is_past and self.x == column + 1 and self.x <= self.right and (points[1] or 0) > 0xA8 then
-		rows_of.part(row, self.x, self.x)
+		rows_of.clear_split_characters(row, self.x, self.x)
 		row.text[self.x], row.styles[self.x] = "", row.styles[column] or looks.plain()
 		row.used = max(row.used, self.x)
 		if self.x == self.right then self.is_past = true else self.x = self.x + 1 end
@@ -537,7 +537,7 @@ function Screen:control(b)
 	--: is(b, Number)
 	--: returns()
 	self.repeated = nil
-	if b == 7 then self:tell({ is = "rang" })
+	if b == 7 then self:tell({ discriminator = "rang" })
 	elseif b == 8 then self:back(1)
 	elseif b == 9 then self:tab(1)
 	elseif b == 10 or b == 11 or b == 12 then self:line_feed()
@@ -983,18 +983,18 @@ function Screen:system(content)
 		if state then
 			local names = { ["0"] = "none", ["1"] = "going", ["2"] = "failed", ["3"] = "unknown", ["4"] = "paused" }
 			--: is(names, Map(String, OneOf("none", "going", "failed", "unknown", "paused")))
-			self:tell({ is = "progress", state = names[state] or "none", percent = max(0, min(100, tonumber(percent or "") or 0)) })
+			self:tell({ discriminator = "progress", state = names[state] or "none", percent = max(0, min(100, tonumber(percent or "") or 0)) })
 		elseif not rest:find("^%d+;") then
-			self:tell({ is = "notifies", title = "", text = M.harmless(rest, 1000) })
+			self:tell({ discriminator = "notifies", title = "", text = M.harmless(rest, 1000) })
 		end
 	elseif number == "777" then
 		local title, text = rest:match("^notify;([^;]*);(.*)$")
-		if title and text then self:tell({ is = "notifies", title = M.harmless(title, 200), text = M.harmless(text, 1000) }) end
+		if title and text then self:tell({ discriminator = "notifies", title = M.harmless(title, 200), text = M.harmless(text, 1000) }) end
 	elseif number == "52" then
 		local where, data = rest:match("^([^;]*);(.*)$")
 		-- Who asks what is in the clipboard gets no answer at all.
 		if where and data and data ~= "?" then
-			self:tell({ is = "wants to copy", text = hash.from_base64(data), is_selection = where:find("^[ps]") ~= nil })
+			self:tell({ discriminator = "wants to copy", text = hash.from_base64(data), is_selection = where:find("^[ps]") ~= nil })
 		end
 	elseif number == "133" then
 		self:mark(rest)
@@ -1011,10 +1011,10 @@ function Screen:mark(rest)
 	local is = MARKS[rest:sub(1, 1)]
 	if not is or self:is_alternate() then return end
 	local row, code = self:row(self.y), tonumber(rest:match("^D;(%d+)"))
-	if #row.marks < 16 then row.marks[#row.marks + 1] = { is = is, column = self.is_past and self.x + 1 or self.x, exit_code = code } end
+	if #row.marks < 16 then row.marks[#row.marks + 1] = { discriminator = is, column = self.is_past and self.x + 1 or self.x, exit_code = code } end
 	row.version = row.version + 1
-	if is == "typed" then self:tell({ is = "waits for a command" }) elseif is == "output" or is == "prompt" then self:tell({ is = "command begins" }) end
-	if is == "ended" then self:tell({ is = "command ended", exit_code = code }) end
+	if is == "typed" then self:tell({ discriminator = "waits for a command" }) elseif is == "output" or is == "prompt" then self:tell({ discriminator = "command begins" }) end
+	if is == "ended" then self:tell({ discriminator = "command ended", exit_code = code }) end
 end
 
 function Screen:device(content)
@@ -1230,7 +1230,7 @@ end
 
 -- What each sequence does --------------------------------------------------------------------------------------------------------------------------------------
 
--- Those of Kitty's keyboard protocol that terminals.keys does something with. A program that asks is told the others are off.
+-- Those of Kitty's keyboard protocol that terminals.key_encoding does something with. A program that asks is told the others are off.
 local function known_flags(flags)
 	--: is(flags, Number)
 	--: returns(Number)
@@ -1300,7 +1300,7 @@ local ACTS = {
 	a = function(s, n) s:go(s.x + n(1, 1), s.y) end,
 	b = function(s, n, _, _, text)
 		if not text then return end
-		local cells = widths.of(utf8.decode(text)[1] or 32)
+		local cells = widths.get_cell_width(utf8.decode(text)[1] or 32)
 		for _ = 1, min(n(1, 1), s.columns * s.count) do s:put(text, max(1, cells)) end
 		s.repeated = nil
 	end,
@@ -1431,7 +1431,7 @@ local ACTS = {
 		local text, style = utf8.char(cp), s.pen:style()
 		for y = area.top, area.bottom do
 			local row = s:row(y)
-			rows_of.part(row, area.left, area.right)
+			rows_of.clear_split_characters(row, area.left, area.right)
 			for column = area.left, area.right do row.text[column], row.styles[column] = text, style end
 			row.used, row.version = max(row.used, area.right), row.version + 1
 		end

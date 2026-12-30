@@ -1,6 +1,6 @@
 -- What of MathML formulas.laid knows: MathML Core, and little more. Whatever reads an attribute, reads it here, by the lists that `outside` goes by. So nothing is left out without being said.
 --
---   mathml.read(source) -> an Element of pages.tree, or nil and why not
+--   mathml.read(source) -> an Element of pages.dom_tree, or nil and why not
 --   mathml.outside(element) -> List(Outside): what in it isn't done
 --   mathml.value(element, name) -> what an attribute says, in small letters, if it says something that is known. Names that aren't in the lists are an error
 --   mathml.is_true(element, name) -> true or false, or nil if it doesn't say so
@@ -10,8 +10,8 @@
 --   mathml.is_known(name), mathml.is_token(name) -> of the name of an element
 --   mathml.is_shown(parent, index) -> whether a child is to be seen: of <semantics> and <maction>, only the first is
 --   mathml.has_text(element) -> whether it has text or elements that belong into a token
-local tags = require("documents.tags")
-local trees = require("pages.tree")
+local tags = require("documents.source_mapped_xml")
+local trees = require("pages.dom_tree")
 
 --: local Element = trees.Element
 --: local Tag = tags.Element
@@ -149,7 +149,7 @@ function M.is_token(name)
 	return TOKENS[name] or false
 end
 
-function M.is_shown(parent, index)
+function M.is_child_rendered(parent, index)
 	--: is(parent, String); is(index, Number)
 	--: returns(Boolean)
 	return index == 1 or parent ~= "semantics" and parent ~= "maction"
@@ -250,7 +250,7 @@ function M.style(element)
 	return out
 end
 
-function M.outside(element)
+function M.find_unsupported_features(element)
 	--: is(element, Element)
 	--: returns(List(Outside))
 	local out = {}
@@ -289,11 +289,11 @@ function M.outside(element)
 		if one.name == "annotation" or one.name == "annotation-xml" then return end
 		local index, is_token = 0, TOKENS[one.name]
 		for _, node in ipairs(one.nodes) do
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				if own and not is_token and node.text:find("%S") then say("text in <" .. one.name .. ">", one) end
 			else
 				index = index + 1
-				if M.is_shown(one.name, index) then look(node, deep + 1) end
+				if M.is_child_rendered(one.name, index) then look(node, deep + 1) end
 			end
 		end
 	end
@@ -311,12 +311,12 @@ function M.read(source)
 		--: returns(Element)
 		local element = trees.element(tag.name, tag.attributes, -1, "math")
 		for _, node in ipairs(tag.nodes) do
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				local parts = {}
 				--: is(parts, List(String))
-				tags.decoded(source, node.from, node.to, true, function(text) parts[#parts + 1] = text end)
-				trees.add(element, trees.text(table.concat(parts)))
-			else trees.add(element, made(node)) end
+				tags.decoded(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
+				trees.append_child(element, trees.text(table.concat(parts)))
+			else trees.append_child(element, made(node)) end
 		end
 		return element
 	end
@@ -324,7 +324,7 @@ function M.read(source)
 		--: is(tag, Tag)
 		--: returns(Optional(Tag))
 		for _, node in ipairs(tag.nodes) do
-			if node.is == "element" then
+			if node.discriminator == "element" then
 				local one = node.name == "math" and node or find(node)
 				if one then return one end
 			else continue end

@@ -6,9 +6,9 @@
 --     send_file(file, told): likewise. text: what is said about it, or nil
 --     list_people(told): who is there, also those who don't look right now, where they still belong to it
 --     follow_messages(follower) -> a Running: hears what happens from now on, one's own doing, too, wherever that was done
---     list_messages(told): the newest first, as they are now. nil where nobody keeps them; chats.remembered makes a Chat that does
+--     list_messages(told): the newest first, as they are now. nil where nobody keeps them; chats.message_log makes a Chat that does
 --     find_one(key, told): the Message with this key, as it is now, or nil if it was removed. nil where list_messages is
---   Happening.is:
+--   Happening.discriminator:
 --     "said": message
 --     "edited": message, as it is now
 --     "removed": message, as it was, if somebody has heard it: otherwise its text is ""
@@ -32,29 +32,29 @@ local results = require("results")
 
 local M = {}
 
---: local Running = results.Running
+--: local Running = results.Operation
 --: Quoted = { sender_name = Optional(String), text = Optional(results.Content(String)) }
---: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = results.ReadOnly(Function({ results.Told(results.Content(String)) }, { Running })) }
+--: SentFile = { name = String, content_type = String, size_bytes = Optional(Number), read = results.ReadOnly(Function({ results.ResultCallback(results.Content(String)) }, { Running })) }
 --: NewFile = { name = String, content_type = String, content = results.Content(String), text = Optional(results.Content(String)) }
---: Reaction = { text = String, by_name = String, is_mine = Boolean, take_back = Optional(results.Idempotent(Function({ results.Told(results.Nothing) }, { Running }))) }
---: Message = { key = Optional(results.Key(String)), sender_name = String, text = results.Content(String), said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.Told(Message) }, { Running })), edit = Optional(results.Idempotent(Function({ results.Content(String), results.Told(Message) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.Told(results.Nothing) }, { Running })))), react = Optional(Function({ String, results.Told(Reaction) }, { Running })) }
---: Said = { is = "said", message = Message }
---: Edited = { is = "edited", message = Message }
---: Removed = { is = "removed", message = Message }
---: Reacted = { is = "reacted", message = Message, reaction = Reaction }
---: TakenBack = { is = "reaction taken back", message = Message, reaction = Reaction }
+--: Reaction = { text = String, by_name = String, is_mine = Boolean, take_back = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { Running }))) }
+--: Message = { key = Optional(results.Key(String)), sender_name = String, text = results.Content(String), said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(SentFile), is_same_as = Function({ Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.ResultCallback(Message) }, { Running })), edit = Optional(results.Idempotent(Function({ results.Content(String), results.ResultCallback(Message) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { Running })))), react = Optional(Function({ String, results.ResultCallback(Reaction) }, { Running })) }
+--: Said = { discriminator = "said", message = Message }
+--: Edited = { discriminator = "edited", message = Message }
+--: Removed = { discriminator = "removed", message = Message }
+--: Reacted = { discriminator = "reacted", message = Message, reaction = Reaction }
+--: TakenBack = { discriminator = "reaction taken back", message = Message, reaction = Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Person = { name = String, shown_name = Optional(String), is_me = Boolean }
---: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.Told(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.Told(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.Told(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.Told(results.Part(Message)) }, { Running }))), find_one = Optional(results.ReadOnly(Function({ String, results.Told(Optional(Message)) }, { Running }))) }
+--: Chat = { can_have_lines = Boolean, send_text = Function({ results.Content(String), results.ResultCallback(Message) }, { Running }), send_file = Optional(Function({ NewFile, results.ResultCallback(Message) }, { Running })), list_people = results.ReadOnly(Function({ results.ResultCallback(List(Person)) }, { Running })), follow_messages = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })), list_messages = Optional(results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Message)) }, { Running }))), find_one = Optional(results.ReadOnly(Function({ String, results.ResultCallback(Optional(Message)) }, { Running }))) }
 
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 
 function M.send_in_several(chat, text, told)
 	--: is(chat, Chat)
 	--: is(text, String)
-	--: is(told, results.Told(Several))
+	--: is(told, results.ResultCallback(Several))
 	--: returns(Running)
-	local steps, left, sent = results.steps(), {}, {}
+	local steps, left, sent = results.create_operation_sequence(), {}, {}
 	--: is(left, List(String)); is(sent, List(Message))
 	for line in text:gmatch("[^\r\n]+") do if line:find("%S") then left[#left + 1] = line end end
 	local function tell(unclear, why)
@@ -62,27 +62,27 @@ function M.send_in_several(chat, text, told)
 		--: is(why, Optional(String))
 		--: returns()
 		local several = { sent = sent, unclear = unclear, not_sent = left, why = why } --: is(several, Several)
-		told(results.done(several))
+		told(results.success(several))
 	end
 	local function send_next()
 		--: returns()
 		local line = left[1]
 		if not line then return tell(nil, nil) end
-		steps.now(chat.send_text(line, function(result)
-			if result.is == "done" then
+		steps.set_current_operation(chat.send_text(line, function(result)
+			if result.discriminator == "done" then
 				sent[#sent + 1] = result.value
 				table.remove(left, 1)
 				return send_next()
 			end
 			if #sent == 0 then return told(result) end
-			if result.is ~= "unclear" then return tell(nil, results.why(result)) end
+			if result.discriminator ~= "unclear" then return tell(nil, results.error_message_from_result(result)) end
 			table.remove(left, 1)
-			tell(line, result.why)
+			tell(line, result.error_message)
 		end))
 	end
 	if #left == 0 then left[1] = text end
 	send_next()
-	return steps.running
+	return steps.operation
 end
 
 return M

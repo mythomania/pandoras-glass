@@ -16,9 +16,9 @@
 -- The order of a window's steps is that of Undo: a view's own steps come before the window's, whenever each was made.
 local histories = require("pdog.history")
 local json = require("web.json")
-local values = require("web.values")
-local way = require("pdog.way")
-local weak = require("web.weak")
+local values = require("web.argument_validation")
+local way = require("pdog.viewer")
+local weak = require("web.weak_map")
 
 local M = {}
 
@@ -57,7 +57,7 @@ function M.new(o)
 	--: is(o, Options)
 	--: returns(Past)
 	local record = o.record
-	local stamps = weak.create() --: is(stamps, weak.Weak(Change, Stamp))
+	local stamps = weak.create() --: is(stamps, weak.WeakTable(Change, Stamp))
 	local count, last_order, is_restored = 0, 0, false
 	local opened_at = record and record.unix_time() or 0
 	-- The id of the step that was the last one done before the last jump.
@@ -171,11 +171,11 @@ function M.new(o)
 		--: is(change, Change); is(told, Json)
 		local own_stamp = stamps.get(change)
 		local time = own_stamp and own_stamp.time
-		if not time or type(told) ~= "table" or told.is ~= "object" then return told end
+		if not time or type(told) ~= "table" or told.discriminator ~= "object" then return told end
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(told.fields) do fields[name] = one end
 		fields[TIME] = time
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end } --: is(own, Past)
 	return own
 end

@@ -16,12 +16,12 @@ function IMPLS.image(world)
 	end
 	assert(support.run(10, "truncate", "-s", tostring(64 * MB), own.path))
 	own.disks = require("disks.image_file")({ tools = world.tools, sfdisk = program("sfdisk", "SFDISK"), blkid = program("blkid", "BLKID"), makers = {},
-		directory = world.commands.place(own.directory.path, "write"), image = world.commands.place(own.path, "write"), name = "made up", size_bytes = 64 * MB })
+		directory = world.commands.create_path_capability(own.directory.path, "write"), image = world.commands.create_path_capability(own.path, "write"), name = "made up", size_bytes = 64 * MB })
 	return own
 end
 function IMPLS.image_watched(world)
 	local own = IMPLS.image(world)
-	own.disks = require("disks.disk_watched").Disks(own.disks, world.watcher)
+	own.disks = require("disks.disk_observer").Disks(own.disks, world.watcher)
 	return own
 end
 
@@ -59,18 +59,18 @@ function CHECKS.divided(world, own)
 	eq(#late.losses, 3)
 	local second = plan(world, disk, { { size_bytes = 5 * MB, label = "A" }, { label = "Rest" }, { keeps = disk.volumes[3] } })
 	eq(#second.losses, 2)
-	assert(second.losses[1].what:find("One, swap", 1, true), second.losses[1].what)
+	assert(second.losses[1].lost_item_description:find("One, swap", 1, true), second.losses[1].lost_item_description)
 	world.value(second.carry_out)
 	eq(shape(look(world, own)), "A::5 Rest::25 TWO::32")
 	assert(own.read(31 * MB, 32 * MB) == before)
-	eq(world.ask(late.carry_out).is, "failed")
+	eq(world.ask(late.carry_out).discriminator, "failed")
 	eq(shape(look(world, own)), "A::5 Rest::25 TWO::32")
 end
 
 function CHECKS.what_can_not_be(world, own)
 	local disk = look(world, own)
 	for _, wanted in ipairs({ { { size_bytes = 63 * MB } }, { {}, {} }, { { size_bytes = 1 } }, { { format = "made up" } }, { { label = ("x"):rep(37) } }, { { label = 'a"b' } }, { { keeps = disk.volumes[1] } } }) do
-		eq(world.ask(function(told) return disk.plan_division(wanted, told) end).is, "failed")
+		eq(world.ask(function(told) return disk.plan_division(wanted, told) end).discriminator, "failed")
 	end
 	eq(shape(look(world, own)), "::64")
 end

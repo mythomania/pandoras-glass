@@ -1,4 +1,4 @@
--- The line between a page and the computer (page/line.js, web.line), in Node with a clock and a network made up here.
+-- The line between a page and the computer (page/line.js, web.page_connection), in Node with a clock and a network made up here.
 -- SEED: the first random run. COUNT: how many.
 local support = ...
 

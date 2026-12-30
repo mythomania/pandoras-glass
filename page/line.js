@@ -1,18 +1,18 @@
 // The page's side of the line to the program: what the stand-ins in handed.js read, ask and change. The messages are those
-// of docs/javascript.md, "Messages"; lua/web/line.lua is the other side.
-import { Changes } from "./things/changes.js";
+// of docs/javascript.md, "Messages"; lua/web/page_connection.lua is the other side.
+import { Changes } from "./object_store/change_tracking.js";
 import { items, number, text, wrong } from "./values.js";
 /** @import { Json } from "./values.js" */
 
-/** @typedef {{ is: "done" } | { is: "refused", why: string } | { is: "unknown" }} Ended */
+/** @typedef {{ discriminator: "done" } | { discriminator: "refused", why: string } | { discriminator: "unknown" }} Ended */
 /**
  * What the page has to say by itself, as nobody else does. refused, unknown: of a change that doesn't hear its own end.
  * failed: a reading or a question raised an error in the program. dropped: a question whose answer won't come.
- * @typedef {{ is: "refused", why: string } | { is: "unknown" } | { is: "failed" } | { is: "dropped" }} Problem
+ * @typedef {{ discriminator: "refused", why: string } | { discriminator: "unknown" } | { discriminator: "failed" } | { discriminator: "dropped" }} Problem
  */
 /**
  * broken: it tries again. stopped: it doesn't come back.
- * @typedef {{ is: "connecting" } | { is: "here" } | { is: "broken" } | { is: "stopped", why: "wrong" | "not let in" | "other stamp" }} State
+ * @typedef {{ discriminator: "connecting" } | { discriminator: "here" } | { discriminator: "broken" } | { discriminator: "stopped", why: "wrong" | "not let in" | "other stamp" }} State
  */
 /** @typedef {{ send: (message: string) => void, close: () => void }} Wire */
 /**
@@ -44,8 +44,8 @@ const LASTED = 10_000, LONGEST_WAIT = 30_000;
 const MOST_AT_ONCE = 3_800_000;
 // AGAIN: this page has connected again, which it never does without closing the old connection first.
 const WRONG = 4000, NOT_LET_IN = 4001, AGAIN = 4002, OTHER_STAMP = 4003;
-/** @type {{ is: "waiting" }} */
-const WAITING = { is: "waiting" };
+/** @type {{ discriminator: "waiting" }} */
+const WAITING = { discriminator: "waiting" };
 const NO_LINE = "No connection.", TOO_MUCH = "Too much data at once.", FAILED = "Failed. See the app's log.";
 
 /** @param {Options} o */
@@ -83,7 +83,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	let page = new_id(), newest = 0, sent = 0, ever_sent = 0, known = 0, told = 0;
 	let next_r = 1, next_q = 1, attempts = 0;
 	/** @type {State} */
-	let state = { is: "connecting" };
+	let state = { discriminator: "connecting" };
 	/** @type {Wire | undefined} */
 	let wire;
 	let is_open = false, is_soon = false, last_sent = 0, last_heard = 0, here_since = 0;
@@ -92,9 +92,9 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 
 	/** @param {State} new_state */
 	function become(new_state) {
-		if (new_state.is === state.is) return;
+		if (new_state.discriminator === state.discriminator) return;
 		state = new_state;
-		changes.wrote("state");
+		changes.record_change("state");
 	}
 	/** @param {(() => void)[]} calls */
 	function run(calls) {
@@ -115,7 +115,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 	function end(ended, how) {
 		if (ended) return () => ended(how);
 		return () => {
-			if (how.is !== "done") say(how);
+			if (how.discriminator !== "done") say(how);
 		};
 	}
 
@@ -168,7 +168,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 			by_number.set(reading.r, reading);
 			entries.push(["read", reading.r, ...reading.what]);
 		}
-		if (state.is === "here") {
+		if (state.discriminator === "here") {
 			for (const [name, what] of waiting) add(name, what, undefined);
 			waiting.clear();
 			if (known > told) entries.push(["known", known]);
@@ -258,12 +258,12 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		const lost = asked.size + to_ask.length;
 		asked = new Map();
 		to_ask = [];
-		if (lost > 0) say({ is: "dropped" });
+		if (lost > 0) say({ discriminator: "dropped" });
 	}
 	function broke() {
-		if (state.is === "here" && now() - here_since >= LASTED) attempts = 0;
+		if (state.discriminator === "here" && now() - here_since >= LASTED) attempts = 0;
 		leave();
-		become({ is: "broken" });
+		become({ discriminator: "broken" });
 		const wait = attempts === 0 ? 0 : Math.min(2 ** (attempts - 1) * 1000, LONGEST_WAIT) * (0.75 + random() / 2);
 		attempts++;
 		take_back = later(wait, start);
@@ -282,18 +282,18 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		unanswered = new Map();
 		page = new_id();
 		newest = sent = ever_sent = known = told = 0;
-		return lost.map(({ ended }) => end(ended, { is: "unknown" }));
+		return lost.map(({ ended }) => end(ended, { discriminator: "unknown" }));
 	}
 	/** The newest won't get there any more, nor will later ones: that is said once. */
 	function lose() {
 		waiting.clear();
-		if (!has_said_lost) say({ is: "refused", why: NO_LINE });
+		if (!has_said_lost) say({ discriminator: "refused", why: NO_LINE });
 		has_said_lost = true;
 	}
 	/** @param {"wrong" | "not let in" | "other stamp"} why */
 	function stop(why) {
 		leave();
-		become({ is: "stopped", why });
+		become({ discriminator: "stopped", why });
 		run(forget());
 		if (waiting.size > 0) lose();
 	}
@@ -311,7 +311,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 				const parts = items(entry);
 				const kind = parts[0];
 				if (kind === "hello") {
-					if (state.is === "here") wrong();
+					if (state.discriminator === "here") wrong();
 					if (parts[1] === null) {
 						calls = forget();
 						leave();
@@ -324,8 +324,8 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 					told = known;
 					here_since = now();
 					early.clear();
-					become({ is: "here" });
-				} else if (state.is !== "here") wrong();
+					become({ discriminator: "here" });
+				} else if (state.discriminator !== "here") wrong();
 				else if (kind === "value") by_number.get(number(parts[1]))?.take(parts[2]);
 				else if (kind === "answer") {
 					const q = number(parts[1]), question = asked.get(q) ?? wrong();
@@ -336,11 +336,11 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 					if (n !== known + 1) wrong();
 					known = n;
 					unanswered.delete(n);
-					calls.push(end(change.ended, kind === "done" ? { is: "done" } : { is: "refused", why: text(parts[2]) || FAILED }));
+					calls.push(end(change.ended, kind === "done" ? { discriminator: "done" } : { discriminator: "refused", why: text(parts[2]) || FAILED }));
 				} else if (kind === "failed" && parts[1] === "ask") {
 					asked.delete(number(parts[2]));
-					calls.push(() => say({ is: "failed" }));
-				} else if (kind === "failed" && parts[1] === "read") calls.push(() => say({ is: "failed" }));
+					calls.push(() => say({ discriminator: "failed" }));
+				} else if (kind === "failed" && parts[1] === "read") calls.push(() => say({ discriminator: "failed" }));
 				else wrong();
 			}
 		} catch (error) {
@@ -360,11 +360,11 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		const is_latest = latest.includes(name);
 		/** @type {string | undefined} */
 		let why;
-		if (state.is === "stopped" && is_latest && !ended) return lose();
+		if (state.discriminator === "stopped" && is_latest && !ended) return lose();
 		if (JSON.stringify(what).length > MOST_AT_ONCE) why = TOO_MUCH;
-		else if (state.is === "stopped" || state.is === "broken" && !is_latest) why = NO_LINE;
-		if (why !== undefined) return run([end(ended, { is: "refused", why })]);
-		if (is_latest && state.is !== "here" && !ended) {
+		else if (state.discriminator === "stopped" || state.discriminator === "broken" && !is_latest) why = NO_LINE;
+		if (why !== undefined) return run([end(ended, { discriminator: "refused", why })]);
+		if (is_latest && state.discriminator !== "here" && !ended) {
 			waiting.set(name, what);
 			return;
 		}
@@ -380,7 +380,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		 * @param {string} thing
 		 * @param {string} name
 		 * @param {(value: unknown) => T} reader
-		 * @returns {(args: Json[]) => T | { is: "waiting" }}
+		 * @returns {(args: Json[]) => T | { discriminator: "waiting" }}
 		 */
 		reading(thing, name, reader) {
 			/** @type {Map<string, { value: T }>} */
@@ -395,7 +395,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 						what, r: 0, unused: undefined,
 						take(value) {
 							values.set(key, { value: reader(value) });
-							changes.wrote(key);
+							changes.record_change(key);
 						},
 						drop: () => values.delete(key),
 					});
@@ -416,7 +416,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		 * @param {(value: T) => void} go_on
 		 */
 		ask(thing, name, args, reader, go_on) {
-			if (state.is === "broken" || state.is === "stopped") return say({ is: "dropped" });
+			if (state.discriminator === "broken" || state.discriminator === "stopped") return say({ discriminator: "dropped" });
 			to_ask.push({
 				what: [thing, name, args],
 				take(value) {
@@ -443,7 +443,7 @@ export function line({ connect, stamp, new_id, now, later, soon, random, reload,
 		},
 		/** There may be a network again, or somebody looks at the page: it doesn't wait any longer. */
 		again() {
-			if (state.is === "broken" && !wire) start();
+			if (state.discriminator === "broken" && !wire) start();
 		},
 	};
 }

@@ -1,38 +1,38 @@
--- Converts between addresses and paths on disk, for things that were reached through pdog.opener.
+-- Converts between addresses and paths on disk, for things that were reached through pdog.resource_opener.
 --
 --   disk.at_of(reach, path) -> the address for an absolute path, as an entry of its parent folder, so that it can be renamed and moved
 --   disk.folder_at(reach, path) -> the address of the folder itself, as a target for adding things
 --   disk.path_of(at) -> the path, or nil if it isn't on the disk
---   disk.inside_at(reach, path, within) -> the address of what a file on the disk contains, as a folder (pdog.opener, open_inside)
+--   disk.inside_at(reach, path, within) -> the address of what a file on the disk contains, as a folder (pdog.resource_opener, open_inside)
 --   disk.inside_at_of(reach, at) -> the address of what the file at this address contains, whether the file is on the disk or in an archive itself; nil: it's neither
 --   disk.inside_of(at) -> where a thing in such a folder is: path, within, and names: those that lead to it from the top of the innermost archive; none for the folder itself. nil: it isn't in one
---   disk.place_at(reach, address) -> the address of a folder on another machine (pdog.opener, open_place). address: as folders.remote_address writes it
+--   disk.place_at(reach, address) -> the address of a folder on another machine (pdog.resource_opener, open_place). address: as folders.remote_address writes it
 --   disk.place_of(at) -> where a thing on another machine is: address: of the folder that was opened, and names: those that lead to the thing from there. nil: it isn't on one
 local percent = require("web.percent")
 local json = require("web.json")
-local reaching = require("pdog.reach")
-local thing = require("pdog.thing")
-local values = require("web.values")
+local reaching = require("pdog.resource_client")
+local thing = require("pdog.resource")
+local values = require("web.argument_validation")
 
 local M = {}
 
 --: Inside = { path = String, within = List(String), names = List(String) }
 --: Place = { address = String, names = List(String) }
 
-function M.folder_at(reach, path)
-	--: is(reach, reaching.Reach)
+function M.folder_address_from_path(reach, path)
+	--: is(reach, reaching.ResourceClient)
 	--: is(path, String)
 	--: returns(String)
-	return reach.way_of("open", "open_folder", { is = "object", fields = { path = path } })
+	return reach.create_call_address("open", "open_folder", { discriminator = "object", fields = { path = path } })
 end
 
-function M.at_of(reach, path)
-	--: is(reach, reaching.Reach)
+function M.entry_address_from_path(reach, path)
+	--: is(reach, reaching.ResourceClient)
 	--: is(path, String)
 	--: returns(String)
 	local place, name = path:match("^(.*)/([^/]+)/*$")
-	if not place or not name then return M.folder_at(reach, path) end
-	return thing.in_folder(reach, M.folder_at(reach, place == "" and "/" or place), name)
+	if not place or not name then return M.folder_address_from_path(reach, path) end
+	return thing.in_folder(reach, M.folder_address_from_path(reach, place == "" and "/" or place), name)
 end
 
 local function path_of(at)
@@ -53,11 +53,11 @@ local function path_of(at)
 	return path == "" and "/" or path
 end
 function M.inside_at(reach, path, within)
-	--: is(reach, reaching.Reach); is(path, String); is(within, List(String))
+	--: is(reach, reaching.ResourceClient); is(path, String); is(within, List(String))
 	--: returns(String)
 	local items = {} --: is(items, List(json.Json))
 	for i, one in ipairs(within) do items[i] = one end
-	return reach.way_of("open", "open_inside", { is = "object", fields = { path = path, within = { is = "list", items = items } } })
+	return reach.create_call_address("open", "open_inside", { discriminator = "object", fields = { path = path, within = { discriminator = "list", items = items } } })
 end
 
 function M.inside_of(at)
@@ -83,12 +83,12 @@ function M.inside_of(at)
 end
 
 function M.place_at(reach, address)
-	--: is(reach, reaching.Reach); is(address, String)
+	--: is(reach, reaching.ResourceClient); is(address, String)
 	--: returns(String)
-	return reach.way_of("open", "open_place", { is = "object", fields = { address = address } })
+	return reach.create_call_address("open", "open_place", { discriminator = "object", fields = { address = address } })
 end
 
-function M.place_of(at)
+function M.remote_location_from_address(at)
 	--: is(at, String)
 	--: returns(Optional(Place))
 	local opened, rest = at:match("^open/open_place=([^/#]*)([^#]*)")
@@ -107,9 +107,9 @@ function M.place_of(at)
 end
 
 function M.inside_at_of(reach, at)
-	--: is(reach, reaching.Reach); is(at, String)
+	--: is(reach, reaching.ResourceClient); is(at, String)
 	--: returns(Optional(String))
-	local path, inside = M.path_of(at), M.inside_of(at)
+	local path, inside = M.path_from_address(at), M.inside_of(at)
 	if path then return M.inside_at(reach, path, {}) end
 	if not inside or #inside.names == 0 then return nil end
 	local within = {} --: is(within, List(String))
@@ -120,7 +120,7 @@ end
 
 -- A window asks this of each of its things whenever it shows itself, and reading the address costs: the last answers are kept. elsewhere: those that aren't on the disk.
 local known, elsewhere, count, MOST_KNOWN = {}, {}, 0, 2000 --: is(known, Map(String, String)); is(elsewhere, Set(String))
-function M.path_of(at)
+function M.path_from_address(at)
 	--: is(at, String)
 	--: returns(Optional(String))
 	if elsewhere[at] then return nil end

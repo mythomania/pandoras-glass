@@ -180,13 +180,13 @@ end
 
 -- Values ---------------------------------------------------------------
 
---: Text = { type = "string", text = String }
+--: Text = { discriminator = "string", text = String }
 -- An integer or a double.
---: Num = { type = "number", number = Number }
---: Truth = { type = "boolean", truth = Boolean }
+--: Num = { discriminator = "number", number = Number }
+--: Truth = { discriminator = "boolean", truth = Boolean }
 -- tags: lower case, each once.
---: Langset = { type = "langset", tags = List(String) }
---: Matrix = { type = "matrix", xx = Number, xy = Number, yx = Number, yy = Number }
+--: Langset = { discriminator = "langset", tags = List(String) }
+--: Matrix = { discriminator = "matrix", xx = Number, xy = Number, yx = Number, yy = Number }
 -- nil is FcTypeVoid.
 --: Value = OneOf(Text, Num, Truth, Langset, Matrix)
 
@@ -199,17 +199,17 @@ end
 local function text_value(s)
 	--: is(s, String)
 	--: returns(Text)
-	return { type = "string", text = s }
+	return { discriminator = "string", text = s }
 end
 local function number_value(n)
 	--: is(n, Number)
 	--: returns(Num)
-	return { type = "number", number = n }
+	return { discriminator = "number", number = n }
 end
 local function truth_value(b)
 	--: is(b, Boolean)
 	--: returns(Truth)
-	return { type = "boolean", truth = b }
+	return { discriminator = "boolean", truth = b }
 end
 
 local function langset(names)
@@ -223,11 +223,11 @@ local function langset(names)
 			tags[#tags + 1] = tag
 		end
 	end
-	return { type = "langset", tags = tags }
+	return { discriminator = "langset", tags = tags }
 end
 
 local NO_LANGUAGES = langset({})
-local IDENTITY = { type = "matrix", xx = 1, xy = 0, yx = 0, yy = 1 }
+local IDENTITY = { discriminator = "matrix", xx = 1, xy = 0, yx = 0, yy = 1 }
 --: is(IDENTITY, Matrix)
 
 -- A langset from its name form ("ja", "en|fr").
@@ -296,9 +296,9 @@ local function promote(v, other)
 	--: is(v, Optional(Value))
 	--: is(other, Optional(Value))
 	--: returns(Optional(Value))
-	local wanted = other and other.type
+	local wanted = other and other.discriminator
 	if not v then return wanted == "matrix" and IDENTITY or wanted == "langset" and NO_LANGUAGES or nil end
-	return wanted == "langset" and v.type == "string" and langset({ v.text }) or v
+	return wanted == "langset" and v.discriminator == "string" and langset({ v.text }) or v
 end
 
 -- Case-insensitive comparison folds ASCII only; fontconfig also folds the
@@ -325,21 +325,21 @@ local function compare(l, op, r, blanks)
 	r = promote(r, l)
 	local same = op == "eq" or op == "contains" or op == "listing"
 	if not l or not r then return same and l == r end
-	if l.type == "number" and r.type == "number" then
+	if l.discriminator == "number" and r.discriminator == "number" then
 		local a, b = l.number, r.number
 		if op == "less" then return a < b end
 		if op == "less_eq" then return a <= b end
 		if op == "more" then return a > b end
 		if op == "more_eq" then return a >= b end
 		return same and a == b
-	elseif l.type == "boolean" and r.type == "boolean" then
+	elseif l.discriminator == "boolean" and r.discriminator == "boolean" then
 		return (same or op == "less_eq" or op == "more_eq") and l.truth == r.truth
-	elseif l.type == "string" and r.type == "string" then
+	elseif l.discriminator == "string" and r.discriminator == "string" then
 		if op == "contains" then return lower(l.text):find(lower(r.text), 1, true) ~= nil end
 		return same and fold(l.text, blanks) == fold(r.text, blanks)
-	elseif l.type == "matrix" and r.type == "matrix" then
+	elseif l.discriminator == "matrix" and r.discriminator == "matrix" then
 		return same and l.xx == r.xx and l.xy == r.xy and l.yx == r.yx and l.yy == r.yy
-	elseif l.type == "langset" and r.type == "langset" then
+	elseif l.discriminator == "langset" and r.discriminator == "langset" then
 		if op == "eq" then return #l.tags == #r.tags and #without(r.tags, l.tags) == 0 end
 		return same and all_contained(l.tags, r.tags)
 	end
@@ -369,7 +369,7 @@ local function valid_type(object, v)
 	--: is(v, Value)
 	--: returns(Boolean)
 	local want = OBJECT_TYPES[object]
-	return not want or v.type == want or (want == "langset" and v.type == "string")
+	return not want or v.discriminator == want or (want == "langset" and v.discriminator == "string")
 end
 
 -- Named constants by object (fc-const/fcconst.list); bool objects' constants are FcTrue (1).
@@ -437,7 +437,7 @@ local function multiply(a, b)
 	--: is(a, Matrix)
 	--: is(b, Matrix)
 	--: returns(Matrix)
-	return { type = "matrix", xx = a.xx * b.xx + a.xy * b.yx, xy = a.xx * b.xy + a.xy * b.yy,
+	return { discriminator = "matrix", xx = a.xx * b.xx + a.xy * b.yx, xy = a.xx * b.xy + a.xy * b.yy,
 		yx = a.yx * b.xx + a.yy * b.yx, yy = a.yx * b.xy + a.yy * b.yy }
 end
 
@@ -450,19 +450,19 @@ local function combine(l, op, r)
 	l = promote(l, r)
 	r = promote(r, l)
 	if not l or not r then return nil end
-	if l.type == "number" and r.type == "number" then
+	if l.discriminator == "number" and r.discriminator == "number" then
 		if op == "plus" then return number_value(l.number + r.number) end
 		if op == "minus" then return number_value(l.number - r.number) end
 		if op == "times" then return number_value(l.number * r.number) end
 		if op == "divide" then return number_value(l.number / r.number) end
-	elseif l.type == "boolean" and r.type == "boolean" then
+	elseif l.discriminator == "boolean" and r.discriminator == "boolean" then
 		if op == "or" then return truth_value(l.truth or r.truth) end
 		if op == "and" then return truth_value(l.truth and r.truth) end
-	elseif l.type == "string" and r.type == "string" then
+	elseif l.discriminator == "string" and r.discriminator == "string" then
 		if op == "plus" then return text_value(l.text .. r.text) end
-	elseif l.type == "matrix" and r.type == "matrix" then
+	elseif l.discriminator == "matrix" and r.discriminator == "matrix" then
 		if op == "times" then return multiply(l, r) end
-	elseif l.type == "langset" and r.type == "langset" then
+	elseif l.discriminator == "langset" and r.discriminator == "langset" then
 		if op == "plus" then return langset(joined(l.tags, r.tags)) end
 		if op == "minus" then return langset(without(l.tags, r.tags)) end
 	else
@@ -488,13 +488,13 @@ local function eval(p, object, e)
 	elseif matrix then
 		local xx, xy = eval(p, object, matrix.xx), eval(p, object, matrix.xy)
 		local yx, yy = eval(p, object, matrix.yx), eval(p, object, matrix.yy)
-		if xx and xx.type == "number" and xy and xy.type == "number" and yx and yx.type == "number"
-			and yy and yy.type == "number" then
-			return { type = "matrix", xx = xx.number, xy = xy.number, yx = yx.number, yy = yy.number }
+		if xx and xx.discriminator == "number" and xy and xy.discriminator == "number" and yx and yx.discriminator == "number"
+			and yy and yy.discriminator == "number" then
+			return { discriminator = "matrix", xx = xx.number, xy = xy.number, yx = yx.number, yy = yy.number }
 		end
 	elseif choice then
 		local c, branches = eval(p, object, choice.condition), choice.rest.choice
-		if c and c.type == "boolean" and branches then
+		if c and c.discriminator == "boolean" and branches then
 			return eval(p, object, c.truth and branches.condition or branches.rest)
 		end
 	elseif binary then
@@ -505,9 +505,9 @@ local function eval(p, object, e)
 		local v, op = eval(p, object, unary.operand), unary.op
 		if not v then
 			return nil
-		elseif v.type == "boolean" then
+		elseif v.discriminator == "boolean" then
 			return op == "not" and truth_value(not v.truth) or nil
-		elseif v.type == "number" then
+		elseif v.discriminator == "number" then
 			local n = v.number
 			if op == "floor" then return number_value(math.floor(n)) end
 			if op == "ceil" then return number_value(math.ceil(n)) end
@@ -543,8 +543,8 @@ end
 -- most one item to its own parent.
 
 -- kind: the target.
---: Test = { type = "test", kind = String, qual = String, object = String, op = String, blanks = Boolean, exprs = List(Expr) }
---: Edit = { type = "edit", object = String, mode = String, binding = String, exprs = List(Expr) }
+--: Test = { discriminator = "test", kind = String, qual = String, object = String, op = String, blanks = Boolean, exprs = List(Expr) }
+--: Edit = { discriminator = "edit", object = String, mode = String, binding = String, exprs = List(Expr) }
 --: Step = OneOf(Test, Edit)
 --: Rule = List(Step)
 -- <pattern> and <patelt>.
@@ -641,7 +641,7 @@ local BINDINGS = { weak = true, strong = true, same = true }
 local TARGETS = { pattern = true, font = true, scan = true }
 
 -- What is read from the file system.
---: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), kind = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
+--: Files = { read_file = Function({ String }, { Optional(String), Optional(String) }), list = Function({ String }, { Optional(List(path.Entry)), Optional(String) }), find_file_type = Function({ String }, { Optional(String) }), realpath = Function({ String }, { Optional(String), Optional(String) }), is_link = Function({ String }, { Boolean }) }
 
 local Config = {}
 Config.__index = Config
@@ -746,7 +746,7 @@ H.langset = function(_, node, items)
 	if is_nil(node) then return nil end
 	local tags = {}
 	for _, it in ipairs(items) do
-		tags[#tags + 1] = it.value and it.value.type == "string" and it.value.text or nil
+		tags[#tags + 1] = it.value and it.value.discriminator == "string" and it.value.text or nil
 	end
 	return #tags > 0 and value_item(langset(tags)) or nil
 end
@@ -799,7 +799,7 @@ H.test = function(reading, node, items)
 	if not COMPARES[op] then return reading:warn(node, "invalid test compare " .. op) end
 	local exprs = value_list(items)
 	if #exprs == 0 then return reading:warn(node, "missing test expression") end
-	return { test = { type = "test", kind = kind, qual = qual, object = object, op = op,
+	return { test = { discriminator = "test", kind = kind, qual = qual, object = object, op = op,
 		blanks = attr_bool(node, "ignore-blanks"), exprs = exprs } }
 end
 
@@ -811,7 +811,7 @@ H.edit = function(reading, node, items)
 	local binding = a.binding or "weak"
 	if not BINDINGS[binding] then return reading:warn(node, "invalid binding " .. binding) end
 	local deletes = mode == "delete" or mode == "delete_all"
-	return { edit = { type = "edit", object = object, mode = mode, binding = binding,
+	return { edit = { discriminator = "edit", object = object, mode = mode, binding = binding,
 		exprs = deletes and {} or value_list(items) } }
 end
 
@@ -868,14 +868,14 @@ H.alias = function(reading, node, items)
 		end
 	end
 	if #families == 0 then return reading:warn(node, "missing family in alias") end
-	rule[#rule + 1] = { type = "test", kind = "pattern", qual = "any", object = "family", op = "eq", blanks = true,
+	rule[#rule + 1] = { discriminator = "test", kind = "pattern", qual = "any", object = "family", op = "eq", blanks = true,
 		exprs = families }
 	local tests = #rule
 	for _, k in ipairs({ { of = "prefer", mode = "prepend" }, { of = "accept", mode = "append" },
 		{ of = "default", mode = "append_last" } }) do
 		local e = choices[k.of]
 		if e then
-			rule[#rule + 1] = { type = "edit", object = "family", mode = k.mode, binding = binding, exprs = e.list or { e } }
+			rule[#rule + 1] = { discriminator = "edit", object = "family", mode = k.mode, binding = binding, exprs = e.list or { e } }
 		end
 	end
 	if #rule > tests then reading.loader:add_rule(rule) end
@@ -1054,7 +1054,7 @@ function Loader:find(name)
 	end
 	local missing = {}
 	for _, c in ipairs(candidates) do
-		if self.files.kind(c) then return c, missing end
+		if self.files.find_file_type(c) then return c, missing end
 		missing[#missing + 1] = c
 	end
 	return nil, missing
@@ -1085,7 +1085,7 @@ function Loader:parse(name, complain)
 	if self.seen[real] then return true end
 	self.seen[real] = true
 	config.files[#config.files + 1] = filename
-	if files.kind(real) == "dir" then
+	if files.find_file_type(real) == "dir" then
 		-- Fontconfig lists a directory under the name it was found by, a link in its last component resolved.
 		return self:parse_dir(files.is_link(filename) and real or filename, complain)
 	end
@@ -1153,10 +1153,10 @@ end
 local function export_value(v)
 	--: is(v, Value)
 	--: returns(Exported)
-	if v.type == "string" then return v.text end
-	if v.type == "number" then return v.number end
-	if v.type == "boolean" then return v.truth end
-	if v.type == "langset" then return table.concat(v.tags, "|") end
+	if v.discriminator == "string" then return v.text end
+	if v.discriminator == "number" then return v.number end
+	if v.discriminator == "boolean" then return v.truth end
+	if v.discriminator == "langset" then return table.concat(v.tags, "|") end
 	return v
 end
 
@@ -1204,10 +1204,10 @@ local function family_has(values, wanted, blanks)
 	--: is(values, List(Bound))
 	--: is(wanted, Optional(Value))
 	--: returns(Boolean)
-	if not wanted or wanted.type ~= "string" then return false end
+	if not wanted or wanted.discriminator ~= "string" then return false end
 	local s = fold(wanted.text, blanks)
 	for _, n in ipairs(values) do
-		if n.value.type == "string" and fold(n.value.text, blanks) == s then return true end
+		if n.value.discriminator == "string" and fold(n.value.text, blanks) == s then return true end
 	end
 	return false
 end
@@ -1274,7 +1274,7 @@ local function apply(p, rule)
 	for _, step in ipairs(rule) do
 		local object = step.object
 		local list = p[object]
-		if step.type == "test" then
+		if step.discriminator == "test" then
 			if list then
 				local found = match_values(p, step, list)
 				if step.kind == "pattern" then matched[object] = matched[object] or found end

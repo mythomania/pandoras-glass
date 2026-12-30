@@ -1,12 +1,12 @@
--- This repository's player (film.player) as a Player (media.playing).
+-- This repository's player (video.player) as a Player (media.playing).
 --
---   library_player(memory, player, film, turned, numbers) -> a Player. player: of film.player, for the film that `film` was made of. turned: by how much its pictures have to be turned clockwise
+--   library_player(memory, player, film, turned, numbers) -> a Player. player: of video.player, for the film that `film` was made of. turned: by how much its pictures have to be turned clockwise
 --     (degrees), as it gives them as they are in the file. numbers: those that the film's subtitles have in the file
-local films = require("media.films")
-local images = require("media.images")
-local library = require("film.film")
+local films = require("media.videos")
+local images = require("media.pixel_buffer")
+local library = require("video.video")
 local memories = require("bind.memory")
-local players = require("film.player")
+local players = require("video.player")
 local playing = require("media.playing")
 
 local function turned_by(memory, image, degrees)
@@ -43,18 +43,18 @@ return function(memory, player, film, turned, numbers)
 	--: is(lines, List(films.Line))
 	local tracks, subtitles = playing.choices(film)
 	local out = { seconds = film.seconds, sounds = tracks, subtitles = subtitles, chapters = film.chapters, look = function()
-		local picture, at = player:now()
+		local picture, at = player:get_current_frame()
 		if picture and picture ~= shown then shown, image = picture, turned_by(memory, images.of_screen(memory, picture, 0, 0), turned) end
 		local now = player:lines()
 		if now ~= known then
 			known, lines = now, {}
-			for i, line in ipairs(now) do lines[i] = { at_seconds = line.at, seconds = line.length, text = line.text } end
+			for i, line in ipairs(now) do lines[i] = { at_seconds = line.start_seconds, seconds = line.length, text = line.text } end
 		end
-		return { image = image, lines = lines, at_seconds = at, is_playing = player.is_playing, is_over = player.is_over, problem = player.problem }
+		return { image = image, lines = lines, at_seconds = at, is_playing = player.is_playing, is_over = player.has_playback_ended, problem = player.problem }
 	end, play = function() player:play() end, pause = function() player:pause() end, go_to = function(seconds)
 		shown, image = nil, nil
-		player:go(math.max(0, math.min(film.seconds, seconds)))
-	end, drag_to = function(seconds) player:go(math.max(0, math.min(film.seconds, seconds)), true) end, step = film.picture and function(count) player:step(math.floor(count + 0.5)) end or nil, set_speed = function(times) player:set_speed(math.max(playing.SLOWEST, math.min(playing.FASTEST, times))) end, set_volume = function(share) player:set_volume(math.max(0, math.min(1, share))) end,
+		player:seek(math.max(0, math.min(film.seconds, seconds)))
+	end, drag_to = function(seconds) player:seek(math.max(0, math.min(film.seconds, seconds)), true) end, step = film.picture and function(count) player:step_frames(math.floor(count + 0.5)) end or nil, set_speed = function(times) player:set_speed(math.max(playing.SLOWEST, math.min(playing.FASTEST, times))) end, set_volume = function(share) player:set_volume(math.max(0, math.min(1, share))) end,
 		choose_sound = function(number) player:listen(number) end, choose_subtitles = function(number) player:read(number and numbers[number], nil) end, close = function() player:close() end } --: is(out, playing.Player)
 	return out
 end

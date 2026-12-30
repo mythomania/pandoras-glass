@@ -45,8 +45,8 @@ local IMPLS, CHECKS = {}, {}
 
 local function in_folder(world, folder_of)
 	local own, there, kept = site(world), world.directory(), world.directory()
-	local visitor = require("net.visiting")({ tools = world.tools, headers = {}, keeps_cookies = false, reach_of = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
-	local function open() return world.value(function(told) return require("downloads.in_folder").open({ tools = world.tools, visitor = visitor, folder = world.folder(there.path), kept = world.folder(kept.path), piece_bytes = 100000, retry_ms = 50 }, told) end) end
+	local visitor = require("net.fetch_url")({ dependencies = world.tools, headers = {}, keeps_cookies = false, reach_of = function(scheme, host, port) return scheme == "http" and host == "127.0.0.1" and world.to(port) or nil end })
+	local function open() return world.value(function(told) return require("downloads.folder_download").open({ tools = world.tools, visitor = visitor, folder = world.folder(there.path), kept = world.folder(kept.path), piece_bytes = 100000, retry_ms = 50 }, told) end) end
 	local made = { site = own, there = there, downloads = open() }
 	made.start = function(name) return world.value(function(told) return made.downloads.start("http://127.0.0.1:" .. own.port .. "/" .. name, told) end) end
 	-- As if the program had ended without a word: nobody hears of what the first ones still do.
@@ -64,12 +64,12 @@ local function names(own)
 end
 local function follow(world, download)
 	local own = { states = {} }
-	own.running = download.follow({ started = function() end, interrupted = function() end, heard = function(state) own.states[#own.states + 1], own.now = state, state end })
+	own.running = download.follow({ started = function() end, interrupted = function() end, on_event = function(state) own.states[#own.states + 1], own.now = state, state end })
 	return own
 end
 local function until_(world, own, is)
-	world.run(function() return own.now and (own.now.is == is or own.now.is == "failed") end, function() return own.now and own.now.is .. " " .. own.now.why .. " " .. own.now.done_bytes or "nothing heard" end)
-	eq(own.now.is, is, own.now.why)
+	world.run(function() return own.now and (own.now.stage == is or own.now.stage == "failed") end, function() return own.now and own.now.stage .. " " .. own.now.why .. " " .. own.now.done_bytes or "nothing heard" end)
+	eq(own.now.stage, is, own.now.why)
 	return own.now
 end
 
@@ -84,7 +84,7 @@ function CHECKS.a_file_gets_there(world, own)
 	eq(state.done_bytes, #content)
 	eq(state.files[1].path, "some.bin")
 	assert(own.there.read("some.bin") == content, "the file isn't what it was")
-	heard.running.stop()
+	heard.running.cancel()
 	eq(#world.value(own.downloads.list), 1)
 	-- What is complete can't be paused; it's no error.
 	world.value(download.pause)
@@ -99,15 +99,15 @@ function CHECKS.paused_and_going_on(world, own)
 	own.site.per_ms = 2000
 	local download = own.start("large.bin")
 	local heard = follow(world, download)
-	world.run(function() return heard.now and heard.now.done_bytes > 300000 end, function() return heard.now and heard.now.is .. " " .. heard.now.why .. " " .. heard.now.done_bytes .. " " .. table.concat(own.site.sent_from, ",") end)
+	world.run(function() return heard.now and heard.now.done_bytes > 300000 end, function() return heard.now and heard.now.stage .. " " .. heard.now.why .. " " .. heard.now.done_bytes .. " " .. table.concat(own.site.sent_from, ",") end)
 	world.value(download.pause)
 	local paused = until_(world, heard, "paused")
 	assert(paused.done_bytes >= 300000 and paused.done_bytes < #content, paused.done_bytes)
-	eq(world.value(download.read_state).is, "paused")
+	eq(world.value(download.read_state).stage, "paused")
 	own.restart()
 	local again = world.value(own.downloads.list)
 	eq(#again, 1)
-	heard.running.stop()
+	heard.running.cancel()
 	heard = follow(world, again[1])
 	local after = until_(world, heard, "paused")
 	assert(after.done_bytes >= 200000, "it lost what it had: " .. after.done_bytes)
@@ -129,7 +129,7 @@ function CHECKS.removed_before_it_is_complete(world, own)
 	local download = own.start("large.bin")
 	local heard = follow(world, download)
 	world.run(function() return heard.now and heard.now.done_bytes > 100000 end)
-	heard.running.stop()
+	heard.running.cancel()
 	world.value(download.remove)
 	eq(#world.value(own.downloads.list), 0)
 	local left = nil
@@ -140,7 +140,7 @@ function CHECKS.removed_before_it_is_complete(world, own)
 end
 
 function CHECKS.what_goes_wrong(world, own)
-	eq(world.ask(function(told) return own.downloads.start("nothing at all", told) end).is, "failed")
+	eq(world.ask(function(told) return own.downloads.start("nothing at all", told) end).discriminator, "failed")
 	local content = made_up(400000, 4)
 	own.site.files["/cut.bin"] = { content = content, etag = '"1"', cut_after = 150000 }
 	own.site.files["/busy.bin"] = { content = "x", etag = '"1"', is_busy = true }
@@ -149,10 +149,10 @@ function CHECKS.what_goes_wrong(world, own)
 	until_(world, follow(world, own.start("busy.bin")), "complete")
 	local missing = own.start("missing.bin")
 	local heard = follow(world, missing)
-	world.run(function() return heard.now and heard.now.is == "failed" end)
+	world.run(function() return heard.now and heard.now.stage == "failed" end)
 	own.site.files["/missing.bin"] = { content = "there now", etag = '"1"' }
 	world.value(missing.go_on)
-	world.run(function() return heard.now.is == "complete" end)
+	world.run(function() return heard.now.stage == "complete" end)
 	eq(own.there.read("missing.bin"), "there now")
 	-- Nothing is written over.
 	own.site.files["/missing.bin"].content = "another"

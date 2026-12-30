@@ -10,18 +10,18 @@
 -- long text that is on its way now, such as a mail, in bytes.
 local abnf = require("net.abnf")
 local json = require("web.json")
-local keeping = require("net.keeping")
+local keeping = require("net.reconnecting_session")
 local schema = require("net.schema")
 local services = require("net.service")
 local streams = require("net.streams")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
 --: local Json = json.Json
 --: Keys = { user = String, password = String }
---: Speech = { speaker = abnf.Speaker, about = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
---: local Tools = keeping.Tools
+--: Speech = { speaker = abnf.Speaker, service_description = services.Service, rules = Map(String, String), words = Map(String, String), only = Map(String, String) }
+--: local Tools = keeping.EventLoop
 
 local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
 local NONE, NO_ARGUMENTS = {}, {}
@@ -61,7 +61,7 @@ end
 
 -- What the grammar has as characters is a value here.
 local VALUES = {
-	string = { type = { is = "text" }, read = function(text)
+	string = { type = { discriminator = "text" }, read = function(text)
 		if text:sub(1, 1) == "{" then return after_count(text) end
 		return (text:sub(2, -2):gsub("\\(.)", "%1"))
 	end, write = function(value)
@@ -78,8 +78,8 @@ local VALUES = {
 			i = stop + 2
 		end
 	end },
-	literal = { type = { is = "bytes" }, read = after_count, write = literal, find = literal_end },
-	["nil"] = { type = { is = "null" }, read = function() return { is = "null" } end, write = function(value) return type(value) == "table" and value.is == "null" and "NIL" or nil end,
+	literal = { type = { discriminator = "bytes" }, read = after_count, write = literal, find = literal_end },
+	["nil"] = { type = { discriminator = "null" }, read = function() return { discriminator = "null" } end, write = function(value) return type(value) == "table" and value.discriminator == "null" and "NIL" or nil end,
 		find = function(text, at) return text:sub(at, at + 2):upper() == "NIL" and at + 3 or nil end },
 }
 --: is(VALUES, Map(String, abnf.Kind))
@@ -97,9 +97,9 @@ function M.speaker(text)
 	local speaker = abnf.speaker(grammar, { values = VALUES, whole = WHOLE })
 	local operations, rules, words, only = {}, {}, {}, {}
 	--: is(operations, List(services.Operation)); is(rules, Map(String, String)); is(words, Map(String, String)); is(only, Map(String, String))
-	local told = { is = "list", of = { is = "either", types = { speaker.type("mailbox-data"), speaker.type("message-data"), speaker.type("capability-data"), speaker.type("enable-data"), speaker.type("resp-cond-state") } } }
+	local told = { discriminator = "list", element_type = { discriminator = "either", types = { speaker.type("mailbox-data"), speaker.type("message-data"), speaker.type("capability-data"), speaker.type("enable-data"), speaker.type("resp-cond-state") } } }
 	--: is(told, types.Type)
-	local gives = { is = "record", fields = { { name = "said", type = speaker.type("resp-text"), is_required = true }, { name = "data", type = told, is_required = true } }, others = nil }
+	local gives = { discriminator = "record", fields = { { name = "said", data_type = speaker.type("resp-text"), is_required = true }, { name = "data", data_type = told, is_required = true } }, additional_fields_type = nil }
 	--: is(gives, types.Type)
 	local function add(name, rule, fields)
 		--: is(name, String)
@@ -108,15 +108,15 @@ function M.speaker(text)
 		--: returns()
 		if LEFT_OUT[name] then return end
 		rules[name] = rule
-		operations[#operations + 1] = { name = name, about = "", takes = { is = "record", fields = fields, others = nil }, gives = gives, effect = EFFECTS[name] or "unknown", is_in_parts = true, is_old = false }
+		operations[#operations + 1] = { name = name, about = "", takes = { discriminator = "record", fields = fields, additional_fields_type = nil }, gives = gives, effect = EFFECTS[name] or "unknown", is_in_parts = true, is_old = false }
 	end
 	local function add_words(nodes)
 		--: is(nodes, List(abnf.Node))
 		--: returns()
 		for _, one in ipairs(nodes) do
-			if one.is == "text" then add(one.text:lower(), "", {})
-			elseif one.is == "one of" then add_words(one.nodes)
-			elseif one.is == "rule" then
+			if one.discriminator == "text" then add(one.text:lower(), "", {})
+			elseif one.discriminator == "one of" then add_words(one.nodes)
+			elseif one.discriminator == "rule" then
 				local arguments = speaker.arguments(one.name)
 				if arguments then
 					words[one.name], only[one.name] = arguments.word, arguments.only
@@ -130,7 +130,7 @@ function M.speaker(text)
 		if node then add_words({ node }) end
 	end
 	-- "UID" SP (copy / move / fetch / ...): each its own operation, as "uid fetch".
-	for _, each in ipairs(abnf.used(grammar, "uid")) do
+	for _, each in ipairs(abnf.list_referenced_rules(grammar, "uid")) do
 		local arguments = speaker.arguments(each)
 		if arguments then
 			local name = "uid " .. arguments.word:lower()
@@ -138,7 +138,7 @@ function M.speaker(text)
 			add(name, each, arguments.fields)
 		end
 	end
-	return { speaker = speaker, about = { name = "IMAP", about = "", operations = operations, names = speaker.names, gaps = gaps }, rules = rules, words = words, only = only }
+	return { speaker = speaker, service_description = { name = "IMAP", description = "", operations = operations, names = speaker.names, gaps = gaps }, rules = rules, words = words, only = only }
 end
 
 -- The command without its tag.
@@ -150,25 +150,25 @@ function M.command(speech, name, arguments)
 	local rule = speech.rules[name] or error("there is no " .. name, 0)
 	if rule == "" then return name:upper(), nil end
 	local only, word = speech.only[name], speech.words[name] or ""
-	local inner = { is = "object", fields = arguments }
+	local inner = { discriminator = "object", fields = arguments }
 	--: is(inner, Json)
 	if only then inner = arguments[only] or inner end
-	local text, why = speech.speaker.write(rule, { is = "object", fields = { [word] = inner } })
+	local text, why = speech.speaker.write(rule, { discriminator = "object", fields = { [word] = inner } })
 	return text and (name:find("^uid ") and "UID " or "") .. text, why
 end
 
---: Command = { text = String, ended = Function({ services.Outcome }, {}), hear = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})), is_idle = Boolean }
+--: Command = { text = String, ended = Function({ services.CallOutcome }, {}), hear = Optional(Function({ Json }, {})), progress = Optional(Function({ Number, Optional(Number) }, {})), is_idle = Boolean }
 --: Session = { send = Function({ Command }, {}), rest = Function({}, {}), close = Function({}, {}) }
 
 -- One session. It has one command at a time under way, as the answers of several could be mixed up.
 local function open(tools, reach, speech, keys, wants_news, happened)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(speech, Speech)
 	--: is(keys, Optional(Keys))
 	--: is(wants_news, Function({}, { Boolean }))
-	--: is(happened, Function({ services.Happening }, {}))
-	--: Done = Function({ Optional(Session), Optional(String), Optional(services.Outcome) }, {})
+	--: is(happened, Function({ services.ServiceEvent }, {}))
+	--: Done = Function({ Optional(Session), Optional(String), Optional(services.CallOutcome) }, {})
 	--: returns(Function({ Done, Function({ String }, {}) }, { Function({}, {}) }))
 	return function(done, lost)
 		--: is(done, Done)
@@ -184,18 +184,18 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 		local give_up
 		local function finish(why, outcome)
 			--: is(why, String)
-			--: is(outcome, Optional(services.Outcome))
+			--: is(outcome, Optional(services.CallOutcome))
 			--: returns()
 			if is_over then return end
 			is_over = true
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 			local own = link
 			if own then own:close() end
 			local reason = farewell or why
 			local current = now
 			now = nil
-			if current and not current.is_idle then current.ended({ is = "unclear", why = reason }) end
-			for _, one in ipairs(queue) do if not one.is_idle then one.ended({ is = "not now", why = reason, after_ms = nil }) end end
+			if current and not current.is_idle then current.ended({ discriminator = "unclear", error_message = reason }) end
+			for _, one in ipairs(queue) do if not one.is_idle then one.ended({ discriminator = "not now", error_message = reason, after_ms = nil }) end end
 			queue = {}
 			if is_open then lost(reason) else done(nil, reason, outcome) end
 		end
@@ -242,7 +242,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 			count = count + 1
 			now, data, tag, idling = following, {}, "a" .. count, "asked"
 			send(tag .. " " .. following.text .. "\r\n")
-			tools.wake(give_up, tools.now_ms() + (following.is_idle and IDLE_MS + SILENT_MS or SILENT_MS))
+			tools.schedule(give_up, tools.now_ms() + (following.is_idle and IDLE_MS + SILENT_MS or SILENT_MS))
 		end
 		local function stop_idling()
 			local current, own = now, link
@@ -252,7 +252,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 				own:send("DONE\r\n")
 				idling = "ending"
 			else idling = "wanted no more" end
-			tools.wake(give_up, tools.now_ms() + SILENT_MS)
+			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
 		end
 
 		-- What was told, one line of it with its literals.
@@ -270,7 +270,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 				return
 			end
 			if line:sub(1, 2) == "* " then
-				local value = { is = "object", fields = { unknown = line } }
+				local value = { discriminator = "object", fields = { unknown = line } }
 				--: is(value, Json)
 				local understood = speaker.read(is_greeted and "response-data" or "greeting", line)
 				if understood ~= nil then
@@ -303,9 +303,9 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 					if not keys or kind == "PREAUTH" then return ask() end
 					local text = M.command(speech, "login", { userid = keys.user, password = keys.password })
 					first({ text = text or "", is_idle = false, ended = function(outcome)
-						--: is(outcome, services.Outcome)
-						if outcome.is == "answer" then return ask() end
-						if outcome.is == "refused" then finish("not allowed in: " .. outcome.why, outcome) else finish("the server went away") end
+						--: is(outcome, services.CallOutcome)
+						if outcome.discriminator == "answer" then return ask() end
+						if outcome.discriminator == "refused" then finish("not allowed in: " .. outcome.error_message, outcome) else finish("the server went away") end
 					end })
 					return begin()
 				end
@@ -318,14 +318,14 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 				else
 					local name = "other"
 					for _, key in ipairs(schema.sorted(own)) do if key:find("^%u+$") then name = key end end
-					happened({ is = "changed", what = name, value = value })
+					happened({ discriminator = "changed", event_name = name, value = value })
 				end
 				return
 			end
 			local own_tag, said = line:match("^(%S+) (.*)$")
 			local current = now
 			if own_tag ~= tag or not current then return finish("the server says what nobody asked for: " .. line:sub(1, 80)) end
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 			now, rest = nil, {}
 			local value = fields_of(speaker.read("resp-cond-state", (said or ""):gsub("\r\n$", ""))) or NONE
 			local word, text = text_of(value.word) or (said or ""):match("^%a+") or "", value["resp-text"] or said or ""
@@ -334,13 +334,13 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 			if word:upper() == "OK" then
 				local verb = current.text:match("^%a+") or ""
 				if verb == "SELECT" or verb == "EXAMINE" then has_selected = true elseif verb == "CLOSE" or verb == "UNSELECT" then has_selected = false end
-				current.ended({ is = "answer", value = { is = "object", fields = { said = text, data = { is = "list", items = data } } }, notes = {} })
+				current.ended({ discriminator = "answer", value = { discriminator = "object", fields = { said = text, data = { discriminator = "list", items = data } } }, notes = {} })
 			else
 				local code, details = "", own_fields["resp-text-code"]
 				if type(details) == "string" then code = details else for _, key in ipairs(schema.sorted(fields_of(details) or NONE)) do code = key end end
 				-- RFC 5530: it's the server that can't right now.
-				if code == "UNAVAILABLE" or code == "INUSE" or code == "LIMIT" then current.ended({ is = "not now", why = why, after_ms = nil })
-				else current.ended({ is = "refused", code = code ~= "" and code or word, why = why, value = text }) end
+				if code == "UNAVAILABLE" or code == "INUSE" or code == "LIMIT" then current.ended({ discriminator = "not now", error_message = why, after_ms = nil })
+				else current.ended({ discriminator = "refused", code = code ~= "" and code or word, error_message = why, value = text }) end
 			end
 			begin()
 		end
@@ -350,7 +350,7 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 			--: returns()
 			buffer = buffer .. piece
 			local current = now
-			if current and not current.is_idle then tools.wake(give_up, tools.now_ms() + SILENT_MS) end
+			if current and not current.is_idle then tools.schedule(give_up, tools.now_ms() + SILENT_MS) end
 			while not is_over do
 				-- A line that ends with "{n}" goes on after n bytes.
 				local at, stop = 1, nil
@@ -375,12 +375,12 @@ local function open(tools, reach, speech, keys, wants_news, happened)
 		end
 		local cancel = reach.open(function(stream, why)
 			if not stream then return finish(why or "it can't be reached") end
-			link = streams.link(stream, { got = got, ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
-			tools.wake(give_up, tools.now_ms() + SILENT_MS)
+			link = streams.link(stream, { on_data = got, on_ended = function(reason) finish(reason == "closed" and "the server ended the connection" or reason) end })
+			tools.schedule(give_up, tools.now_ms() + SILENT_MS)
 		end)
 		return function()
 			is_over = true
-			tools.wake(give_up, nil)
+			tools.schedule(give_up, nil)
 			cancel()
 			local own = link
 			if own then own:close() end
@@ -390,39 +390,39 @@ end
 
 function M.connect(tools, reach, speech, keys)
 	--: is(tools, Tools)
-	--: is(reach, streams.Reach)
+	--: is(reach, streams.Connector)
 	--: is(speech, Speech)
 	--: is(keys, Optional(Keys))
 	--: returns(services.Connection)
 	local followers = 0
 	local tell = function() end
-	--: is(tell, Function({ services.Happening }, {}))
+	--: is(tell, Function({ services.ServiceEvent }, {}))
 	local function happened(happening)
-		--: is(happening, services.Happening)
+		--: is(happening, services.ServiceEvent)
 		--: returns()
 		tell(happening)
 	end
-	local kept = keeping.keep(tools, open(tools, reach, speech, keys, function() return followers > 0 end, happened))
+	local kept = keeping.create_reconnecting_session(tools, open(tools, reach, speech, keys, function() return followers > 0 end, happened))
 	tell = kept.happened
 	return {
-		about = speech.about,
+		service_description = speech.service_description,
 		call = function(name, arguments, hearing)
 			--: is(name, String)
 			--: is(arguments, services.Arguments)
 			--: is(hearing, services.Hearing)
 			local is_over, was_sent = false, false
 			local function ended(outcome)
-				--: is(outcome, services.Outcome)
+				--: is(outcome, services.CallOutcome)
 				--: returns()
-				if not is_over then is_over = true hearing.ended(outcome) end
+				if not is_over then is_over = true hearing.on_ended(outcome) end
 			end
-			local problems = services.checked(speech.about, name, arguments)
+			local problems = services.check_arguments(speech.service_description, name, arguments)
 			local text, why = nil, nil
 			--: is(text, Optional(String)); is(why, Optional(String))
 			if not problems then text, why = M.command(speech, name, arguments) end
 			local own_text = text
 			if problems or not own_text then
-				tools.wake(function() ended({ is = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
+				tools.schedule(function() ended({ discriminator = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
 			else
 				kept.with(function(session)
 					if is_over then return end
@@ -431,7 +431,7 @@ function M.connect(tools, reach, speech, keys)
 						local progress = hearing.progress
 						if progress and not is_over then progress(done, all) end
 					end, hear = function(value)
-						local part = hearing.part
+						local part = hearing.on_partial_result
 						if part and not is_over then part(value) end
 					end }
 					--: is(command, Command)
@@ -439,11 +439,11 @@ function M.connect(tools, reach, speech, keys)
 				end, function(reason, again_ms, outcome)
 					--: is(reason, String)
 					--: is(again_ms, Number)
-					--: is(outcome, Optional(services.Outcome))
-					ended(outcome or { is = "not now", why = reason, after_ms = again_ms })
+					--: is(outcome, Optional(services.CallOutcome))
+					ended(outcome or { discriminator = "not now", error_message = reason, after_ms = again_ms })
 				end)
 			end
-			return { stop = function() ended({ is = "stopped", was_sent = was_sent }) end }
+			return { cancel = function() ended({ discriminator = "stopped", was_sent = was_sent }) end }
 		end,
 		follow = function(hear)
 			followers = followers + 1

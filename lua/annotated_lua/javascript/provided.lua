@@ -2,7 +2,7 @@
 -- are there for every module: globalThis.
 return {
 	["lua/web/browser.lua"] = "",
-	["lua/in_vscode/node.lua"] = "",
-	["lua/in_vscode/child_process.lua"] = "node:child_process",
-	["lua/in_vscode/vscode.lua"] = "vscode",
+	["lua/vscode_extension/node.lua"] = "",
+	["lua/vscode_extension/child_process.lua"] = "node:child_process",
+	["lua/vscode_extension/vscode.lua"] = "vscode",
 }

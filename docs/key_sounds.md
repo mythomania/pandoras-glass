@@ -4,7 +4,7 @@ The user, on the packs of Mechvibes, a program that plays the sounds of a mechan
 
 ## What is built
 
-- **A pack opens as a page** (`pdog/ways/sound_pack.lua`), whether it's a folder or a ZIP: name, author, icon, how many keys have a sound, what is wrong with it, and a keyboard. A key that is pressed in the window, or clicked, sounds, also
+- **A pack opens as a page** (`pdog/viewers/sound_pack.lua`), whether it's a folder or a ZIP: name, author, icon, error messages, and a keyboard. A key that is pressed in the window, or clicked, sounds, also
   when it's let go where the pack has a sound for that. "Show files" leads to the files, and "Show as sound pack" back.
 - **Keys play there instead of doing something**, so Delete doesn't move the pack to the trash. Tab, Escape, the menu key, Shift+F10 and everything with Ctrl, Alt or Super keep their meaning.
 - **Only keys in that window** are heard. When it loses the keyboard, what still sounds ends, and no key counts as held. Listening while other programs have the keyboard isn't built.

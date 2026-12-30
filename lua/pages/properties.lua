@@ -7,9 +7,9 @@
 --   properties.physical(name, is_rtl) -> the property that one such as "margin-inline-start" stands for
 --   properties.FIRST: those that others need to know first, in this order
 local css = require("pages.css")
-local known = require("pages.known")
-local known_values = require("pages.known_values")
-local values = require("pages.values")
+local known = require("pages.browser_css_names")
+local known_values = require("pages.browser_css_values")
+local values = require("pages.css_values")
 
 local M = {}
 
@@ -24,7 +24,7 @@ local M = {}
 -- raised: how far above the line's baseline, for vertical_align "length". underlines: those of all around it that go through its text.
 -- size_word: which word its size comes from, "" if none does. has_own_size: it doesn't go by any size around it. opacity: of all of it. quotes: those that open and close, for each depth; nil: what the language has. canvas: "light" or "dark", what color-scheme came to. pieces: of `content`, for what comes before and after; nil: normal.
 --: Decoration = { line = OneOf("underline", "overline", "line-through"), style = String, color = Number, thickness = Optional(Number), size = Number, offset = Optional(Number) }
---: Piece = { is = OneOf("text", "open", "close"), text = String }
+--: Piece = { discriminator = OneOf("text", "open", "close"), text = String }
 --: Style = { display = Display, is_rtl = Boolean, margin_top = Optional(Length), margin_right = Optional(Length), margin_bottom = Optional(Length), margin_left = Optional(Length), padding_top = Length, padding_right = Length, padding_bottom = Length, padding_left = Length, border_top = Edge, border_right = Edge, border_bottom = Edge, border_left = Edge, corner_top_left = Corner, corner_top_right = Corner, corner_bottom_right = Corner, corner_bottom_left = Corner, width = Optional(Length), height = Optional(Length), least_w = Length, most_w = Optional(Length), least_h = Length, most_h = Optional(Length), has_border_box = Boolean, color = Number, background = Number, font_size = Number, families = List(String), weight = Number, is_italic = Boolean, line_factor = Optional(Number), line_px = Optional(Number), letter_px = Number, word_px = Number, align = String, indent = Length, transform = String, decorations = List(Decoration), own_lines = List(String), line_style = String, line_color = Optional(Number), line_thickness = Optional(values.Sum), line_offset = Optional(Number), white_space = String, wrap_anywhere = String, word_break = String, tab = Number, tab_px = Optional(Number), vertical_align = String, raised = Length, bullet = String, bullet_text = String, is_bullet_inside = Boolean, is_collapsed = Boolean, spacing_x = Number, spacing_y = Number, is_caption_below = Boolean, hides_empty = Boolean, is_fixed_table = Boolean, is_visible = Boolean, overflow_x = String, overflow_y = String, opacity = Number, shadows = List(Shadow), text_shadows = List(Shadow), pieces = Optional(List(Piece)), quotes = Optional(List(String)), isolates = String, size_word = String, has_own_size = Boolean, canvas = OneOf("light", "dark"), hyphens = String, is_centered_inside = Boolean, float = String, clear = String, is_positioned = Boolean, is_moved = Boolean, has_usual_top = Boolean, has_usual_bottom = Boolean }
 
 -- What a value needs to know of where it is. style: of this element, as far as it is known by now. parent: of the one around it. is_dark: what the person wants.
@@ -62,7 +62,7 @@ end
 local function at(sum, on)
 	--: is(sum, values.Sum); is(on, Making)
 	--: returns(Length)
-	return values.at(sum, scale_of(on, on.style.font_size))
+	return values.resolve_length(sum, scale_of(on, on.style.font_size))
 end
 local function px(sum, on)
 	--: is(sum, values.Sum); is(on, Making)
@@ -137,7 +137,7 @@ local function is_usual(words)
 	--: is(words, List(css.Word))
 	--: returns(Boolean)
 	local first = words[1]
-	return first ~= nil and first.kind == "dimension" and first.unit == "__qem"
+	return first ~= nil and first.token_type == "dimension" and first.unit == "__qem"
 end
 local function high_margin(name, copy, set)
 	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Optional(Length), Boolean }, {}))
@@ -236,7 +236,7 @@ local function corner(name, copy, set)
 	--: is(name, String); is(copy, Copy); is(set, Function({ Style, Corner }, {}))
 	--: returns()
 	define(name, PASSED, copy, function(words, is_old)
-		local parts = values.parts(words)
+		local parts = values.split_by_spaces(words)
 		local first, second = parts[1], parts[2]
 		if not first or #parts > 2 then return nil end
 		local across = values.length(first, { percent = true, old = is_old })
@@ -270,7 +270,7 @@ local function shadows(words, is_box)
 		local sums, color, is_inside = {}, nil, false
 		--: is(sums, List(values.Sum)); is(color, Optional(values.Color))
 		local last_at = 0
-		for i, part in ipairs(values.parts(one)) do
+		for i, part in ipairs(values.split_by_spaces(one)) do
 			local sum = values.length(part, { negative = true })
 			if sum and #sums > 0 and last_at ~= i - 1 then return nil end
 			if sum then last_at = i end
@@ -312,8 +312,8 @@ end)
 
 define("opacity", PASSED, function(to, from) to.opacity = from.opacity end, function(words)
 	local word = words[1]
-	if not word or #words > 1 or word.kind ~= "number" and word.kind ~= "percent" then return nil end
-	local value = math.max(0, math.min(word.kind == "percent" and word.number / 100 or word.number, 1))
+	if not word or #words > 1 or word.token_type ~= "number" and word.token_type ~= "percent" then return nil end
+	local value = math.max(0, math.min(word.token_type == "percent" and word.number / 100 or word.number, 1))
 	return function(on) on.style.opacity = value end
 end)
 choice("visibility", INHERITED, "visible hidden", function(to, from) to.is_visible = from.is_visible end, function(style, word) style.is_visible = word == "visible" end)
@@ -375,7 +375,7 @@ define("font-size", INHERITED, function(to, from) to.font_size, to.size_word, to
 	local sum = values.length(words, { percent = true, old = is_old })
 	return sum and function(on)
 		local around = on.parent.font_size
-		local length = values.at(sum, scale_of(on, around))
+		local length = values.resolve_length(sum, scale_of(on, around))
 		local size = length.px + length.percent * around / 100
 		local is_relative = sum.em ~= nil or sum.ch ~= nil or sum["%"] ~= nil
 		on.style.font_size, on.style.size_word = math.max(0, size), ""
@@ -391,14 +391,14 @@ define("font-family", INHERITED, function(to, from) to.families = from.families 
 	for _, one in ipairs(css.split(words, ",")) do
 		local first = one[1]
 		if not first then return nil end
-		if first.kind == "string" then
+		if first.token_type == "string" then
 			if #one > 1 then return nil end
 			all[#all + 1] = first.text
 		else
 			local names = {}
 			--: is(names, List(String))
 			for _, word in ipairs(one) do
-				if word.kind == "ident" then names[#names + 1] = word.text elseif word.kind ~= "space" then return nil end
+				if word.token_type == "ident" then names[#names + 1] = word.text elseif word.token_type ~= "space" then return nil end
 			end
 			local name = table.concat(names, " ")
 			all[#all + 1] = GENERIC[name:lower()] and name:lower() or name
@@ -429,7 +429,7 @@ define("font-weight", INHERITED, function(to, from) to.weight = from.weight end,
 		local around = on.parent.weight
 		on.style.weight = around < 100 and around or around < 550 and 100 or around < 750 and 400 or 700
 	end end
-	if not first or #words > 1 or first.kind ~= "number" or first.number < 1 or first.number > 1000 then return nil end
+	if not first or #words > 1 or first.token_type ~= "number" or first.number < 1 or first.number > 1000 then return nil end
 	return function(on) on.style.weight = first.number end
 end)
 choice("font-style", INHERITED, "normal italic oblique", function(to, from) to.is_italic = from.is_italic end, function(style, word) style.is_italic = word ~= "normal" end)
@@ -488,7 +488,7 @@ define("text-decoration-line", PASSED, function(to, from) to.own_lines = from.ow
 	if values.word(words) ~= "none" then
 		local seen = {}
 		--: is(seen, Set(String))
-		for _, part in ipairs(values.parts(words)) do
+		for _, part in ipairs(values.split_by_spaces(words)) do
 			local word = values.word(part)
 			if not word or not LINES[word] or seen[word] then return nil end
 			lines[#lines + 1], seen[word] = word, true
@@ -524,7 +524,7 @@ choice("word-break", INHERITED, "normal break-all break-word", function(to, from
 choice("hyphens", INHERITED, "none manual", function(to, from) to.hyphens = from.hyphens end, function(style, word) style.hyphens = word end)
 define("tab-size", INHERITED, function(to, from) to.tab, to.tab_px = from.tab, from.tab_px end, function(words)
 	local first = words[1]
-	if first and #words == 1 and first.kind == "number" and first.number >= 0 then return function(on) on.style.tab, on.style.tab_px = first.number, nil end end
+	if first and #words == 1 and first.token_type == "number" and first.number >= 0 then return function(on) on.style.tab, on.style.tab_px = first.number, nil end end
 	local sum = values.length(words, {})
 	return sum and function(on) on.style.tab_px = px(sum, on) end or nil
 end)
@@ -545,7 +545,7 @@ choice("unicode-bidi", PASSED, "normal isolate plaintext", function(to, from) to
 local BULLETS = set_of("none disclosure-open disclosure-closed disc circle square decimal decimal-leading-zero lower-alpha lower-latin upper-alpha upper-latin lower-roman upper-roman lower-greek")
 define("list-style-type", INHERITED, function(to, from) to.bullet, to.bullet_text = from.bullet, from.bullet_text end, function(words)
 	local first = words[1]
-	if first and #words == 1 and first.kind == "string" then return function(on) on.style.bullet, on.style.bullet_text = "text", first.text end end
+	if first and #words == 1 and first.token_type == "string" then return function(on) on.style.bullet, on.style.bullet_text = "text", first.text end end
 	local word = values.word(words)
 	if not word or not BULLETS[word] then return nil end
 	return function(on) on.style.bullet, on.style.bullet_text = word, "" end
@@ -554,7 +554,7 @@ define("list-style-image", INHERITED, function() end, function(words) return val
 choice("list-style-position", INHERITED, "inside outside", function(to, from) to.is_bullet_inside = from.is_bullet_inside end, function(style, word) style.is_bullet_inside = word == "inside" end)
 choice("border-collapse", INHERITED, "collapse separate", function(to, from) to.is_collapsed = from.is_collapsed end, function(style, word) style.is_collapsed = word == "collapse" end)
 define("border-spacing", INHERITED, function(to, from) to.spacing_x, to.spacing_y = from.spacing_x, from.spacing_y end, function(words, is_old)
-	local parts = values.parts(words)
+	local parts = values.split_by_spaces(words)
 	local first, second = parts[1], parts[2]
 	if not first or #parts > 2 then return nil end
 	local x = values.length(first, { old = is_old })
@@ -572,11 +572,11 @@ define("content", PASSED, function(to, from) to.pieces = from.pieces end, functi
 	local pieces = {}
 	--: is(pieces, List(Piece))
 	for _, one in ipairs(words) do
-		local name = one.kind == "ident" and one.text:lower() or ""
-		if one.kind == "string" then pieces[#pieces + 1] = { is = "text", text = one.text }
-		elseif name == "open-quote" then pieces[#pieces + 1] = { is = "open", text = "" }
-		elseif name == "close-quote" then pieces[#pieces + 1] = { is = "close", text = "" }
-		elseif one.kind ~= "space" then return nil end
+		local name = one.token_type == "ident" and one.text:lower() or ""
+		if one.token_type == "string" then pieces[#pieces + 1] = { discriminator = "text", text = one.text }
+		elseif name == "open-quote" then pieces[#pieces + 1] = { discriminator = "open", text = "" }
+		elseif name == "close-quote" then pieces[#pieces + 1] = { discriminator = "close", text = "" }
+		elseif one.token_type ~= "space" then return nil end
 	end
 	return function(on) on.style.pieces = pieces end
 end)
@@ -586,7 +586,7 @@ define("quotes", INHERITED, function(to, from) to.quotes = from.quotes end, func
 	local all = {}
 	--: is(all, List(String))
 	if word ~= "none" then
-		for _, one in ipairs(words) do if one.kind == "string" then all[#all + 1] = one.text elseif one.kind ~= "space" then return nil end end
+		for _, one in ipairs(words) do if one.token_type == "string" then all[#all + 1] = one.text elseif one.token_type ~= "space" then return nil end end
 		if #all == 0 or #all % 2 == 1 then return nil end
 	end
 	return function(on) on.style.quotes = all end
@@ -594,7 +594,7 @@ end)
 -- Which one it comes to is settled here; that the page has this color where nothing else is, by whoever draws it.
 define("color-scheme", INHERITED, function(to, from) to.canvas = from.canvas end, function(words)
 	local light, dark = false, false
-	for _, part in ipairs(values.parts(words)) do
+	for _, part in ipairs(values.split_by_spaces(words)) do
 		local word = values.word(part)
 		if word == "light" then light = true elseif word == "dark" then dark = true elseif word ~= "only" and word ~= "normal" then return nil end
 	end
@@ -627,7 +627,7 @@ local ONLY = { ["font-variant"] = "normal", ["font-variant-caps"] = "normal", ["
 for name, usual in pairs(ONLY) do
 	define(name, PASSED, function() end, function(words)
 		local first = words[1]
-		if values.word(words) == usual or name == "zoom" and first and #words == 1 and first.number == 1 and first.kind == "number" then return function() end end
+		if values.word(words) == usual or name == "zoom" and first and #words == 1 and first.number == 1 and first.token_type == "number" then return function() end end
 		return nil
 	end)
 end
@@ -647,7 +647,7 @@ local SHORT = {}
 local function sign(kind)
 	--: is(kind, String)
 	--: returns(Word)
-	return { kind = kind, text = kind == "space" and " " or kind, number = 0, unit = "", from = 0, to = 0, is_whole = false }
+	return { token_type = kind, text = kind == "space" and " " or kind, number = 0, unit = "", from = 0, to = 0, is_whole = false }
 end
 
 local function sides(name, before, after)
@@ -656,7 +656,7 @@ local function sides(name, before, after)
 	local names = { before .. "top" .. after, before .. "right" .. after, before .. "bottom" .. after, before .. "left" .. after }
 	--: is(names, List(String))
 	SHORT[name] = { names = names, read = function(words)
-		local parts, out = values.parts(words), {}
+		local parts, out = values.split_by_spaces(words), {}
 		--: is(out, Map(String, List(Word)))
 		local top = parts[1]
 		if not top or #parts > 4 or #top == 0 then return nil end
@@ -677,7 +677,7 @@ local function two(name, first_name, second_name)
 	--: is(name, String); is(first_name, String); is(second_name, String)
 	--: returns()
 	SHORT[name] = { names = { first_name, second_name }, read = function(words)
-		local parts = values.parts(words)
+		local parts = values.split_by_spaces(words)
 		local first = parts[1]
 		if not first or #parts > 2 or #first == 0 then return nil end
 		return { [first_name] = first, [second_name] = parts[2] or first }
@@ -708,7 +708,7 @@ local function borders(name, list)
 		--: is(out, Map(String, List(Word)))
 		local seen = {}
 		--: is(seen, Set(String))
-		for _, part in ipairs(values.parts(words)) do
+		for _, part in ipairs(values.split_by_spaces(words)) do
 			local found = nil
 			for _, what in ipairs({ "-width", "-style", "-color" }) do
 				if not found and not seen[what] and takes("border-top" .. what, part, is_old) then found = what end
@@ -735,7 +735,7 @@ SHORT["border-radius"] = { names = CORNERS, read = function(words)
 	local function four(half)
 		--: is(half, List(Word))
 		--: returns(Optional(List(List(Word))))
-		local parts = values.parts(half)
+		local parts = values.split_by_spaces(half)
 		local first = parts[1]
 		if not first or #first == 0 or #parts > 4 then return nil end
 		local second = parts[2] or first
@@ -757,7 +757,7 @@ end }
 
 -- In this older one, two values are the two halves of an ellipse.
 SHORT["-webkit-border-radius"] = { names = CORNERS, read = function(words, is_old)
-	local parts, short = values.parts(words), SHORT["border-radius"]
+	local parts, short = values.split_by_spaces(words), SHORT["border-radius"]
 	local first, second = parts[1], parts[2]
 	if not short then return nil end
 	if not first or not second or #parts > 2 then return short.read(words, is_old) end
@@ -776,7 +776,7 @@ local function mixed(name, names)
 	SHORT[name] = { names = names, read = function(words, is_old)
 		local out = {}
 		--: is(out, Map(String, List(Word)))
-		local parts = values.parts(words)
+		local parts = values.split_by_spaces(words)
 		if #(parts[1] or {}) == 0 then return nil end
 		for _, part in ipairs(parts) do
 			local found = false
@@ -796,13 +796,13 @@ WITHOUT_EFFECT["outline-color"] = nil
 SHORT["list-style"] = { names = { "list-style-type", "list-style-position", "list-style-image" }, read = function(words, is_old)
 	local out, nones = {}, 0
 	--: is(out, Map(String, List(Word)))
-	for _, part in ipairs(values.parts(words)) do
+	for _, part in ipairs(values.split_by_spaces(words)) do
 		if values.word(part) == "none" then nones = nones + 1
 		elseif not out["list-style-position"] and takes("list-style-position", part, is_old) then out["list-style-position"] = part
 		elseif not out["list-style-type"] and takes("list-style-type", part, is_old) then out["list-style-type"] = part
 		else return nil end
 	end
-	if nones > 0 and not out["list-style-type"] then out["list-style-type"] = css.words("none", 0) end
+	if nones > 0 and not out["list-style-type"] then out["list-style-type"] = css.tokenize("none", 0) end
 	return out
 end }
 
@@ -811,7 +811,7 @@ local DECORATION = { "text-decoration-line", "text-decoration-style", "text-deco
 SHORT["text-decoration"] = { names = DECORATION, read = function(words, is_old)
 	local out, lines = {}, {}
 	--: is(out, Map(String, List(Word))); is(lines, List(Word))
-	for _, part in ipairs(values.parts(words)) do
+	for _, part in ipairs(values.split_by_spaces(words)) do
 		if takes("text-decoration-line", part, is_old) then
 			if #lines > 0 then lines[#lines + 1] = sign("space") end
 			for _, word in ipairs(part) do lines[#lines + 1] = word end
@@ -831,7 +831,7 @@ SHORT.background = { names = { "background-color", "background-image" }, has_mor
 	local usual = set_of("repeat repeat-x repeat-y no-repeat scroll fixed local center top bottom left right border-box padding-box content-box round space")
 	-- Where it lies is said at once.
 	local places, last_place = 0, 0
-	for i, part in ipairs(values.parts(words)) do
+	for i, part in ipairs(values.split_by_spaces(words)) do
 		local word = values.word(part)
 		if values.length(part, { percent = true, negative = true }) or word == "left" or word == "right" or word == "top" or word == "bottom" or word == "center" then
 			places = places + 1
@@ -854,13 +854,13 @@ SHORT.font = { names = FONT, has_more = true, read = function(words, is_old)
 	while true do
 		local word = words[i]
 		if not word then return nil end
-		if word.kind == "space" then i = i + 1
+		if word.token_type == "space" then i = i + 1
 		else
 			local alone = { word }
 			--: is(alone, List(Word))
-			if word.kind == "ident" and word.text:lower() == "normal" then i = i + 1
+			if word.token_type == "ident" and word.text:lower() == "normal" then i = i + 1
 			elseif takes("font-style", alone, is_old) then out["font-style"], i = alone, i + 1
-			elseif takes("font-weight", alone, is_old) and (word.kind == "ident" or word.kind == "number") then out["font-weight"], i = alone, i + 1
+			elseif takes("font-weight", alone, is_old) and (word.token_type == "ident" or word.token_type == "number") then out["font-weight"], i = alone, i + 1
 			else break end
 		end
 	end
@@ -869,17 +869,17 @@ SHORT.font = { names = FONT, has_more = true, read = function(words, is_old)
 	while true do
 		local word = words[i]
 		if not word then return nil end
-		if word.kind == "/" then
+		if word.token_type == "/" then
 			at_line, i = true, i + 1
 			local after = words[i]
-			if after and after.kind == "space" then i = i + 1 end
-		elseif word.kind == "space" then
+			if after and after.token_type == "space" then i = i + 1 end
+		elseif word.token_type == "space" then
 			local after = words[i + 1]
 			i = i + 1
-			if not after or after.kind ~= "/" then break end
+			if not after or after.token_type ~= "/" then break end
 		else
 			local into = at_line and line_words or size_words
-			if word.kind == "function" then
+			if word.token_type == "function" then
 				into[#into + 1] = word
 				local inside, past = css.group(words, i)
 				for _, one in ipairs(inside) do into[#into + 1] = one end
@@ -1004,7 +1004,7 @@ local function is_wrong_short(name, short, words)
 	--: returns(Boolean)
 	if values.is_wrong(name, words) then return true end
 	if short.has_more then return false end
-	for _, part in ipairs(values.parts(words)) do
+	for _, part in ipairs(values.split_by_spaces(words)) do
 		local is_wrong = true
 		for _, one in ipairs(short.names) do is_wrong = is_wrong and values.is_wrong(one, part) end
 		if is_wrong then return true end
@@ -1022,13 +1022,13 @@ local function hashless(word)
 	--: returns(Optional(Word))
 	if not word then return nil end
 	local text = ""
-	if word.kind == "ident" then text = word.text
-	elseif (word.kind == "number" or word.kind == "dimension") and word.is_whole and word.number >= 0 then
+	if word.token_type == "ident" then text = word.text
+	elseif (word.token_type == "number" or word.token_type == "dimension") and word.is_whole and word.number >= 0 then
 		text = ("%d"):format(word.number) .. word.unit
 		text = ("0"):rep(6 - #text) .. text
 	end
 	if #text ~= 3 and #text ~= 6 or text:find("%X") then return nil end
-	return { kind = "hash", text = text, number = 0, unit = "", from = word.from, to = word.to, is_whole = false }
+	return { token_type = "hash", text = text, number = 0, unit = "", from = word.from, to = word.to, is_whole = false }
 end
 
 local function by_direction(from_left, from_right)
@@ -1095,13 +1095,13 @@ function M.read(name, words, is_old)
 end
 
 -- Whether browsers take a value for a property; "maybe" if we don't know.
-function M.takes(name, words)
+function M.check_browser_support(name, words)
 	--: is(name, String); is(words, List(Word))
 	--: returns(OneOf("yes", "no", "maybe"))
 	if name:sub(1, 2) == "--" then return "yes" end
 	if not known.properties[name] then return "no" end
-	local first, taken = words[1], known_values.taken[name]
-	if first and #words == 1 and first.kind == "ident" and taken and taken[first.text:lower()] then return "yes" end
+	local first, taken = words[1], known_values.accepted_keywords_by_property[name]
+	if first and #words == 1 and first.token_type == "ident" and taken and taken[first.text:lower()] then return "yes" end
 	if values.is_wrong(name, words) then return "no" end
 	local all = M.read(name, words, false)
 	for _, one in ipairs(all) do if not one.set then return "maybe" end end

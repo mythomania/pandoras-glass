@@ -7,7 +7,7 @@
 -- in use by nobody that is named.
 local libc = require("c.libc")
 local linux_files = require("linux.files")
-local machine = require("linux.machine")
+local machine = require("linux.proc_and_sys")
 local memories = require("bind.memory")
 local results = require("results")
 local services = require("dbus.service")
@@ -73,12 +73,12 @@ return function(o)
 
 	return function(folder_at)
 		--: is(folder_at, Function({ String }, { folders.Folder }))
-		local tools = { now_ms = o.now_ms, wake = o.socket.wake } --: is(tools, results.Tools)
-		return udisks({ tools = tools, bus = o.bus(), user_id = c.getuid(), folder_at = folder_at, room_at = function(path)
+		local tools = { now_ms = o.now_ms, schedule = o.socket.schedule } --: is(tools, results.EventLoop)
+		return udisks({ event_loop = tools, bus = o.bus(), user_id = c.getuid(), get_folder = folder_at, room_at = function(path)
 			--: is(path, String)
 			local room, why = own.room(path)
 			if not room then return nil, why end
-			local as = { size = room.size, free = room.free, available = room.available } --: is(as, udisks.Room)
+			local as = { size = room.size, free = room.free, available = room.available } --: is(as, udisks.FileSystemSpace)
 			return as, nil
 		end, users_of = users_of, open_image = function(path)
 			--: is(path, String)

@@ -1,4 +1,4 @@
--- From butlerd.json. Made by lua/net/from_specifications/module.lua: don't change it here.
+-- From butlerd.json. Made by lua/net/from_specifications/generate_module.lua: don't change it here.
 local json = require("web.json")
 local schema = require("net.schema")
 local services = require("net.service")
@@ -40,7 +40,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -83,7 +83,7 @@ function M.write_Meta_Authenticate_gives(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.ok
 	if v1 ~= nil then fields.ok = M.write_boolean(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Meta_Authenticate_gives(value)
 	--: is(value, Optional(Json))
@@ -108,7 +108,7 @@ function M.write_CavesFilters(value)
 	if v3 ~= nil then fields.installLocationId = M.write_text(v3) end
 	local v4 = value.neverPlayed
 	if v4 ~= nil then fields.neverPlayed = M.write_boolean(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CavesFilters(value)
 	--: is(value, Optional(Json))
@@ -139,7 +139,7 @@ function M.write_GameEmbedData(value)
 	if v3 ~= nil then fields.height = M.write_number(v3) end
 	local v4 = value.fullscreen
 	if v4 ~= nil then fields.fullscreen = M.write_boolean(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GameEmbedData(value)
 	--: is(value, Optional(Json))
@@ -168,7 +168,7 @@ function M.write_Platforms(value)
 	if v2 ~= nil then fields.linux = M.write_text(v2) end
 	local v3 = value.osx
 	if v3 ~= nil then fields.osx = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Platforms(value)
 	--: is(value, Optional(Json))
@@ -190,7 +190,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -227,7 +227,7 @@ function M.write_User(value)
 	if v7 ~= nil then fields.coverUrl = M.write_text(v7) end
 	local v8 = value.stillCoverUrl
 	if v8 ~= nil then fields.stillCoverUrl = M.write_text(v8) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_User(value)
 	--: is(value, Optional(Json))
@@ -268,7 +268,7 @@ function M.write_Sale(value)
 	if v4 ~= nil then fields.startDate = M.write_text(v4) end
 	local v5 = value.endDate
 	if v5 ~= nil then fields.endDate = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sale(value)
 	--: is(value, Optional(Json))
@@ -341,7 +341,7 @@ function M.write_Game(value)
 	if v23 ~= nil then fields.purchasesCount = M.write_number(v23) end
 	local v24 = value.published
 	if v24 ~= nil then fields.published = M.write_boolean(v24) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Game(value)
 	--: is(value, Optional(Json))
@@ -418,7 +418,7 @@ function M.write_BuildFile(value)
 	if v6 ~= nil then fields.createdAt = M.write_text(v6) end
 	local v7 = value.updatedAt
 	if v7 ~= nil then fields.updatedAt = M.write_text(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_BuildFile(value)
 	--: is(value, Optional(Json))
@@ -448,7 +448,7 @@ function M.write_List_of_BuildFile(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_BuildFile(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_BuildFile(value)
 	--: is(value, Optional(Json))
@@ -497,7 +497,7 @@ function M.write_Build(value)
 	if v13 ~= nil then fields.createdAt = M.write_text(v13) end
 	local v14 = value.updatedAt
 	if v14 ~= nil then fields.updatedAt = M.write_text(v14) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Build(value)
 	--: is(value, Optional(Json))
@@ -578,7 +578,7 @@ function M.write_Upload(value)
 	if v18 ~= nil then fields.createdAt = M.write_text(v18) end
 	local v19 = value.updatedAt
 	if v19 ~= nil then fields.updatedAt = M.write_text(v19) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Upload(value)
 	--: is(value, Optional(Json))
@@ -641,7 +641,7 @@ function M.write_CaveStats(value)
 	if v4 ~= nil then fields.localSecondsRun = M.write_number(v4) end
 	local v5 = value.localLastRunAt
 	if v5 ~= nil then fields.localLastRunAt = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CaveStats(value)
 	--: is(value, Optional(Json))
@@ -674,7 +674,7 @@ function M.write_CaveInstallInfo(value)
 	if v3 ~= nil then fields.installFolder = M.write_text(v3) end
 	local v4 = value.pinned
 	if v4 ~= nil then fields.pinned = M.write_boolean(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CaveInstallInfo(value)
 	--: is(value, Optional(Json))
@@ -707,7 +707,7 @@ function M.write_UserGameInteraction(value)
 	if v4 ~= nil then fields.lastRunAt = M.write_text(v4) end
 	local v5 = value.syncedAt
 	if v5 ~= nil then fields.syncedAt = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_UserGameInteraction(value)
 	--: is(value, Optional(Json))
@@ -746,7 +746,7 @@ function M.write_Cave(value)
 	if v6 ~= nil then fields.installInfo = M.write_CaveInstallInfo(v6) end
 	local v7 = value.interaction
 	if v7 ~= nil then fields.interaction = M.write_UserGameInteraction(v7) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Cave(value)
 	--: is(value, Optional(Json))
@@ -776,7 +776,7 @@ function M.write_List_of_Cave(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Cave(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Cave(value)
 	--: is(value, Optional(Json))
@@ -801,7 +801,7 @@ function M.write_Fetch_Caves_gives(value)
 	if v1 ~= nil then fields.items = M.write_List_of_Cave(v1) end
 	local v2 = value.nextCursor
 	if v2 ~= nil then fields.nextCursor = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Fetch_Caves_gives(value)
 	--: is(value, Optional(Json))
@@ -824,7 +824,7 @@ function M.write_Fetch_Cave_gives(value)
 	if v1 ~= nil then fields.cave = M.write_Cave(v1) end
 	local v2 = value.windowsPrefixPath
 	if v2 ~= nil then fields.windowsPrefixPath = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Fetch_Cave_gives(value)
 	--: is(value, Optional(Json))
@@ -844,7 +844,7 @@ function M.write_Map_of_any(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
@@ -871,7 +871,7 @@ function M.write_InstallLocationSizeInfo(value)
 	if v2 ~= nil then fields.freeSize = M.write_number(v2) end
 	local v3 = value.totalSize
 	if v3 ~= nil then fields.totalSize = M.write_number(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_InstallLocationSizeInfo(value)
 	--: is(value, Optional(Json))
@@ -898,7 +898,7 @@ function M.write_InstallLocationSummary(value)
 	if v2 ~= nil then fields.path = M.write_text(v2) end
 	local v3 = value.sizeInfo
 	if v3 ~= nil then fields.sizeInfo = M.write_InstallLocationSizeInfo(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_InstallLocationSummary(value)
 	--: is(value, Optional(Json))
@@ -921,7 +921,7 @@ function M.write_Install_Locations_Add_gives(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.installLocation
 	if v1 ~= nil then fields.installLocation = M.write_InstallLocationSummary(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Install_Locations_Add_gives(value)
 	--: is(value, Optional(Json))
@@ -942,7 +942,7 @@ function M.write_Install_Locations_Scan_gives(value)
 	if v1 ~= nil then fields.numFoundItems = M.write_number(v1) end
 	local v2 = value.numImportedItems
 	if v2 ~= nil then fields.numImportedItems = M.write_number(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Install_Locations_Scan_gives(value)
 	--: is(value, Optional(Json))
@@ -967,7 +967,7 @@ function M.write_SandboxOptions(value)
 	if v2 ~= nil then fields.noNetwork = M.write_boolean(v2) end
 	local v3 = value.allowEnv
 	if v3 ~= nil then fields.allowEnv = M.write_List_of_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_SandboxOptions(value)
 	--: is(value, Optional(Json))
@@ -996,7 +996,7 @@ function M.write_LaunchDefaults(value)
 	if v3 ~= nil then fields.sandboxNoNetwork = M.write_boolean(v3) end
 	local v4 = value.sandboxAllowEnv
 	if v4 ~= nil then fields.sandboxAllowEnv = M.write_List_of_text(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_LaunchDefaults(value)
 	--: is(value, Optional(Json))
@@ -1017,21 +1017,21 @@ end
 function M.Meta_Authenticate(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Meta_Authenticate_takes)
-	--: is(done, Function({ Optional(Meta_Authenticate_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Meta_Authenticate_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	own.secret = M.write_text(arguments.secret)
-	return connection.call("Meta.Authenticate", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Meta_Authenticate_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Meta.Authenticate", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Meta_Authenticate_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.Fetch_Caves(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Fetch_Caves_takes)
-	--: is(done, Function({ Optional(Fetch_Caves_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Fetch_Caves_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1050,15 +1050,15 @@ function M.Fetch_Caves(connection, arguments, done, hearing)
 	if v6 ~= nil then own.cursor = M.write_text(v6) end
 	local v7 = arguments.profileId
 	if v7 ~= nil then own.profileId = M.write_number(v7) end
-	return connection.call("Fetch.Caves", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Fetch_Caves_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Fetch.Caves", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Fetch_Caves_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.Fetch_Cave(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Fetch_Cave_takes)
-	--: is(done, Function({ Optional(Fetch_Cave_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Fetch_Cave_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1066,15 +1066,15 @@ function M.Fetch_Cave(connection, arguments, done, hearing)
 	own.caveId = M.write_text(arguments.caveId)
 	local v2 = arguments.profileId
 	if v2 ~= nil then own.profileId = M.write_number(v2) end
-	return connection.call("Fetch.Cave", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Fetch_Cave_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Fetch.Cave", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Fetch_Cave_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.Uninstall_Perform(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Uninstall_Perform_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1082,15 +1082,15 @@ function M.Uninstall_Perform(connection, arguments, done, hearing)
 	own.caveId = M.write_text(arguments.caveId)
 	local v2 = arguments.hard
 	if v2 ~= nil then own.hard = M.write_boolean(v2) end
-	return connection.call("Uninstall.Perform", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Uninstall.Perform", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.Install_Locations_Add(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Install_Locations_Add_takes)
-	--: is(done, Function({ Optional(Install_Locations_Add_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Install_Locations_Add_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1098,30 +1098,30 @@ function M.Install_Locations_Add(connection, arguments, done, hearing)
 	local v1 = arguments.id
 	if v1 ~= nil then own.id = M.write_text(v1) end
 	own.path = M.write_text(arguments.path)
-	return connection.call("Install.Locations.Add", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Install_Locations_Add_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Install.Locations.Add", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Install_Locations_Add_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.Install_Locations_Scan(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Install_Locations_Scan_takes)
-	--: is(done, Function({ Optional(Install_Locations_Scan_gives), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Install_Locations_Scan_gives), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
 	--: is(own, services.Arguments)
 	local v1 = arguments.legacyMarketPath
 	if v1 ~= nil then own.legacyMarketPath = M.write_text(v1) end
-	return connection.call("Install.Locations.Scan", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Install_Locations_Scan_gives(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Install.Locations.Scan", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Install_Locations_Scan_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
 function M.Launch(connection, arguments, done, hearing)
 	--: is(connection, services.Connection)
 	--: is(arguments, Launch_takes)
-	--: is(done, Function({ Optional(Map(String, Json)), services.Outcome }, {}))
+	--: is(done, Function({ Optional(Map(String, Json)), services.CallOutcome }, {}))
 	--: is(hearing, Optional(Hearing))
 	--: returns(services.Call)
 	local own = {}
@@ -1147,8 +1147,8 @@ function M.Launch(connection, arguments, done, hearing)
 	if v10 ~= nil then own.allowedStrategies = M.write_List_of_text(v10) end
 	local v11 = arguments.defaults
 	if v11 ~= nil then own.defaults = M.write_LaunchDefaults(v11) end
-	return connection.call("Launch", own, { part = hearing and hearing.part, progress = hearing and hearing.progress, ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
+	return connection.call("Launch", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
+		if outcome.discriminator == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

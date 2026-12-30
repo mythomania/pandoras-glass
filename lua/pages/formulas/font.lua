@@ -72,7 +72,7 @@ end
 local known = weak_map()
 --: is(known, Map(Face, Metrics))
 
-function M.of(face)
+function M.get_metrics(face)
 	--: is(face, Face)
 	--: returns(Metrics)
 	local before = known[face]

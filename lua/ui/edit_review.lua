@@ -2,9 +2,9 @@
 -- what it is now. As parts of a page, which its owner puts together. Nothing is changed here: applying is up to the owner.
 --
 --   edit_review.new(options) -> own. options:
---     set; now_ms; kept: from ui.kept
+--     set; now_ms; kept: from ui.persistent_state
 --     name(address) -> how a text is called in the list
---     colors(index, read) -> the text that read() returns in a writing.colorer, as the text of that index in the set; or nil
+--     colors(index, read) -> the text that read() returns in a writing.syntax_highlighter, as the text of that index in the set; or nil
 --     code(index) -> what its lines are written with (fields.Code), or nil if it isn't code
 --     open(entry): Enter or a double press on the row of that entry; nil: nothing
 --   own:active() -> the entry whose row is active, or nil
@@ -20,26 +20,26 @@
 --   own:close()
 --   edit_review.line(content, from, to, replacement) -> how the line with these bytes is called if they become that
 -- The page's look needs a rule "box", since without one a checkbox that isn't checked shows nothing.
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local choices = require("ui.choice")
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local controls = require("ui.control")
 local edit_set = require("text.edit_set")
 local edits = require("text.edit")
-local fields = require("ui.field")
-local keeping = require("ui.kept")
+local fields = require("ui.text_field")
+local keeping = require("ui.persistent_state")
 local lays = require("ui.lays")
 local lists = require("ui.list")
-local looks = require("ui.looks")
-local pieces = require("text.pieces")
-local things = require("ui.things")
+local looks = require("ui.style_sheets")
+local pieces = require("text.piece_tree")
+local things = require("ui.page_description")
 
 local M = {}
 
 -- How much of a line is shown in the list, and how much of it before the edit, in bytes.
 local MOST, MOST_BEFORE = 200, 60
 
---: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), kept = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.Colored) }), code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})) }
+--: Options = { set = edit_set.EditSet, now_ms = Function({}, { Number }), ui_state = keeping.Kept, name = Function({ String }, { String }), colors = Function({ Number, Function({}, { String }) }, { Optional(colorers.HighlightingSession) }), code = Function({ Number }, { Optional(fields.Code) }), proposes = Optional(Boolean), open = Optional(Function({ Number }, {})) }
 -- text: its index. at, count: which one it is of how many on its level. entry: nil for the row of the text itself. part: the first one of the entry in that text.
 --: Row = { text = Number, entry = Optional(Number), part = Optional(edit_set.EditPart), at = Number, count = Number }
 
@@ -55,7 +55,7 @@ local function index_rows(self)
 	for i in ipairs(self.set.texts) do by_text[i] = {} end
 	for i, entry in ipairs(self.set.entries) do
 		local seen = {} --: is(seen, Set(Number))
-		for _, part in ipairs(entry.parts) do
+		for _, part in ipairs(entry.edit_parts) do
 			local list = by_text[part.text]
 			if list and not seen[part.text] then
 				list[#list + 1], seen[part.text] = { text = part.text, entry = i, part = part, at = 0, count = 0 }, true
@@ -89,20 +89,20 @@ local function index_rows(self)
 end
 
 -- The label beside the checkbox, also where it takes several lines.
-local BESIDE = { kind = "places", gap = 0.375, columns = { { kind = "fit" }, { kind = "share", of = 1 } }, lines = { { "check", "text" } } } --: is(BESIDE, lays.Lay)
-local ROW = { lay = BESIDE } --: is(ROW, looks.Rule)
-local INDENTED = { before = 1.25, lay = BESIDE } --: is(INDENTED, looks.Rule)
+local BESIDE = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "check", "text" } } } --: is(BESIDE, lays.LayoutStyle)
+local ROW = { layout = BESIDE } --: is(ROW, looks.Rule)
+local INDENTED = { padding_inline_start_rem = 1.25, layout = BESIDE } --: is(INDENTED, looks.Rule)
 local PLAIN = {} --: is(PLAIN, looks.Rule)
-local PLACE = { before = 1.25 } --: is(PLACE, looks.Rule)
+local PLACE = { padding_inline_start_rem = 1.25 } --: is(PLACE, looks.Rule)
 
 function M.new(o)
 	--: is(o, Options)
 	--: returns(Review)
 	local chosen, closed, keys, rows, index_of, by_text = {}, {}, {}, {}, {}, {}
-	--: is(chosen, edit_set.Chosen); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, Row)); is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
+	--: is(chosen, edit_set.SelectedEntryIndices); is(closed, Set(Number)); is(keys, List(String)); is(rows, Map(String, Row)); is(index_of, Map(String, Number)); is(by_text, List(List(Row)))
 	for i in ipairs(o.set.entries) do chosen[i] = true end
 	local noted, choice, field, shown, reader, previewed, wrong = changes.new(), choices.new(nil), nil, nil, nil, nil, nil
-	--: is(field, Optional(fields.Field)); is(shown, Optional(Number)); is(reader, Optional(changes.Reader)); is(previewed, Optional(String)); is(wrong, Optional(String))
+	--: is(field, Optional(fields.Field)); is(shown, Optional(Number)); is(reader, Optional(changes.ChangeReader)); is(previewed, Optional(String)); is(wrong, Optional(String))
 	local self = setmetatable({ o = o, set = o.set, picked = chosen, closed = closed, keys = keys, rows = rows, index_of = index_of, by_text = by_text, proposes = o.proposes ~= false, given = "", noted = noted, choice = choice, field = field, shown = shown, reader = reader, previewed = previewed, wrong = wrong }, Review)
 	index_rows(self)
 	local source = {
@@ -117,15 +117,15 @@ function M.new(o)
 	}
 	--: is(source, controls.Source)
 	local list = nil --: is(list, Optional(lists.ListBox))
-	list = lists.new({ name = o.set.title, source = source, asked = o.kept:asking():of(source), choice = choice, open = function(open)
+	list = lists.new({ name = o.set.title, source = source, source_queries = o.ui_state:get_item_queries():create_queries_for_source(source), choice = choice, open = function(open)
 		for _, key in ipairs(open) do
 			local row = self.rows[key]
 			local entry, open_one = row and row.entry, o.open
 			if entry and open_one then open_one(entry) else self:fold(key) end
 		end
-	end, first = function(e)
+	end, on_key_before_list = function(e)
 		if self.proposes and (e.key == "space" or e.text == " ") and not e.ctrl and not e.alt then
-			local all = list and list:chosen() or {}
+			local all = list and list:list_selected_keys() or {}
 			if #all == 0 then return false end
 			-- What the first one becomes, all of them do.
 			local so = self:checked(all[1] or "") ~= "true"
@@ -149,12 +149,12 @@ function M.new(o)
 		local own = self.rows[key]
 		local label = self:label(key)
 		if not self.proposes then
-			local place = { look = PLAIN, thing = { kind = "group", key = "in", look = own and own.entry and PLACE or PLAIN, children = { { kind = "text", key = "place", text = label } } } } --: is(place, things.Cell)
+			local place = { style_rule = PLAIN, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry and PLACE or PLAIN, children = { { discriminator = "text", key = "place", text = label } } } } --: is(place, things.Cell)
 			return { place }
 		end
 		-- The label isn't part of it, so that a press there selects the row.
-		local check = { kind = "check", key = "on", text = "", label = label, checked = self:checked(key), set = function(so) self:choose(self:entries_of(key), so) end } --: is(check, things.Check)
-		local cell = { look = PLAIN, thing = { kind = "group", key = "in", look = own and own.entry and INDENTED or ROW, children = { check, { kind = "text", key = "label", text = label } } } } --: is(cell, things.Cell)
+		local check = { discriminator = "check", key = "on", text = "", label = label, checked_state = self:checked(key), set = function(so) self:choose(self:entries_of(key), so) end } --: is(check, things.Check)
+		local cell = { style_rule = PLAIN, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry and INDENTED or ROW, children = { check, { discriminator = "text", key = "label", text = label } } } } --: is(cell, things.Cell)
 		return { cell }
 	end
 	-- Kept, as a table with another function is shown anew.
@@ -169,7 +169,7 @@ end
 function Review:follow()
 	local reader, choice, active = self.reader, self.choice, nil --: is(active, Optional(String))
 	if not reader then return end
-	changes.reading(reader, function()
+	changes.track_reads(reader, function()
 		choice.changes:read("active")
 		active = choice.active
 	end)
@@ -187,7 +187,7 @@ function Review:fold(key)
 	if not row or row.entry then return end
 	self.closed[row.text] = not self.closed[row.text] or nil
 	index_rows(self)
-	self.noted:wrote("rows")
+	self.noted:record_change("rows")
 end
 
 function Review:entries_of(key)
@@ -215,7 +215,7 @@ function Review:choose(entries, so)
 	--: returns()
 	for _, index in ipairs(entries) do self.picked[index] = so or nil end
 	self:preview(nil)
-	self.noted:wrote("chosen")
+	self.noted:record_change("chosen")
 end
 
 function Review:propose(so)
@@ -226,7 +226,7 @@ function Review:propose(so)
 	-- The preview is made anew, as it's another kind of text.
 	self:close()
 	self:preview(self.choice.active)
-	self.noted:wrote("proposes")
+	self.noted:record_change("proposes")
 end
 
 function Review:active()
@@ -237,7 +237,7 @@ function Review:active()
 	return row and row.entry
 end
 
-function Review:chosen()
+function Review:get_selected_entries()
 	self.noted:read("chosen")
 	return self.picked
 end
@@ -297,8 +297,8 @@ function Review:preview(key)
 	local index = row and row.text or self.shown
 	local text = index and self.set.texts[index]
 	if not index or not text then return end
-	local all, why = nil, nil --: is(all, Optional(List(List(edits.Part)))); is(why, Optional(String))
-	if self.proposes then all, why = edit_set.parts(self.set, self.picked) end
+	local all, why = nil, nil --: is(all, Optional(List(List(edits.TextReplacement)))); is(why, Optional(String))
+	if self.proposes then all, why = edit_set.compute_replacements_by_text(self.set, self.picked) end
 	local parts = all and all[index] or {}
 	local content, at = {}, 0 --: is(content, List(String))
 	for _, one in ipairs(parts) do
@@ -307,7 +307,7 @@ function Review:preview(key)
 	end
 	content[#content + 1] = text.content:sub(at + 1)
 	local whole = table.concat(content)
-	local check = self.set.check
+	local check = self.set.validate_content
 	self.wrong = why or #parts > 0 and check and check(index, whole) or nil
 	local field = self.field
 	if index ~= self.shown or not field then
@@ -316,24 +316,24 @@ function Review:preview(key)
 		self.field, self.shown, field = new, index, new
 		new:write_as(self.o.code(index))
 		new:color(self.o.colors(index, function() return new:text() end))
-		if self.proposes then new:compare(pieces.of(text.content), nil, self.o.colors(index, function() return text.content end)) end
-		new.on:select(0, 0)
+		if self.proposes then new:compare(pieces.from_text(text.content), nil, self.o.colors(index, function() return text.content end)) end
+		new.edited_text:select(0, 0)
 	elseif whole ~= self.given then
-		local caret = field.on.caret
-		field.on:set_text(whole)
-		field.on:select(math.min(caret, #whole), math.min(caret, #whole))
+		local caret = field.edited_text.caret
+		field.edited_text:set_text(whole)
+		field.edited_text:select(math.min(caret, #whole), math.min(caret, #whole))
 	end
 	self.given = whole
 	local part = row and row.part
 	if part and self.proposes then
-		local to = edit_set.place(parts, part.from_byte)
-		field.on:select(to, to)
-	elseif part then field.on:select(part.from_byte, part.to_byte) end
+		local to = edit_set.map_position(parts, part.from_byte)
+		field.edited_text:select(to, to)
+	elseif part then field.edited_text:select(part.from_byte, part.to_byte) end
 	if part then field:show_caret() else field:touched() end
-	self.noted:wrote("shown")
+	self.noted:record_change("shown")
 end
 
-function Review:add(texts, entries)
+function Review:add_entries(texts, entries)
 	--: is(texts, List(edit_set.EditedText)); is(entries, List(edit_set.EditEntry))
 	--: returns()
 	local set = self.set
@@ -343,21 +343,21 @@ function Review:add(texts, entries)
 		self.picked[#set.entries] = true
 	end
 	index_rows(self)
-	self.noted:wrote("rows")
-	self.noted:wrote("chosen")
+	self.noted:record_change("rows")
+	self.noted:record_change("chosen")
 	if not self.field then self:show(self.keys[2] or self.keys[1]) end
 end
 
-function Review:changed()
+function Review:refresh()
 	self:preview(nil)
-	self.noted:wrote("rows")
-	self.noted:wrote("chosen")
+	self.noted:record_change("rows")
+	self.noted:record_change("chosen")
 end
 
 function Review:replace(set, left_out)
 	--: is(set, edit_set.EditSet); is(left_out, List(Number))
 	--: returns()
-	local gone, picked, index = {}, {}, 0 --: is(gone, Set(Number)); is(picked, edit_set.Chosen)
+	local gone, picked, index = {}, {}, 0 --: is(gone, Set(Number)); is(picked, edit_set.SelectedEntryIndices)
 	for _, one in ipairs(left_out) do gone[one] = true end
 	for i in ipairs(self.set.entries) do
 		if not gone[i] then
@@ -371,8 +371,8 @@ function Review:replace(set, left_out)
 	self:close()
 	self.shown = nil
 	self:show(shown and self.index_of[("text %d"):format(shown)] and ("text %d"):format(shown) or self.keys[1])
-	self.noted:wrote("rows")
-	self.noted:wrote("chosen")
+	self.noted:record_change("rows")
+	self.noted:record_change("chosen")
 end
 
 function Review:status()
@@ -383,7 +383,7 @@ function Review:status()
 	for i, entry in ipairs(self.set.entries) do
 		if self.picked[i] or not self.proposes then
 			count = count + 1
-			for _, part in ipairs(entry.parts) do
+			for _, part in ipairs(entry.edit_parts) do
 				if not seen[part.text] then seen[part.text], texts = true, texts + 1 end
 			end
 		end
@@ -393,30 +393,30 @@ function Review:status()
 	return ("%s in %s"):format(count == all and (all == 1 and "1 change" or all .. " changes") or ("%d of %d changes"):format(count, all), texts == 1 and "1 file" or texts .. " files")
 end
 
-function Review:trouble()
+function Review:find_error_message()
 	self.noted:read("shown")
 	return self.wrong
 end
 
 function Review:main()
-	--: returns(things.Thing)
+	--: returns(things.PageElement)
 	self.noted:read("shown")
 	local field, index = self.field, self.shown
 	local text = index and self.set.texts[index]
-	if not field or not index or not text then return { kind = "text", key = "none", text = "No changes" } end
+	if not field or not index or not text then return { discriminator = "text", key = "none", text = "No changes" } end
 	local code = self.o.code(index)
-	return { kind = "field", key = ("preview %d"):format(index), label = self.o.name(text.address), field = field, letters = code and "fixed" or nil, hangs = code ~= nil, numbers = code ~= nil }
+	return { discriminator = "field", key = ("preview %d"):format(index), label = self.o.name(text.address), field = field, letters = code and "fixed" or nil, should_indent_wrapped_lines = code ~= nil, numbers = code ~= nil }
 end
 
 -- row_look: as things.Table has it, or nil for the one that the page has for rows.
-function Review:side(row_look)
+function Review:create_side_panel(row_look)
 	--: is(row_look, Optional(looks.Rule))
 	--: returns(Optional(things.Group))
 	self.noted:read("shown")
 	if not self.field then return nil end
-	local table_, list, row = {}, self.list, self.row --: is(table_, List(things.Thing))
-	if list and row then table_[1] = { kind = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.o.source, row = row, row_look = row_look, list = list } end
-	return { kind = "group", key = "changes", label = self.set.title, children = table_ }
+	local table_, list, row = {}, self.list, self.row --: is(table_, List(things.PageElement))
+	if list and row then table_[1] = { discriminator = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.list_options.source, row = row, row_look = row_look, list = list } end
+	return { discriminator = "group", key = "changes", label = self.set.title, children = table_ }
 end
 
 -- Ends what the preview needs; own:show begins it again.

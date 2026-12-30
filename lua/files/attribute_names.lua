@@ -1,4 +1,4 @@
--- Extended attributes of a file as named texts (files.named_texts), and back. An attribute is a named text as it is, but for the two that other programs agree on
+-- Extended attributes of a file as named texts (files.text_properties), and back. An attribute is a named text as it is, but for the two that other programs agree on
 -- (the freedesktop.org "Common Extended Attributes"), which are read and written in their form, so that what is set here is seen by the file managers that use them, and
 -- the other way round:
 --   user.xdg.tags: names with commas between them. Each is a name without a text here, which is what a named text calls a tag
@@ -8,7 +8,7 @@
 --   attribute_names.read(attributes) -> the named texts that they are
 --   attribute_names.write(attributes, change) -> { set, remove }: the attributes to write and the names of those to remove, for a named_texts.Change of what `read` gave; or nil and
 --     why it can't be written
-local named_texts = require("files.named_texts")
+local named_texts = require("files.text_properties")
 
 local M = {}
 

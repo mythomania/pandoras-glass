@@ -32,7 +32,7 @@ function T.texts_are_packed_and_unpacked()
 	holds("a", "a byte")
 	holds("ab", "two bytes")
 	eq(holds(("a"):rep(100000), "one byte many times") < 200, true)
-	local text = assert(support.read(support.root .. "/lua/ui/tree.lua"))
+	local text = assert(support.read(support.root .. "/lua/ui/element_tree.lua"))
 	-- zlib's best takes a third as well.
 	eq(holds(text, "a text") < 0.4 * #text, true, "it's small")
 	local bytes = {}
@@ -42,7 +42,7 @@ function T.texts_are_packed_and_unpacked()
 end
 
 function T.parts_make_a_whole()
-	local text = assert(support.read(support.root .. "/lua/ui/tree.lua")):sub(1, 40000)
+	local text = assert(support.read(support.root .. "/lua/ui/element_tree.lua")):sub(1, 40000)
 	for _, size in ipairs({ 1, 7, 9999, 20000, 40000 }) do
 		local whole = size == 1 and text:sub(1, 300) or size == 7 and text:sub(1, 1000) or text
 		local parts = { "\31\139\8\0\0\0\0\0\0\255" }

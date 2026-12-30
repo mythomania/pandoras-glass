@@ -11,7 +11,7 @@
 --   annotation_names = { [name] = true }: what only annotations may use besides
 --   module_roots = { { under, directories... }... }: a file whose path starts with `under` finds its modules in the
 --     directories, the first that has it. The first entry that fits counts. All end in "/".
---   outside = { [file] = true }: the files that have all that LuaJIT provides, and that no file can require
+--   unrestricted_files = { [file] = true }: the files that have all that LuaJIT provides, and that no file can require
 -- result:
 --   declarations = { [Name] = declaration }: the Id that declares it, the FunctionDecl for the `self` of a method, or
 --     the name itself, a string, when it was handed in. For a type that an annotation declares, `Song = { ... }` or
@@ -269,7 +269,7 @@ local function checker(data, inside, files)
 			return nil
 		end
 		local file = find_module(directories, name)
-		if file and data.outside[file] then
+		if file and data.unrestricted_files[file] then
 			report(argument, "'" .. name .. "' can't be required: " .. file .. " is outside the program")
 			return nil
 		elseif file then
@@ -582,7 +582,7 @@ local function checker(data, inside, files)
 
 	local function check(file, chunk)
 		directories = directories_of(file)
-		is_outside = data.outside[file]
+		is_outside = data.unrestricted_files[file]
 		declarations, requires, errors = {}, {}, {}
 		level = 0
 		count, names, levels, declared, libraries, visible, shadowed = 0, {}, {}, {}, {}, {}, {}
@@ -608,7 +608,7 @@ local function checker(data, inside, files)
 	end
 	return check, function(file, name)
 		local found = find_module(directories_of(file), name)
-		return found and not data.outside[found] and found or nil
+		return found and not data.unrestricted_files[found] and found or nil
 	end
 end
 

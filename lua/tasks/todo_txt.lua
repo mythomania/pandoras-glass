@@ -7,16 +7,16 @@
 -- Priorities are letters there: A is high, B is normal, and those after it are low. A letter stays as long as it means the same.
 local days = require("times.days")
 local folders = require("folders.folder")
-local keys = require("finding.keys")
+local keys = require("search.item_keys")
 local results = require("results")
 local tasks = require("tasks.task")
-local text_file = require("kept.text_file")
+local text_file = require("folders.shared_text_file")
 
---: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), wake = Function({ Function({}, {}), Optional(Number) }, {}) }
---: extends(Tools, results.Tools)
+--: Tools = { now_ms = Function({}, { Number }), unix_time = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}) }
+--: extends(Tools, results.EventLoop)
 --: Options = { tools = Tools, folder = folders.Folder, name = String }
 --: local Task = tasks.Task
---: local Running = results.Running
+--: local Running = results.Operation
 -- words: with the labels where they stand. more: such as "due:2026-01-02", but for that one
 --: Line = { is_done = Boolean, done_on = Optional(String), letter = Optional(String), made_on = Optional(String), text = String, due = Optional(String) }
 
@@ -122,7 +122,7 @@ local function apply(own, changes)
 	if priority and priority ~= priority_of(own.letter) then own.letter = priority == "high" and "A" or priority == "normal" and "B" or "C" end
 	if changes.is_without_due then own.due = nil end
 	if due then
-		if due.is ~= "day" then return "a todo.txt only supports days, not times" end
+		if due.discriminator ~= "day" then return "a todo.txt only supports days, not times" end
 		if not days.is_real(due.day) then return "there is no such day" end
 		own.due = written(due.day)
 	end
@@ -135,21 +135,21 @@ local function todo_txt(options)
 	local tools, file = options.tools, text_file.open(options.folder, options.name)
 	local function today()
 		--: returns(String)
-		return written((days.parts(math.floor(tools.unix_time()))))
+		return written((days.date_and_time_from_clock(math.floor(tools.unix_time()))))
 	end
 	local function no(told, why)
-		--: is(told, Function({ results.Trouble }, {}))
+		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(why, String)
 		--: returns(Running)
 		local trouble = results.failed(why)
-		tools.wake(function() told(trouble) end, tools.now_ms())
-		return { stop = function() end }
+		tools.schedule(function() told(trouble) end, tools.now_ms())
+		return { cancel = function() end }
 	end
 	-- This line, and no other: new: nil: it goes.
 	local function put(line, new, told)
 		--: is(line, String)
 		--: is(new, Optional(String))
-		--: is(told, results.Told(String))
+		--: is(told, results.ResultCallback(String))
 		--: returns(Running)
 		return file.change(function(text)
 			local before, after = ("\n" .. text .. "\n"):find("\n" .. line:gsub("%p", "%%%0") .. "\r?\n")
@@ -163,13 +163,13 @@ local function todo_txt(options)
 	local function edited(line, edit, told)
 		--: is(line, String)
 		--: is(edit, Function({ Line }, { Optional(String) }))
-		--: is(told, results.Told(Task))
+		--: is(told, results.ResultCallback(Task))
 		--: returns(Running)
 		local own = read(line)
 		local why = edit(own)
 		if why then return no(told, why) end
 		local new = write(own)
-		return put(line, new, function(result) if result.is == "done" then told(results.done(make(new))) else told(result) end end)
+		return put(line, new, function(result) if result.discriminator == "done" then told(results.success(make(new))) else told(result) end end)
 	end
 	make = function(line)
 		--: is(line, String)
@@ -177,8 +177,8 @@ local function todo_txt(options)
 		local own = read(line)
 		local labels, title = labels_in(own.text)
 		local due, done = day_of(own.due), day_of(own.done_on)
-		return { key = keys.of_content({ line }), title = title, notes = "", due = due and { is = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
-			done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = false, parts = {}, finish = function(told)
+		return { key = keys.of_content({ line }), title = title, notes = "", due = due and { discriminator = "day", day = due } or nil, priority = priority_of(own.letter), labels = labels, is_done = own.is_done,
+			done_at_unix_seconds = done and days.number(done) * 86400 or nil, is_recurring = false, subtasks = {}, finish = function(told)
 				return edited(line, function(new)
 					if not new.is_done then
 						new.is_done = true
@@ -193,13 +193,13 @@ local function todo_txt(options)
 					return nil
 				end, told)
 			end, change = function(changes, told) return edited(line, function(new) return apply(new, changes) end, told) end,
-			remove = function(told) return put(line, nil, function(result) if result.is == "done" then told(results.nothing) else told(result) end end) end }
+			remove = function(told) return put(line, nil, function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end) end }
 	end
 	local function list(told)
-		--: is(told, results.Told(results.WithLosses(List(Task))))
+		--: is(told, results.ResultCallback(results.WithDataLosses(List(Task))))
 		--: returns(Running)
 		return file.read(function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(Task))
 			local distinct = keys.new()
@@ -214,9 +214,9 @@ local function todo_txt(options)
 	end
 	return { name = options.name, list_tasks = list, find_one = function(key, told)
 		return list(function(listed)
-			if listed.is ~= "done" then return told(listed) end
-			for _, one in ipairs(listed.value.value) do if one.key == key then return told(results.done(one)) end end
-			told(results.done(nil))
+			if listed.discriminator ~= "done" then return told(listed) end
+			for _, one in ipairs(listed.value.value) do if one.key == key then return told(results.success(one)) end end
+			told(results.success(nil))
 		end)
 	end, add_task = function(task, told)
 		local own = { is_done = false, done_on = nil, letter = nil, made_on = today(), text = "", due = nil } --: is(own, Line)
@@ -224,7 +224,7 @@ local function todo_txt(options)
 		local why = apply(own, { title = task.title, notes = task.notes, due = task.due, priority = task.priority, labels = task.labels })
 		if why then return no(told, why) end
 		local line = write(own)
-		return file.change(function(text) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. line .. "\n", nil end, function(result) if result.is == "done" then told(results.done(make(line))) else told(result) end end)
+		return file.change(function(text) return text .. ((text == "" or text:find("\n$")) and "" or "\n") .. line .. "\n", nil end, function(result) if result.discriminator == "done" then told(results.success(make(line))) else told(result) end end)
 	end, remove_with_all_tasks = file.remove }
 end
 

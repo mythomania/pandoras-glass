@@ -1,19 +1,19 @@
--- org.freedesktop.systemd1.Socket, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.systemd1.Socket.xml. Changes belong there.
+-- org.freedesktop.systemd1.Socket, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.systemd1.Socket.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 -- Nobody is told when these properties change: NConnections NAccepted NRefused FileDescriptorName Slice ControlGroup ControlGroupId MemoryCurrent MemoryPeak MemorySwapCurrent MemorySwapPeak MemoryZSwapCurrent MemoryAvailable EffectiveMemoryMax EffectiveMemoryHigh CPUUsageNSec EffectiveCPUs EffectiveMemoryNodes TasksCurrent EffectiveTasksMax IPIngressBytes IPIngressPackets IPEgressBytes IPEgressPackets IOReadBytes IOReadOperations IOWriteBytes IOWriteOperations OOMKills ManagedOOMKills Delegate DelegateControllers DelegateSubgroup CPUWeight StartupCPUWeight CPUQuotaPerSecUSec CPUQuotaPeriodUSec AllowedCPUs StartupAllowedCPUs AllowedMemoryNodes StartupAllowedMemoryNodes CPUSetPartition IOAccounting IOWeight StartupIOWeight IODeviceWeight IOReadBandwidthMax IOWriteBandwidthMax IOReadIOPSMax IOWriteIOPSMax IODeviceLatencyTargetUSec MemoryAccounting MemoryMin MemoryLow StartupMemoryLow MemoryHigh StartupMemoryHigh MemoryMax StartupMemoryMax MemorySwapMax StartupMemorySwapMax MemoryZSwapMax StartupMemoryZSwapMax MemoryZSwapWriteback DevicePolicy DeviceAllow TasksAccounting TasksMax IPAccounting IPAddressAllow IPAddressDeny IPIngressFilterPath IPEgressFilterPath DisableControllers ManagedOOMSwap ManagedOOMMemoryPressure ManagedOOMMemoryPressureLimit ManagedOOMMemoryPressureDurationUSec ManagedOOMPreference OOMRules BPFProgram SocketBindAllow SocketBindDeny RestrictNetworkInterfaces BindNetworkInterface MemoryPressureWatch MemoryPressureThresholdUSec CPUPressureWatch CPUPressureThresholdUSec IOPressureWatch IOPressureThresholdUSec NFTSet CoredumpReceive StateDirectoryQuotaUsage CacheDirectoryQuotaUsage LogsDirectoryQuotaUsage
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.systemd1.Socket"
 
 --: Struct_sus = { item1 = String, item2 = Number, item3 = String }
 --: GetProcessesAnswer = { processes = List(Struct_sus) }
 --: Struct_ss = { item1 = String, item2 = String }
---: Struct_sasbttttuii = { item1 = String, item2 = List(String), item3 = Boolean, item4 = wire.Whole, item5 = wire.Whole, item6 = wire.Whole, item7 = wire.Whole, item8 = Number, item9 = Number, item10 = Number }
---: Struct_st = { item1 = String, item2 = wire.Whole }
+--: Struct_sasbttttuii = { item1 = String, item2 = List(String), item3 = Boolean, item4 = wire.Integer64, item5 = wire.Integer64, item6 = wire.Integer64, item7 = wire.Integer64, item8 = Number, item9 = Number, item10 = Number }
+--: Struct_st = { item1 = String, item2 = wire.Integer64 }
 --: Struct_iayu = { item1 = Number, item2 = String, item3 = Number }
 --: Struct_iiqq = { item1 = Number, item2 = Number, item3 = Number, item4 = Number }
 --: Struct_bas = { item1 = Boolean, item2 = List(String) }
@@ -23,14 +23,14 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --: Struct_ssbaSssE = { item1 = String, item2 = String, item3 = Boolean, item4 = List(Struct_ss) }
 --: Struct_bs = { item1 = Boolean, item2 = String }
 --: Struct_say = { item1 = String, item2 = String }
---: Struct_sst = { item1 = String, item2 = String, item3 = wire.Whole }
---: Struct_tus = { item1 = wire.Whole, item2 = Number, item3 = String }
---: Struct_ssbt = { item1 = String, item2 = String, item3 = Boolean, item4 = wire.Whole }
---: Struct_tt = { item1 = wire.Whole, item2 = wire.Whole }
+--: Struct_sst = { item1 = String, item2 = String, item3 = wire.Integer64 }
+--: Struct_tus = { item1 = wire.Integer64, item2 = Number, item3 = String }
+--: Struct_ssbt = { item1 = String, item2 = String, item3 = Boolean, item4 = wire.Integer64 }
+--: Struct_tt = { item1 = wire.Integer64, item2 = wire.Integer64 }
 -- Each may be missing: many programs leave out what they don't have, and what isn't of the type that was described is left out here.
 --: Properties = { BindIPv6Only = Optional(String),
 --:     Backlog = Optional(Number),
---:     TimeoutUSec = Optional(wire.Whole),
+--:     TimeoutUSec = Optional(wire.Integer64),
 --:     BindToDevice = Optional(String),
 --:     SocketUser = Optional(String),
 --:     SocketGroup = Optional(String),
@@ -40,17 +40,17 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     FlushPending = Optional(Boolean),
 --:     Writable = Optional(Boolean),
 --:     KeepAlive = Optional(Boolean),
---:     KeepAliveTimeUSec = Optional(wire.Whole),
---:     KeepAliveIntervalUSec = Optional(wire.Whole),
+--:     KeepAliveTimeUSec = Optional(wire.Integer64),
+--:     KeepAliveIntervalUSec = Optional(wire.Integer64),
 --:     KeepAliveProbes = Optional(Number),
---:     DeferAcceptUSec = Optional(wire.Whole),
+--:     DeferAcceptUSec = Optional(wire.Integer64),
 --:     NoDelay = Optional(Boolean),
 --:     Priority = Optional(Number),
---:     ReceiveBuffer = Optional(wire.Whole),
---:     SendBuffer = Optional(wire.Whole),
+--:     ReceiveBuffer = Optional(wire.Integer64),
+--:     SendBuffer = Optional(wire.Integer64),
 --:     IPTOS = Optional(Number),
 --:     IPTTL = Optional(Number),
---:     PipeSize = Optional(wire.Whole),
+--:     PipeSize = Optional(wire.Integer64),
 --:     FreeBind = Optional(Boolean),
 --:     Transparent = Optional(Boolean),
 --:     Broadcast = Optional(Boolean),
@@ -69,8 +69,8 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     Mark = Optional(Number),
 --:     MaxConnections = Optional(Number),
 --:     MaxConnectionsPerSource = Optional(Number),
---:     MessageQueueMaxMessages = Optional(wire.Whole),
---:     MessageQueueMessageSize = Optional(wire.Whole),
+--:     MessageQueueMaxMessages = Optional(wire.Integer64),
+--:     MessageQueueMessageSize = Optional(wire.Integer64),
 --:     TCPCongestion = Optional(String),
 --:     ReusePort = Optional(Boolean),
 --:     SmackLabel = Optional(String),
@@ -83,12 +83,12 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     NRefused = Optional(Number),
 --:     FileDescriptorName = Optional(String),
 --:     SocketProtocol = Optional(Number),
---:     TriggerLimitIntervalUSec = Optional(wire.Whole),
+--:     TriggerLimitIntervalUSec = Optional(wire.Integer64),
 --:     TriggerLimitBurst = Optional(Number),
---:     PollLimitIntervalUSec = Optional(wire.Whole),
+--:     PollLimitIntervalUSec = Optional(wire.Integer64),
 --:     PollLimitBurst = Optional(Number),
 --:     DeferTrigger = Optional(String),
---:     DeferTriggerMaxUSec = Optional(wire.Whole),
+--:     DeferTriggerMaxUSec = Optional(wire.Integer64),
 --:     UID = Optional(Number),
 --:     GID = Optional(Number),
 --:     PassFileDescriptorsToExec = Optional(Boolean),
@@ -98,45 +98,45 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     ExecStopPost = Optional(List(Struct_sasbttttuii)),
 --:     Slice = Optional(String),
 --:     ControlGroup = Optional(String),
---:     ControlGroupId = Optional(wire.Whole),
---:     MemoryCurrent = Optional(wire.Whole),
---:     MemoryPeak = Optional(wire.Whole),
---:     MemorySwapCurrent = Optional(wire.Whole),
---:     MemorySwapPeak = Optional(wire.Whole),
---:     MemoryZSwapCurrent = Optional(wire.Whole),
---:     MemoryAvailable = Optional(wire.Whole),
---:     EffectiveMemoryMax = Optional(wire.Whole),
---:     EffectiveMemoryHigh = Optional(wire.Whole),
---:     CPUUsageNSec = Optional(wire.Whole),
+--:     ControlGroupId = Optional(wire.Integer64),
+--:     MemoryCurrent = Optional(wire.Integer64),
+--:     MemoryPeak = Optional(wire.Integer64),
+--:     MemorySwapCurrent = Optional(wire.Integer64),
+--:     MemorySwapPeak = Optional(wire.Integer64),
+--:     MemoryZSwapCurrent = Optional(wire.Integer64),
+--:     MemoryAvailable = Optional(wire.Integer64),
+--:     EffectiveMemoryMax = Optional(wire.Integer64),
+--:     EffectiveMemoryHigh = Optional(wire.Integer64),
+--:     CPUUsageNSec = Optional(wire.Integer64),
 --:     EffectiveCPUs = Optional(String),
 --:     EffectiveMemoryNodes = Optional(String),
---:     TasksCurrent = Optional(wire.Whole),
---:     EffectiveTasksMax = Optional(wire.Whole),
---:     IPIngressBytes = Optional(wire.Whole),
---:     IPIngressPackets = Optional(wire.Whole),
---:     IPEgressBytes = Optional(wire.Whole),
---:     IPEgressPackets = Optional(wire.Whole),
---:     IOReadBytes = Optional(wire.Whole),
---:     IOReadOperations = Optional(wire.Whole),
---:     IOWriteBytes = Optional(wire.Whole),
---:     IOWriteOperations = Optional(wire.Whole),
---:     OOMKills = Optional(wire.Whole),
---:     ManagedOOMKills = Optional(wire.Whole),
+--:     TasksCurrent = Optional(wire.Integer64),
+--:     EffectiveTasksMax = Optional(wire.Integer64),
+--:     IPIngressBytes = Optional(wire.Integer64),
+--:     IPIngressPackets = Optional(wire.Integer64),
+--:     IPEgressBytes = Optional(wire.Integer64),
+--:     IPEgressPackets = Optional(wire.Integer64),
+--:     IOReadBytes = Optional(wire.Integer64),
+--:     IOReadOperations = Optional(wire.Integer64),
+--:     IOWriteBytes = Optional(wire.Integer64),
+--:     IOWriteOperations = Optional(wire.Integer64),
+--:     OOMKills = Optional(wire.Integer64),
+--:     ManagedOOMKills = Optional(wire.Integer64),
 --:     Delegate = Optional(Boolean),
 --:     DelegateControllers = Optional(List(String)),
 --:     DelegateSubgroup = Optional(String),
---:     CPUWeight = Optional(wire.Whole),
---:     StartupCPUWeight = Optional(wire.Whole),
---:     CPUQuotaPerSecUSec = Optional(wire.Whole),
---:     CPUQuotaPeriodUSec = Optional(wire.Whole),
+--:     CPUWeight = Optional(wire.Integer64),
+--:     StartupCPUWeight = Optional(wire.Integer64),
+--:     CPUQuotaPerSecUSec = Optional(wire.Integer64),
+--:     CPUQuotaPeriodUSec = Optional(wire.Integer64),
 --:     AllowedCPUs = Optional(String),
 --:     StartupAllowedCPUs = Optional(String),
 --:     AllowedMemoryNodes = Optional(String),
 --:     StartupAllowedMemoryNodes = Optional(String),
 --:     CPUSetPartition = Optional(String),
 --:     IOAccounting = Optional(Boolean),
---:     IOWeight = Optional(wire.Whole),
---:     StartupIOWeight = Optional(wire.Whole),
+--:     IOWeight = Optional(wire.Integer64),
+--:     StartupIOWeight = Optional(wire.Integer64),
 --:     IODeviceWeight = Optional(List(Struct_st)),
 --:     IOReadBandwidthMax = Optional(List(Struct_st)),
 --:     IOWriteBandwidthMax = Optional(List(Struct_st)),
@@ -144,22 +144,22 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     IOWriteIOPSMax = Optional(List(Struct_st)),
 --:     IODeviceLatencyTargetUSec = Optional(List(Struct_st)),
 --:     MemoryAccounting = Optional(Boolean),
---:     MemoryMin = Optional(wire.Whole),
---:     MemoryLow = Optional(wire.Whole),
---:     StartupMemoryLow = Optional(wire.Whole),
---:     MemoryHigh = Optional(wire.Whole),
---:     StartupMemoryHigh = Optional(wire.Whole),
---:     MemoryMax = Optional(wire.Whole),
---:     StartupMemoryMax = Optional(wire.Whole),
---:     MemorySwapMax = Optional(wire.Whole),
---:     StartupMemorySwapMax = Optional(wire.Whole),
---:     MemoryZSwapMax = Optional(wire.Whole),
---:     StartupMemoryZSwapMax = Optional(wire.Whole),
+--:     MemoryMin = Optional(wire.Integer64),
+--:     MemoryLow = Optional(wire.Integer64),
+--:     StartupMemoryLow = Optional(wire.Integer64),
+--:     MemoryHigh = Optional(wire.Integer64),
+--:     StartupMemoryHigh = Optional(wire.Integer64),
+--:     MemoryMax = Optional(wire.Integer64),
+--:     StartupMemoryMax = Optional(wire.Integer64),
+--:     MemorySwapMax = Optional(wire.Integer64),
+--:     StartupMemorySwapMax = Optional(wire.Integer64),
+--:     MemoryZSwapMax = Optional(wire.Integer64),
+--:     StartupMemoryZSwapMax = Optional(wire.Integer64),
 --:     MemoryZSwapWriteback = Optional(Boolean),
 --:     DevicePolicy = Optional(String),
 --:     DeviceAllow = Optional(List(Struct_ss)),
 --:     TasksAccounting = Optional(Boolean),
---:     TasksMax = Optional(wire.Whole),
+--:     TasksMax = Optional(wire.Integer64),
 --:     IPAccounting = Optional(Boolean),
 --:     IPAddressAllow = Optional(List(Struct_iayu)),
 --:     IPAddressDeny = Optional(List(Struct_iayu)),
@@ -169,7 +169,7 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     ManagedOOMSwap = Optional(String),
 --:     ManagedOOMMemoryPressure = Optional(String),
 --:     ManagedOOMMemoryPressureLimit = Optional(Number),
---:     ManagedOOMMemoryPressureDurationUSec = Optional(wire.Whole),
+--:     ManagedOOMMemoryPressureDurationUSec = Optional(wire.Integer64),
 --:     ManagedOOMPreference = Optional(String),
 --:     OOMRules = Optional(List(String)),
 --:     BPFProgram = Optional(List(Struct_ss)),
@@ -178,11 +178,11 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     RestrictNetworkInterfaces = Optional(Struct_bas),
 --:     BindNetworkInterface = Optional(String),
 --:     MemoryPressureWatch = Optional(String),
---:     MemoryPressureThresholdUSec = Optional(wire.Whole),
+--:     MemoryPressureThresholdUSec = Optional(wire.Integer64),
 --:     CPUPressureWatch = Optional(String),
---:     CPUPressureThresholdUSec = Optional(wire.Whole),
+--:     CPUPressureThresholdUSec = Optional(wire.Integer64),
 --:     IOPressureWatch = Optional(String),
---:     IOPressureThresholdUSec = Optional(wire.Whole),
+--:     IOPressureThresholdUSec = Optional(wire.Integer64),
 --:     NFTSet = Optional(List(Struct_iiss)),
 --:     CoredumpReceive = Optional(Boolean),
 --:     Environment = Optional(List(String)),
@@ -190,38 +190,38 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     PassEnvironment = Optional(List(String)),
 --:     UnsetEnvironment = Optional(List(String)),
 --:     UMask = Optional(Number),
---:     LimitCPU = Optional(wire.Whole),
---:     LimitCPUSoft = Optional(wire.Whole),
---:     LimitFSIZE = Optional(wire.Whole),
---:     LimitFSIZESoft = Optional(wire.Whole),
---:     LimitDATA = Optional(wire.Whole),
---:     LimitDATASoft = Optional(wire.Whole),
---:     LimitSTACK = Optional(wire.Whole),
---:     LimitSTACKSoft = Optional(wire.Whole),
---:     LimitCORE = Optional(wire.Whole),
---:     LimitCORESoft = Optional(wire.Whole),
---:     LimitRSS = Optional(wire.Whole),
---:     LimitRSSSoft = Optional(wire.Whole),
---:     LimitNOFILE = Optional(wire.Whole),
---:     LimitNOFILESoft = Optional(wire.Whole),
---:     LimitAS = Optional(wire.Whole),
---:     LimitASSoft = Optional(wire.Whole),
---:     LimitNPROC = Optional(wire.Whole),
---:     LimitNPROCSoft = Optional(wire.Whole),
---:     LimitMEMLOCK = Optional(wire.Whole),
---:     LimitMEMLOCKSoft = Optional(wire.Whole),
---:     LimitLOCKS = Optional(wire.Whole),
---:     LimitLOCKSSoft = Optional(wire.Whole),
---:     LimitSIGPENDING = Optional(wire.Whole),
---:     LimitSIGPENDINGSoft = Optional(wire.Whole),
---:     LimitMSGQUEUE = Optional(wire.Whole),
---:     LimitMSGQUEUESoft = Optional(wire.Whole),
---:     LimitNICE = Optional(wire.Whole),
---:     LimitNICESoft = Optional(wire.Whole),
---:     LimitRTPRIO = Optional(wire.Whole),
---:     LimitRTPRIOSoft = Optional(wire.Whole),
---:     LimitRTTIME = Optional(wire.Whole),
---:     LimitRTTIMESoft = Optional(wire.Whole),
+--:     LimitCPU = Optional(wire.Integer64),
+--:     LimitCPUSoft = Optional(wire.Integer64),
+--:     LimitFSIZE = Optional(wire.Integer64),
+--:     LimitFSIZESoft = Optional(wire.Integer64),
+--:     LimitDATA = Optional(wire.Integer64),
+--:     LimitDATASoft = Optional(wire.Integer64),
+--:     LimitSTACK = Optional(wire.Integer64),
+--:     LimitSTACKSoft = Optional(wire.Integer64),
+--:     LimitCORE = Optional(wire.Integer64),
+--:     LimitCORESoft = Optional(wire.Integer64),
+--:     LimitRSS = Optional(wire.Integer64),
+--:     LimitRSSSoft = Optional(wire.Integer64),
+--:     LimitNOFILE = Optional(wire.Integer64),
+--:     LimitNOFILESoft = Optional(wire.Integer64),
+--:     LimitAS = Optional(wire.Integer64),
+--:     LimitASSoft = Optional(wire.Integer64),
+--:     LimitNPROC = Optional(wire.Integer64),
+--:     LimitNPROCSoft = Optional(wire.Integer64),
+--:     LimitMEMLOCK = Optional(wire.Integer64),
+--:     LimitMEMLOCKSoft = Optional(wire.Integer64),
+--:     LimitLOCKS = Optional(wire.Integer64),
+--:     LimitLOCKSSoft = Optional(wire.Integer64),
+--:     LimitSIGPENDING = Optional(wire.Integer64),
+--:     LimitSIGPENDINGSoft = Optional(wire.Integer64),
+--:     LimitMSGQUEUE = Optional(wire.Integer64),
+--:     LimitMSGQUEUESoft = Optional(wire.Integer64),
+--:     LimitNICE = Optional(wire.Integer64),
+--:     LimitNICESoft = Optional(wire.Integer64),
+--:     LimitRTPRIO = Optional(wire.Integer64),
+--:     LimitRTPRIOSoft = Optional(wire.Integer64),
+--:     LimitRTTIME = Optional(wire.Integer64),
+--:     LimitRTTIMESoft = Optional(wire.Integer64),
 --:     WorkingDirectory = Optional(String),
 --:     RootDirectory = Optional(String),
 --:     RootImage = Optional(String),
@@ -237,7 +237,7 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     ExtensionImages = Optional(List(Struct_sbaSssE)),
 --:     MountImages = Optional(List(Struct_ssbaSssE)),
 --:     OOMScoreAdjust = Optional(Number),
---:     CoredumpFilter = Optional(wire.Whole),
+--:     CoredumpFilter = Optional(wire.Integer64),
 --:     Nice = Optional(Number),
 --:     IOSchedulingClass = Optional(Number),
 --:     IOSchedulingPriority = Optional(Number),
@@ -247,7 +247,7 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     CPUAffinityFromNUMA = Optional(Boolean),
 --:     NUMAPolicy = Optional(Number),
 --:     NUMAMask = Optional(String),
---:     TimerSlackNSec = Optional(wire.Whole),
+--:     TimerSlackNSec = Optional(wire.Integer64),
 --:     CPUSchedulingResetOnFork = Optional(Boolean),
 --:     NonBlocking = Optional(Boolean),
 --:     StandardInput = Optional(String),
@@ -269,14 +269,14 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     SyslogLevel = Optional(Number),
 --:     SyslogFacility = Optional(Number),
 --:     LogLevelMax = Optional(Number),
---:     LogRateLimitIntervalUSec = Optional(wire.Whole),
+--:     LogRateLimitIntervalUSec = Optional(wire.Integer64),
 --:     LogRateLimitBurst = Optional(Number),
 --:     LogExtraFields = Optional(List(String)),
 --:     LogFilterPatterns = Optional(List(Struct_bs)),
 --:     LogNamespace = Optional(String),
 --:     SecureBits = Optional(Number),
---:     CapabilityBoundingSet = Optional(wire.Whole),
---:     AmbientCapabilities = Optional(wire.Whole),
+--:     CapabilityBoundingSet = Optional(wire.Integer64),
+--:     AmbientCapabilities = Optional(wire.Integer64),
 --:     User = Optional(String),
 --:     Group = Optional(String),
 --:     DynamicUser = Optional(Boolean),
@@ -296,7 +296,7 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     ExecPaths = Optional(List(String)),
 --:     NoExecPaths = Optional(List(String)),
 --:     ExecSearchPath = Optional(List(String)),
---:     MountFlags = Optional(wire.Whole),
+--:     MountFlags = Optional(wire.Integer64),
 --:     PrivateTmp = Optional(Boolean),
 --:     PrivateTmpEx = Optional(String),
 --:     PrivateDevices = Optional(Boolean),
@@ -350,12 +350,12 @@ local NAME = "org.freedesktop.systemd1.Socket"
 --:     LogsDirectory = Optional(List(String)),
 --:     ConfigurationDirectoryMode = Optional(Number),
 --:     ConfigurationDirectory = Optional(List(String)),
---:     TimeoutCleanUSec = Optional(wire.Whole),
+--:     TimeoutCleanUSec = Optional(wire.Integer64),
 --:     MemoryDenyWriteExecute = Optional(Boolean),
 --:     RestrictRealtime = Optional(Boolean),
 --:     RestrictSUIDSGID = Optional(Boolean),
---:     RestrictNamespaces = Optional(wire.Whole),
---:     DelegateNamespaces = Optional(wire.Whole),
+--:     RestrictNamespaces = Optional(wire.Integer64),
+--:     DelegateNamespaces = Optional(wire.Integer64),
 --:     RestrictFileSystems = Optional(Struct_bas),
 --:     BindPaths = Optional(List(Struct_ssbt)),
 --:     BindReadOnlyPaths = Optional(List(Struct_ssbt)),
@@ -434,7 +434,7 @@ end
 function reading.as(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.s)
+	local list = wire.items(from, 4, calls.readers.s)
 	--: is(list, List(String))
 	return list
 end
@@ -587,7 +587,7 @@ end
 function reading.aay(from)
 	--: is(from, wire.Reader)
 	--: returns(List(String))
-	local list = wire.items(from, 4, calls.reading.ay)
+	local list = wire.items(from, 4, calls.readers.ay)
 	--: is(list, List(String))
 	return list
 end
@@ -686,11 +686,11 @@ function writing.au(to, value)
 end
 
 function call.GetProcesses(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(GetProcessesAnswer), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "GetProcesses", signature = "", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "GetProcesses", signature = "", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = calls.write_nothing }, "a(sus)", function(from)
 		--: is(from, wire.Reader)
 		local all = { processes = reading.aSsusE(from) }
@@ -700,2929 +700,2929 @@ function call.GetProcesses(object, options, done)
 end
 
 function call.AttachProcesses(object, subcgroup, pids, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(subcgroup, String)
 	--: is(pids, List(Number))
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "AttachProcesses", signature = "sau", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "AttachProcesses", signature = "sau", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(subcgroup)
 		writing.au(to, pids)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function call.RemoveSubgroup(object, subcgroup, flags, options, done)
-	--: is(object, services.Object)
+	--: is(object, services.ObjectProxy)
 	--: is(subcgroup, String)
-	--: is(flags, wire.Whole)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(calls.Nothing), Optional(problems.Problem) }, {}))
+	--: is(flags, wire.Integer64)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(calls.EmptyReply), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.call(object, { interface = NAME, member = "RemoveSubgroup", signature = "st", within = options.within, no_start = options.no_start,
+	return calls.call(object, { interface = NAME, member = "RemoveSubgroup", signature = "st", timeout_ms = options.timeout_ms, no_start = options.no_start,
 		may_ask = options.may_ask, write = function(to)
 		--: is(to, wire.Writer)
 		to:s(subcgroup)
 		to:t(flags)
-	end }, "", calls.nothing, done)
+	end }, "", calls.read_empty_reply, done)
 end
 
 function read.BindIPv6Only(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BindIPv6Only", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BindIPv6Only", "s", calls.readers.s, options, done)
 end
 
 function read.Backlog(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Backlog", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Backlog", "u", calls.readers.u, options, done)
 end
 
 function read.TimeoutUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimeoutUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TimeoutUSec", "t", calls.readers.t, options, done)
 end
 
 function read.BindToDevice(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BindToDevice", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BindToDevice", "s", calls.readers.s, options, done)
 end
 
 function read.SocketUser(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SocketUser", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SocketUser", "s", calls.readers.s, options, done)
 end
 
 function read.SocketGroup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SocketGroup", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SocketGroup", "s", calls.readers.s, options, done)
 end
 
 function read.SocketMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SocketMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "SocketMode", "u", calls.readers.u, options, done)
 end
 
 function read.DirectoryMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DirectoryMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "DirectoryMode", "u", calls.readers.u, options, done)
 end
 
 function read.Accept(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Accept", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Accept", "b", calls.readers.b, options, done)
 end
 
 function read.FlushPending(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FlushPending", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "FlushPending", "b", calls.readers.b, options, done)
 end
 
 function read.Writable(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Writable", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Writable", "b", calls.readers.b, options, done)
 end
 
 function read.KeepAlive(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KeepAlive", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "KeepAlive", "b", calls.readers.b, options, done)
 end
 
 function read.KeepAliveTimeUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KeepAliveTimeUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "KeepAliveTimeUSec", "t", calls.readers.t, options, done)
 end
 
 function read.KeepAliveIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KeepAliveIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "KeepAliveIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.KeepAliveProbes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KeepAliveProbes", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "KeepAliveProbes", "u", calls.readers.u, options, done)
 end
 
 function read.DeferAcceptUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DeferAcceptUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DeferAcceptUSec", "t", calls.readers.t, options, done)
 end
 
 function read.NoDelay(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NoDelay", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "NoDelay", "b", calls.readers.b, options, done)
 end
 
 function read.Priority(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Priority", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "Priority", "i", calls.readers.i, options, done)
 end
 
 function read.ReceiveBuffer(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ReceiveBuffer", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ReceiveBuffer", "t", calls.readers.t, options, done)
 end
 
 function read.SendBuffer(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SendBuffer", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "SendBuffer", "t", calls.readers.t, options, done)
 end
 
 function read.IPTOS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPTOS", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "IPTOS", "i", calls.readers.i, options, done)
 end
 
 function read.IPTTL(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPTTL", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "IPTTL", "i", calls.readers.i, options, done)
 end
 
 function read.PipeSize(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PipeSize", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PipeSize", "t", calls.readers.t, options, done)
 end
 
 function read.FreeBind(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FreeBind", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "FreeBind", "b", calls.readers.b, options, done)
 end
 
 function read.Transparent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Transparent", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Transparent", "b", calls.readers.b, options, done)
 end
 
 function read.Broadcast(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Broadcast", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Broadcast", "b", calls.readers.b, options, done)
 end
 
 function read.PassCredentials(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PassCredentials", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PassCredentials", "b", calls.readers.b, options, done)
 end
 
 function read.PassPIDFD(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PassPIDFD", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PassPIDFD", "b", calls.readers.b, options, done)
 end
 
 function read.PassSecurity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PassSecurity", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PassSecurity", "b", calls.readers.b, options, done)
 end
 
 function read.PassPacketInfo(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PassPacketInfo", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PassPacketInfo", "b", calls.readers.b, options, done)
 end
 
 function read.AcceptFileDescriptors(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AcceptFileDescriptors", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "AcceptFileDescriptors", "b", calls.readers.b, options, done)
 end
 
 function read.Timestamping(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Timestamping", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Timestamping", "s", calls.readers.s, options, done)
 end
 
 function read.RemoveOnStop(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RemoveOnStop", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "RemoveOnStop", "b", calls.readers.b, options, done)
 end
 
 function read.Listen(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Listen", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.Symlinks(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Symlinks", "as", reading.as, options, done)
 end
 
 function read.XAttrEntryPoint(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "XAttrEntryPoint", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.XAttrListen(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "XAttrListen", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.XAttrAccept(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "XAttrAccept", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.Mark(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Mark", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "Mark", "i", calls.readers.i, options, done)
 end
 
 function read.MaxConnections(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MaxConnections", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "MaxConnections", "u", calls.readers.u, options, done)
 end
 
 function read.MaxConnectionsPerSource(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MaxConnectionsPerSource", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "MaxConnectionsPerSource", "u", calls.readers.u, options, done)
 end
 
 function read.MessageQueueMaxMessages(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MessageQueueMaxMessages", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "MessageQueueMaxMessages", "x", calls.readers.x, options, done)
 end
 
 function read.MessageQueueMessageSize(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MessageQueueMessageSize", "x", calls.reading.x, options, done)
+	return calls.read(object, NAME, "MessageQueueMessageSize", "x", calls.readers.x, options, done)
 end
 
 function read.TCPCongestion(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TCPCongestion", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "TCPCongestion", "s", calls.readers.s, options, done)
 end
 
 function read.ReusePort(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ReusePort", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ReusePort", "b", calls.readers.b, options, done)
 end
 
 function read.SmackLabel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmackLabel", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SmackLabel", "s", calls.readers.s, options, done)
 end
 
 function read.SmackLabelIPIn(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmackLabelIPIn", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SmackLabelIPIn", "s", calls.readers.s, options, done)
 end
 
 function read.SmackLabelIPOut(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SmackLabelIPOut", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SmackLabelIPOut", "s", calls.readers.s, options, done)
 end
 
 function read.ControlPID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ControlPID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ControlPID", "u", calls.readers.u, options, done)
 end
 
 function read.Result(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Result", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Result", "s", calls.readers.s, options, done)
 end
 
 function read.NConnections(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NConnections", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NConnections", "u", calls.readers.u, options, done)
 end
 
 function read.NAccepted(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NAccepted", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NAccepted", "u", calls.readers.u, options, done)
 end
 
 function read.NRefused(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NRefused", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "NRefused", "u", calls.readers.u, options, done)
 end
 
 function read.FileDescriptorName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FileDescriptorName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "FileDescriptorName", "s", calls.readers.s, options, done)
 end
 
 function read.SocketProtocol(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SocketProtocol", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SocketProtocol", "i", calls.readers.i, options, done)
 end
 
 function read.TriggerLimitIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TriggerLimitIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TriggerLimitIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.TriggerLimitBurst(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TriggerLimitBurst", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "TriggerLimitBurst", "u", calls.readers.u, options, done)
 end
 
 function read.PollLimitIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PollLimitIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "PollLimitIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.PollLimitBurst(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PollLimitBurst", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "PollLimitBurst", "u", calls.readers.u, options, done)
 end
 
 function read.DeferTrigger(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DeferTrigger", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DeferTrigger", "s", calls.readers.s, options, done)
 end
 
 function read.DeferTriggerMaxUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DeferTriggerMaxUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DeferTriggerMaxUSec", "t", calls.readers.t, options, done)
 end
 
 function read.UID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "UID", "u", calls.readers.u, options, done)
 end
 
 function read.GID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "GID", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "GID", "u", calls.readers.u, options, done)
 end
 
 function read.PassFileDescriptorsToExec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PassFileDescriptorsToExec", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PassFileDescriptorsToExec", "b", calls.readers.b, options, done)
 end
 
 function read.ExecStartPre(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sasbttttuii)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExecStartPre", "a(sasbttttuii)", reading.aSsasbttttuiiE, options, done)
 end
 
 function read.ExecStartPost(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sasbttttuii)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExecStartPost", "a(sasbttttuii)", reading.aSsasbttttuiiE, options, done)
 end
 
 function read.ExecStopPre(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sasbttttuii)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExecStopPre", "a(sasbttttuii)", reading.aSsasbttttuiiE, options, done)
 end
 
 function read.ExecStopPost(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sasbttttuii)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExecStopPost", "a(sasbttttuii)", reading.aSsasbttttuiiE, options, done)
 end
 
 function read.Slice(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Slice", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Slice", "s", calls.readers.s, options, done)
 end
 
 function read.ControlGroup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ControlGroup", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ControlGroup", "s", calls.readers.s, options, done)
 end
 
 function read.ControlGroupId(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ControlGroupId", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ControlGroupId", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryCurrent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryCurrent", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryCurrent", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryPeak(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryPeak", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryPeak", "t", calls.readers.t, options, done)
 end
 
 function read.MemorySwapCurrent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemorySwapCurrent", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemorySwapCurrent", "t", calls.readers.t, options, done)
 end
 
 function read.MemorySwapPeak(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemorySwapPeak", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemorySwapPeak", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryZSwapCurrent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryZSwapCurrent", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryZSwapCurrent", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryAvailable(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryAvailable", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryAvailable", "t", calls.readers.t, options, done)
 end
 
 function read.EffectiveMemoryMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EffectiveMemoryMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "EffectiveMemoryMax", "t", calls.readers.t, options, done)
 end
 
 function read.EffectiveMemoryHigh(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EffectiveMemoryHigh", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "EffectiveMemoryHigh", "t", calls.readers.t, options, done)
 end
 
 function read.CPUUsageNSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUUsageNSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CPUUsageNSec", "t", calls.readers.t, options, done)
 end
 
 function read.EffectiveCPUs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EffectiveCPUs", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "EffectiveCPUs", "ay", calls.readers.ay, options, done)
 end
 
 function read.EffectiveMemoryNodes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EffectiveMemoryNodes", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "EffectiveMemoryNodes", "ay", calls.readers.ay, options, done)
 end
 
 function read.TasksCurrent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TasksCurrent", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TasksCurrent", "t", calls.readers.t, options, done)
 end
 
 function read.EffectiveTasksMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EffectiveTasksMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "EffectiveTasksMax", "t", calls.readers.t, options, done)
 end
 
 function read.IPIngressBytes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPIngressBytes", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IPIngressBytes", "t", calls.readers.t, options, done)
 end
 
 function read.IPIngressPackets(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPIngressPackets", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IPIngressPackets", "t", calls.readers.t, options, done)
 end
 
 function read.IPEgressBytes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPEgressBytes", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IPEgressBytes", "t", calls.readers.t, options, done)
 end
 
 function read.IPEgressPackets(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPEgressPackets", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IPEgressPackets", "t", calls.readers.t, options, done)
 end
 
 function read.IOReadBytes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOReadBytes", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IOReadBytes", "t", calls.readers.t, options, done)
 end
 
 function read.IOReadOperations(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOReadOperations", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IOReadOperations", "t", calls.readers.t, options, done)
 end
 
 function read.IOWriteBytes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOWriteBytes", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IOWriteBytes", "t", calls.readers.t, options, done)
 end
 
 function read.IOWriteOperations(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOWriteOperations", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IOWriteOperations", "t", calls.readers.t, options, done)
 end
 
 function read.OOMKills(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OOMKills", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "OOMKills", "t", calls.readers.t, options, done)
 end
 
 function read.ManagedOOMKills(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ManagedOOMKills", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ManagedOOMKills", "t", calls.readers.t, options, done)
 end
 
 function read.Delegate(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Delegate", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "Delegate", "b", calls.readers.b, options, done)
 end
 
 function read.DelegateControllers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DelegateControllers", "as", reading.as, options, done)
 end
 
 function read.DelegateSubgroup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DelegateSubgroup", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DelegateSubgroup", "s", calls.readers.s, options, done)
 end
 
 function read.CPUWeight(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUWeight", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CPUWeight", "t", calls.readers.t, options, done)
 end
 
 function read.StartupCPUWeight(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupCPUWeight", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupCPUWeight", "t", calls.readers.t, options, done)
 end
 
 function read.CPUQuotaPerSecUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUQuotaPerSecUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CPUQuotaPerSecUSec", "t", calls.readers.t, options, done)
 end
 
 function read.CPUQuotaPeriodUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUQuotaPeriodUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CPUQuotaPeriodUSec", "t", calls.readers.t, options, done)
 end
 
 function read.AllowedCPUs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AllowedCPUs", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "AllowedCPUs", "ay", calls.readers.ay, options, done)
 end
 
 function read.StartupAllowedCPUs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupAllowedCPUs", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "StartupAllowedCPUs", "ay", calls.readers.ay, options, done)
 end
 
 function read.AllowedMemoryNodes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AllowedMemoryNodes", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "AllowedMemoryNodes", "ay", calls.readers.ay, options, done)
 end
 
 function read.StartupAllowedMemoryNodes(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupAllowedMemoryNodes", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "StartupAllowedMemoryNodes", "ay", calls.readers.ay, options, done)
 end
 
 function read.CPUSetPartition(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUSetPartition", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "CPUSetPartition", "s", calls.readers.s, options, done)
 end
 
 function read.IOAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "IOAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.IOWeight(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOWeight", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IOWeight", "t", calls.readers.t, options, done)
 end
 
 function read.StartupIOWeight(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupIOWeight", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupIOWeight", "t", calls.readers.t, options, done)
 end
 
 function read.IODeviceWeight(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_st)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IODeviceWeight", "a(st)", reading.aSstE, options, done)
 end
 
 function read.IOReadBandwidthMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_st)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IOReadBandwidthMax", "a(st)", reading.aSstE, options, done)
 end
 
 function read.IOWriteBandwidthMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_st)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IOWriteBandwidthMax", "a(st)", reading.aSstE, options, done)
 end
 
 function read.IOReadIOPSMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_st)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IOReadIOPSMax", "a(st)", reading.aSstE, options, done)
 end
 
 function read.IOWriteIOPSMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_st)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IOWriteIOPSMax", "a(st)", reading.aSstE, options, done)
 end
 
 function read.IODeviceLatencyTargetUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_st)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IODeviceLatencyTargetUSec", "a(st)", reading.aSstE, options, done)
 end
 
 function read.MemoryAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "MemoryAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.MemoryMin(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryMin", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryMin", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryLow(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryLow", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryLow", "t", calls.readers.t, options, done)
 end
 
 function read.StartupMemoryLow(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupMemoryLow", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupMemoryLow", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryHigh(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryHigh", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryHigh", "t", calls.readers.t, options, done)
 end
 
 function read.StartupMemoryHigh(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupMemoryHigh", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupMemoryHigh", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryMax", "t", calls.readers.t, options, done)
 end
 
 function read.StartupMemoryMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupMemoryMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupMemoryMax", "t", calls.readers.t, options, done)
 end
 
 function read.MemorySwapMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemorySwapMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemorySwapMax", "t", calls.readers.t, options, done)
 end
 
 function read.StartupMemorySwapMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupMemorySwapMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupMemorySwapMax", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryZSwapMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryZSwapMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryZSwapMax", "t", calls.readers.t, options, done)
 end
 
 function read.StartupMemoryZSwapMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StartupMemoryZSwapMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "StartupMemoryZSwapMax", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryZSwapWriteback(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryZSwapWriteback", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "MemoryZSwapWriteback", "b", calls.readers.b, options, done)
 end
 
 function read.DevicePolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DevicePolicy", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "DevicePolicy", "s", calls.readers.s, options, done)
 end
 
 function read.DeviceAllow(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DeviceAllow", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.TasksAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TasksAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "TasksAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.TasksMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TasksMax", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TasksMax", "t", calls.readers.t, options, done)
 end
 
 function read.IPAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "IPAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.IPAddressAllow(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_iayu)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IPAddressAllow", "a(iayu)", reading.aSiayuE, options, done)
 end
 
 function read.IPAddressDeny(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_iayu)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IPAddressDeny", "a(iayu)", reading.aSiayuE, options, done)
 end
 
 function read.IPIngressFilterPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IPIngressFilterPath", "as", reading.as, options, done)
 end
 
 function read.IPEgressFilterPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "IPEgressFilterPath", "as", reading.as, options, done)
 end
 
 function read.DisableControllers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "DisableControllers", "as", reading.as, options, done)
 end
 
 function read.ManagedOOMSwap(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ManagedOOMSwap", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ManagedOOMSwap", "s", calls.readers.s, options, done)
 end
 
 function read.ManagedOOMMemoryPressure(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ManagedOOMMemoryPressure", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ManagedOOMMemoryPressure", "s", calls.readers.s, options, done)
 end
 
 function read.ManagedOOMMemoryPressureLimit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ManagedOOMMemoryPressureLimit", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ManagedOOMMemoryPressureLimit", "u", calls.readers.u, options, done)
 end
 
 function read.ManagedOOMMemoryPressureDurationUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ManagedOOMMemoryPressureDurationUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "ManagedOOMMemoryPressureDurationUSec", "t", calls.readers.t, options, done)
 end
 
 function read.ManagedOOMPreference(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ManagedOOMPreference", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ManagedOOMPreference", "s", calls.readers.s, options, done)
 end
 
 function read.OOMRules(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "OOMRules", "as", reading.as, options, done)
 end
 
 function read.BPFProgram(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "BPFProgram", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.SocketBindAllow(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_iiqq)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SocketBindAllow", "a(iiqq)", reading.aSiiqqE, options, done)
 end
 
 function read.SocketBindDeny(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_iiqq)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SocketBindDeny", "a(iiqq)", reading.aSiiqqE, options, done)
 end
 
 function read.RestrictNetworkInterfaces(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bas), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RestrictNetworkInterfaces", "(bas)", reading.SbasE, options, done)
 end
 
 function read.BindNetworkInterface(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BindNetworkInterface", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BindNetworkInterface", "s", calls.readers.s, options, done)
 end
 
 function read.MemoryPressureWatch(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryPressureWatch", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "MemoryPressureWatch", "s", calls.readers.s, options, done)
 end
 
 function read.MemoryPressureThresholdUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryPressureThresholdUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MemoryPressureThresholdUSec", "t", calls.readers.t, options, done)
 end
 
 function read.CPUPressureWatch(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUPressureWatch", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "CPUPressureWatch", "s", calls.readers.s, options, done)
 end
 
 function read.CPUPressureThresholdUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUPressureThresholdUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CPUPressureThresholdUSec", "t", calls.readers.t, options, done)
 end
 
 function read.IOPressureWatch(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOPressureWatch", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IOPressureWatch", "s", calls.readers.s, options, done)
 end
 
 function read.IOPressureThresholdUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOPressureThresholdUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "IOPressureThresholdUSec", "t", calls.readers.t, options, done)
 end
 
 function read.NFTSet(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_iiss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NFTSet", "a(iiss)", reading.aSiissE, options, done)
 end
 
 function read.CoredumpReceive(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CoredumpReceive", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "CoredumpReceive", "b", calls.readers.b, options, done)
 end
 
 function read.Environment(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "Environment", "as", reading.as, options, done)
 end
 
 function read.EnvironmentFiles(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sb)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "EnvironmentFiles", "a(sb)", reading.aSsbE, options, done)
 end
 
 function read.PassEnvironment(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "PassEnvironment", "as", reading.as, options, done)
 end
 
 function read.UnsetEnvironment(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "UnsetEnvironment", "as", reading.as, options, done)
 end
 
 function read.UMask(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UMask", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "UMask", "u", calls.readers.u, options, done)
 end
 
 function read.LimitCPU(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitCPU", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitCPU", "t", calls.readers.t, options, done)
 end
 
 function read.LimitCPUSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitCPUSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitCPUSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitFSIZE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitFSIZE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitFSIZE", "t", calls.readers.t, options, done)
 end
 
 function read.LimitFSIZESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitFSIZESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitFSIZESoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitDATA(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitDATA", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitDATA", "t", calls.readers.t, options, done)
 end
 
 function read.LimitDATASoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitDATASoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitDATASoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitSTACK(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitSTACK", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitSTACK", "t", calls.readers.t, options, done)
 end
 
 function read.LimitSTACKSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitSTACKSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitSTACKSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitCORE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitCORE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitCORE", "t", calls.readers.t, options, done)
 end
 
 function read.LimitCORESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitCORESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitCORESoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitRSS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitRSS", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitRSS", "t", calls.readers.t, options, done)
 end
 
 function read.LimitRSSSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitRSSSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitRSSSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitNOFILE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitNOFILE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitNOFILE", "t", calls.readers.t, options, done)
 end
 
 function read.LimitNOFILESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitNOFILESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitNOFILESoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitAS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitAS", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitAS", "t", calls.readers.t, options, done)
 end
 
 function read.LimitASSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitASSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitASSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitNPROC(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitNPROC", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitNPROC", "t", calls.readers.t, options, done)
 end
 
 function read.LimitNPROCSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitNPROCSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitNPROCSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitMEMLOCK(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitMEMLOCK", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitMEMLOCK", "t", calls.readers.t, options, done)
 end
 
 function read.LimitMEMLOCKSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitMEMLOCKSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitMEMLOCKSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitLOCKS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitLOCKS", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitLOCKS", "t", calls.readers.t, options, done)
 end
 
 function read.LimitLOCKSSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitLOCKSSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitLOCKSSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitSIGPENDING(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitSIGPENDING", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitSIGPENDING", "t", calls.readers.t, options, done)
 end
 
 function read.LimitSIGPENDINGSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitSIGPENDINGSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitSIGPENDINGSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitMSGQUEUE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitMSGQUEUE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitMSGQUEUE", "t", calls.readers.t, options, done)
 end
 
 function read.LimitMSGQUEUESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitMSGQUEUESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitMSGQUEUESoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitNICE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitNICE", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitNICE", "t", calls.readers.t, options, done)
 end
 
 function read.LimitNICESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitNICESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitNICESoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitRTPRIO(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitRTPRIO", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitRTPRIO", "t", calls.readers.t, options, done)
 end
 
 function read.LimitRTPRIOSoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitRTPRIOSoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitRTPRIOSoft", "t", calls.readers.t, options, done)
 end
 
 function read.LimitRTTIME(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitRTTIME", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitRTTIME", "t", calls.readers.t, options, done)
 end
 
 function read.LimitRTTIMESoft(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LimitRTTIMESoft", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LimitRTTIMESoft", "t", calls.readers.t, options, done)
 end
 
 function read.WorkingDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WorkingDirectory", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "WorkingDirectory", "s", calls.readers.s, options, done)
 end
 
 function read.RootDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootDirectory", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootDirectory", "s", calls.readers.s, options, done)
 end
 
 function read.RootImage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootImage", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootImage", "s", calls.readers.s, options, done)
 end
 
 function read.RootImageOptions(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RootImageOptions", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.RootHash(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootHash", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "RootHash", "ay", calls.readers.ay, options, done)
 end
 
 function read.RootHashPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootHashPath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootHashPath", "s", calls.readers.s, options, done)
 end
 
 function read.RootHashSignature(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootHashSignature", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "RootHashSignature", "ay", calls.readers.ay, options, done)
 end
 
 function read.RootHashSignaturePath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootHashSignaturePath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootHashSignaturePath", "s", calls.readers.s, options, done)
 end
 
 function read.RootVerity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootVerity", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootVerity", "s", calls.readers.s, options, done)
 end
 
 function read.RootEphemeral(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootEphemeral", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "RootEphemeral", "b", calls.readers.b, options, done)
 end
 
 function read.RootMStack(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootMStack", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootMStack", "s", calls.readers.s, options, done)
 end
 
 function read.ExtensionDirectories(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExtensionDirectories", "as", reading.as, options, done)
 end
 
 function read.ExtensionImages(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sbaSssE)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExtensionImages", "a(sba(ss))", reading.aSsbaSssEE, options, done)
 end
 
 function read.MountImages(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ssbaSssE)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "MountImages", "a(ssba(ss))", reading.aSssbaSssEE, options, done)
 end
 
 function read.OOMScoreAdjust(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OOMScoreAdjust", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "OOMScoreAdjust", "i", calls.readers.i, options, done)
 end
 
 function read.CoredumpFilter(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CoredumpFilter", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CoredumpFilter", "t", calls.readers.t, options, done)
 end
 
 function read.Nice(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Nice", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "Nice", "i", calls.readers.i, options, done)
 end
 
 function read.IOSchedulingClass(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOSchedulingClass", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "IOSchedulingClass", "i", calls.readers.i, options, done)
 end
 
 function read.IOSchedulingPriority(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IOSchedulingPriority", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "IOSchedulingPriority", "i", calls.readers.i, options, done)
 end
 
 function read.CPUSchedulingPolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUSchedulingPolicy", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "CPUSchedulingPolicy", "i", calls.readers.i, options, done)
 end
 
 function read.CPUSchedulingPriority(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUSchedulingPriority", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "CPUSchedulingPriority", "i", calls.readers.i, options, done)
 end
 
 function read.CPUAffinity(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUAffinity", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "CPUAffinity", "ay", calls.readers.ay, options, done)
 end
 
 function read.CPUAffinityFromNUMA(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUAffinityFromNUMA", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "CPUAffinityFromNUMA", "b", calls.readers.b, options, done)
 end
 
 function read.NUMAPolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NUMAPolicy", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "NUMAPolicy", "i", calls.readers.i, options, done)
 end
 
 function read.NUMAMask(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NUMAMask", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "NUMAMask", "ay", calls.readers.ay, options, done)
 end
 
 function read.TimerSlackNSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimerSlackNSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TimerSlackNSec", "t", calls.readers.t, options, done)
 end
 
 function read.CPUSchedulingResetOnFork(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CPUSchedulingResetOnFork", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "CPUSchedulingResetOnFork", "b", calls.readers.b, options, done)
 end
 
 function read.NonBlocking(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NonBlocking", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "NonBlocking", "b", calls.readers.b, options, done)
 end
 
 function read.StandardInput(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardInput", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "StandardInput", "s", calls.readers.s, options, done)
 end
 
 function read.StandardInputFileDescriptorName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardInputFileDescriptorName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "StandardInputFileDescriptorName", "s", calls.readers.s, options, done)
 end
 
 function read.StandardInputData(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardInputData", "ay", calls.reading.ay, options, done)
+	return calls.read(object, NAME, "StandardInputData", "ay", calls.readers.ay, options, done)
 end
 
 function read.StandardOutput(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardOutput", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "StandardOutput", "s", calls.readers.s, options, done)
 end
 
 function read.StandardOutputFileDescriptorName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardOutputFileDescriptorName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "StandardOutputFileDescriptorName", "s", calls.readers.s, options, done)
 end
 
 function read.StandardError(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardError", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "StandardError", "s", calls.readers.s, options, done)
 end
 
 function read.StandardErrorFileDescriptorName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StandardErrorFileDescriptorName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "StandardErrorFileDescriptorName", "s", calls.readers.s, options, done)
 end
 
 function read.TTYPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TTYPath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "TTYPath", "s", calls.readers.s, options, done)
 end
 
 function read.TTYReset(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TTYReset", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "TTYReset", "b", calls.readers.b, options, done)
 end
 
 function read.TTYVHangup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TTYVHangup", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "TTYVHangup", "b", calls.readers.b, options, done)
 end
 
 function read.TTYVTDisallocate(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TTYVTDisallocate", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "TTYVTDisallocate", "b", calls.readers.b, options, done)
 end
 
 function read.TTYRows(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TTYRows", "q", calls.reading.q, options, done)
+	return calls.read(object, NAME, "TTYRows", "q", calls.readers.q, options, done)
 end
 
 function read.TTYColumns(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TTYColumns", "q", calls.reading.q, options, done)
+	return calls.read(object, NAME, "TTYColumns", "q", calls.readers.q, options, done)
 end
 
 function read.SyslogPriority(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SyslogPriority", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SyslogPriority", "i", calls.readers.i, options, done)
 end
 
 function read.SyslogIdentifier(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SyslogIdentifier", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "SyslogIdentifier", "s", calls.readers.s, options, done)
 end
 
 function read.SyslogLevelPrefix(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SyslogLevelPrefix", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "SyslogLevelPrefix", "b", calls.readers.b, options, done)
 end
 
 function read.SyslogLevel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SyslogLevel", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SyslogLevel", "i", calls.readers.i, options, done)
 end
 
 function read.SyslogFacility(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SyslogFacility", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SyslogFacility", "i", calls.readers.i, options, done)
 end
 
 function read.LogLevelMax(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogLevelMax", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "LogLevelMax", "i", calls.readers.i, options, done)
 end
 
 function read.LogRateLimitIntervalUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogRateLimitIntervalUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "LogRateLimitIntervalUSec", "t", calls.readers.t, options, done)
 end
 
 function read.LogRateLimitBurst(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogRateLimitBurst", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "LogRateLimitBurst", "u", calls.readers.u, options, done)
 end
 
 function read.LogExtraFields(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LogExtraFields", "aay", reading.aay, options, done)
 end
 
 function read.LogFilterPatterns(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_bs)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LogFilterPatterns", "a(bs)", reading.aSbsE, options, done)
 end
 
 function read.LogNamespace(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogNamespace", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "LogNamespace", "s", calls.readers.s, options, done)
 end
 
 function read.SecureBits(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SecureBits", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SecureBits", "i", calls.readers.i, options, done)
 end
 
 function read.CapabilityBoundingSet(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CapabilityBoundingSet", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "CapabilityBoundingSet", "t", calls.readers.t, options, done)
 end
 
 function read.AmbientCapabilities(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "AmbientCapabilities", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "AmbientCapabilities", "t", calls.readers.t, options, done)
 end
 
 function read.User(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "User", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "User", "s", calls.readers.s, options, done)
 end
 
 function read.Group(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Group", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Group", "s", calls.readers.s, options, done)
 end
 
 function read.DynamicUser(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DynamicUser", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "DynamicUser", "b", calls.readers.b, options, done)
 end
 
 function read.SetLoginEnvironment(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SetLoginEnvironment", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "SetLoginEnvironment", "b", calls.readers.b, options, done)
 end
 
 function read.RemoveIPC(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RemoveIPC", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "RemoveIPC", "b", calls.readers.b, options, done)
 end
 
 function read.SetCredential(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_say)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SetCredential", "a(say)", reading.aSsayE, options, done)
 end
 
 function read.SetCredentialEncrypted(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_say)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SetCredentialEncrypted", "a(say)", reading.aSsayE, options, done)
 end
 
 function read.LoadCredential(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LoadCredential", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.LoadCredentialEncrypted(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LoadCredentialEncrypted", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.ImportCredential(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ImportCredential", "as", reading.as, options, done)
 end
 
 function read.ImportCredentialEx(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ImportCredentialEx", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.SupplementaryGroups(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SupplementaryGroups", "as", reading.as, options, done)
 end
 
 function read.PAMName(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PAMName", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PAMName", "s", calls.readers.s, options, done)
 end
 
 function read.ReadWritePaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ReadWritePaths", "as", reading.as, options, done)
 end
 
 function read.ReadOnlyPaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ReadOnlyPaths", "as", reading.as, options, done)
 end
 
 function read.InaccessiblePaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "InaccessiblePaths", "as", reading.as, options, done)
 end
 
 function read.ExecPaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExecPaths", "as", reading.as, options, done)
 end
 
 function read.NoExecPaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "NoExecPaths", "as", reading.as, options, done)
 end
 
 function read.ExecSearchPath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ExecSearchPath", "as", reading.as, options, done)
 end
 
 function read.MountFlags(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MountFlags", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "MountFlags", "t", calls.readers.t, options, done)
 end
 
 function read.PrivateTmp(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateTmp", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PrivateTmp", "b", calls.readers.b, options, done)
 end
 
 function read.PrivateTmpEx(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateTmpEx", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PrivateTmpEx", "s", calls.readers.s, options, done)
 end
 
 function read.PrivateDevices(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateDevices", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PrivateDevices", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectClock(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectClock", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ProtectClock", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectKernelTunables(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectKernelTunables", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ProtectKernelTunables", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectKernelModules(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectKernelModules", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ProtectKernelModules", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectKernelLogs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectKernelLogs", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ProtectKernelLogs", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectControlGroups(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectControlGroups", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ProtectControlGroups", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectControlGroupsEx(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectControlGroupsEx", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ProtectControlGroupsEx", "s", calls.readers.s, options, done)
 end
 
 function read.PrivateNetwork(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateNetwork", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PrivateNetwork", "b", calls.readers.b, options, done)
 end
 
 function read.PrivateUsers(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateUsers", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PrivateUsers", "b", calls.readers.b, options, done)
 end
 
 function read.PrivateUsersEx(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateUsersEx", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PrivateUsersEx", "s", calls.readers.s, options, done)
 end
 
 function read.PrivateMounts(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateMounts", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PrivateMounts", "b", calls.readers.b, options, done)
 end
 
 function read.PrivateIPC(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateIPC", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PrivateIPC", "b", calls.readers.b, options, done)
 end
 
 function read.PrivatePIDs(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivatePIDs", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PrivatePIDs", "s", calls.readers.s, options, done)
 end
 
 function read.ProtectHome(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectHome", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ProtectHome", "s", calls.readers.s, options, done)
 end
 
 function read.ProtectSystem(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectSystem", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ProtectSystem", "s", calls.readers.s, options, done)
 end
 
 function read.SameProcessGroup(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SameProcessGroup", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "SameProcessGroup", "b", calls.readers.b, options, done)
 end
 
 function read.UtmpIdentifier(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UtmpIdentifier", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "UtmpIdentifier", "s", calls.readers.s, options, done)
 end
 
 function read.UtmpMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UtmpMode", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "UtmpMode", "s", calls.readers.s, options, done)
 end
 
 function read.SELinuxContext(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bs), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SELinuxContext", "(bs)", reading.SbsE, options, done)
 end
 
 function read.AppArmorProfile(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bs), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "AppArmorProfile", "(bs)", reading.SbsE, options, done)
 end
 
 function read.SmackProcessLabel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bs), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SmackProcessLabel", "(bs)", reading.SbsE, options, done)
 end
 
 function read.IgnoreSIGPIPE(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IgnoreSIGPIPE", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "IgnoreSIGPIPE", "b", calls.readers.b, options, done)
 end
 
 function read.NoNewPrivileges(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NoNewPrivileges", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "NoNewPrivileges", "b", calls.readers.b, options, done)
 end
 
 function read.SystemCallFilter(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bas), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SystemCallFilter", "(bas)", reading.SbasE, options, done)
 end
 
 function read.SystemCallArchitectures(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SystemCallArchitectures", "as", reading.as, options, done)
 end
 
 function read.SystemCallErrorNumber(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SystemCallErrorNumber", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "SystemCallErrorNumber", "i", calls.readers.i, options, done)
 end
 
 function read.SystemCallLog(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bas), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "SystemCallLog", "(bas)", reading.SbasE, options, done)
 end
 
 function read.Personality(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Personality", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Personality", "s", calls.readers.s, options, done)
 end
 
 function read.LockPersonality(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LockPersonality", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "LockPersonality", "b", calls.readers.b, options, done)
 end
 
 function read.RestrictAddressFamilies(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bas), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RestrictAddressFamilies", "(bas)", reading.SbasE, options, done)
 end
 
 function read.RuntimeDirectorySymlink(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sst)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RuntimeDirectorySymlink", "a(sst)", reading.aSsstE, options, done)
 end
 
 function read.RuntimeDirectoryPreserve(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RuntimeDirectoryPreserve", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RuntimeDirectoryPreserve", "s", calls.readers.s, options, done)
 end
 
 function read.RuntimeDirectoryMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RuntimeDirectoryMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "RuntimeDirectoryMode", "u", calls.readers.u, options, done)
 end
 
 function read.RuntimeDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RuntimeDirectory", "as", reading.as, options, done)
 end
 
 function read.StateDirectorySymlink(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sst)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "StateDirectorySymlink", "a(sst)", reading.aSsstE, options, done)
 end
 
 function read.StateDirectoryMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StateDirectoryMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "StateDirectoryMode", "u", calls.readers.u, options, done)
 end
 
 function read.StateDirectoryAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "StateDirectoryAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "StateDirectoryAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.StateDirectoryQuota(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tus), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "StateDirectoryQuota", "(tus)", reading.StusE, options, done)
 end
 
 function read.StateDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "StateDirectory", "as", reading.as, options, done)
 end
 
 function read.CacheDirectorySymlink(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sst)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CacheDirectorySymlink", "a(sst)", reading.aSsstE, options, done)
 end
 
 function read.CacheDirectoryMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CacheDirectoryMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "CacheDirectoryMode", "u", calls.readers.u, options, done)
 end
 
 function read.CacheDirectoryAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "CacheDirectoryAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "CacheDirectoryAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.CacheDirectoryQuota(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tus), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CacheDirectoryQuota", "(tus)", reading.StusE, options, done)
 end
 
 function read.CacheDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CacheDirectory", "as", reading.as, options, done)
 end
 
 function read.LogsDirectorySymlink(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_sst)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LogsDirectorySymlink", "a(sst)", reading.aSsstE, options, done)
 end
 
 function read.LogsDirectoryMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogsDirectoryMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "LogsDirectoryMode", "u", calls.readers.u, options, done)
 end
 
 function read.LogsDirectoryAccounting(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "LogsDirectoryAccounting", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "LogsDirectoryAccounting", "b", calls.readers.b, options, done)
 end
 
 function read.LogsDirectoryQuota(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tus), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LogsDirectoryQuota", "(tus)", reading.StusE, options, done)
 end
 
 function read.LogsDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LogsDirectory", "as", reading.as, options, done)
 end
 
 function read.ConfigurationDirectoryMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ConfigurationDirectoryMode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "ConfigurationDirectoryMode", "u", calls.readers.u, options, done)
 end
 
 function read.ConfigurationDirectory(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(String)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ConfigurationDirectory", "as", reading.as, options, done)
 end
 
 function read.TimeoutCleanUSec(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "TimeoutCleanUSec", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "TimeoutCleanUSec", "t", calls.readers.t, options, done)
 end
 
 function read.MemoryDenyWriteExecute(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryDenyWriteExecute", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "MemoryDenyWriteExecute", "b", calls.readers.b, options, done)
 end
 
 function read.RestrictRealtime(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RestrictRealtime", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "RestrictRealtime", "b", calls.readers.b, options, done)
 end
 
 function read.RestrictSUIDSGID(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RestrictSUIDSGID", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "RestrictSUIDSGID", "b", calls.readers.b, options, done)
 end
 
 function read.RestrictNamespaces(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RestrictNamespaces", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "RestrictNamespaces", "t", calls.readers.t, options, done)
 end
 
 function read.DelegateNamespaces(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
-	--: is(done, Function({ Optional(wire.Whole), Optional(problems.Problem) }, {}))
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
+	--: is(done, Function({ Optional(wire.Integer64), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "DelegateNamespaces", "t", calls.reading.t, options, done)
+	return calls.read(object, NAME, "DelegateNamespaces", "t", calls.readers.t, options, done)
 end
 
 function read.RestrictFileSystems(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_bas), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "RestrictFileSystems", "(bas)", reading.SbasE, options, done)
 end
 
 function read.BindPaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ssbt)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "BindPaths", "a(ssbt)", reading.aSssbtE, options, done)
 end
 
 function read.BindReadOnlyPaths(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ssbt)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "BindReadOnlyPaths", "a(ssbt)", reading.aSssbtE, options, done)
 end
 
 function read.TemporaryFileSystem(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(List(Struct_ss)), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "TemporaryFileSystem", "a(ss)", reading.aSssE, options, done)
 end
 
 function read.MountAPIVFS(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MountAPIVFS", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "MountAPIVFS", "b", calls.readers.b, options, done)
 end
 
 function read.BindLogSockets(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BindLogSockets", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "BindLogSockets", "b", calls.readers.b, options, done)
 end
 
 function read.KeyringMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KeyringMode", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "KeyringMode", "s", calls.readers.s, options, done)
 end
 
 function read.ProtectProc(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectProc", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ProtectProc", "s", calls.readers.s, options, done)
 end
 
 function read.ProcSubset(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProcSubset", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ProcSubset", "s", calls.readers.s, options, done)
 end
 
 function read.ProtectHostname(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ProtectHostname", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "ProtectHostname", "b", calls.readers.b, options, done)
 end
 
 function read.ProtectHostnameEx(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_ss), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "ProtectHostnameEx", "(ss)", reading.SssE, options, done)
 end
 
 function read.PrivateBPF(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PrivateBPF", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "PrivateBPF", "s", calls.readers.s, options, done)
 end
 
 function read.BPFDelegateCommands(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BPFDelegateCommands", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BPFDelegateCommands", "s", calls.readers.s, options, done)
 end
 
 function read.BPFDelegateMaps(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BPFDelegateMaps", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BPFDelegateMaps", "s", calls.readers.s, options, done)
 end
 
 function read.BPFDelegatePrograms(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BPFDelegatePrograms", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BPFDelegatePrograms", "s", calls.readers.s, options, done)
 end
 
 function read.BPFDelegateAttachments(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "BPFDelegateAttachments", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "BPFDelegateAttachments", "s", calls.readers.s, options, done)
 end
 
 function read.MemoryKSM(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryKSM", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "MemoryKSM", "b", calls.readers.b, options, done)
 end
 
 function read.MemoryTHP(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MemoryTHP", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "MemoryTHP", "s", calls.readers.s, options, done)
 end
 
 function read.UserNamespacePath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "UserNamespacePath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "UserNamespacePath", "s", calls.readers.s, options, done)
 end
 
 function read.NetworkNamespacePath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "NetworkNamespacePath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "NetworkNamespacePath", "s", calls.readers.s, options, done)
 end
 
 function read.IPCNamespacePath(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "IPCNamespacePath", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "IPCNamespacePath", "s", calls.readers.s, options, done)
 end
 
 function read.RootImagePolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RootImagePolicy", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "RootImagePolicy", "s", calls.readers.s, options, done)
 end
 
 function read.MountImagePolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "MountImagePolicy", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "MountImagePolicy", "s", calls.readers.s, options, done)
 end
 
 function read.ExtensionImagePolicy(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "ExtensionImagePolicy", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "ExtensionImagePolicy", "s", calls.readers.s, options, done)
 end
 
 function read.StateDirectoryQuotaUsage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tt), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "StateDirectoryQuotaUsage", "(tt)", reading.SttE, options, done)
 end
 
 function read.CacheDirectoryQuotaUsage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tt), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "CacheDirectoryQuotaUsage", "(tt)", reading.SttE, options, done)
 end
 
 function read.LogsDirectoryQuotaUsage(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Struct_tt), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
 	return calls.read(object, NAME, "LogsDirectoryQuotaUsage", "(tt)", reading.SttE, options, done)
 end
 
 function read.KillMode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KillMode", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "KillMode", "s", calls.readers.s, options, done)
 end
 
 function read.KillSignal(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "KillSignal", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "KillSignal", "i", calls.readers.i, options, done)
 end
 
 function read.RestartKillSignal(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "RestartKillSignal", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "RestartKillSignal", "i", calls.readers.i, options, done)
 end
 
 function read.FinalKillSignal(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FinalKillSignal", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "FinalKillSignal", "i", calls.readers.i, options, done)
 end
 
 function read.SendSIGKILL(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SendSIGKILL", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "SendSIGKILL", "b", calls.readers.b, options, done)
 end
 
 function read.SendSIGHUP(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "SendSIGHUP", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "SendSIGHUP", "b", calls.readers.b, options, done)
 end
 
 function read.WatchdogSignal(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "WatchdogSignal", "i", calls.reading.i, options, done)
+	return calls.read(object, NAME, "WatchdogSignal", "i", calls.readers.i, options, done)
 end
 
 local ROWS = {
@@ -5817,15 +5817,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { call = call, read = read, NAME = NAME, follow = follow }

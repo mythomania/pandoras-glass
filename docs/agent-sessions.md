@@ -30,17 +30,17 @@ The formats are mostly undocumented and change often, so an unrecognized entry o
 
 ```
 agent_sessions.claude_code, codex, acp      what the messages mean
-       │ kept_programs.talking, rpc_talking   one of several clients
-kept_programs.reaching ── Unix socket ── kept_programs.serving, in the keeper process
-                                            │ kept_programs.holding, log
+       │ persistent_processes.message_client, rpc_talking   one of several clients
+persistent_processes.client ── Unix socket ── persistent_processes.server, in the keeper process
+                                            │ persistent_processes.local_processes, log
                                             └─ the agent's process
 ```
 
-- **A separate process holds each agent's process and a numbered log of the messages in both directions** (`linux.program_keeper`). It doesn't understand them, so it rarely has to change, and an older one still works after an update. It
-  also frames messages as language servers do; nothing uses that yet. The part around it (socket, start, exit) is shared with the terminals' keeper (`linux.keeper`, `linux.keepers`).
+- **A separate process holds each agent's process and a numbered log of the messages in both directions** (`linux.process_daemon`). It doesn't understand them, so it rarely has to change, and an older one still works after an update. It
+  also frames messages as language servers do; nothing uses that yet. The part around it (socket, start, exit) is shared with the terminals' keeper (`linux.daemon`, `linux.daemon_launcher`).
 - **The state of a session follows from the log alone.** A client that connects reads it from the beginning, so it knows what happened meanwhile and which requests are open. `Agent.list_running` finds the sessions.
 - **Several clients can be connected.** A message is only written if its writer has heard all that the others wrote. So a request is answered once, and the second answer fails.
-- **The protocol between the app and the keeper only gets additions** (`kept_programs.wire`). What can't be done that way needs a new folder name, and then both kinds of keeper run side by side.
+- **The protocol between the app and the keeper only gets additions** (`persistent_processes.protocol`). What can't be done that way needs a new folder name, and then both kinds of keeper run side by side.
 - **Memory is bounded per program** (`most_kept_bytes`). The clients say what isn't needed any more: pieces of a text once it's whole, answered requests, usage that a later message repeats. If it's full all the same, the agent has to wait (its output isn't read).
   A connected client then lets the oldest finished history go, and `list_entries` reports that as a loss. Nothing is dropped by the keeper itself. With nobody connected, the agent waits until somebody is.
 - The log is only in memory. If the keeper is killed or the computer restarts, the agents end; what they saved themselves can be resumed.

@@ -4,21 +4,21 @@
 --   sharing.new(options) -> Sharing; options:
 --     settings: pdog.settings'. read_devices(), write_devices(text): the devices, whose keys are only there as hashes
 --     prepare(told): gets ready what serve needs, which can take half a minute; told(why): why it can't, or nil
---     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.addresses'
---   Sharing: settings(): as they are now. change(f) -> nil, or why it doesn't work: saves and applies the Change that f(pdog.declared_settings' Sharing) gives
+--     serve(settings, bases, devices, keep) -> web.server's Handing, or nil and why. addresses(): linux.local_ip_addresses'
+--   Sharing: settings(): as they are now. change(f) -> nil, or why it doesn't work: saves and applies the Change that f(pdog.settings_schema' Sharing) gives
 --     handing(): while it's on, or nil. problem(): why it isn't on although it should be, or nil. is_preparing(): it's about to be on
 --     bases(settings) -> the addresses that a link can begin with, the best one first. stop(): until the next start
---     changes: things.changes, "sharing"
+--     changes: object_store.change_tracking, "sharing"
 --   sharing.gives(path, can_change) -> what a device gets with a link to that. sharing.path_of(gives) -> the path, or nil
 --   sharing.may_change(settings, gives, is_private) -> whether such a device can change what it gets. is_private: as in web.devices. sharing.is_private(link): whether nobody on the way can read what is sent there
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local declared = require("data.declared")
-local declared_settings = require("pdog.declared_settings")
+local declared_settings = require("pdog.settings_schema")
 local devices = require("web.devices")
 local json = require("web.json")
 local own_settings = require("pdog.settings")
 local servers = require("web.server")
-local values = require("web.values")
+local values = require("web.argument_validation")
 
 local M = {}
 
@@ -41,13 +41,13 @@ local function read_settings(own)
 	return settings
 end
 
-function M.gives(path, can_change)
+function M.serialize_share_grant(path, can_change)
 	--: is(path, String); is(can_change, Boolean)
 	--: returns(String)
 	local fields = { path = path, can_change = can_change or nil } --: is(fields, Map(String, Json))
-	return json.write_any({ is = "object", fields = fields })
+	return json.write_any({ discriminator = "object", fields = fields })
 end
-function M.path_of(gives)
+function M.path_from_share_grant(gives)
 	--: is(gives, String)
 	--: returns(Optional(String))
 	local worked, value = pcall(function()
@@ -80,7 +80,7 @@ local function read_devices(text)
 	local all = {} --: is(all, List(devices.Device))
 	for i, one in ipairs(values.items(json.read_any(text))) do
 		local f = values.fields(one)
-		all[i] = { id = values.text(f.id), since = values.number(f.since), says = values.text(f.says), hash = values.text(f.hash), gives = values.text(f.gives), is_private = f.is_private == true }
+		all[i] = { id = values.text(f.id), connected_at_unix_seconds = values.number(f.since), user_agent = values.text(f.says), hash = values.text(f.hash), granted_access = values.text(f.gives), is_private = f.is_private == true }
 	end
 	return all
 end
@@ -89,10 +89,10 @@ local function devices_text(all)
 	--: returns(String)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do
-		local fields = { id = one.id, since = one.since, says = one.says, hash = one.hash, gives = one.gives or "", is_private = one.is_private == true } --: is(fields, Map(String, Json))
-		items[i] = { is = "object", fields = fields }
+		local fields = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, hash = one.hash, gives = one.granted_access or "", is_private = one.is_private == true } --: is(fields, Map(String, Json))
+		items[i] = { discriminator = "object", fields = fields }
 	end
-	return json.write_any({ is = "list", items = items })
+	return json.write_any({ discriminator = "list", items = items })
 end
 
 local function same(one, other)
@@ -161,7 +161,7 @@ function M.new(o)
 			if why then
 				problem = why
 				o.log("Can't share: " .. why)
-				return noted:wrote("sharing")
+				return noted:record_change("sharing")
 			end
 			handing, problem = o.serve(settings, bases(settings), known, function(all)
 				known = all
@@ -169,13 +169,13 @@ function M.new(o)
 			end)
 			if problem then o.log("Can't share: " .. problem) end
 			for _, why in ipairs(handing and handing.troubles or {}) do o.log("Sharing: " .. why) end
-			noted:wrote("sharing")
+			noted:record_change("sharing")
 		end
 		if settings.is_on then
 			is_preparing = true
 			o.prepare(start)
 		end
-		noted:wrote("sharing")
+		noted:record_change("sharing")
 	end
 	local is_wrong = false
 	o.settings.follow(function(all)
@@ -184,7 +184,7 @@ function M.new(o)
 		is_wrong = not worked
 		if not worked then
 			problem = "Invalid sharing settings: " .. now_or_why
-			noted:wrote("sharing")
+			noted:record_change("sharing")
 			return { "sharing: " .. now_or_why }
 		end
 		local now = now_or_why

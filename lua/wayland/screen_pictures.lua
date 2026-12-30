@@ -12,7 +12,7 @@ local descriptors = require("linux.descriptors")
 local memories = require("bind.memory")
 local raster = require("draw.raster")
 local results = require("results")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_i32 = wire.u32, wire.read_u32, wire.read_i32
 local floor = math.floor
@@ -22,7 +22,7 @@ local M = {}
 --: Options = { conn = connection.Connection, shared_memory = Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) }), memory = memories.Memory }
 --: Offer = { format = Number, w = Number, h = Number, stride = Number }
 -- x, y, scale: wl_output's. logical: xdg-output's position and size, where there is one.
---: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(raster.Image), x = Number, y = Number, scale = Number, logical = Optional(capturing.Place) }
+--: Output = { id = Number, name = String, turn = Number, offer = Optional(Offer), is_upside_down = Boolean, room = Optional(descriptors.SharedMemory), picture = Optional(raster.Image), x = Number, y = Number, scale = Number, logical = Optional(capturing.ScreenRectangle) }
 
 local MANAGER, OUTPUT, SHM, PLACES = "zwlr_screencopy_manager_v1", "wl_output", "wl_shm", "zxdg_output_manager_v1"
 -- wl_output: the event `name` came with this version.
@@ -169,7 +169,7 @@ local function take_all(o, with_pointer, told)
 	end
 end
 
-function M.take(o, told)
+function M.capture_screens(o, told)
 	--: is(o, Options); is(told, Function({ Optional(Map(String, raster.Image)), Optional(String) }, {}))
 	--: returns()
 	take_all(o, false, function(outputs, why)
@@ -183,9 +183,9 @@ end
 function M.capturing(connect, shared_memory, memory)
 	--: is(connect, Function({}, { Optional(connection.Connection), Optional(String) }))
 	--: is(shared_memory, Function({ Number }, { Optional(descriptors.SharedMemory), Optional(String) })); is(memory, memories.Memory)
-	--: returns(capturing.Capturing)
+	--: returns(capturing.ScreenCapturer)
 	local function describe(told)
-		--: is(told, Function({ capturing.Can }, {}))
+		--: is(told, Function({ capturing.CaptureCapabilities }, {}))
 		--: returns()
 		local conn = connect()
 		if not conn then return told({ screens = nil, pointer = nil }) end
@@ -204,10 +204,10 @@ function M.capturing(connect, shared_memory, memory)
 		end)
 	end
 	local function take(wanted, told)
-		--: is(wanted, capturing.Wanted); is(told, Function({ Optional(capturing.Taken), Optional(String) }, {}))
-		--: returns(results.Running)
-		local nothing = { stop = function() end } --: is(nothing, results.Running)
-		if wanted.from ~= "screens" then
+		--: is(wanted, capturing.CaptureRequest); is(told, Function({ Optional(capturing.ScreenCapture), Optional(String) }, {}))
+		--: returns(results.Operation)
+		local nothing = { cancel = function() end } --: is(nothing, results.Operation)
+		if wanted.capture_source ~= "screens" then
 			told(nil, "only all screens together can be captured here")
 			return nothing
 		end
@@ -218,19 +218,19 @@ function M.capturing(connect, shared_memory, memory)
 		end
 		local stop = take_all({ conn = conn, shared_memory = shared_memory, memory = memory }, wanted.with_pointer, function(outputs, trouble)
 			if not outputs then return told(nil, trouble or "the screen can't be read") end
-			local parts = {} --: is(parts, List(capturing.Part))
+			local parts = {} --: is(parts, List(capturing.ScreenImage))
 			for _, one in ipairs(outputs) do
 				local picture = one.picture
 				if picture then
-					local place = one.logical or { x = one.x, y = one.y, w = picture.w / one.scale, h = picture.h / one.scale } --: is(place, capturing.Place)
-					parts[#parts + 1] = { picture = picture, name = one.name, place = place }
+					local place = one.logical or { x = one.x, y = one.y, w = picture.w / one.scale, h = picture.h / one.scale } --: is(place, capturing.ScreenRectangle)
+					parts[#parts + 1] = { picture = picture, name = one.name, logical_rectangle = place }
 				end
 			end
-			told({ parts = parts }, nil)
+			told({ screen_images = parts }, nil)
 		end)
-		return { stop = stop }
+		return { cancel = stop }
 	end
-	local out = { describe = describe, take = take } --: is(out, capturing.Capturing)
+	local out = { describe = describe, capture = take } --: is(out, capturing.ScreenCapturer)
 	return out
 end
 

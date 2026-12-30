@@ -23,7 +23,7 @@ function M.usual_digits(currency)
 	return DIGITS[currency] or 2
 end
 
-function M.of(currency, units, digits)
+function M.create(currency, units, digits)
 	--: is(currency, String)
 	--: is(units, Number)
 	--: is(digits, Number)
@@ -43,7 +43,7 @@ function M.read(currency, text)
 	if not whole or not rest then return nil, ("%q isn't an amount"):format(text) end
 	rest = rest:gsub("0+$", "")
 	if #(whole:gsub("^0+", "")) + math.max(#rest, 4) > 15 then return nil, ("%q is too large or too exact"):format(text) end
-	return M.of(currency, (tonumber(whole .. rest) or 0) * (sign == "-" and -1 or 1), #rest)
+	return M.create(currency, (tonumber(whole .. rest) or 0) * (sign == "-" and -1 or 1), #rest)
 end
 
 function M.write(amount)
@@ -60,7 +60,7 @@ function M.add(a, b)
 	--: returns(Optional(Amount))
 	if a.currency ~= b.currency then return nil end
 	local digits = math.max(a.digits, b.digits)
-	return M.of(a.currency, a.units * 10 ^ (digits - a.digits) + b.units * 10 ^ (digits - b.digits), digits)
+	return M.create(a.currency, a.units * 10 ^ (digits - a.digits) + b.units * 10 ^ (digits - b.digits), digits)
 end
 
 function M.is_same(a, b)

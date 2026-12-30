@@ -1,58 +1,58 @@
--- How the windows of things are shown on the desktop (pdog.presentation): the window shows only the thing, without a frame. Its name, messages and drag handle are beside it (ui.beside), in
--- separate surfaces, and its actions are in a marking menu (ui.marking).
+-- How the windows of things are shown on the desktop (pdog.presentation): the window shows only the thing, without a frame. Its name, messages and drag handle are beside it (ui.adjacent_controls), in
+-- separate surfaces, and its actions are in a marking menu (ui.marking_menu).
 --
 --   new({ windows, person, bindings, hands, tools, blurs, picture_of, now_ms, log }) -> a Presentation
 --     hands: descriptions of the gestures on a control for users, by command id. tools: actions that work on the drawn window, such as a lens
---     beside: what stands on which side of a window (pdog.shipped). tabs_above(): whether the tab strip is above the controls that are above the window, and not between them and the window
+--     beside: what stands on which side of a window (pdog.default_configuration). tabs_above(): whether the tab strip is above the controls that are above the window, and not between them and the window
 --     states: pdog.window_states, which each window tells what it hears of the keyboard and of being moved, and which says where it's fainter under another one; nil: windows have no states
 --     blurs(can): whether the desktop can blur what is behind a window. picture_of(list, w, h, scale): draws a display list on the CPU, w by h device pixels
-local arranges = require("ui.arrange")
+local arranges = require("ui.layout_functions")
 local bars = require("ui.bar")
-local besides = require("ui.beside")
+local besides = require("ui.adjacent_controls")
 local buttons = require("ui.buttons")
 local control_height = require("ui.control_height")
-local bindings = require("ui.bindings")
-local changes = require("things.changes")
+local bindings = require("ui.input_bindings")
+local changes = require("object_store.change_tracking")
 local choosers = require("ui.chooser")
 local controls = require("ui.control")
 local desktop_palette = require("pdog.desktop_palette")
-local edged = require("ui.edged")
+local edged = require("ui.window_border")
 local elements = require("ui.elements")
-local filled = require("draw.filled")
+local filled = require("draw.opaque_region")
 local help_popups = require("ui.help_popup")
 local json = require("web.json")
-local kinds = require("backdrop.kind")
-local keeping = require("ui.kept")
+local kinds = require("backdrop.effect_interface")
+local keeping = require("ui.persistent_state")
 local lists = require("draw.list")
-local behinds = require("backdrop.behind")
+local behinds = require("backdrop.backdrop_renderer")
 local effects = require("backdrop.effects")
-local seens = require("pdog.seen")
-local markings = require("ui.marking")
-local nears = require("ui.near")
-local placed = require("window.placed")
-local planes = require("ui.plane")
+local seens = require("pdog.theme")
+local markings = require("ui.marking_menu")
+local nears = require("ui.attached_popup")
+local placed = require("window.saved_position")
+local planes = require("ui.zoomable_plane")
 local popups = require("window.popup")
 local presentations = require("pdog.presentation")
 local raster = require("draw.raster")
-local shipped = require("pdog.shipped")
-local shown = require("ui.shown")
+local shipped = require("pdog.default_configuration")
+local shown = require("ui.window_renderer")
 local side_preview = require("pdog.side_preview")
-local nested_parts = require("pdog.nested_parts")
+local nested_parts = require("pdog.embedded_viewers")
 local tab_strips = require("ui.tab_strip")
 local toolbars = require("ui.toolbar")
-local typing = require("ui.typing")
+local typing = require("ui.text_field_renderer")
 local ui_windows = require("ui.window")
-local way = require("pdog.way")
+local way = require("pdog.viewer")
 local window_states = require("pdog.window_states")
 local windows = require("window.window")
 
---: extends(planes.Within, windows.Within)
+--: extends(planes.WindowRectCallback, windows.WindowRectCallback)
 --: extends(presentations.Box, besides.Box)
 --: extends(presentations.Size, ui_windows.Size)
 
---: extends(presentations.Spot, placed.Spot)
+--: extends(presentations.Spot, placed.ScreenPosition)
 --: extends(ui_windows.Box, presentations.Box)
---: Tool = { id = String, run = Function({ ui_windows.Inside, Optional(presentations.Point) }, {}) }
+--: Tool = { id = String, run = Function({ ui_windows.WindowContext, Optional(presentations.Point) }, {}) }
 --: Options = { states = Optional(window_states.States), tabs_above = Function({}, { Boolean }), windows = ui_windows.Windows, person = elements.Person, bindings = bindings.Bound, hands = Map(String, String), beside = List(shipped.Beside), tools = List(Tool), blurs = Function({ Boolean }, {}), picture_of = Function({ lists.DisplayList, Number, Number, Number }, { raster.Surface }), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
 
 -- SETTLED_MS: delay after the last change before the input region is recomputed. EDGES: width of the resize border, as in ui.window (logical pixels). MOST_PLACES: maximum number of rectangles in the input region;
@@ -91,29 +91,29 @@ local function dots(list, w, h, args, status)
 end
 --: is(dots, elements.Draw)
 
-local PADDED = { widths = function(children)
-	local narrow, wide = children.at(2):widths()
+local PADDED = { measure_intrinsic_widths = function(children)
+	local narrow, wide = children.get_child(2):measure_intrinsic_widths()
 	return narrow + 20, wide + 20
-end, place = function(children, room)
-	local inner = children.at(2)
+end, place_children = function(children, room)
+	local inner = children.get_child(2)
 	local _, h = inner:measure(room.w - 20, nil)
-	local high, top = control_height.around(h)
-	inner:put(10, top)
-	children.at(1):measure(room.w, high)
-	children.at(1):put(0, 0)
+	local high, top = control_height.get_height_and_content_top(h)
+	inner:set_position(10, top)
+	children.get_child(1):measure(room.w, high)
+	children.get_child(1):set_position(0, 0)
 	return room.w, high
-end } --: is(PADDED, elements.Arrange)
+end } --: is(PADDED, elements.LayoutManager)
 
 -- Longer notes are wrapped at this width (logical pixels).
 local NOTE = 440
-local WRAPPED = { widths = function(children)
-	local narrow, whole = children.at(1):widths()
+local WRAPPED = { measure_intrinsic_widths = function(children)
+	local narrow, whole = children.get_child(1):measure_intrinsic_widths()
 	return math.min(NOTE, narrow), math.min(NOTE, whole)
-end, place = function(children, room)
-	local w, h = children.at(1):measure(math.min(NOTE, room.w), nil)
-	children.at(1):put(0, 0)
+end, place_children = function(children, room)
+	local w, h = children.get_child(1):measure(math.min(NOTE, room.w), nil)
+	children.get_child(1):set_position(0, 0)
 	return w, h
-end } --: is(WRAPPED, elements.Arrange)
+end } --: is(WRAPPED, elements.LayoutManager)
 
 -- The controls above a small window can be this wide together, although it's narrower; and what is left for the last one, after a row of buttons. Logical pixels.
 local LEAST_ROW, AFTER_ROW = 480, 40
@@ -122,10 +122,10 @@ local PANEL_WIDE, PANEL_HIGH, ROOM_HIGH = 720, 0.5, 960
 
 local function wide(least)
 	--: is(least, Number)
-	--: returns(elements.Arrange)
-	return { widths = function() return least, least end, place = function(children, room)
-		local w, h = children.at(1):measure(room.w, nil)
-		children.at(1):put(0, 0)
+	--: returns(elements.LayoutManager)
+	return { measure_intrinsic_widths = function() return least, least end, place_children = function(children, room)
+		local w, h = children.get_child(1):measure(room.w, nil)
+		children.get_child(1):set_position(0, 0)
 		return w, h
 	end }
 end
@@ -166,23 +166,23 @@ local function info_sign(list, w, h, args, status)
 end
 --: is(info_sign, elements.Draw)
 
--- As in ui.beside. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
+-- As in ui.adjacent_controls. raw: the bindings decide what a gesture on it does. at: it belongs to a box in the window.
 --: Stand = { raw = Boolean, make = Function({ String }, { elements.Element }) }
 local SIDES = { tabs = { "top_left", "top_right" }, top = { "top", "top" }, right = { "right", "right" }, bottom = { "bottom", "bottom" }, left = { "left", "left" }, top_left = { "top_left", "top_right" }, top_right = { "top_right", "bottom_right" }, bottom_left = { "bottom_left", "bottom_right" }, over_bottom = { "bottom", "top" }, below = { "bottom", "bottom" }, bottom_end = { "bottom_right", "bottom_left" } }
 --: is(SIDES, Map(String, List(String)))
 
 -- over: what is in the window that it's to be shown in, or nil for a new one. is_added: what is in it stays, as another tab.
 local function open_window(o, options, over, is_added)
-	--: is(o, Options); is(options, presentations.Options); is(over, Optional(ui_windows.Opened)); is(is_added, Boolean)
+	--: is(o, Options); is(options, presentations.WindowOptions); is(over, Optional(ui_windows.WindowContentHandle)); is(is_added, Boolean)
 	--: returns(Optional(presentations.Window), Optional(String))
 	local person, view, noted, beside_kept = o.person, options.view, changes.new(), keeping.new(nil)
 	local inside, beside, menu, opened = nil, nil, nil, nil
-	--: is(inside, Optional(ui_windows.Inside)); is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu)); is(opened, Optional(ui_windows.Opened))
+	--: is(inside, Optional(ui_windows.WindowContext)); is(beside, Optional(besides.Beside)); is(menu, Optional(markings.Menu)); is(opened, Optional(ui_windows.WindowContentHandle))
 	local stays_here = false
 	-- What this content says of its window to o.states. is_pointed: the pointer is in the window. is_carried: the window is being moved since a press here.
 	local is_pointed, is_carried = false, false
 	local member = { covers = function()
-		local win, seen = inside and inside.win, options.seen()
+		local win, seen = inside and inside.win, options.get_theme()
 		local rects = {} --: is(rects, List(window_states.Rect))
 		if not win or not seen.readable then return { rects = rects, fade = 0 } end
 		local w, h, own = win.w / win.scale, win.h / win.scale, view.readable
@@ -196,20 +196,20 @@ local function open_window(o, options, over, is_added)
 		--: returns()
 		local all, tag = o.states, inside and inside.win.tag
 		if not all or not tag then return end
-		if e.type == "focus" then
+		if e.discriminator == "focus" then
 			all.focus(tag, e.focused)
-		elseif e.type == "resize" then
+		elseif e.discriminator == "resize" then
 			all.look()
-		elseif e.type == "pointer_move" then
+		elseif e.discriminator == "pointer_move" then
 			-- The desktop gives the pointer back when it has moved the window, and tells nothing of a move otherwise.
 			if is_carried then all.move() elseif not is_pointed then all.look() end
 			is_pointed = true
-		elseif e.type == "pointer_leave" and not e.popup then
+		elseif e.discriminator == "pointer_leave" and not e.popup then
 			-- A desktop that moves the window itself takes the pointer, and the button's release with it. It tells nothing else of that, so each time the pointer goes, windows are looked at
 			-- for a while.
 			is_pointed, is_carried = false, false
 			all.move()
-		elseif e.type == "pointer_button" and not e.down then
+		elseif e.discriminator == "pointer_button" and not e.is_pressed then
 			is_carried = false
 		else end
 	end
@@ -218,7 +218,7 @@ local function open_window(o, options, over, is_added)
 	local places, had_edges = nil, false --: is(places, Optional(List(popups.Rect)))
 	local function colors_now()
 		--: returns(markings.Colors)
-		return options.seen().colors
+		return options.get_theme().colors
 	end
 	-- The controls as they are now. Making them takes a while (every toolbar's parts, every row of buttons), and each showing of the window asks for them several times,
 	-- so they're kept until something that they were made of is written, and for at most CONTROLS_MS for what nobody notes.
@@ -226,7 +226,7 @@ local function open_window(o, options, over, is_added)
 	local controls_kept, controls_until = nil, 0 --: is(controls_kept, Optional(List(presentations.Control)))
 	local controls_reader = changes.reader(function()
 		controls_kept = nil
-		noted:wrote("controls")
+		noted:record_change("controls")
 	end)
 	local function controls_now()
 		--: returns(List(presentations.Control))
@@ -234,7 +234,7 @@ local function open_window(o, options, over, is_added)
 		local kept, now = controls_kept, o.now_ms()
 		if kept and now < controls_until then return kept end
 		if is_closed then return {} end
-		local made = changes.reading(controls_reader, options.controls)
+		local made = changes.track_reads(controls_reader, options.controls)
 		if not made then return options.controls() end
 		controls_kept, controls_until = made, now + CONTROLS_MS
 		return made
@@ -247,7 +247,7 @@ local function open_window(o, options, over, is_added)
 	end
 	local function nothing()
 		--: returns(elements.Element)
-		return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} }
+		return { discriminator = "drawing", w = 1, h = 1, draw = function() end, args = {} }
 	end
 
 	-- Beside the window ---------------------------------------------------------------------------------------------
@@ -259,36 +259,36 @@ local function open_window(o, options, over, is_added)
 		local word, out = key:match("^%a+") or key, {}
 		--: is(out, List(String))
 		for _, how in ipairs({ "drag", "click" }) do
-			for _, one in ipairs(o.bindings.by_press["thing " .. word .. ":" .. how] or {}) do out[#out + 1] = o.hands[one.id] end
+			for _, one in ipairs(o.bindings.bindings_by_input["thing " .. word .. ":" .. how] or {}) do out[#out + 1] = o.hands[one.id] end
 		end
 		return table.concat(out, " · ")
 	end
 	local function text_near(text, is_role)
 		--: is(text, String)
-		--: is(is_role, controls.Is)
+		--: is(is_role, controls.ControlProperties)
 		--: returns(elements.Element)
 		local colors = colors_now()
-		return { kind = "group", arrange = PADDED, is = is_role, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.halo, whole = true } } }
+		return { discriminator = "group", arrange = PADDED, is = is_role, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.text_halo, is_single_line = true } } }
 	end
 	local function handle()
 		--: returns(elements.Element)
 		local now, colors = control("handle"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = dots, args = { colors.fill, colors.line, colors.pale, colors.active, colors.round, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "grab" } }
+		return { discriminator = "drawing", w = 26, h = control_height.HEIGHT, draw = dots, args = { colors.fill, colors.line, colors.secondary_text_color, colors.active, colors.corner_radius_px, colors.text_halo and colors.text_halo.color or 0 }, background_corner_radius = colors.corner_radius_px, is = { role = "button", name = now.label, cursor = "grab" } }
 	end
 	local function name_near()
 		--: returns(elements.Element)
 		local now, colors = control("name"), colors_now()
 		if not now then return nothing() end
-		local lines = { { kind = "text", text = now.label, style = person.style(14), color = colors.ink, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
+		local lines = { { discriminator = "text", text = now.label, style = person.style(14), color = colors.ink, halo = colors.text_halo, is_single_line = true } } --: is(lines, List(elements.Element))
 		local function line(text)
 			--: is(text, String)
 			--: returns()
-			lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(12), color = colors.pale, halo = colors.halo } } }
+			lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(12), color = colors.secondary_text_color, halo = colors.text_halo } } }
 		end
 		for _, text in ipairs(now.lines) do line(text) end
 		if now.about then line(now.about) end
-		return { kind = "group", arrange = PADDED, is = { role = "button", name = now.label, cursor = "text" }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(2), children = lines } } }
+		return { discriminator = "group", arrange = PADDED, is = { role = "button", name = now.label, cursor = "text" }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(2), children = lines } } }
 	end
 	local function said_near()
 		--: returns(elements.Element)
@@ -299,31 +299,31 @@ local function open_window(o, options, over, is_added)
 	local function typed_near()
 		--: returns(elements.Element)
 		local now = control("typed")
-		local on, done = now and now.field, now and now.done
+		local on, done = now and now.field, now and now.on_editing_finished
 		if not now or not on or not done then return nothing() end
 		-- At an item it covers the name that it has now.
-		local style, colors = person.style(15), now.at and options.seen().opaque or colors_now()
+		local style, colors = person.style(15), now.at and options.get_theme().opaque or colors_now()
 		local ed = typing.wear(on, style)
-		local field = { kind = "text", key = "field", text = on.on:text(), style = style, color = colors.ink, halo = colors.halo, editor = ed, stamp = on:shown(), selection = colors.marked, selection_line = colors.marked_line, caret = colors.ink,
-			is = typing.edit({ name = now.label, field = on, done = function(how)
+		local field = { discriminator = "text", key = "field", text = on.edited_text:text(), style = style, color = colors.ink, halo = colors.text_halo, editor = ed, stamp = on:get_edit_revision(), selection = colors.selected_text_background_color, selection_line = colors.marked_line, caret = colors.ink,
+			is = typing.edit({ name = now.label, field = on, on_editing_ended = function(how)
 				if how == "left" then return end
 				local text = on:text()
 				done(how == "enter" and text ~= "" and text or nil)
 			end }) } --: is(field, elements.Element)
-		return { kind = "group", arrange = PADDED, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round },
-			{ kind = "group", arrange = now.is_wide and WIDE_PATH or WIDE, children = { { kind = "group", arrange = arranges.column(4), children = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, halo = colors.halo, whole = true }, field } } } } } }
+		return { discriminator = "group", arrange = PADDED, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
+			{ discriminator = "group", arrange = now.is_wide and WIDE_PATH or WIDE, children = { { discriminator = "group", arrange = arranges.column(4), children = { { discriminator = "text", text = now.label, style = person.style(12), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true }, field } } } } } }
 	end
 	local function copy_near()
 		--: returns(elements.Element)
 		local now, colors = control("copy_path"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = copy_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { discriminator = "drawing", w = 26, h = control_height.HEIGHT, draw = copy_sign, args = { colors.fill, colors.line, colors.corner_radius_px, colors.active, colors.ink, colors.text_halo and colors.text_halo.color or 0, now.is_done and 1 or 0 }, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	local function info_near()
 		--: returns(elements.Element)
 		local now, colors = control("info"), colors_now()
 		if not now then return nothing() end
-		return { kind = "drawing", w = 26, h = control_height.HEIGHT, draw = info_sign, args = { colors.fill, colors.line, colors.round, colors.active, colors.ink, colors.halo and colors.halo.color or 0 }, ground = colors.round, is = { role = "button", name = now.label, cursor = "pointer" } }
+		return { discriminator = "drawing", w = 26, h = control_height.HEIGHT, draw = info_sign, args = { colors.fill, colors.line, colors.corner_radius_px, colors.active, colors.ink, colors.text_halo and colors.text_halo.color or 0 }, background_corner_radius = colors.corner_radius_px, is = { role = "button", name = now.label, cursor = "pointer" } }
 	end
 	local STANDS = { info = { raw = true, make = info_near }, name = { raw = true, make = name_near }, said = { raw = false, make = said_near }, typed = { raw = false, make = typed_near },
 		handle = { raw = true, make = handle }, copy_path = { raw = true, make = copy_near } } --: is(STANDS, Map(String, Stand))
@@ -336,9 +336,9 @@ local function open_window(o, options, over, is_added)
 		--: is(id, Optional(String))
 		--: returns()
 		if open_id ~= id then
-			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.kept) and would be taken up again.
+			-- A panel opens at its top, as a menu does: where the one before it was scrolled to is kept with the window (ui.persistent_state) and would be taken up again.
 			scrolled.bar = bars.new()
-			scrolled.bar:go(0)
+			scrolled.bar:scroll_to(0)
 		end
 		open_id = id
 		if panel and panel_of ~= id then
@@ -348,10 +348,10 @@ local function open_window(o, options, over, is_added)
 		local now = id and control(id)
 		local field = now and now.chooser and now.chooser.field
 		if field then
-			field:select(0, field.on:length())
+			field:select(0, field.edited_text:length())
 			field:ask()
 		end
-		noted:wrote("open")
+		noted:record_change("open")
 	end
 	local chooser_nears = {} --: is(chooser_nears, Map(String, Function({ String }, { elements.Element })))
 	-- tip_on: the control that the tip belongs to
@@ -366,7 +366,7 @@ local function open_window(o, options, over, is_added)
 		return function(hint)
 			--: is(hint, Optional(String))
 			tip_of, tip_on, tip_ms = hint and function() return { text = hint, picture = nil } end or nil, id, o.now_ms() + HINT_MS
-			noted:wrote("tip")
+			noted:record_change("tip")
 		end
 	end
 	-- Where each control begins, from the left edge of the window; and of a row of buttons that doesn't fit, how many do, with what that was found out for.
@@ -384,7 +384,7 @@ local function open_window(o, options, over, is_added)
 			if not now or not chooser then return nothing() end
 			local window = inside
 			noted:read("fits")
-			return choosers.button(chooser, { person = person, colors = colors_now(), is_open = open_id == id, sign = now.sign, shows = options.seen().button_content, over = hint_for(id),
+			return choosers.button(chooser, { person = person, colors = colors_now(), is_panel_open = open_id == id, sign = now.sign, button_content = options.get_theme().button_content, on_hint_changed = hint_for(id),
 				room = window and math.max(LEAST_ROW, window.win.w / window.win.scale) - (begins[id] or 0) or nil, press = function()
 				local new = open_id ~= id and id or nil
 				open_chooser(new)
@@ -401,8 +401,8 @@ local function open_window(o, options, over, is_added)
 		if not chooser then return nothing() end
 		local room_w, room_h = nil, nil --: is(room_w, Optional(Number)); is(room_h, Optional(Number))
 		if inside then room_w, room_h = inside.win:room() end
-		return choosers.panel(chooser, { person = person, colors = options.seen().panel, is_open = true, press = function() open_chooser(nil) end, bar = scrolled.bar,
-			most = { w = math.min(PANEL_WIDE, room_w or PANEL_WIDE), h = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
+		return choosers.panel(chooser, { person = person, colors = options.get_theme().panel, is_panel_open = true, press = function() open_chooser(nil) end, bar = scrolled.bar,
+			max_panel_size = { w = math.min(PANEL_WIDE, room_w or PANEL_WIDE), h = math.floor((room_h or ROOM_HIGH) * PANEL_HIGH) } })
 	end
 	-- over_x: where the pointer is on it, from the left edge of the window (logical pixels). tip_of: what a slider says about the place under the pointer
 	-- turn_wheel(part): the wheel was turned over this part of the toolbar
@@ -418,9 +418,9 @@ local function open_window(o, options, over, is_added)
 			local bar, run = now and now.toolbar, now and now.run
 			if not bar or not run or not win then return nothing() end
 			local at = now and now.at
-			return toolbars.shown(bar, { person = person, colors = colors_now(), wide = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, over = function(new)
+			return toolbars.create_toolbar_element(bar, { person = person, colors = colors_now(), width_px = at and math.floor(at.w) or math.max(TOOLBAR, math.floor(win.w / win.scale)), run = run, on_hovered_tip_changed = function(new)
 				tip_of, tip_on, tip_ms = new, id, 0
-				noted:wrote("tip")
+				noted:record_change("tip")
 			end, hint = hint_for(id), wheel = function(part) if turn_wheel then turn_wheel(part) end end })
 		end
 		chooser_nears[id] = make
@@ -445,7 +445,7 @@ local function open_window(o, options, over, is_added)
 				room = math.max(LEAST_ROW, window.win.w / window.win.scale) - (begins[id] or 0) - AFTER_ROW
 				local labels = {} --: is(labels, List(String))
 				for i, one in ipairs(all) do labels[i] = one.label end
-				sign = ("%d %s "):format(room, options.seen().button_content) .. table.concat(labels, "\0")
+				sign = ("%d %s "):format(room, options.get_theme().button_content or "icon") .. table.concat(labels, "\0")
 				local fit = fitting[id]
 				if fit and fit.sign == sign then for i = #all, fit.count + 1, -1 do all[i] = nil end end
 				if #all == 0 then return nothing() end
@@ -453,8 +453,8 @@ local function open_window(o, options, over, is_added)
 			return buttons.row({ room = room, fits = function(count)
 				local new = { sign = sign, count = count } --: is(new, Fitting)
 				fitting[id] = new
-				noted:wrote("fits")
-			end, label = now.label, buttons = all, person = person, colors = colors_now(), run = run, over = hint_for(id), shows = options.seen().button_content })
+				noted:record_change("fits")
+			end, label = now.label, buttons = all, person = person, colors = colors_now(), run = run, on_hint_changed = hint_for(id), button_content = options.get_theme().button_content })
 		end
 		chooser_nears[id] = make
 		return make
@@ -470,19 +470,19 @@ local function open_window(o, options, over, is_added)
 				return { text = more and more .. "\n" .. hint or hint, picture = nil }
 			end, key, o.now_ms() + HINT_MS
 		elseif tip_on == key then tip_of = nil end
-		noted:wrote("tip")
+		noted:record_change("tip")
 	end
 	-- What another program asks about the thing: who asks, its question, and the buttons that answer, if anybody still waits.
 	local function ask_near()
 		--: returns(elements.Element)
 		local now, colors = control("ask"), colors_now()
 		if not now then return nothing() end
-		local lines = { { kind = "text", text = now.label, style = person.style(12), color = colors.pale, halo = colors.halo, whole = true } } --: is(lines, List(elements.Element))
-		for _, text in ipairs(now.lines) do lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.halo } } } end
-		local all = { { kind = "group", arrange = PADDED, is = { role = "status", name = now.label .. (now.lines[1] and ": " .. now.lines[1] or "") }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(2), children = lines } } } } --: is(all, List(elements.Element))
+		local lines = { { discriminator = "text", text = now.label, style = person.style(12), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true } } --: is(lines, List(elements.Element))
+		for _, text in ipairs(now.lines) do lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(14), color = colors.ink, halo = colors.text_halo } } } end
+		local all = { { discriminator = "group", arrange = PADDED, is = { role = "status", name = now.label .. (now.lines[1] and ": " .. now.lines[1] or "") }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(2), children = lines } } } } --: is(all, List(elements.Element))
 		local list = now.buttons
 		if list and #list() > 0 then all[2] = buttons_near("ask")("ask") end
-		return { kind = "group", arrange = arranges.row(GAP), children = all }
+		return { discriminator = "group", arrange = arranges.row(GAP), children = all }
 	end
 	STANDS.ask = { raw = false, make = ask_near }
 	STANDS.loses = { raw = false, make = function()
@@ -498,20 +498,20 @@ local function open_window(o, options, over, is_added)
 		local tabs = now and now.tabs
 		if not now or not tabs then return nothing() end
 		local all = {} --: is(all, List(tab_strips.Tab))
-		for i, one in ipairs(tabs) do all[i] = { label = one.label, is_shown = one.is_shown, is_unsaved = one.is_unsaved } end
-		return tab_strips.row({ label = now.label, tabs = all, person = person, colors = colors_now(), hovered = tab_over, show = function(i)
+		for i, one in ipairs(tabs) do all[i] = { label = one.label, is_active = one.is_active, is_unsaved = one.is_unsaved } end
+		return tab_strips.row({ label = now.label, tabs = all, person = person, colors = colors_now(), hovered = tab_over, on_tab_selected = function(i)
 			local one = tabs[i]
-			if one then one.show() end
+			if one then one.activate() end
 		end, close = function(i)
 			local one = tabs[i]
 			if one then one.close() end
 		end, drag = function(i)
 			local one = tabs[i]
 			if one then one.drag() end
-		end, over = function(i)
+		end, on_hovered_tab_changed = function(i)
 			if tab_over == i then return end
 			tab_over = i
-			noted:wrote("tab")
+			noted:record_change("tab")
 		end })
 	end
 	STANDS.tabs = { raw = false, make = tabs_near }
@@ -523,10 +523,10 @@ local function open_window(o, options, over, is_added)
 		local picture = tip.picture
 		if picture and inside then
 			local w, h = picture.w / inside.win.scale, picture.h / inside.win.scale
-			lines[1] = { kind = "group", arrange = arranges.row(0), children = { { kind = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = picture, x = 0, y = 0, w = w, h = h }) end, args = {} } } }
+			lines[1] = { discriminator = "group", arrange = arranges.row(0), children = { { discriminator = "drawing", w = w, h = h, draw = function(list) list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = picture, x = 0, y = 0, w = w, h = h }) end, args = {} } } }
 		end
-		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { kind = "group", arrange = WRAPPED, children = { { kind = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.halo } } } end
-		return { kind = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.round }, ground = colors.round }, { kind = "group", arrange = arranges.column(4), children = lines } } }
+		for text in tip.text:gmatch("[^\n]+") do lines[#lines + 1] = { discriminator = "group", arrange = WRAPPED, children = { { discriminator = "text", text = text, style = person.style(13), color = colors.ink, halo = colors.text_halo } } } end
+		return { discriminator = "group", arrange = PADDED, is = { role = "tooltip", name = tip.text }, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = arranges.column(4), children = lines } } }
 	end
 	local function tip_near()
 		--: returns(elements.Element)
@@ -547,7 +547,7 @@ local function open_window(o, options, over, is_added)
 			end
 		end
 		-- It covers the text of other rows, so it's opaque whatever the settings say.
-		return tipped(function() return { text = text, picture = small.picture } end, options.seen().opaque)
+		return tipped(function() return { text = text, picture = small.picture } end, options.get_theme().opaque)
 	end
 	-- What isn't in o.beside isn't shown, except what is said and asked, which is where the name is.
 	local sides = { said = "bottom_left", typed = "bottom_left", tabs = "tabs" } --: is(sides, Map(String, String))
@@ -565,12 +565,12 @@ local function open_window(o, options, over, is_added)
 		local place = {} --: is(place, Map(String, Number))
 		for i, one in ipairs(o.beside) do place[one.id] = i end
 		-- The row above the tab strip comes once the strip is there: it's opened where it belongs, as Hyprland 0.57.2 goes on sending the pointer to where a popup was before it was moved.
-		local strip = not o.tabs_above() and control("tabs") ~= nil and beside and beside:near("tabs")
+		local strip = not o.tabs_above() and control("tabs") ~= nil and beside and beside:find_attached_popup("tabs")
 		local waits = control("tabs") ~= nil and not o.tabs_above() and not (strip and strip:box())
 		for _, one in ipairs(controls_now()) do
 			if waits and not one.at and sides[one.id] == "top_left" then continue end
 			local how, side = STANDS[one.id], one.at and ((one.buttons or one.id == "said") and "below" or "over_bottom") or sides[one.id]
-			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, side = side, at = one.at, make = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
+			if side and not (is_covered and side:find("^bottom")) then out[#out + 1] = { key = one.id, placement = side, anchor_box = one.at, create_content = how and how.make or one.toolbar and toolbar_near(one.id) or one.buttons and buttons_near(one.id) or chooser_near(one.id), raw = how ~= nil and how.raw, is_kept = one.is_kept or one.id == open_id } end
 		end
 		local last = place.name or 0
 		table.sort(out, function(a, b) return (place[a.key] or last) < (place[b.key] or last) end)
@@ -578,36 +578,36 @@ local function open_window(o, options, over, is_added)
 	end
 
 	local function with(given)
-		--: is(given, ui_windows.Inside)
-		--: returns(ui_windows.With)
+		--: is(given, ui_windows.WindowContext)
+		--: returns(ui_windows.WindowExtension)
 		inside = given
 		local win = given.win
 		-- surface: picks which one of the look's it is.
 		local function open_near(root, place, pointer, surface)
 			--: is(root, Function({ String }, { elements.Element }))
-			--: is(place, nears.Place)
+			--: is(place, nears.AttachedPopupPlacement)
 			--: is(pointer, Optional(nears.Pointer))
 			--: is(surface, Function({ seens.Backdrop }, { List(kinds.Effect) }))
 			--: returns(Optional(nears.Near))
-			local near, why = nears.open({ win = win, copy_text = given.copy_text, person = person, now_ms = given.now_ms, kept = beside_kept:under("near " .. tostring(root)), root = root, place = place, cursor = given.cursor, pointer = pointer, backdrop = function() return surface(options.seen().backdrop) end })
+			local near, why = nears.open({ win = win, copy_text = given.copy_text, person = person, now_ms = given.now_ms, ui_state = beside_kept:get_scoped_state("near " .. tostring(root)), root = root, placement = place, cursor = given.cursor, pointer = pointer, backdrop = function() return surface(options.get_theme().backdrop) end })
 			if why and why ~= "what it belongs to isn't shown yet" then o.log(why) end
 			return near
 		end
-		local marks = markings.new({ person = person, colors = function() return options.seen().marking end, now_ms = given.now_ms, open = function(root, x, y, pointer)
-			return open_near(root, { rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", adjust = { "slide_x", "slide_y" } }, pointer, function(all) return all.marking end)
+		local marks = markings.new({ person = person, colors = function() return options.get_theme().marking end, now_ms = given.now_ms, open = function(root, x, y, pointer)
+			return open_near(root, { rect = { x = x * win.scale, y = y * win.scale, w = 1, h = 1 }, anchor = "center", gravity = "center", constraint_adjustments = { "slide_x", "slide_y" } }, pointer, function(all) return all.marking end)
 		end })
 		menu = marks
-		local shown_now = besides.new({ gap = GAP, controls = stand, now_ms = given.now_ms, is_open = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, inside = function(control)
+		local shown_now = besides.new({ gap_px = GAP, controls = stand, now_ms = given.now_ms, has_open_popup = function() return open_id ~= nil or marks:is_open() or control("typed") ~= nil end, find_inner_row = function(control)
 			-- The tab strip and the controls above the window are two rows.
-			if control.at then return nil end
-			if control.side == "tabs" then return o.tabs_above() and "top_left" or nil end
-			return control.side == "top_left" and not o.tabs_above() and "tabs" or nil
-		end, place = function(control, before, above, no_room, past, is_back)
-			local at, box, scale = SIDES[control.side] or {}, control.at, win.scale
+			if control.anchor_box then return nil end
+			if control.placement == "tabs" then return o.tabs_above() and "top_left" or nil end
+			return control.placement == "top_left" and not o.tabs_above() and "tabs" or nil
+		end, compute_popup_placement = function(control, before, above, no_room, past, is_back)
+			local at, box, scale = SIDES[control.placement] or {}, control.anchor_box, win.scale
 			local anchor, gravity, dx, dy = at[1] or "bottom", at[2] or "bottom", 0, 0
 			if before and box then
 				-- Away from that edge of the box.
-				dy = (control.side == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.h) * scale
+				dy = (control.placement == "below" and before.y + before.h + GAP * scale or before.y - GAP * scale) - (box.y + box.h) * scale
 			elseif before then
 				-- An offset from the same corner of the window that the one before has.
 				local gap = GAP * scale
@@ -618,14 +618,14 @@ local function open_window(o, options, over, is_added)
 			end
 			-- The tab strip and the controls above the window are two rows: the outer one begins above the inner one.
 			local inner = nil --: is(inner, Optional(popups.Rect))
-			if not before and not box and not past and control.side == "tabs" and o.tabs_above() then
+			if not before and not box and not past and control.placement == "tabs" and o.tabs_above() then
 				for _, other in ipairs(controls_now()) do
-					local near = sides[other.id] == "top_left" and beside and beside:near(other.id)
+					local near = sides[other.id] == "top_left" and beside and beside:find_attached_popup(other.id)
 					local its = near and near:box()
 					if its and (not inner or its.y < inner.y) then inner = its end
 				end
-			elseif not before and not box and not past and control.side == "top_left" and not o.tabs_above() then
-				local near = beside and beside:near("tabs")
+			elseif not before and not box and not past and control.placement == "top_left" and not o.tabs_above() then
+				local near = beside and beside:find_attached_popup("tabs")
 				inner = near and near:box()
 			end
 			if inner then dy = inner.y - GAP * scale end
@@ -639,10 +639,10 @@ local function open_window(o, options, over, is_added)
 			local from = anchor:find("left") and dx / scale or 0
 			if begins[control.key] ~= from then
 				begins[control.key] = from
-				noted:wrote("fits")
+				noted:record_change("fits")
 			end
 			-- The first control on a side keeps the same gap from the window, as the compositor draws its border outside of the window. Those that lie over the content don't.
-			if not before and not box and not past and not above and not inner and control.side ~= "over_bottom" then
+			if not before and not box and not past and not above and not inner and control.placement ~= "over_bottom" then
 				if anchor:find("top") and gravity:find("top") then dy = -GAP * scale
 				elseif anchor:find("bottom") and gravity:find("bottom") then dy = GAP * scale
 				elseif gravity:find("right") then dx = GAP * scale
@@ -656,23 +656,23 @@ local function open_window(o, options, over, is_added)
 				-- At the edge of the screen, the one above it lies over the content, and then this one goes above that.
 				if no_room or above.y + above.h <= win.h + 1 then gravity, dy = gravity:gsub("^bottom", "top"), above.y - win.h - gap
 				else
-					return { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = 0, dy = above.y + above.h - win.h + gap, adjust = { "slide_x", "slide_y" } }
+					return { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = 0, dy = above.y + above.h - win.h + gap, constraint_adjustments = { "slide_x", "slide_y" } }
 				end
 			end
-			return { rect = box and { x = box.x * scale, y = box.y * scale, w = box.w * scale, h = box.h * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = dx, dy = dy, adjust = { "slide_x", "slide_y" } }
-		end, open = function(control, place, pointer) return open_near(control.make, place, pointer, function(all) return all.menu end) end, told = function(what, key, x, y)
+			return { rect = box and { x = box.x * scale, y = box.y * scale, w = box.w * scale, h = box.h * scale } or { x = 0, y = 0, w = win.w, h = win.h }, anchor = anchor, gravity = gravity, dx = dx, dy = dy, constraint_adjustments = { "slide_x", "slide_y" } }
+		end, open = function(control, place, pointer) return open_near(control.create_content, place, pointer, function(all) return all.menu end) end, on_pointer_event = function(what, key, x, y)
 			local word = key:match("^%a+") or key
 			if what == "enter" or what == "leave" then
 				if HINTED[key] then say_hint(key, what == "enter") end
 				return
 			end
 			if what == "over" then over_x = x end
-			local event = { x = x, y = y, is_held = false, on = key } --: is(event, bindings.Event)
+			local event = { x = x, y = y, is_button_pressed = false, control_id = key } --: is(event, bindings.Event)
 			if HINTED[key] and (what == "drag" or what == "click") then say_hint(key, false) end
 			if what == "click" or what == "drag" then
 				local is_taken = options.press(word .. ":" .. what, false, event)
 				-- From here on, the compositor has the pointer. If the window is moved in another way instead, the pressed element has to stay, because removing it would count as releasing the button.
-				if what == "drag" and is_taken and beside and not stays_here then beside:let_go() end
+				if what == "drag" and is_taken and beside and not stays_here then beside:cancel_press() end
 				stays_here = false
 			end
 		end })
@@ -681,13 +681,13 @@ local function open_window(o, options, over, is_added)
 		local function show_panel()
 			local id = open_id
 			if id and not panel then
-				local button = shown_now:near(id)
+				local button = shown_now:find_attached_popup(id)
 				local box = button and button:box() or nil
 				if sides[id] and not box then return end
 				local is_low = (sides[id] or ""):find("^bottom") ~= nil
-				panel, panel_of = open_near(panel_near, { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = is_low and "bottom_left" or "top_left", gravity = is_low and "top_right" or "bottom_right", dx = box and box.x or 0, dy = (is_low and -GAP or GAP) * win.scale, adjust = { "slide_x", "slide_y" } }, nil, function(all) return all.panel end), id
+				panel, panel_of = open_near(panel_near, { rect = { x = 0, y = 0, w = win.w, h = win.h }, anchor = is_low and "bottom_left" or "top_left", gravity = is_low and "top_right" or "bottom_right", dx = box and box.x or 0, dy = (is_low and -GAP or GAP) * win.scale, constraint_adjustments = { "slide_x", "slide_y" } }, nil, function(all) return all.panel end), id
 			end
-			if panel then panel:show() end
+			if panel then panel:draw_if_changed() end
 		end
 		local tip, tip_x, moved_at = nil, 0, 0 --: is(tip, Optional(nears.Near))
 		local tip_id = nil --: is(tip_id, Optional(String))
@@ -700,7 +700,7 @@ local function open_window(o, options, over, is_added)
 		local function show_tip()
 			if not tip_of and not tip then return end
 			local id = tip_on
-			local near = id and shown_now:near(id)
+			local near = id and shown_now:find_attached_popup(id)
 			local box = near and near:box()
 			if not near then tip_of = nil end
 			if not tip_of or not box then
@@ -712,29 +712,29 @@ local function open_window(o, options, over, is_added)
 			if not tip and o.now_ms() < tip_ms then return end
 			local x = id and HINTED[id] and box.x or over_x * win.scale
 			local at = math.max(0, math.min(win.w - 1, x))
-			local place = { rect = { x = at, y = 0, w = 1, h = win.h }, anchor = "bottom", gravity = "top", dx = x - at, dy = box.y - win.h - GAP * win.scale, adjust = { "slide_x", "slide_y" } } --: is(place, nears.Place)
+			local place = { rect = { x = at, y = 0, w = 1, h = win.h }, anchor = "bottom", gravity = "top", dx = x - at, dy = box.y - win.h - GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } --: is(place, nears.AttachedPopupPlacement)
 			-- At the top of the screen it would cover its own button. Then it is as far below the edge of the window as it would be above it.
-			if box.y < 0 then place = { rect = { x = at, y = 0, w = 1, h = 1 }, anchor = "top", gravity = "top", dx = 0, dy = box.y - GAP * win.scale, adjust = { "flip_y", "slide_x", "slide_y" } } end
+			if box.y < 0 then place = { rect = { x = at, y = 0, w = 1, h = 1 }, anchor = "top", gravity = "top", dx = 0, dy = box.y - GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x", "slide_y" } } end
 			-- Below the handle, so that neither covers the other, whichever edge of the screen is near.
-			if id == "handle" then place = { rect = { x = win.w - 1, y = 0, w = 1, h = 1 }, anchor = "top_left", gravity = "bottom_right", dx = box.x - win.w + 1, dy = box.y + box.h + GAP * win.scale, adjust = { "slide_x", "slide_y" } } end
+			if id == "handle" then place = { rect = { x = win.w - 1, y = 0, w = 1, h = 1 }, anchor = "top_left", gravity = "bottom_right", dx = box.x - win.w + 1, dy = box.y + box.h + GAP * win.scale, constraint_adjustments = { "slide_x", "slide_y" } } end
 			if id == "name" or id == "copy_path" or id == "info" then
 				-- Below their row; above it where the row lies over the content, as there is no room below the window then.
 				local is_over, top, bottom = box.y < win.h - 1, box.y, box.y + box.h
 				for _, other in ipairs({ "copy_path", "info", "name", "said" }) do
-					local beside_it = shown_now:near(other)
+					local beside_it = shown_now:find_attached_popup(other)
 					local its = beside_it and beside_it:box()
 					if its then top, bottom = math.min(top, its.y), math.max(bottom, its.y + its.h) end
 				end
-				place = { rect = { x = at, y = win.h - 1, w = 1, h = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", dx = x - at, dy = is_over and top - win.h - GAP * win.scale or bottom - win.h + GAP * win.scale, adjust = { "flip_y", "slide_x" } }
+				place = { rect = { x = at, y = win.h - 1, w = 1, h = 1 }, anchor = "bottom_left", gravity = is_over and "top_right" or "bottom_right", dx = x - at, dy = is_over and top - win.h - GAP * win.scale or bottom - win.h + GAP * win.scale, constraint_adjustments = { "flip_y", "slide_x" } }
 			end
-			if tip and (tip.gone or tip_id ~= id) then
+			if tip and (tip.is_closed or tip_id ~= id) then
 				tip:close()
 				tip = nil
 			end
 			tip_id = id
-			if not tip then tip = open_near(tip_near, place, nil, function(all) return all.menu end) elseif tip_x ~= x then tip:put(place) end
+			if not tip then tip = open_near(tip_near, place, nil, function(all) return all.menu end) elseif tip_x ~= x then tip:set_placement(place) end
 			tip_x = x
-			if tip then tip:show() end
+			if tip then tip:draw_if_changed() end
 		end
 		-- hover_ms: when the preview of what lies at hover_x, hover_y is due (logical pixels); nil: the pointer didn't move there since something was done.
 		local buttons_down = 0
@@ -750,31 +750,31 @@ local function open_window(o, options, over, is_added)
 			if buttons_down > 0 or open_id or not options.hover then return end
 			local before = hovered
 			if before then
-				local now = options.hover(given.at(x, y))
+				local now = options.hover(given.list_element_paths_at(x, y))
 				if now and now.key == before.key then return end
 				end_hover()
 			end
 			hover_ms, hover_x, hover_y = o.now_ms() + HOVER_MS, x, y
 		end
 		local function show_hover()
-			if open_id or marks:is_open() or hover and hover.gone then return end_hover() end
+			if open_id or marks:is_open() or hover and hover.is_closed then return end_hover() end
 			local due = hover_ms
 			if due and o.now_ms() >= due then
 				hover_ms = nil
-				hovered = options.hover and options.hover(given.at(hover_x, hover_y)) or nil
-				noted:wrote("hover")
+				hovered = options.hover and options.hover(given.list_element_paths_at(hover_x, hover_y)) or nil
+				noted:record_change("hover")
 				if hovered then
 					hover = open_near(hover_near, { rect = { x = math.max(0, math.min(win.w - 1, math.floor(hover_x * win.scale))), y = math.max(0, math.min(win.h - 1, math.floor(hover_y * win.scale))), w = 1, h = 1 }, anchor = "bottom_right", gravity = "bottom_right",
-						dx = HOVER_GAP * win.scale, dy = HOVER_GAP * win.scale, adjust = { "flip_x", "flip_y", "slide_x", "slide_y" }, passes = true }, nil, function() return {} end)
+						dx = HOVER_GAP * win.scale, dy = HOVER_GAP * win.scale, constraint_adjustments = { "flip_x", "flip_y", "slide_x", "slide_y" }, is_pointer_transparent = true }, nil, function() return {} end)
 				end
 			end
-			if hover then hover:show() end
+			if hover then hover:draw_if_changed() end
 		end
 		-- Whether they rest because nothing was done, and not because of typing.
 		local rests_idle = false
 		local function rests_in()
 			--: returns(Optional(Number))
-			if not shown_now.are_shown or not shown_now.is_over or shown_now.on or shown_now.pressed or open_id then return nil end
+			if not shown_now.are_shown or not shown_now.is_pointer_over_content or shown_now.hovered_control_key or shown_now.pressed_control or open_id then return nil end
 			local _, bar = bar_now()
 			return bar and bar.is_idle_hidden() and math.max(0, moved_at + IDLE - o.now_ms()) or nil
 		end
@@ -784,10 +784,10 @@ local function open_window(o, options, over, is_added)
 		local function take_pointer()
 			--: returns()
 			local w, h = math.floor(win.w / win.scale), math.floor(win.h / win.scale)
-			local look = options.seen()
-			local where = not marks:is_open() and not given.is_over() and look.through and way.taken(view, look, w, h) or nil
+			local look = options.get_theme()
+			local where = not marks:is_open() and not given.has_pointer_overlay() and look.through and way.get_input_region(view, look, w, h) or nil
 			local has_edges = shown_now.are_shown
-			local now = where and (where.says or ("%d %d %d"):format(given.drawn(), w, h)) or ""
+			local now = where and (where.says or ("%d %d %d"):format(given.get_draw_count(), w, h)) or ""
 			if now ~= wants_taken then wants_taken, wanted_since = now, o.now_ms() end
 			local is_new = wants_taken ~= taken and (not where or o.now_ms() >= wanted_since + SETTLED_MS or took_ms <= CHEAP_MS and o.now_ms() >= computed_at + AGAIN_MS)
 			if not is_new and (has_edges == had_edges or not places) then return end
@@ -836,7 +836,7 @@ local function open_window(o, options, over, is_added)
 				add(0, 0, EDGES, h)
 				add(w - EDGES, 0, EDGES, h)
 			end
-			win:takes(rects)
+			win:set_input_region(rects)
 		end
 		-- Something is dragged over a control beside the window: a tab or a file over the strip or the others joins the window's tabs.
 		local function drag_beside(e)
@@ -844,26 +844,26 @@ local function open_window(o, options, over, is_added)
 			--: returns(Boolean)
 			local drops, on, index = options.drop_beside, nil, nil --: is(on, Optional(nears.Near)); is(index, Optional(Number))
 			for _, other in ipairs(controls_now()) do
-				local near = shown_now:near(other.id)
+				local near = shown_now:find_attached_popup(other.id)
 				if near and near.popup == e.popup then
 					on = near
 					if other.id == "tabs" then
-						for _, node in ipairs(near.input:at(e.x / near.popup.scale, e.y / near.popup.scale)) do index = index or tonumber(node.path:match("tab (%d+)")) end
+						for _, node in ipairs(near.input:list_nodes_at(e.x / near.popup.scale, e.y / near.popup.scale)) do index = index or tonumber(node.path:match("tab (%d+)")) end
 					end
 				end
 			end
 			-- No pointer comes while something is dragged: this keeps the controls there.
-			shown_now:over(on ~= nil and e.what ~= "leave" and e.what ~= "drop")
-			if e.what == "leave" then return true end
-			local as = on and drops and drops.takes(e.given) or nil
-			if e.what ~= "drop" then
-				e.given.take(as)
+			shown_now:set_pointer_over_content(on ~= nil and e.drag_phase ~= "leave" and e.drag_phase ~= "drop")
+			if e.drag_phase == "leave" then return true end
+			local as = on and drops and drops.takes(e.data_offer) or nil
+			if e.drag_phase ~= "drop" then
+				e.data_offer.accept_type(as)
 				return true
 			end
-			if as and drops then drops.take(e.given, index) else e.given.done() end
+			if as and drops then drops.take(e.data_offer, index) else e.data_offer.finish_reading() end
 			return true
 		end
-		local helps = help_popups.new({ person = person, colors = function() return options.seen().panel end, scale = function() return win.scale end, open = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
+		local helps = help_popups.new({ person = person, colors = function() return options.get_theme().panel end, scale = function() return win.scale end, open = function(root, place, pointer) return open_near(root, place, pointer, function(all) return all.panel end) end })
 		local size = ""
 		-- What ends the offer of a field once everybody has had the key that was pressed; it does nothing if that has begun it.
 		local offer_ends = nil --: is(offer_ends, Optional(Function({}, {})))
@@ -872,19 +872,19 @@ local function open_window(o, options, over, is_added)
 		local function key_event(e)
 			--: is(e, windows.Key)
 			--: returns(Boolean)
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time }
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
 			local name = bindings.of_key(key)
-			local event = { x = nil, y = nil, is_held = false, on = nil, text = key.text, holding = holding, key = key.key, again = key.again } --: is(event, bindings.Event)
+			local event = { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = key.text, holding = holding, key = key.key, is_repeat = key.is_repeat } --: is(event, bindings.Event)
 			local over = panel
-			if key.key == "escape" and (given.input:give_up() or over ~= nil and over:give_up()) then return true end
+			if key.key == "escape" and (given.input:cancel_selection_frame_or_painting() or over ~= nil and over:cancel_selection_frame_or_painting()) then return true end
 			if marks:is_open() then
 				if name then bindings.run(o.bindings, marks:commands(), "menu", name, false, event) end
 				return true
 			end
 			local open_panel = panel
 			if open_panel then
-				if name and bindings.has(o.bindings, "cancel", "thing", name) then
+				if name and bindings.is_bound(o.bindings, "cancel", "thing", name) then
 					open_chooser(nil)
 					return true
 				end
@@ -895,7 +895,7 @@ local function open_window(o, options, over, is_added)
 				return true
 			end
 			local asked = control("typed")
-			local near, ends = asked and shown_now:near("typed"), asked and asked.offer_ends
+			local near, ends = asked and shown_now:find_attached_popup("typed"), asked and asked.offer_ends
 			if ends then
 				if not bindings.is_modifier(key) then offer_ends = ends end
 			elseif near then
@@ -903,10 +903,10 @@ local function open_window(o, options, over, is_added)
 				return true
 			end
 			local typed_in = given.input:field()
-			if typed_in and typing.claims(typed_in, key) then return false end
-			if not typed_in and given.input:uses(key) then return false end
+			if typed_in and typing.is_field_help_key(typed_in, key) then return false end
+			if not typed_in and given.input:can_focused_element_handle_key(key) then return false end
 			-- Typing hides the controls, so that they don't cover the text.
-			if key.text and not key.ctrl and not bar_now() then shown_now:rest() end
+			if key.text and not key.ctrl and not bar_now() then shown_now:hide_until_pointer_moves() end
 			local is_in_text, uses_key = given.input:types(key), options.view.uses_key
 			if uses_key and not is_in_text and uses_key(key, not win.no_key_up) then return true end
 			for _, press in ipairs(bindings.presses(key)) do if options.press(press, is_in_text, event) then return true end end
@@ -927,12 +927,12 @@ local function open_window(o, options, over, is_added)
 			local by = steps or e.dy / win.scale / WHEEL_STEP
 			if turned_on ~= (on or "") or turned * by < 0 then turned, turned_on = 0, on or "" end
 			turned = turned + by
-			local name = bindings.of_key({ key = (on and on .. ":" or "") .. (turned < 0 and "wheel:up" or "wheel:down"), text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, again = false, time = 0 })
-			if not name or #(o.bindings.by_press["thing " .. name] or {}) == 0 then
+			local name = bindings.of_key({ key = (on and on .. ":" or "") .. (turned < 0 and "wheel:up" or "wheel:down"), text = nil, shift = shift, ctrl = ctrl, alt = alt, super = super, is_repeat = false, time = 0 })
+			if not name or #(o.bindings.bindings_by_input["thing " .. name] or {}) == 0 then
 				turned = 0
 				return false
 			end
-			local event = { x = x, y = y, is_held = false, on = on } --: is(event, bindings.Event)
+			local event = { x = x, y = y, is_button_pressed = false, control_id = on } --: is(event, bindings.Event)
 			while math.abs(turned) >= 1 do
 				turned = turned - (turned < 0 and -1 or 1)
 				is_taken_here = options.press(name, given.input:types(nil), event)
@@ -947,7 +947,7 @@ local function open_window(o, options, over, is_added)
 			local now = buttons_down > 0 or marks:is_open()
 			if now == is_still then return end
 			is_still = now
-			local keep = options.view.keep_still
+			local keep = options.view.set_automatic_movement_paused
 			if keep then keep(now) end
 		end
 		-- way.View's key_moved.
@@ -957,53 +957,53 @@ local function open_window(o, options, over, is_added)
 			local hear = options.view.key_moved
 			if not hear or not kernel_number then return end
 			-- One that is let go counts everywhere, or it would stay down.
-			if not is_down or not (marks:is_open() or panel or shown_now:near("typed") or given.input:types(nil)) then hear(kernel_number, is_down) end
+			if not is_down or not (marks:is_open() or panel or shown_now:find_attached_popup("typed") or given.input:types(nil)) then hear(kernel_number, is_down) end
 		end
 		return { holes = function()
 			local all, tag = o.states, win.tag
 			return all and tag and all.of(tag).holes or {}
 		end, event = function(e)
 			tell_states(e)
-			if e.type == "drag" and e.popup then return drag_beside(e) end
-			if e.type == "drag" then
+			if e.discriminator == "drag" and e.popup then return drag_beside(e) end
+			if e.discriminator == "drag" then
 				local drops = options.drop_beside
-				if drops and drops.joins(e.given) then shown_now:over(e.what ~= "leave" and e.what ~= "drop") end
+				if drops and drops.joins(e.data_offer) then shown_now:set_pointer_over_content(e.drag_phase ~= "leave" and e.drag_phase ~= "drop") end
 			else end
-			scrolled = e.type == "scroll" and e or nil
-			if e.type == "pointer_button" and not e.popup then buttons_down = math.max(0, buttons_down + (e.down and 1 or -1)) elseif e.type == "pointer_leave" then buttons_down = 0 else end
+			scrolled = e.discriminator == "scroll" and e or nil
+			if e.discriminator == "pointer_button" and not e.popup then buttons_down = math.max(0, buttons_down + (e.is_pressed and 1 or -1)) elseif e.discriminator == "pointer_leave" then buttons_down = 0 else end
 			tell_still()
-			if e.type == "pointer_button" or e.type == "pointer_leave" or e.type == "scroll" or e.type == "key" or e.type == "drag" then end_hover() else end
-			if e.type == "pointer_button" then
-				local asked, near = e.down and control("typed") or nil, shown_now:near("typed")
+			if e.discriminator == "pointer_button" or e.discriminator == "pointer_leave" or e.discriminator == "scroll" or e.discriminator == "key" or e.discriminator == "drag" then end_hover() else end
+			if e.discriminator == "pointer_button" then
+				local asked, near = e.is_pressed and control("typed") or nil, shown_now:find_attached_popup("typed")
 				local ends = asked and asked.offer_ends
-				if ends and near and near.popup == e.popup then options.press("typed:click", false, { x = nil, y = nil, is_held = true, on = nil }) elseif ends then ends() end
+				if ends and near and near.popup == e.popup then options.press("typed:click", false, { x = nil, y = nil, is_button_pressed = true, control_id = nil }) elseif ends then ends() end
 			else end
-			if e.type == "resize" and not e.popup then
+			if e.discriminator == "resize" and not e.popup then
 				local now = ("%d %d"):format(e.w, e.h)
 				if now ~= size then
 					size = now
 					marks:close()
 					open_chooser(nil)
-					shown_now:moved()
+					shown_now:close_all_popups()
 				end
 				return false
-			elseif e.type == "key" then
+			elseif e.discriminator == "key" then
 				if not e["repeat"] then tell_moved(e.kernel_number, true) end
 				return key_event(e)
-			elseif e.type == "key_up" then
+			elseif e.discriminator == "key_up" then
 				tell_moved(e.kernel_number, false)
 				bindings.release(holding, e.key)
 				return true
-			elseif e.type == "modifier" then
+			elseif e.discriminator == "modifier" then
 				tell_moved(e.kernel_number, true)
 				-- Only a held binding can have it, and only where a key would get to the bindings.
-				if marks:is_open() or panel or shown_now:near("typed") then return true end
-				options.press(e.key, given.input:types(nil), { x = nil, y = nil, is_held = false, on = nil, holding = holding, key = e.key, again = false })
+				if marks:is_open() or panel or shown_now:find_attached_popup("typed") then return true end
+				options.press(e.key, given.input:types(nil), { x = nil, y = nil, is_button_pressed = false, control_id = nil, holding = holding, key = e.key, is_repeat = false })
 				return true
-			elseif e.type == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
-			elseif e.type == "focus" then
+			elseif e.discriminator == "scroll" and not e.popup and not marks:is_open() then return wheel_event(e, nil)
+			elseif e.discriminator == "focus" then
 				if e.focused then
-					options.came_forward()
+					options.on_focused()
 				else
 					bindings.release(holding, nil)
 					local hear = options.view.key_moved
@@ -1012,13 +1012,13 @@ local function open_window(o, options, over, is_added)
 					if asked and asked.offer_ends then asked.offer_ends() end
 					marks:close()
 					open_chooser(nil)
-					shown_now:over(false)
+					shown_now:set_pointer_over_content(false)
 				end
 				return false
-			elseif e.type == "move_answered" then
-				if e.is_moving then shown_now:let_go() else options.move_refused() end
+			elseif e.discriminator == "move_answered" then
+				if e.is_moving then shown_now:cancel_press() else options.move_refused() end
 				return true
-			elseif e.type == "pointer_move" and not e.popup then
+			elseif e.discriminator == "pointer_move" and not e.popup then
 				local x, y = e.x / win.scale, e.y / win.scale
 				if marks:is_open() then
 					marks:move(x, y)
@@ -1026,48 +1026,48 @@ local function open_window(o, options, over, is_added)
 				end
 				moved_at = o.now_ms()
 				hover_at(x, y)
-				shown_now:over(true)
+				shown_now:set_pointer_over_content(true)
 				return false
-			elseif e.type == "pointer_leave" and not e.popup then
-				shown_now:over(false)
+			elseif e.discriminator == "pointer_leave" and not e.popup then
+				shown_now:set_pointer_over_content(false)
 				return false
-			elseif e.type == "pointer_button" and not e.popup then
+			elseif e.discriminator == "pointer_button" and not e.popup then
 				local x, y, event = e.x / win.scale, e.y / win.scale, nil
 				--: is(event, Optional(bindings.Event))
 				if marks:is_open() then
-					if e.down then marks:press(x, y) else marks:release(x, y) end
+					if e.is_pressed then marks:press(x, y) else marks:release(x, y) end
 					return true
 				end
-				if not e.down then return false end
+				if not e.is_pressed then return false end
 				if panel then
 					open_chooser(nil)
 					return true
 				end
-				if e.button == 1 and options.picks(given.at(x, y)) then return true end
-				event = { x = x, y = y, is_held = true, on = nil }
+				if e.button == 1 and options.handle_pick_click(given.list_element_paths_at(x, y)) then return true end
+				event = { x = x, y = y, is_button_pressed = true, control_id = nil }
 				local other = e.button == 4 and "button:back" or e.button == 5 and "button:forward" or e.button == 2 and "item:middle"
 				if other then return options.press(other, false, event) end
 				return e.button == 3 and options.press("right:down", false, event)
 			end
-			local near = marks.near
+			local near = marks.attached_popup
 			if near and near:event(e) then
-				if near.gone then marks:close() end
+				if near.is_closed then marks:close() end
 				return true
 			end
 			if helps:event(e) then return true end
 			local open_panel = panel
 			if open_panel and open_panel:event(e) then
-				if open_panel.gone then open_chooser(nil) end
+				if open_panel.is_closed then open_chooser(nil) end
 				return true
 			end
 			return shown_now:event(e)
-		end, after = function(e)
-			if e.type ~= "key" then return end
-			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.super, again = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
+		end, on_unhandled_event = function(e)
+			if e.discriminator ~= "key" then return end
+			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
 			for _, press in ipairs(bindings.presses(key)) do
-				if options.press(press, given.input:types(key), { x = nil, y = nil, is_held = false, on = nil, text = e.text, is_unused = true }) then return end
+				if options.press(press, given.input:types(key), { x = nil, y = nil, is_button_pressed = false, control_id = nil, text = e.text, is_unused = true }) then return end
 			end
-		end, show = function()
+		end, draw_if_changed = function()
 			local all, tag = o.states, win.tag
 			if all and tag then all.join(tag, member) end
 			tell_still()
@@ -1077,40 +1077,40 @@ local function open_window(o, options, over, is_added)
 				ends()
 			end
 			marks:wait()
-			local near = marks.near
-			if near then near:show() end
+			local near = marks.attached_popup
+			if near then near:draw_if_changed() end
 			if rests_in() == 0 then
-				shown_now:rest()
+				shown_now:hide_until_pointer_moves()
 				rests_idle = true
 			elseif rests_idle and shown_now.is_resting then
 				-- For example, playing has stopped.
 				local _, bar = bar_now()
-				if not bar or not bar.is_idle_hidden() then shown_now:over(shown_now.is_over) end
+				if not bar or not bar.is_idle_hidden() then shown_now:set_pointer_over_content(shown_now.is_pointer_over_content) end
 				rests_idle = shown_now.is_resting
 			end
-			shown_now:show()
+			shown_now:show_popups()
 			show_tip()
 			show_hover()
 			show_panel()
 			local field, x, y = given.input:field()
-			helps:show(field, x, y, win.w / win.scale, win.h / win.scale)
+			helps:update_popup(field, x, y, win.w / win.scale, win.h / win.scale)
 			take_pointer()
 		end, backs = function()
-			local out = {} --: is(out, List(behinds.Back))
+			local out = {} --: is(out, List(behinds.BackdropArea))
 			shown_now:backs(out)
 			if tip then tip:backs(out) end
 			if hover then hover:backs(out) end
 			if panel then panel:backs(out) end
 			helps:backs(out)
-			local near = marks.near
+			local near = marks.attached_popup
 			if near then near:backs(out) end
 			return out
 		end, is_drawn = function()
-			local near = marks.near
+			local near = marks.attached_popup
 			return (not near or near:is_drawn()) and (not panel or panel:is_drawn()) and (not tip or tip:is_drawn()) and (not hover or hover:is_drawn()) and helps:is_drawn() and shown_now:is_drawn()
 		end, next_ms = function()
 			local least = nil --: is(least, Optional(Number))
-			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:next_ms() or math.huge, marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.near and marks.near:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
+			for _, one in ipairs({ hover_ms and math.max(0, hover_ms - o.now_ms()) or math.huge, hover and hover:next_ms() or math.huge, marks:next_ms() or math.huge, shown_now:next_ms() or math.huge, marks.attached_popup and marks.attached_popup:next_ms() or math.huge, panel and panel:next_ms() or math.huge, tip and tip:next_ms() or math.huge, tip_of and not tip and math.max(0, tip_ms - o.now_ms()) or math.huge, helps:next_ms() or math.huge, rests_in() or math.huge, wants_taken ~= taken and math.max(0, wanted_since + SETTLED_MS - o.now_ms()) or math.huge }) do
 				if one < (least or math.huge) then least = one end
 			end
 			return least
@@ -1134,7 +1134,7 @@ local function open_window(o, options, over, is_added)
 			-- Another content decides what the window takes of the pointer meanwhile.
 			taken, wants_taken, places = "\0", "", nil
 		end, field = function()
-			local near = panel or control("typed") and shown_now:near("typed")
+			local near = panel or control("typed") and shown_now:find_attached_popup("typed")
 			if not near then return nil, 0, 0, nil end
 			local field, x, y = near:field()
 			return field, x, y, near.popup
@@ -1143,48 +1143,48 @@ local function open_window(o, options, over, is_added)
 
 	-- The window -----------------------------------------------------------------------------------------------------
 
-	local remembered = options.remembered
+	local remembered = options.saved_presentation_state
 	local id, place = remembered.session, placed.read(remembered.place)
 	-- What is dropped on it and opens in a window of its own is opened where it was dropped, if the desktop says where this one is.
 	local own = options.passing
-	local passing = { under = own.under, lifted = own.lifted, copied = own.copied, takes = own.takes, over = own.over, take = function(given, x, y)
+	local passing = { on_drag_moved = own.on_drag_moved, find_draggable_content = own.find_draggable_content, create_clipboard_data_source = own.copied, find_accepted_media_type = own.find_accepted_media_type, on_drag_over_changed = own.on_drag_over_changed, on_drop_or_paste = function(given, x, y)
 		local now = placed.read(remembered.place)
-		own.take(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
-	end } --: is(passing, ui_windows.Passing)
-	local content = shown.new({ person = options.person or person, kept = options.kept, page = options.page, large = view.large, pictures = view.pictures, documents = view.documents })
-	local wanted = { title = options.title, person = person, kept = options.kept, bare = true, floats = true, size = view.size, first = options.first, session = { id = type(id) == "string" and id or nil, began = function(new)
+		own.on_drop_or_paste(given, now and x and y and { screen = now.screen, x = now.x + x, y = now.y + y } or nil)
+	end } --: is(passing, ui_windows.DataTransferCallbacks)
+	local content = shown.new({ person = options.person or person, ui_state = options.ui_state, page = options.page, find_large_image = view.find_large_image, pictures = view.pictures, documents = view.documents })
+	local wanted = { title = options.title, person = person, ui_state = options.ui_state, bare = true, floats = true, size = view.size, initial_size = options.initial_size, session = { id = type(id) == "string" and id or nil, on_session_id_received = function(new)
 			options.remember("session", new)
-		end, place = place, spot = options.spot, moved = function(now) options.remember("place", placed.out(now)) end, restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
+		end, saved_placement = place, initial_position = options.spot, on_placement_changed = function(now) options.remember("place", placed.serialize_placement(now)) end, on_placement_restored = function(workspace) if workspace then options.restored(workspace) end end }, shape = view.shape and function()
 			local win = inside and inside.win
 			if win then
 				local shift, ctrl, alt, super = win:modifiers()
 				for name, is_held in pairs({ shift = shift, ctrl = ctrl, alt = alt, super = super }) do
-					if is_held and bindings.has(o.bindings, "any shape", "resize", name) then return nil end
+					if is_held and bindings.is_bound(o.bindings, "any shape", "resize", name) then return nil end
 				end
 			end
 			return view.shape and view.shape()
-		end or nil, min_w = 24, min_h = 24, with = with,
-		edge = edged(function()
-			local seen = options.seen()
-			return view.is_paper and seen.line or nil, view.is_shaped and view.is_shaped() and 0 or seen.round.window
-		end), behind = function(can, is_free)
+		end or nil, min_w = 24, min_h = 24, create_extension = with,
+		wrap_in_border = edged(function()
+			local seen = options.get_theme()
+			return view.is_paper and seen.line or nil, view.is_shaped and view.is_shaped() and 0 or seen.corner_radii_px.window
+		end), get_blur_corner_radius_px = function(can, is_free)
 			o.blurs(can)
-			local seen, win = options.seen(), inside and inside.win
+			local seen, win = options.get_theme(), inside and inside.win
 			if win then win:edgeless(view.is_shaped ~= nil and view.is_shaped()) end
 			if not view.is_paper or seen.window >= 1 or not effects.asks_blur(seen.backdrop.window) then return nil end
-			return is_free and seen.round.window or 0
-		end, frame = function(root) return root end, paused = options.used, used = options.used, log = o.log,
+			return is_free and seen.corner_radii_px.window or 0
+		end, frame = function(root) return root end, paused = options.on_user_interaction, on_events_handled = options.on_user_interaction, log = o.log,
 		root = options.around and options.around.root(content) or content,
-		passing = passing, closed = function(lost)
+		passing = passing, on_closed = function(lost)
 			local all, tag = o.states, inside and inside.win.tag
 			if all and tag then all.leave(tag, member) end
-			options.closed(lost ~= nil)
+			options.on_closed(lost ~= nil)
 			-- What it has read, such as the settings, outlives the window and would keep it.
 			is_closed, controls_kept = true, nil
 			changes.forget(controls_reader)
-		end } --: is(wanted, ui_windows.Options)
-	local window, why = nil, nil --: is(window, Optional(ui_windows.Opened)); is(why, Optional(String))
-	if over and is_added then window, why = over.add(wanted) elseif over then window, why = over.replace(wanted) else window, why = o.windows:open(wanted) end
+		end } --: is(wanted, ui_windows.UiWindowOptions)
+	local window, why = nil, nil --: is(window, Optional(ui_windows.WindowContentHandle)); is(why, Optional(String))
+	if over and is_added then window, why = over.add_content(wanted) elseif over then window, why = over.replace(wanted) else window, why = o.windows:open(wanted) end
 	if not window then return nil, why end
 	opened = window
 	local under = window
@@ -1193,8 +1193,8 @@ local function open_window(o, options, over, is_added)
 	return { state = function()
 		local all, tag = o.states, inside and inside.win.tag
 		return all and tag and all.of(tag) or window_states.NONE
-	end, replace = function(new) return open_window(o, new, under, false) end, add = function(new) return open_window(o, new, under, true) end, come = window.come, is_front = window.is_front, close = window.close, forget = window.forget, go_to = window.go_to, come_forward = window.come_forward, set_title = window.set_title, size = window.size, reshape = window.reshape, copy = window.copy, copied = window.copied,
-		clipboard = function() return inside and inside.win:given("clipboard") end, at = function(x, y) return inside and inside.at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
+	end, replace = function(new) return open_window(o, new, under, false) end, open_tab = function(new) return open_window(o, new, under, true) end, come = window.come, is_active_tab = window.is_content_shown, close = window.close, forget = window.forget, switch_to_window = window.switch_to_window, request_activation = window.request_activation, set_title = window.set_title, size = window.size, move_and_resize = window.move_and_resize, copy = window.copy, read_clipboard = window.read_clipboard,
+		clipboard = function() return inside and inside.win:get_data_offer("clipboard") end, list_element_paths_at = function(x, y) return inside and inside.list_element_paths_at(x, y) or {} end, box = function(is_it) return inside and inside.box(is_it) end,
 		open_menu = function(x, y, is_held, items, _, chosen)
 			if beside then beside:hide() end
 			if menu then menu:open(x, y, is_held, items, chosen) end
@@ -1220,9 +1220,9 @@ local function open_window(o, options, over, is_added)
 			end
 			return win ~= nil
 		end, maximize = function() if inside then inside.win:maximize(nil) end end, drag = function(offered, on)
-			local near = on and beside and beside:near(on)
+			local near = on and beside and beside:find_attached_popup(on)
 			return inside ~= nil and inside.drag(offered, near and near.popup or nil)
-		end, tools = tools }, nil
+		end, presentation_actions = tools }, nil
 end
 
 return function(o)

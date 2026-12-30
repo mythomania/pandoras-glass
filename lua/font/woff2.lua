@@ -116,7 +116,7 @@ end
 function Writer:text(text)
 	--: is(text, String)
 	--: returns()
-	self.bytes:put(self.at, text)
+	self.bytes:write_string(self.at, text)
 	self.at = self.at + #text
 end
 

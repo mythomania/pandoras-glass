@@ -91,10 +91,10 @@ T["memory checks its range"] = function()
 		refused("index ", bytes.get, bytes, index)
 		refused("index ", bytes.set, bytes, index, 1)
 	end
-	refused("elements from", bytes.part, bytes, 2, 3)
-	refused("elements from", bytes.part, bytes, 0 / 0, 1)
-	refused("elements from", bytes.part, bytes, 1, 0 / 0)
-	refused("elements from", bytes.put, bytes, 1, "four")
+	refused("elements from", bytes.subarray, bytes, 2, 3)
+	refused("elements from", bytes.subarray, bytes, 0 / 0, 1)
+	refused("elements from", bytes.subarray, bytes, 1, 0 / 0)
+	refused("elements from", bytes.write_string, bytes, 1, "four")
 	refused("elements from", bytes.text, bytes, -1, 2)
 	refused("can't have a size", new.Bytes, -1)
 	refused("can't have a size", new.Bytes, 0 / 0)
@@ -119,10 +119,10 @@ T["memory checks its range"] = function()
 end
 
 T["memory: a part keeps the whole, and is the same bytes"] = function()
-	local part = new.Bytes(100000):part(50000, 3)
+	local part = new.Bytes(100000):subarray(50000, 3)
 	collectgarbage()
-	part:put(0, "abc")
-	local again = part:part(1, 2)
+	part:write_string(0, "abc")
+	local again = part:subarray(1, 2)
 	eq(again:text(0, 2), "bc")
 	again:set(0, 65)
 	eq(part:text(0, 3), "aAc")
@@ -153,11 +153,11 @@ T["memory: a String can only be read"] = function()
 	local text = view("text")
 	eq(text:text(1, 2), "ex")
 	refused("can only be read", text.set, text, 0, 1)
-	refused("can only be read", text.put, text, 0, "x")
+	refused("can only be read", text.write_string, text, 0, "x")
 	refused("can only be read", text.copy, text, 0, text, 1, 1)
 	local fd = c.open("/dev/zero", K.O_RDONLY)
 	refused("can only be read", c.read, fd, text)
-	refused("can only be read", c.read, fd, text:part(0, 2))
+	refused("can only be read", c.read, fd, text:subarray(0, 2))
 	refused("can only be read", c.read, fd, text:bytes())
 end
 
@@ -443,7 +443,7 @@ T["harfbuzz shapes"] = function()
 		eq(gid, infos:get_codepoint(index))
 		eq(cluster, infos:get_cluster(index))
 		eq(adv, positions:get_x_advance(index))
-		eq(unsafe, h.hb_glyph_info_get_glyph_flags(infos:part(index, 1)) % 2 == 1)
+		eq(unsafe, h.hb_glyph_info_get_glyph_flags(infos:subarray(index, 1)) % 2 == 1)
 		index = index + 1
 	end)
 	eq(index, infos:size())
@@ -488,10 +488,10 @@ end
 
 T["what C keeps can't be changed, and stays"] = function()
 	local bytes = new.Bytes(8)
-	bytes:put(0, "abcdefgh")
+	bytes:write_string(0, "abcdefgh")
 	local blob = h.hb_blob_create_HB_MEMORY_MODE_READONLY(bytes)
 	refused("C is using it", bytes.set, bytes, 0, 1)
-	refused("C is using it", bytes.put, bytes, 0, "x")
+	refused("C is using it", bytes.write_string, bytes, 0, "x")
 	refused("Keep a copy", h.hb_blob_create_HB_MEMORY_MODE_READONLY, h.hb_blob_get_data(blob))
 	refused("can only be read", c.read, assert(c.open("/dev/zero", 0)), bytes)
 	eq(bytes:get(0), 97)
@@ -645,9 +645,9 @@ end
 
 -- What is kept between starts ------------------------------------------------------------------------------------------
 
--- lua/bind/from_headers/keep.lua compare makes them again and compares them.
+-- lua/bind/from_headers/write_bindings.lua compare makes them again and compares them.
 T["what is kept was made from what is there now"] = function()
-	local kept = support.library("bind.kept")
+	local kept = support.library("bind.binding_cache")
 	for name, own in pairs(libraries) do
 		for _, platform in ipairs(own.platforms or { "linux-x86_64", "linux-aarch64" }) do
 			local text = support.read((own.kept:gsub("PLATFORM", platform)))
@@ -658,7 +658,7 @@ T["what is kept was made from what is there now"] = function()
 				file.close()
 			end
 			if kept.header(text, "file") ~= build or not kept.is_current(text, own, platform, bind.core.digest) then
-				error("run bin/luajit lua/bind/from_headers/keep.lua, as a header, a claim, a library or lua/bind changed: " .. name .. ", "
+				error("run bin/luajit lua/bind/from_headers/write_bindings.lua, as a header, a claim, a library or lua/bind changed: " .. name .. ", "
 					.. platform)
 			end
 		end
@@ -666,7 +666,7 @@ T["what is kept was made from what is there now"] = function()
 end
 
 T["what is kept says the same for any choice of names"] = function()
-	local kept = support.library("bind.kept")
+	local kept = support.library("bind.binding_cache")
 	local text = support.read((libraries.harfbuzz.kept:gsub("PLATFORM", support.platform)))
 	local library = bind.library(libraries.harfbuzz)
 	local names = {}
@@ -709,7 +709,7 @@ T["what is kept says the same for any choice of names"] = function()
 end
 
 T["another version of a library isn't kept under the old one's name"] = function()
-	local make = support.compile(support.read(support.root .. "/lua/bind/from_headers/keep.lua"), "=keep.lua")()
+	local make = support.compile(support.read(support.root .. "/lua/bind/from_headers/write_bindings.lua"), "=write_bindings.lua")()
 	local other = {}
 	for key, value in pairs(libraries.harfbuzz) do
 		other[key] = value
@@ -720,7 +720,7 @@ T["another version of a library isn't kept under the old one's name"] = function
 end
 
 T["what is kept isn't used after a change"] = function()
-	local kept = support.library("bind.kept")
+	local kept = support.library("bind.binding_cache")
 	local own = libraries.libc
 	local text = support.read((own.kept:gsub("PLATFORM", support.platform)))
 	local is_current = kept.is_current
@@ -732,7 +732,7 @@ T["what is kept isn't used after a change"] = function()
 	end
 	eq(is_current(text, own, support.platform, with("/fcntl.h", "0123456789abcdef")), false)
 	eq(is_current(text, own, support.platform, with("/looked-up.claims", "0123456789abcdef")), false)
-	eq(is_current(text, own, support.platform, with("/derive.lua", "0123456789abcdef")), false)
+	eq(is_current(text, own, support.platform, with("/call_plan_builder.lua", "0123456789abcdef")), false)
 	eq(is_current(text, own, support.platform, with("/fcntl.h", "")), false)
 	-- One that would be found first.
 	eq(text:find("\ninput - data/c/libc/" .. support.architecture .. "/fcntl.h\n", 1, true) ~= nil, true)
@@ -793,7 +793,7 @@ T["an order that nobody has looked at is a missing fact"] = function()
 			list[#list + 1] = claim
 		end
 	end
-	local derived = support.library("bind.derive")({ header = library.header, claims = list, version = "musl 1.2.6",
+	local derived = support.library("bind.call_plan_builder")({ header = library.header, claims = list, version = "musl 1.2.6",
 		names = { "readdir" } })
 	eq(#derived.missing, 2)
 	eq(derived.missing[1].question, "no claim says whether the library has to be started first")
@@ -1141,7 +1141,7 @@ end
 -- the collector, so that it's between the two when C gives the same object again.
 function T.a_handle_that_is_collected_but_not_noted_yet()
 	local handles, noted, ended = {}, {}, 0
-	local cells = support.library("bind.cells")({
+	local cells = support.library("bind.lifetimes")({
 		number_of = function(pointer) return pointer end,
 		guard = function(note) return { note = note } end,
 		unguard = function(guard) noted[guard] = true end,

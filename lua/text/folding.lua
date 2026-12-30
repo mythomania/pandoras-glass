@@ -15,7 +15,7 @@
 -- What an edit does never depends on what is folded, and it opens what it changes.
 -- Fold: from, to: the hidden bytes, whole lines with their breaks; lines: how many. An end of the text without a break stays visible.
 local edits = require("text.edit")
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -28,22 +28,22 @@ local MOST_EMPTY = 100
 -- What a tab counts in the indentation, which only matters where both are mixed.
 local TAB = 4
 
---: Fold = { from = Number, to = Number, lines = Number }
+--: Fold = { start_byte = Number, end_byte = Number, lines = Number }
 --: Reach = { from = Number, to = Number }
 
 local function start_of(content, at)
-	--: is(content, pieces.Pieces); is(at, Number)
+	--: is(content, pieces.PieceTree); is(at, Number)
 	--: returns(Number)
-	return pieces.line_start(content, (pieces.before(content, at, pieces.lines)[1] or 0) + 1)
+	return pieces.line_start(content, (pieces.measure_before(content, at, pieces.lines)[1] or 0) + 1)
 end
 
 -- Tells each(start, indent) of each line from the one that begins at `at`, until it returns true. indent: in columns; nil for an empty line. -> whether it did.
 local function lines_from(content, at, each)
-	--: is(content, pieces.Pieces); is(at, Number); is(each, Function({ Number, Optional(Number) }, { Boolean }))
+	--: is(content, pieces.PieceTree); is(at, Number); is(each, Function({ Number, Optional(Number) }, { Boolean }))
 	--: returns(Boolean)
 	local size = LEAST
 	while at < content.bytes do
-		local text = pieces.between(content, at, at + size)
+		local text = pieces.get_text_range(content, at, at + size)
 		local is_end, from = at + #text >= content.bytes, 1
 		while from <= #text do
 			local _, space = text:find("^[ \t]*", from)
@@ -62,7 +62,7 @@ local function lines_from(content, at, each)
 			if each(at + from - 1, indent) then return true end
 			if not ends or not is_end and ends == #text then
 				local before = at + from - 1
-				local next_ = pieces.line_start(content, (pieces.before(content, before, pieces.lines)[1] or 0) + 2)
+				local next_ = pieces.line_start(content, (pieces.measure_before(content, before, pieces.lines)[1] or 0) + 2)
 				if next_ <= before then return false end
 				at, from, text = next_, 1, ""
 				break
@@ -80,7 +80,7 @@ end
 
 -- What can be folded from the line that begins at `at` on: only below that line, or everywhere up to the end.
 local function blocks(content, at, is_one)
-	--: is(content, pieces.Pieces); is(at, Number); is(is_one, Boolean)
+	--: is(content, pieces.PieceTree); is(at, Number); is(is_one, Boolean)
 	--: returns(List(Fold))
 	local out, open, line = {}, {}, 0 --: is(out, List(Fold)); is(open, List(Open))
 	-- Whether the line before was one with something in it, whose end isn't known until the next begins; and where the last such one ended.
@@ -91,7 +91,7 @@ local function blocks(content, at, is_one)
 		local last = open[#open]
 		while last and last.indent >= indent do
 			open[#open] = nil
-			if finish > last.from and last.from >= 0 then out[#out + 1] = { from = last.from, to = finish, lines = finish_line - last.line } end
+			if finish > last.from and last.from >= 0 then out[#out + 1] = { start_byte = last.from, end_byte = finish, lines = finish_line - last.line } end
 			last = open[#open]
 		end
 	end
@@ -115,12 +115,12 @@ local function blocks(content, at, is_one)
 		return false
 	end)
 	if not is_done then
-		-- Without a break at its end, the last line can't be hidden (text.long).
-		local last = pieces.between(content, content.bytes - 1, content.bytes)
+		-- Without a break at its end, the last line can't be hidden (text.virtualized_layout).
+		local last = pieces.get_text_range(content, content.bytes - 1, content.bytes)
 		if last == "\n" or last == "\r" then begins(content.bytes) end
 		close(0)
 	end
-	table.sort(out, function(a, b) return a.from < b.from end)
+	table.sort(out, function(a, b) return a.start_byte < b.start_byte end)
 	return out
 end
 
@@ -143,10 +143,10 @@ function Folding:replaced(from, to, text)
 	local out, by, has_break = {}, #text - (to - from), text:find("[\r\n]") ~= nil --: is(out, List(Fold))
 	for _, one in ipairs(self.folded) do
 		-- A break at the end of the line above would leave the fold below another line; before that end may be CR LF.
-		local is_touched = from < one.to and (to >= one.from or has_break and to >= one.from - 2)
+		local is_touched = from < one.end_byte and (to >= one.start_byte or has_break and to >= one.start_byte - 2)
 		if not is_touched then
 			-- Text that is typed at the end of the line above moves it, too.
-			if to <= one.from then out[#out + 1] = { from = one.from + by, to = one.to + by, lines = one.lines } else out[#out + 1] = one end
+			if to <= one.start_byte then out[#out + 1] = { start_byte = one.start_byte + by, end_byte = one.end_byte + by, lines = one.lines } else out[#out + 1] = one end
 		end
 	end
 	self.folded, self.stamp = out, self.stamp + 1
@@ -156,7 +156,7 @@ function Folding:folds()
 	--: returns(List(Fold))
 	local out, last = {}, 0 --: is(out, List(Fold))
 	for _, one in ipairs(self.folded) do
-		if one.from >= last then out[#out + 1], last = one, one.to end
+		if one.start_byte >= last then out[#out + 1], last = one, one.end_byte end
 	end
 	return out
 end
@@ -170,11 +170,11 @@ function Folding:follow_carets()
 	for i, one in ipairs(on:in_order()) do ranges[i] = { from = min(one.anchor, one.caret), to = max(one.anchor, one.caret) } end
 	for _, one in ipairs(self.folded) do
 		local range = ranges[index]
-		while range and range.to < one.from do
+		while range and range.to < one.start_byte do
 			index = index + 1
 			range = ranges[index]
 		end
-		if not range or range.from >= one.to then out[#out + 1] = one end
+		if not range or range.from >= one.end_byte then out[#out + 1] = one end
 	end
 	if #out ~= #self.folded then self.folded, self.stamp = out, self.stamp + 1 end
 end
@@ -184,19 +184,19 @@ local function add(self, new)
 	--: is(self, Folding); is(new, List(Fold))
 	--: returns(Boolean)
 	local on, known, all = self.on, {}, {} --: is(known, Set(Number)); is(all, List(Fold))
-	for _, one in ipairs(self.folded) do known[one.from], all[#all + 1] = true, one end
-	for _, one in ipairs(new) do if not known[one.from] then all[#all + 1] = one end end
+	for _, one in ipairs(self.folded) do known[one.start_byte], all[#all + 1] = true, one end
+	for _, one in ipairs(new) do if not known[one.start_byte] then all[#all + 1] = one end end
 	if #all == #self.folded then return false end
-	table.sort(all, function(a, b) return a.from < b.from end)
+	table.sort(all, function(a, b) return a.start_byte < b.start_byte end)
 	self.folded, self.stamp = all, self.stamp + 1
 	local folds, selected, is_moved = self:folds(), {}, false --: is(selected, List(edits.Selection))
 	for i, one in ipairs(on.selected) do
 		selected[i] = one
 		local from, to = min(one.anchor, one.caret), max(one.anchor, one.caret)
 		for _, fold in ipairs(folds) do
-			if from < fold.to and to >= fold.from then
-				local above = pieces.between(on.content, fold.from - 2, fold.from)
-				local at = fold.from - (above == "\r\n" and 2 or 1)
+			if from < fold.end_byte and to >= fold.start_byte then
+				local above = pieces.get_text_range(on.content, fold.start_byte - 2, fold.start_byte)
+				local at = fold.start_byte - (above == "\r\n" and 2 or 1)
 				selected[i], is_moved = { anchor = at, caret = at }, true
 				break
 			end
@@ -228,8 +228,8 @@ local function below(self, start)
 	--: is(self, Folding); is(start, Number)
 	--: returns(Optional(Fold))
 	local content = self.on.content
-	local from = pieces.line_start(content, (pieces.before(content, start, pieces.lines)[1] or 0) + 2)
-	for _, one in ipairs(self.folded) do if one.from == from then return one end end
+	local from = pieces.line_start(content, (pieces.measure_before(content, start, pieces.lines)[1] or 0) + 2)
+	for _, one in ipairs(self.folded) do if one.start_byte == from then return one end end
 	return nil
 end
 
@@ -258,8 +258,8 @@ function Folding:reach(at, most)
 	if not own or not begins or to < begins then return nil end
 	-- `to` is where the last line begins.
 	local content = self.on.content
-	local after = pieces.line_start(content, (pieces.before(content, to, pieces.lines)[1] or 0) + 2)
-	return { from = begins, to = after > to and after or is_done and to or content.bytes, lines = 0 }
+	local after = pieces.line_start(content, (pieces.measure_before(content, to, pieces.lines)[1] or 0) + 2)
+	return { start_byte = begins, end_byte = after > to and after or is_done and to or content.bytes, lines = 0 }
 end
 
 function Folding:fold(at)
@@ -288,7 +288,7 @@ function Folding:fold(at)
 			least = own
 			local found = blocks(content, start, true)
 			local one = found[1]
-			if one and at < one.to and not below(self, start) then return add(self, found) end
+			if one and at < one.end_byte and not below(self, start) then return add(self, found) end
 		end
 	end
 	return false
@@ -326,14 +326,14 @@ function Folding:unfold_all()
 	return true
 end
 
-function Folding:out()
+function Folding:list_folded_line_starts()
 	--: returns(List(Number))
 	local out, content = {}, self.on.content --: is(out, List(Number))
-	for i, one in ipairs(self.folded) do out[i] = start_of(content, one.from - 1) end
+	for i, one in ipairs(self.folded) do out[i] = start_of(content, one.start_byte - 1) end
 	return out
 end
 
-function Folding:back(these)
+function Folding:restore_folds(these)
 	--: is(these, List(Number))
 	--: returns()
 	local all, content = {}, self.on.content --: is(all, List(Fold))

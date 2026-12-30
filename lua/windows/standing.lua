@@ -1,9 +1,9 @@
--- window.stands on Windows.
+-- window.desktop_window_positions on Windows.
 --
---   standing(sys) -> Stands, or nil if the screens differ in density: then nothing says how logical pixels go on from one to the next. sys: of windows.pane's System
-local desks = require("windows.desk")
+--   standing(sys) -> Stands, or nil if the screens differ in density: then nothing says how logical pixels go on from one to the next. sys: of windows.native_window's System
+local desks = require("windows.window_events")
 local memories = require("bind.memory")
-local stands = require("window.stands")
+local stands = require("window.desktop_window_positions")
 local win = require("c.win")
 local windows = require("window.window")
 
@@ -22,7 +22,7 @@ return function(sys)
 	if not scale_of(sys.desk.screens()) then return nil end
 
 	local function look(told)
-		--: is(told, Function({ Optional(stands.Standing) }, {}))
+		--: is(told, Function({ Optional(stands.DesktopSnapshot) }, {}))
 		--: returns()
 		local screens = sys.desk.screens()
 		local scale = scale_of(screens)
@@ -34,7 +34,7 @@ return function(sys)
 			room = count + 16
 			return look(told)
 		end
-		local ours, standing = {}, { screens = {}, windows = {} } --: is(ours, Set(String)); is(standing, stands.Standing)
+		local ours, standing = {}, { screens = {}, windows = {} } --: is(ours, Set(String)); is(standing, stands.DesktopSnapshot)
 		for window in pairs(sys.windows) do if window.tag then ours[window.tag] = true end end
 		for _, one in ipairs(screens) do standing.screens[#standing.screens + 1] = { name = one.name, x = one.all.x / scale, y = one.all.y / scale, w = one.all.w / scale, h = one.all.h / scale } end
 		for i = count - 1, 0, -1 do
@@ -49,9 +49,9 @@ return function(sys)
 		told(standing)
 	end
 
-	local out = { look = look, focus = function(tag)
-		for window in pairs(sys.windows) do if window.tag == tag then window:go_to() end end
+	local out = { read_desktop_snapshot = look, focus = function(tag)
+		for window in pairs(sys.windows) do if window.tag == tag then window:switch_to_window() end end
 	-- Each event of the pointer says where the window was then, so nobody has to look whether that's right.
-	end, pointer = nil, keeps_press = false, popups_above = false, animates_gaps = false } --: is(out, stands.Stands)
+	end, pointer = nil, has_press_relative_pointer_positions = false, popups_above = false, animates_gaps = false } --: is(out, stands.DesktopWindowService)
 	return out
 end

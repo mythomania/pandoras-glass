@@ -1,4 +1,4 @@
--- The computer's side of the line, web.line with the songs of shared.lua, for a test that has its own clock.
+-- The computer's side of the line, web.page_connection with the songs of shared.lua, for a test that has its own clock.
 --
 -- make, say -> obey(command). make: what lua/annotated_lua/page.lua made. say(...): what the line does: "send C MESSAGE", "close C CODE",
 --   "log TEXT" and "dump x JSON"
@@ -8,7 +8,7 @@
 --   "dump": says what there is, and all that was ever done
 local make, say = ...
 local json = require("web.json")
-local lines = require("web.line")
+local lines = require("web.page_connection")
 local new_program = require("pdog_tests.page.shared")
 local noted = require("pdog_tests.noted")
 

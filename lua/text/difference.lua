@@ -1,6 +1,6 @@
 -- What is different between two texts, by lines and by words within them.
 --
---   difference.new(before, after, how) -> work. before, after: text.pieces. how: ignores_space: lines that only differ in whitespace count as equal
+--   difference.new(before, after, how) -> work. before, after: text.piece_tree. how: ignores_space: lines that only differ in whitespace count as equal
 --   work:step(lines) -> whether it is done. Does about as much work as reading that many lines, so that it can run in slices between frames
 --   work.regions: once done, the Regions, in order. Between them, both texts have the same lines
 --   difference.replaced(regions, before, after, from, to, length, how) -> the Regions once the bytes from `from` to `to` of what `after` was have become `length` bytes. after: as it is now.
@@ -12,7 +12,7 @@
 --
 -- Lines that occur once in both texts are matched first (patience diff, Bram Cohen); what is between them is compared by E. W. Myers, An O(ND) difference algorithm and its variations, 1986, in
 -- linear space. Where more than MOST lines differ between two matches, everything there counts as changed, so time never grows with the square of the text.
-local pieces = require("text.pieces")
+local pieces = require("text.piece_tree")
 
 local M = {}
 
@@ -27,15 +27,15 @@ local LEAST_SAME = 0.3
 -- What is read of a text at once.
 local WINDOW = 65536
 
---: Region = { from_before = Number, to_before = Number, from_after = Number, to_after = Number }
---: How = { ignores_space = Boolean }
+--: Region = { from_before = Number, before_end_byte = Number, from_after = Number, after_end_byte = Number }
+--: DifferenceOptions = { ignores_space = Boolean }
 --: Range = { from_byte = Number, to_byte = Number }
 -- Both from the first line to before the last one, counted from 1.
 --: Span = { a = Number, a_end = Number, b = Number, b_end = Number, depth = Number }
 --: Ids = List(Number)
 --: Known = { count = Number, ids = Map(String, Number) }
 -- starts: where each line starts, and at the end where the last one ends.
---: Side = { content = pieces.Pieces, at = Number, finish = Number, rest = String, ids = Ids, starts = List(Number) }
+--: Side = { content = pieces.PieceTree, at = Number, finish = Number, rest = String, ids = Ids, starts = List(Number) }
 
 -- Two lists of numbers ------------------------------------------------------------------------
 
@@ -137,25 +137,25 @@ end
 -- Lines ----------------------------------------------------------------------------------------
 
 local function key_of(line, how)
-	--: is(line, String); is(how, How)
+	--: is(line, String); is(how, DifferenceOptions)
 	--: returns(String)
 	if not how.ignores_space then return line end
 	return (line:gsub("%s+", ""))
 end
 
 local function side_of(content, from, finish)
-	--: is(content, pieces.Pieces); is(from, Number); is(finish, Number)
+	--: is(content, pieces.PieceTree); is(from, Number); is(finish, Number)
 	--: returns(Side)
 	return { content = content, at = from, finish = finish, rest = "", ids = {}, starts = { from } }
 end
 
 -- Reads some more lines; how many, 0 at the end.
 local function read(side, known, how)
-	--: is(side, Side); is(known, Known); is(how, How)
+	--: is(side, Side); is(known, Known); is(how, DifferenceOptions)
 	--: returns(Number)
 	if side.at >= side.finish then return 0 end
 	local upto = min(side.finish, side.at + WINDOW)
-	local text, base = side.rest .. pieces.between(side.content, side.at, upto), side.at - #side.rest
+	local text, base = side.rest .. pieces.get_text_range(side.content, side.at, upto), side.at - #side.rest
 	local from, count = 1, 0
 	local ids, starts = side.ids, side.starts
 	local function add(last)
@@ -184,7 +184,7 @@ local Work = {}
 Work.__index = Work
 
 local function work_on(before, after, how)
-	--: is(before, Side); is(after, Side); is(how, How)
+	--: is(before, Side); is(after, Side); is(how, DifferenceOptions)
 	--: returns(Work)
 	local known, stack, regions = { count = 0, ids = {} }, nil, {}
 	--: is(known, Known); is(stack, Optional(List(Span))); is(regions, List(Region))
@@ -192,12 +192,12 @@ local function work_on(before, after, how)
 end
 
 function M.new(before, after, how)
-	--: is(before, pieces.Pieces); is(after, pieces.Pieces); is(how, How)
+	--: is(before, pieces.PieceTree); is(after, pieces.PieceTree); is(how, DifferenceOptions)
 	--: returns(Work)
 	return work_on(side_of(before, 0, before.bytes), side_of(after, 0, after.bytes), how)
 end
 
-function Work:step(lines)
+function Work:run_next_step(lines)
 	--: is(lines, Number)
 	--: returns(Boolean)
 	local done, before, after = 0, self.before, self.after
@@ -220,9 +220,9 @@ function Work:step(lines)
 				local last = regions[#regions]
 				local from_before, from_after = before.starts[a] or 0, after.starts[b] or 0
 				local to_before, to_after = before.starts[a_end] or 0, after.starts[b_end] or 0
-				if last and last.to_before == from_before and last.to_after == from_after then last.to_before, last.to_after = to_before, to_after
+				if last and last.before_end_byte == from_before and last.after_end_byte == from_after then last.before_end_byte, last.after_end_byte = to_before, to_after
 				else
-					local new = { from_before = from_before, to_before = to_before, from_after = from_after, to_after = to_after } --: is(new, Region)
+					local new = { from_before = from_before, before_end_byte = to_before, from_after = from_after, after_end_byte = to_after } --: is(new, Region)
 					regions[#regions + 1] = new
 				end
 			end)
@@ -234,7 +234,7 @@ end
 
 -- The start of the line with the byte before `at`, and the end of the line with `at`.
 local function around(content, at)
-	--: is(content, pieces.Pieces); is(at, Number)
+	--: is(content, pieces.PieceTree); is(at, Number)
 	--: returns(Number, Number)
 	local from = at
 	local first = at > 0 and at - 1 or 0
@@ -242,7 +242,7 @@ local function around(content, at)
 		--: is(place, Number)
 		--: returns(Number)
 		while place > 0 do
-			local window = pieces.between(content, max(0, place - 4096), place)
+			local window = pieces.get_text_range(content, max(0, place - 4096), place)
 			local last = window:match("^.*()\n")
 			if last then return place - #window + last end
 			place = place - #window
@@ -252,7 +252,7 @@ local function around(content, at)
 	from = start_of(first)
 	local to = at
 	while to < content.bytes do
-		local window = pieces.between(content, to, to + 4096)
+		local window = pieces.get_text_range(content, to, to + 4096)
 		local found = window:find("\n", 1, true)
 		if found then return from, to + found end
 		to = to + #window
@@ -261,7 +261,7 @@ local function around(content, at)
 end
 
 function M.replaced(regions, before, after, from, to, length, how, most)
-	--: is(most, Optional(Number)); is(regions, List(Region)); is(before, pieces.Pieces); is(after, pieces.Pieces); is(from, Number); is(to, Number); is(length, Number); is(how, How)
+	--: is(most, Optional(Number)); is(regions, List(Region)); is(before, pieces.PieceTree); is(after, pieces.PieceTree); is(from, Number); is(to, Number); is(length, Number); is(how, DifferenceOptions)
 	--: returns(List(Region), Boolean)
 	local by = length - (to - from)
 	-- What is compared again, in `after` as it is now: the lines with the edit, the line before, and each region that touches them.
@@ -270,24 +270,24 @@ function M.replaced(regions, before, after, from, to, length, how, most)
 	local head, tail, inner = {}, {}, {}
 	--: is(head, List(Region)); is(tail, List(Region)); is(inner, List(Region))
 	for _, one in ipairs(regions) do
-		if one.to_after < first then head[#head + 1] = one
+		if one.after_end_byte < first then head[#head + 1] = one
 		elseif one.from_after > last - by then
-			tail[#tail + 1] = { from_before = one.from_before, to_before = one.to_before, from_after = one.from_after + by, to_after = one.to_after + by }
+			tail[#tail + 1] = { from_before = one.from_before, before_end_byte = one.before_end_byte, from_after = one.from_after + by, after_end_byte = one.after_end_byte + by }
 		else inner[#inner + 1] = one end
 	end
 	local left, right = head[#head], tail[1]
 	local touched, finish = inner[1], inner[#inner]
 	-- Between two regions, a byte of one text is as far from the region before it as that of the other text.
-	local from_after, from_before = first, first - (left and left.to_after - left.to_before or 0)
+	local from_after, from_before = first, first - (left and left.after_end_byte - left.before_end_byte or 0)
 	if touched and touched.from_after < first then from_after, from_before = touched.from_after, touched.from_before end
 	local to_after = last
-	if finish and finish.to_after + by > last then to_after = finish.to_after + by end
+	if finish and finish.after_end_byte + by > last then to_after = finish.after_end_byte + by end
 	local to_before = right and right.from_before - (right.from_after - to_after) or before.bytes - (after.bytes - to_after)
 	local is_whole = most ~= nil and to_before - from_before + to_after - from_after > most
-	if is_whole then head[#head + 1] = { from_before = from_before, to_before = to_before, from_after = from_after, to_after = to_after }
+	if is_whole then head[#head + 1] = { from_before = from_before, before_end_byte = to_before, from_after = from_after, after_end_byte = to_after }
 	else
 		local work = work_on(side_of(before, from_before, to_before), side_of(after, from_after, to_after), how)
-		while not work:step(1e9) do end
+		while not work:run_next_step(1e9) do end
 		for _, one in ipairs(work.regions) do head[#head + 1] = one end
 	end
 	for _, one in ipairs(tail) do head[#head + 1] = one end
@@ -314,7 +314,7 @@ local function words_of(text, known)
 	return ids, starts
 end
 
-function M.words(before, after)
+function M.compare_words(before, after)
 	--: is(before, String); is(after, String)
 	--: returns(Optional(List(Range)), Optional(List(Range)))
 	if before == "" or after == "" or #before + #after > M.MOST_WORDS then return nil, nil end

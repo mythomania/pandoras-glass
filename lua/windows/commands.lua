@@ -1,29 +1,29 @@
 -- Runs programs, on Windows. Nothing here waits: what a program writes and how it ends is told while the program waits for something.
 --
---   commands(opts) -> commands.running's Commands; opts: { c, memory, turns, files, random, notes, now_ms, environment, is_shut_in, log }: as windows.system has them.
+--   commands(opts) -> commands.process_runner's Commands; opts: { c, memory, turns, files, random, notes, now_ms, environment, is_shut_in, log }: as windows.system has them.
 --     environment: "NAME=value", what every program gets; without SystemRoot, most don't start. is_shut_in: whether each runs in an AppContainer of its own, which gets at nothing but the
 --     places that it's given and the network, if it may. What it can use is noted in the access lists of these files while it runs, and in `notes`, a folder where windows.system finds it after a crash. What Windows can't shut in isn't run
 -- A program and all that it starts are in a job object, so they end together.
 local hash = require("web.hash")
 local memories = require("bind.memory")
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 local path = require("path")
-local places_of = require("commands.places")
-local running = require("commands.running")
+local places_of = require("commands.path_capabilities")
+local running = require("commands.process_runner")
 local starting = require("windows.starting")
-local texts = require("windows.texts")
-local turns_of = require("windows.turns")
+local texts = require("windows.buffer_strings")
+local turns_of = require("windows.event_loop")
 local win = require("c.win")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
 --: local Call = words.Call
 --: local Place = places_of.Place
---: local Refusal = running.Refusal
---: local How = running.How
+--: local Refusal = running.StartErrorCode
+--: local How = running.RunOptions
 --: local Change = running.Change
---: local Changes = running.Changes
---: local Ending = running.Ending
---: local On = running.On
+--: local Changes = running.FileChanges
+--: local Ending = running.ProcessResult
+--: local On = running.ProcessListener
 --: Options = { c = win.Library, memory = memories.Memory, turns = turns_of.M, files = on_disk.Files, random = Function({ Number }, { String }), notes = String, now_ms = Function({}, { Number }), environment = List(String), is_shut_in = Boolean, log = Function({ String }, {}) }
 --: Seen = { size = Number, mtime = Number, mtime_ns = Number }
 --: Snapshot = { files = Map(String, Seen), is_whole = Boolean }
@@ -66,7 +66,7 @@ return function(opts)
 				is_whole = false
 				return
 			end
-			if status.kind == "dir" then
+			if status.file_type == "dir" then
 				for _, entry in ipairs(files.list(at) or {}) do
 					if count <= MOST_FILES then look(path.join(at, entry.name)) end
 				end
@@ -81,14 +81,14 @@ return function(opts)
 		local list = {} --: is(list, List(Change))
 		for at, now in pairs(after.files) do
 			local was = before.files[at]
-			if not was then list[#list + 1] = { path = at, how = "new" }
-			elseif was.size ~= now.size or was.mtime ~= now.mtime or was.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, how = "changed" } end
+			if not was then list[#list + 1] = { path = at, change_type = "new" }
+			elseif was.size ~= now.size or was.mtime ~= now.mtime or was.mtime_ns ~= now.mtime_ns then list[#list + 1] = { path = at, change_type = "changed" } end
 		end
 		for at in pairs(before.files) do
-			if not after.files[at] then list[#list + 1] = { path = at, how = "gone" } end
+			if not after.files[at] then list[#list + 1] = { path = at, change_type = "gone" } end
 		end
 		table.sort(list, function(a, b) return a.path < b.path end)
-		return { list = list, is_whole = before.is_whole and after.is_whole }
+		return { list = list, is_complete = before.is_whole and after.is_whole }
 	end
 
 	local function shut(program, handed, has_network)
@@ -145,7 +145,7 @@ return function(opts)
 		self.is_input_done = true
 		send(self)
 	end
-	function Run:waiting() return self.queued end
+	function Run:get_buffered_byte_count() return self.queued end
 
 	-- Takes what a pipe has. told: nil if nobody wants it, but it has to be taken, or the program stands still.
 	local function take(self, which)
@@ -173,11 +173,11 @@ return function(opts)
 			stream:watch(not self.is_held and function() take(self, which) end or nil, "read")
 		end
 	end
-	function Run:hold()
+	function Run:pause_reading()
 		self.is_held = true
 		hear(self)
 	end
-	function Run:go_on()
+	function Run:resume_reading()
 		if not self.is_held then return end
 		self.is_held = false
 		hear(self)
@@ -186,10 +186,10 @@ return function(opts)
 		if self.is_over or self.stop_at then return end
 		-- Only what has a window can be asked to end.
 		self.stop_at = opts.now_ms() + (c.win_ask_to_end(self.program.own) ~= 0 and GRACE_MS or 0)
-		self:go_on()
+		self:resume_reading()
 		self.look()
 	end
-	--: extends(Run, running.Run)
+	--: extends(Run, running.RunningProcess)
 
 	local Program = {}
 	Program.__index = Program
@@ -198,7 +198,7 @@ return function(opts)
 		--: returns(Optional(Run), Optional(String), Optional(Refusal))
 		if call.program ~= self.name then return nil, "this is " .. self.name .. ", and the call is for " .. call.program, "wrong" end
 		local writable, handed = {}, { how.directory } --: is(writable, List(Place)); is(handed, List(Place))
-		for _, place in ipairs(call.places) do handed[#handed + 1] = place end
+		for _, place in ipairs(call.path_capabilities) do handed[#handed + 1] = place end
 		for _, place in ipairs(handed) do
 			if not places.is_given(place) then return nil, "nobody gave " .. place.path, "not_allowed" end
 			if place.access == "write" then writable[#writable + 1] = place end
@@ -215,10 +215,10 @@ return function(opts)
 		-- Without it, Windows doesn't start what is in a container (ERROR_ENVVAR_NOT_FOUND). The program gets the path of a folder that only its container has.
 		if container then
 			local own = text.take(function(room) return c.win_about(c.WIN_LOCAL_DATA, room) end)
-			environment[#environment + 1] = "LOCALAPPDATA=" .. files.shown(own or "/C:/")
+			environment[#environment + 1] = "LOCALAPPDATA=" .. files.native_path_from_path(own or "/C:/")
 		end
 		local limits, before, began = how.limits, how.notes_files and snapshot(writable) or nil, opts.now_ms()
-		local program, why, code = start({ path = self.path, words = call.words, directory = how.directory.path, environment = environment, container = container,
+		local program, why, code = start({ path = self.path, words = call.arguments, directory = how.directory.path, environment = environment, container = container,
 			most_bytes = limits and limits.memory_bytes, pipes = how.on_pipes_of_its_own and c.WIN_PIPES_3_AND_4 or c.WIN_USUAL_PIPES })
 		if not program then
 			if container then c.win_unshut(container) end
@@ -228,7 +228,7 @@ return function(opts)
 			look = function() end }, Run)
 		--: is(run.is_open, Map(Number, Boolean)); is(run.told, Map(Number, Function({ String }, {}))); is(run.queue, List(String)); is(run.stop_at, Optional(Number))
 		if on.output then run.told[1] = on.output end
-		if on.said then run.told[2] = on.said end
+		if on.on_stderr then run.told[2] = on.on_stderr end
 		local ending, ended_at, unwatch = nil, 0, function() end --: is(ending, Optional(Ending))
 		function run.look()
 			if run.is_over then return end
@@ -259,7 +259,7 @@ return function(opts)
 			if container then c.win_unshut(container) end
 			local told = ending
 			if before and told then told.files = compare(before, snapshot(writable)) end
-			if told then on.ended(told) end
+			if told then on.on_exit(told) end
 		end
 		unwatch = turns.watch(function() return ending == nil and c.win_program_result(program.own) >= 0 end, run.look)
 		hear(run)
@@ -275,7 +275,7 @@ return function(opts)
 		--: returns(Optional(running.Program), Optional(String), Optional(Refusal))
 		if not path.is_abs(where) then return nil, "a program needs an absolute path", "wrong" end
 		-- What has no ending could be a script for another system beside it.
-		local own = files.kind(where .. ".exe") == "file" and where .. ".exe" or files.kind(where) == "file" and where or nil
+		local own = files.find_file_type(where .. ".exe") == "file" and where .. ".exe" or files.find_file_type(where) == "file" and where or nil
 		if not own then return nil, where .. " isn't there", "missing" end
 		return setmetatable({ path = own, name = where:match("[^/]*$") or where, is_shut_in = opts.is_shut_in }, Program), nil, nil
 	end

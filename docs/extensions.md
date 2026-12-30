@@ -4,7 +4,7 @@ The user: "vsix viewer + install into vscode/codium/openvscode-server/code-serve
 
 ## What is built
 
-- **A `.vsix` file opens as a page** (`ways/extension.lua`, through the Way for documents): name, version, publisher, what it can do, when its code starts, what it adds, its files with compiled programs named, and its readme last, below a heading that says whose it is. It's also an archive ("Show as archive"). A manifest that can't be read opens as the archive, with the reason.
+- **A `.vsix` file opens as a page** (`viewers/extension.lua`, through the Way for documents): name, version, publisher, what it can do, when its code starts, what it adds, its files with compiled programs named, and its readme last, below a heading that says whose it is. It's also an archive ("Show as archive"). A manifest that can't be read opens as the archive, with the reason.
 - **What it can do** isn't played down: VS Code's documentation says that extensions have "the same permissions as VS Code itself". The publisher is only what the file says.
 - **"Install…" and "Uninstall…"** in that page. Each app that was found is listed with the version that it has. A question comes first and names the app. Installing is only offered where the page is, so nobody installs what they haven't been shown.
 - **"Extensions"** (`pdog do app_extensions`) lists the extensions of all these apps, with "Update…" and "Uninstall…" for the selected ones of one app. The label doesn't begin with "App", as that word in the search means applications.

@@ -3,7 +3,7 @@
 --
 --   radios.new() -> radios; create one for each UI, outside of its parts
 --   radios:is(o): for the group; radios:radio(o, key): for each radio button
-local changes = require("things.changes")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 
 local M = {}
@@ -21,23 +21,23 @@ local STEPS = { up = -1, down = 1, left = -1, right = 1 }
 
 function Radios:is(o)
 	--: is(o, Options)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	return { role = "radiogroup", name = o.name, disabled = o.disabled }
 end
 
 function Radios:radio(o, key)
 	--: is(o, Options)
 	--: is(key, String)
-	--: returns(controls.Is)
+	--: returns(controls.ControlProperties)
 	self.changes:read("")
 	local source, chosen = o.source, o.value == key
 	return {
 		role = "radio", name = source.name(key), checked = chosen and "true" or "false", disabled = o.disabled,
-		focusable = chosen or not o.value and source.key_at(1) == key, asks = self.wants == key,
+		focusable = chosen or not o.value and source.key_at(1) == key, is_focus_requested = self.wants == key,
 		press = function()
 			if not chosen then
 				self.wants = key
-				self.changes:wrote("")
+				self.changes:record_change("")
 				o.set(key)
 			end
 		end,
@@ -51,7 +51,7 @@ function Radios:radio(o, key)
 			if not to then return false end
 			if to ~= o.value then
 				self.wants = to
-				self.changes:wrote("")
+				self.changes:record_change("")
 				o.set(to)
 			end
 			return true

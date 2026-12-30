@@ -5,9 +5,9 @@
 --     in the grammar mean, such as tree_sitter.LUA or tree_sitter.PYTHON: what isn't there is "other"
 --
 -- It goes on after a mistake. It's a program of its own and not a library in this one, as its library gives one node at a time.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local made = require("commands.made.tree-sitter")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local results = require("results")
 local syntax = require("documents.syntax")
 
@@ -15,7 +15,7 @@ local M = {}
 
 --: local Node = syntax.Node
 --: Language = { name = String, called = String, parser = places.Place, kinds = Map(String, syntax.What) }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, language = Language }
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, language = Language }
 
 local parse = made.parse
 
@@ -52,12 +52,12 @@ local function read_tree(text, output, kinds)
 				problems[#problems + 1] = { from_byte = at, to_byte = at, message = what:gsub('^"(.*)"$', "%1") .. " is missing" }
 			end
 		else
-			local node = { what = kinds[kind] or "other", called = kind, from_byte = byte_of(from_row, from_column), to_byte = byte_of(to_row, to_column), name = nil, is_wrong = false, nodes = {} }
+			local node = { node_type = kinds[kind] or "other", called = kind, from_byte = byte_of(from_row, from_column), to_byte = byte_of(to_row, to_column), name = nil, is_wrong = false, nodes = {} }
 			--: is(node, Node)
 			local above = open[#open]
 			if above then
 				above.nodes[#above.nodes + 1] = node
-				if role == "name" and (above.what == "function" or above.what == "type") then above.name = text:sub(node.from_byte + 1, node.to_byte) end
+				if role == "name" and (above.node_type == "function" or above.node_type == "type") then above.name = text:sub(node.from_byte + 1, node.to_byte) end
 				if kind == "ERROR" then
 					above.is_wrong = true
 					problems[#problems + 1] = { from_byte = node.from_byte, to_byte = node.to_byte, message = "this isn't allowed here" }
@@ -65,7 +65,7 @@ local function read_tree(text, output, kinds)
 			elseif not top then
 				top = node
 				-- It leaves out what is empty at both ends.
-				node.from_byte, node.to_byte, node.what = 0, #text, "file"
+				node.from_byte, node.to_byte, node.node_type = 0, #text, "file"
 			end
 			open[#open + 1] = node
 			for _ = 1, #(ends or "") do table.remove(open) end
@@ -76,11 +76,11 @@ local function read_tree(text, output, kinds)
 	local function name(node)
 		--: is(node, Node)
 		--: returns()
-		if node.what == "variable" then
+		if node.node_type == "variable" then
 			local at = node
 			while at do
 				local first = at.nodes[1]
-				if first and first.what == "name" and not node.name then node.name = text:sub(first.from_byte + 1, first.to_byte) end
+				if first and first.node_type == "name" and not node.name then node.name = text:sub(first.from_byte + 1, first.to_byte) end
 				at = first
 			end
 		end
@@ -96,28 +96,28 @@ function M.reader(options)
 	--: returns(syntax.SyntaxReader)
 	local language, tools = options.language, options.tools
 	return { language_name = language.name, read = function(text, told)
-		--: is(text, String); is(told, results.Told(syntax.Syntax))
+		--: is(text, String); is(told, results.ResultCallback(syntax.Syntax))
 		local output, said = {}, {}
 		--: is(output, List(String)); is(said, List(String))
 		local call = parse.call({ parse.lib_path(language.parser), parse.lang_name(language.called), parse.raw("/dev/stdin") })
 		local run, why, refusal = options.program:run(call, { directory = options.place, environment = nil, input = true, network = false, notes_files = nil }, {
-			output = function(bytes) output[#output + 1] = bytes end, said = function(bytes) said[#said + 1] = bytes end, ended = function(ending)
-				if ending.stopped then return told({ is = "stopped" }) end
+			output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
+				if ending.stopped then return told({ discriminator = "stopped" }) end
 				-- It returns 1 also when there is a mistake in the text.
 				local read = (ending.code == 0 or ending.code == 1) and read_tree(text, table.concat(output), language.kinds)
-				if read then return told(results.done(read)) end
-				if not ending.code then return told({ is = "not now", why = "tree-sitter was ended", again_in_ms = nil }) end
+				if read then return told(results.success(read)) end
+				if not ending.code then return told({ discriminator = "not now", error_message = "tree-sitter was ended", again_in_ms = nil }) end
 				told(results.failed(table.concat(said):match("^%s*(.-)%s*$") or ""))
 			end })
 		if not run then
 			local reason = why or "it can't be started"
-			if refusal == "not_now" then return results.later(tools, told, { is = "not now", why = reason, again_in_ms = nil }) end
-			return results.later(tools, told, results.failed(reason))
+			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, again_in_ms = nil }) end
+			return results.deliver_later(tools, told, results.failed(reason))
 		end
 		local running = run
 		running:write(text)
 		running:finish_input()
-		return { stop = function() running:stop() end }
+		return { cancel = function() running:stop() end }
 	end }
 end
 

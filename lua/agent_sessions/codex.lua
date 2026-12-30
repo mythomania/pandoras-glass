@@ -1,7 +1,7 @@
 -- Codex as a session.Agent, through its app server (https://developers.openai.com/codex/app-server): JSON-RPC over the lines of `codex app-server`.
 --
 --   codex(options) -> a session.Agent. options:
---     agent_sessions.kept's AgentBasics. Each session has a program of its own, so ending it ends all that it started
+--     agent_sessions.persistent_sessions's AgentBasics. Each session has a program of its own, so ending it ends all that it started
 --     tools. known: agent_sessions.known's. codex_path: of the program. model_name: nil: what its settings say
 --     client_version: of this program, which the service of the model is told, too
 --
@@ -11,28 +11,28 @@
 local codex = require("services.codex")
 local items = require("agent_sessions.codex_items")
 local json = require("web.json")
-local kept = require("agent_sessions.kept")
-local kept_programs = require("kept_programs.kept_program")
+local kept = require("agent_sessions.persistent_sessions")
+local kept_programs = require("persistent_processes.persistent_process")
 local known_ones = require("agent_sessions.known")
 local results = require("results")
 local rpc = require("net.rpc")
-local rpc_talking = require("kept_programs.rpc_talking")
-local running = require("agent_sessions.running")
+local rpc_talking = require("persistent_processes.json_rpc_client")
+local running = require("agent_sessions.running_session")
 local schema = require("net.schema")
 local services = require("net.service")
 local sessions = require("agent_sessions.session")
-local talking = require("kept_programs.talking")
+local talking = require("persistent_processes.message_client")
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: local Running = results.Running
---: Options = { tools = results.Tools, known = known_ones.Known, runs_among = kept_programs.KeptPrograms, works_in = String, random_bytes = Function({ Number }, { String }), program_environment = List(String), its_saved_sessions = Optional(sessions.SavedSessions), codex_path = String, model_name = Optional(String), client_version = String }
+--: local Running = results.Operation
+--: Options = { tools = results.EventLoop, known = known_ones.Known, runs_among = kept_programs.KeptPrograms, works_in = String, random_bytes = Function({ Number }, { String }), program_environment = List(String), its_saved_sessions = Optional(sessions.SavedSessions), codex_path = String, model_name = Optional(String), client_version = String }
 --: extends(Options, kept.AgentBasics); extends(From, kept.BeginsFrom)
 -- The thread to go on with, or to begin another one with, up to the turn `up_to`.
 --: From = { goes_on_with = Optional(kept.FromBefore), up_to = Optional(String), before_it = Optional(running.ListEntries), session_title = Optional(String) }
 -- turn: which one runs. entries: what was told of it, by the id of the item. deltas: numbers of the messages with pieces of an item, by its id
 --: Thread = { id = String, live = running.Live, turn = Optional(String), entries = Map(String, sessions.Entry), last = Optional(sessions.Entry), deltas = Map(String, List(Number)), turn_number = Optional(Number), usage_number = Optional(Number) }
---: Sent = { told = results.Told(sessions.Entry), is_over = Boolean }
+--: Sent = { told = results.ResultCallback(sessions.Entry), is_over = Boolean }
 --: Early = { name = String, given = Fields, early_message = kept_programs.KeptMessage }
 
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
@@ -45,7 +45,7 @@ local BEGINNINGS = { ["thread/start"] = true, ["thread/resume"] = true, ["thread
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- What a function of services.codex would send: call(connection) calls it.
@@ -53,15 +53,15 @@ local function of_call(call)
 	--: is(call, Function({ services.Connection }, {}))
 	--: returns(String, Fields)
 	local name, given = "", {} --: is(given, Fields)
-	local about = { name = "codex", about = "", operations = {}, names = {}, gaps = {} } --: is(about, services.Service)
-	call({ about = about, call = function(what, arguments)
+	local about = { name = "codex", description = "", operations = {}, names = {}, gaps = {} } --: is(about, services.Service)
+	call({ service_description = about, call = function(what, arguments)
 		name, given = what, arguments
-		return { stop = function() end }
+		return { cancel = function() end }
 	end })
 	return name, given
 end
 local function hear_nothing() end
-local hear_no_answer = function() end --: is(hear_no_answer, rpc_talking.HeardAnswer)
+local hear_no_answer = function() end --: is(hear_no_answer, rpc_talking.ResponseCallback)
 
 return function(options)
 	--: is(options, Options)
@@ -72,7 +72,7 @@ return function(options)
 
 	local function attach(program, told)
 		--: is(program, kept_programs.KeptProgram)
-		--: is(told, results.Told(kept.RunningSession))
+		--: is(told, results.ResultCallback(kept.RunningSession))
 		local note = fields_of((json.read(program.program_note))) or NONE
 		local before, up_to, model = kept.earlier_in(note), text_of(note.up_to), text_of(note.model_name)
 		local beginning = kept.beginning(tools, program, told)
@@ -97,13 +97,13 @@ return function(options)
 		end
 		local function ask(make, hear, answered)
 			--: is(make, Function({}, { Optional(String), Fields, String }))
-			--: is(hear, results.Told(results.Nothing))
-			--: is(answered, rpc_talking.HeardAnswer)
+			--: is(hear, results.ResultCallback(results.NoValue))
+			--: is(answered, rpc_talking.ResponseCallback)
 			--: returns()
 			if rpc_talk then rpc_talk.ask_program(make, hear, answered) end
 		end
 		local function interrupt(hear)
-			--: is(hear, results.Told(results.Nothing))
+			--: is(hear, results.ResultCallback(results.NoValue))
 			--: returns()
 			ask(function()
 				local thread = main
@@ -115,7 +115,7 @@ return function(options)
 		end
 
 		local function find_usage(hear)
-			--: is(hear, results.Told(sessions.Usage))
+			--: is(hear, results.ResultCallback(sessions.Usage))
 			--: returns(Running)
 			local all, earlier_usage = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 }, before and before.taken_before
 			--: is(all, sessions.Usage)
@@ -124,20 +124,20 @@ return function(options)
 			end
 			-- It goes on counting, but not for what was delegated before.
 			if earlier_usage and earlier_usage.input_tokens > all.input_tokens then all = earlier_usage end
-			return results.later(tools, hear, results.done(all))
+			return results.deliver_later(tools, hear, results.success(all))
 		end
 
 		local talk = { hears_while_working = true, send_text = function(text, hear)
-			--: is(hear, results.Told(sessions.Entry))
+			--: is(hear, results.ResultCallback(sessions.Entry))
 			local thread = main
-			if not thread or thread.live.is_ended() or was_asked_to_end then return results.later(tools, hear, results.failed("the session has ended")) end
-			if not json.is_utf8(text) then return results.later(tools, hear, results.failed("the text isn't valid UTF-8")) end
+			if not thread or thread.live.is_ended() or was_asked_to_end then return results.deliver_later(tools, hear, results.failed("the session has ended")) end
+			if not json.is_utf8(text) then return results.deliver_later(tools, hear, results.failed("the text isn't valid UTF-8")) end
 			local number = "message " .. talking.random_name(options.random_bytes)
 			local one, is_wanted = { told = hear, is_over = false }, true --: is(one, Sent)
 			sent[number] = one
 			local input = { object({ type = "text", text = text }) } --: is(input, List(Json))
 			local function fail(result)
-				--: is(result, results.Trouble)
+				--: is(result, results.ErrorResult)
 				--: returns()
 				if one.is_over then return end
 				one.is_over, sent[number] = true, nil
@@ -156,8 +156,8 @@ return function(options)
 					end)
 					return name, given, ""
 				end, function(result)
-					if result.is == "done" then return end
-					if is_wanted then fail(result) else fail({ is = "stopped" }) end
+					if result.discriminator == "done" then return end
+					if is_wanted then fail(result) else fail({ discriminator = "stopped" }) end
 				end, function(_, failure)
 					-- It's told once the message is there.
 					if not failure then return end
@@ -167,15 +167,15 @@ return function(options)
 			end
 			say()
 			-- Only until it's said, as Codex can't be told to forget it.
-			return { stop = function() is_wanted = false end }
+			return { cancel = function() is_wanted = false end }
 		end, stop_working = function(hear)
-			--: is(hear, results.Told(results.Nothing))
+			--: is(hear, results.ResultCallback(results.NoValue))
 			local thread = main
-			if not thread or thread.live.is_ended() then return results.later(tools, hear, results.nothing) end
+			if not thread or thread.live.is_ended() then return results.deliver_later(tools, hear, results.success_without_value) end
 			interrupt(function() end)
 			return thread.live.wait_until_idle(hear)
 		end, end_session = function(hear)
-			--: is(hear, results.Told(results.Nothing))
+			--: is(hear, results.ResultCallback(results.NoValue))
 			local thread, is_over = main, false
 			local function leave()
 				--: returns()
@@ -187,9 +187,9 @@ return function(options)
 			if thread and thread.turn and how_it_is == "runs" then
 				interrupt(function() end)
 				thread.live.wait_until_idle(function() leave() end)
-				tools.wake(leave, tools.now_ms() + WAITS_FOR_IDLE_MS)
+				tools.schedule(leave, tools.now_ms() + WAITS_FOR_IDLE_MS)
 			else leave() end
-			return { stop = function() end }
+			return { cancel = function() end }
 		end } --: is(talk, sessions.Talk)
 
 		local function add_thread(id, about, own_talk)
@@ -200,17 +200,17 @@ return function(options)
 			local is_main = own_talk == talk
 			local from_before = is_main and before and (earlier_of[program.kept_id] or kept.earlier(tools, known, options.its_saved_sessions, before.began_with_session, before.last_entry_id)) or nil
 			local thread = { id = id, entries = {}, deltas = {}, live = running.new({ tools = tools, known = known, id = id, about = about, earlier = from_before, find_usage = is_main and find_usage or function(hear)
-				--: is(hear, results.Told(sessions.Usage))
+				--: is(hear, results.ResultCallback(sessions.Usage))
 				local none = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0 } --: is(none, sessions.Usage)
-				return results.later(tools, hear, results.done(used[id] or none))
+				return results.deliver_later(tools, hear, results.success(used[id] or none))
 			end, talk = own_talk }) } --: is(thread, Thread)
 			threads[id] = thread
 			return thread
 		end
 		local function no_talk(hear)
-			--: is(hear, results.Told(T))
+			--: is(hear, results.ResultCallback(T))
 			--: returns(Running)
-			return results.later(tools, hear, results.failed("it only hears who delegated to it"))
+			return results.deliver_later(tools, hear, results.failed("it only hears who delegated to it"))
 		end
 		-- One that isn't known yet was delegated to.
 		local function thread_of(id)
@@ -242,7 +242,7 @@ return function(options)
 				local own = thread.deltas[id]
 				if own then own[#own + 1] = message.message_number end
 				-- Only what is done can change after it's there.
-				if not items.doing(item, find_session) then return end
+				if not items.parse_tool_item(item, find_session) then return end
 			end
 			local entry = items.entry(known, place, item, find_session)
 			if not entry then return end
@@ -252,7 +252,7 @@ return function(options)
 			local mine = number and sent[number]
 			if number and mine and not mine.is_over then
 				mine.is_over, sent[number] = true, nil
-				mine.told(results.done(entry))
+				mine.told(results.success(entry))
 			end
 		end
 
@@ -263,7 +263,7 @@ return function(options)
 			--: returns()
 			local id, status = text_of(turn.id) or "", text_of(turn.status)
 			local last = thread.last
-			local text = last and last.is == "text" and last
+			local text = last and last.discriminator == "text" and last
 			local place = { session = thread.id, id = "end " .. id, at_unix_seconds = at } --: is(place, known_ones.Id)
 			if status == "failed" then
 				local why = fields_of(turn.error) or NONE
@@ -340,7 +340,7 @@ return function(options)
 		end
 
 		local function hear_question(question)
-			--: is(question, rpc_talking.HeardQuestion)
+			--: is(question, rpc_talking.ReceivedRequest)
 			--: returns()
 			local name, given, thread, key = question.question_name, question.question_params, main, question.question_key
 			questions[key] = question.question_message.message_number
@@ -353,7 +353,7 @@ return function(options)
 			local why, who = text_of(given.reason), asks ~= thread and "a session that was delegated to" or nil
 			local function say(value, hear_it)
 				--: is(value, Fields)
-				--: is(hear_it, results.Told(results.Nothing))
+				--: is(hear_it, results.ResultCallback(results.NoValue))
 				--: returns()
 				if rpc_talk then rpc_talk.answer_question(key, function() return object(value), "" end, hear_it) end
 			end
@@ -369,19 +369,19 @@ return function(options)
 					say(refuse, function(result)
 						hear_it(result)
 						-- It has no place for a reason, so that is said to it.
-						local was_said = result.is == "done"
+						local was_said = result.discriminator == "done"
 						if was_said and reason ~= "" then talk.send_text(reason, function() end) end
 					end)
 				end })
 			end
 			if name == "item/commandExecution/requestApproval" or name == "item/fileChange/requestApproval" then
 				local entry, command = asks.entries[text_of(given.itemId) or ""], text_of(given.command)
-				local does = { is = "other", name = "something that Codex doesn't describe", given = json.write(object(given)) } --: is(does, sessions.Doing)
+				local does = { discriminator = "other", name = "something that Codex doesn't describe", given = json.write(object(given)) } --: is(does, sessions.Doing)
 				if name == "item/fileChange/requestApproval" then
-					local action = entry and entry.is == "action" and entry
+					local action = entry and entry.discriminator == "action" and entry
 					if action then does = action.does end
-				elseif command and given.networkApprovalContext == nil and (given.kind == nil or given.kind == "command") then does = { is = "runs", command = command, directory = items.directory(text_of(given.cwd)) }
-				else does = { is = "other", name = given.networkApprovalContext ~= nil and "use the network" or "more for a command", given = json.write(object(given)) } end
+				elseif command and given.networkApprovalContext == nil and (given.kind == nil or given.kind == "command") then does = { discriminator = "runs", command = command, directory = items.directory(text_of(given.cwd)) }
+				else does = { discriminator = "other", name = given.networkApprovalContext ~= nil and "use the network" or "more for a command", given = json.write(object(given)) } end
 				local decisions, covers = items_of(given.availableDecisions), nil
 				--: is(covers, Optional(String))
 				for _, one in ipairs(decisions or {}) do if one == "acceptForSession" then covers = "the same command" end end
@@ -390,7 +390,7 @@ return function(options)
 			end
 			if name == "item/permissions/requestApproval" then
 				local wanted = given.permissions or object({})
-				return ask_permission({ is = "other", name = "more permissions", given = json.write(wanted) }, { permissions = wanted, scope = "turn" }, "the same permissions", { permissions = wanted, scope = "session" }, { permissions = object({}), scope = "turn" })
+				return ask_permission({ discriminator = "other", name = "more permissions", given = json.write(wanted) }, { permissions = wanted, scope = "turn" }, "the same permissions", { permissions = wanted, scope = "session" }, { permissions = object({}), scope = "turn" })
 			end
 			if name == "item/tool/requestUserInput" then
 				local asked, ids = {}, {}
@@ -413,7 +413,7 @@ return function(options)
 							if not json.is_utf8(chosen.text) then return hear_it(results.failed("the answer isn't valid UTF-8")) end
 							texts[k] = chosen.text
 						end
-						by_id[ids[i] or ""] = object({ answers = { is = "list", items = texts } })
+						by_id[ids[i] or ""] = object({ answers = { discriminator = "list", items = texts } })
 					end
 					say({ answers = object(by_id) }, hear_it)
 				end, nil)
@@ -454,7 +454,7 @@ return function(options)
 			if refused then return rpc_talking.refusal(refused, -32601, "this can't be answered here") end
 			if not has_introduced then return rpc_talking.request(number, "initialize", { clientInfo = object({ name = "pdog", version = options.client_version }) }) end
 			if not is_known then return nil end
-			if not has_noted then return rpc_talking.note("initialized", {}) end
+			if not has_noted then return rpc_talking.serialize_notification("initialized", {}) end
 			if has_begun_thread then return nil end
 			local resumes, policy = before and before.began_with_session, "on-request"
 			local name, given = of_call(function(connection)
@@ -469,10 +469,10 @@ return function(options)
 			return rpc_talking.request(number, name, given)
 		end
 
-		rpc_talk = rpc_talking.new(tools, options.random_bytes, program, { said_request = function(request)
+		rpc_talk = rpc_talking.new(tools, options.random_bytes, program, { on_request_sent = function(request)
 			if request.request_name == "initialize" then has_introduced = true elseif BEGINNINGS[request.request_name] then has_begun_thread = true end
-		end, said_note = function(name) if name == "initialized" then has_noted = true end end, heard_answer = function(request, value, failure, message)
-			--: is(failure, Optional(rpc.Failure))
+		end, on_notification_sent = function(name) if name == "initialized" then has_noted = true end end, on_response_received = function(request, value, failure, message)
+			--: is(failure, Optional(rpc.ErrorObject))
 			local name = request.request_name
 			if name == "initialize" then
 				if failure then return beginning.fail_to_begin(results.failed(failure.message)) end
@@ -481,7 +481,7 @@ return function(options)
 				if failure then return beginning.fail_to_begin(results.failed(failure.message)) end
 				thread_began(fields_of(value) or NONE)
 			else drop({ request.request_message.message_number, message.message_number }) end
-		end, heard_note = hear, heard_question = hear_question, question_answered = function(key, message)
+		end, on_notification_received = hear, on_request_received = hear_question, question_answered = function(key, message)
 			local asked = questions[key]
 			questions[key] = nil
 			for i, one in ipairs(refusals) do
@@ -492,16 +492,16 @@ return function(options)
 			end
 			if main then main.live.settle(key) end
 			if asked then drop({ asked, message.message_number }) end
-		end, heard_broken = function(message)
+		end, on_invalid_message = function(message)
 			local thread = main
 			if thread then thread.live.add(known.unknown({ session = thread.id, id = ("line %d"):format(message.message_number) }, "a broken line", message.message_text)) end
-		end, next_due = next_due, heard_those_before = function(lost, is_ended)
+		end, next_due = next_due, on_history_replayed = function(lost, is_ended)
 			lost_count = lost
 			if is_ended then return end
 			is_there = true
 			begin_if_it_can()
 			beginning.wait_for_it()
-		end, waits_in_vain = function()
+		end, on_program_blocked = function()
 			local thread = main
 			if thread then thread.live.add(known.notice({ session = thread.id, id = "no room" }, "Codex has to wait, as there's no more room for what it says", true)) end
 		end, has_ended = function(ending)
@@ -513,7 +513,7 @@ return function(options)
 			for _, one in pairs(all) do
 				if not one.is_over then
 					one.is_over = true
-					one.told({ is = "unclear", why = "the program ended before it said whether it got that" })
+					one.told({ discriminator = "unclear", error_message = "the program ended before it said whether it got that" })
 				end
 			end
 			is_there = ending ~= nil
@@ -526,7 +526,7 @@ return function(options)
 
 	local function start(from, told)
 		--: is(from, From)
-		--: is(told, results.Told(sessions.Started))
+		--: is(told, results.ResultCallback(sessions.Started))
 		--: returns(Running)
 		local before, up_to = from.goes_on_with, from.up_to
 		local note = { title = from.session_title, model_name = options.model_name, up_to = up_to } --: is(note, Fields)
@@ -541,24 +541,24 @@ return function(options)
 	return { start_session = function(told) return start({}, told) end, list_running = function(told) return running_ones.list_kept(told) end, go_on = function(session, told)
 		--: is(session, sessions.Session)
 		local id = known.session_id(session)
-		if not id then return results.later(tools, told, results.failed("this isn't a session of Codex")) end
-		local steps = results.steps()
-		steps.now(running_ones.end_or_find(id, function(found)
-			if found.is ~= "done" then return told(found) end
+		if not id then return results.deliver_later(tools, told, results.failed("this isn't a session of Codex")) end
+		local steps = results.create_operation_sequence()
+		steps.set_current_operation(running_ones.end_or_find(id, function(found)
+			if found.discriminator ~= "done" then return told(found) end
 			local there = found.value
-			if there then return told(results.done(there)) end
-			steps.now(kept.until_now(tools, known, session, id, function(before, listed)
-				if before.is ~= "done" then return told(before) end
-				steps.now(start({ goes_on_with = before.value, before_it = listed, session_title = session.about.title }, told))
+			if there then return told(results.success(there)) end
+			steps.set_current_operation(kept.until_now(tools, known, session, id, function(before, listed)
+				if before.discriminator ~= "done" then return told(before) end
+				steps.set_current_operation(start({ goes_on_with = before.value, before_it = listed, session_title = session.about.title }, told))
 			end))
 		end))
-		return steps.running
+		return steps.operation
 	end, go_on_from = function(entry, told)
 		--: is(entry, sessions.Entry)
 		local id = known.entry_id(entry)
 		local point = id and id.point
 		local list_all = id and known.list_of(id.session)
-		if not id or not point then return results.later(tools, told, results.failed("Codex can't go on from here")) end
+		if not id or not point then return results.deliver_later(tools, told, results.failed("Codex can't go on from here")) end
 		local list_before = nil --: is(list_before, Optional(running.ListEntries))
 		if list_all then list_before = running.up_to(list_all, entry.is_same_as) end
 		return start({ up_to = point, goes_on_with = { began_with_session = id.session, last_entry_id = id.id }, before_it = list_before }, told)

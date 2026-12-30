@@ -3,13 +3,13 @@
 import { guesser } from "./encoding_guess.js";
 import * as lists from "./encoding_lists.js";
 
-/** codes: for characters that have several codes, the one this text uses. broken: how many bytes didn't fit. @typedef {{ id: string, codes: Map<string, number>, broken: number }} Own */
+/** codes: for characters that have several codes, the one this text uses. broken: how many bytes didn't fit. @typedef {{ id: string, codes: Map<string, number>, broken: number }} EncodingInfo */
 /** As in the Lua module, but a code is a number. @typedef {{ of: Map<number, string>, back: Map<string, number>, several: Set<string> }} Pairs */
 
-export const all = lists.all;
+export const encoding_list = lists.encoding_list;
 /** @param {string} id */
-export const label = (id) => all.find((one) => one.id === id)?.label ?? id;
-/** @param {string} id @returns {Own} */
+export const label = (id) => encoding_list.find((one) => one.id === id)?.label ?? id;
+/** @param {string} id @returns {EncodingInfo} */
 const new_own = (id) => ({ id, codes: new Map(), broken: 0 });
 export { new_own as new };
 
@@ -78,7 +78,7 @@ function four_table() {
 	return fours = { of, back };
 }
 
-/** @param {Uint8Array} bytes @param {Own} own */
+/** @param {Uint8Array} bytes @param {EncodingInfo} own */
 function decoded_codes(bytes, own) {
 	const { id, codes } = own, { of, several } = table(id), is_double = DOUBLES.has(id), ascii = new TextDecoder();
 	/** @type {string[]} */
@@ -121,7 +121,7 @@ function decoded_codes(bytes, own) {
 	return out.join("");
 }
 
-/** @param {Uint8Array} bytes @param {Own} own */
+/** @param {Uint8Array} bytes @param {EncodingInfo} own */
 function decoded_wide(bytes, own) {
 	const count = bytes.length >> 1, view = new DataView(bytes.buffer, bytes.byteOffset), parts = [];
 	for (let at = 0; at < count; at += 8192) parts.push(String.fromCharCode(...Array.from({ length: Math.min(8192, count - at) }, (_, i) => view.getUint16(2 * (at + i), own.id === "utf-16le"))));
@@ -138,7 +138,7 @@ function decoded_wide(bytes, own) {
  * For all but UTF-8.
  * @param {Uint8Array} bytes
  * @param {string} id
- * @returns {[string, Own]}
+ * @returns {[string, EncodingInfo]}
  */
 export function decoded(bytes, id) {
 	const own = new_own(id);
@@ -148,7 +148,7 @@ export function decoded(bytes, id) {
 /**
  * For all but UTF-8.
  * @param {string} text
- * @param {Own} own
+ * @param {EncodingInfo} own
  * @returns {[Uint8Array | undefined, string | undefined]} the bytes, or the character that can't be written
  */
 export function encoded(text, own) {
@@ -177,7 +177,7 @@ export function encoded(text, own) {
 	return [Uint8Array.from(out), undefined];
 }
 
-/** UTF-8 with bytes that aren't, which are halves of pairs (web/bytes.js). @param {string} bytes @returns {[string, Own]} */
+/** UTF-8 with bytes that aren't, which are halves of pairs (web/bytes.js). @param {string} bytes @returns {[string, EncodingInfo]} */
 export function decoded_utf8(bytes) {
 	const own = new_own("utf-8"), encoder = new TextEncoder();
 	const text = bytes.replace(/[\udc80-\udcff]|[\uf780-\uf7ff]/gu, (one) => {

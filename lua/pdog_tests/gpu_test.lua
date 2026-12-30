@@ -47,7 +47,7 @@ local function machine(contents, variables, links)
 			local list = {}
 			for path in pairs(contents) do
 				local name = path:sub(1, #dir + 1) == dir .. "/" and path:sub(#dir + 2)
-				if name and not name:find("/") then list[#list + 1] = { name = name, kind = "file" } end
+				if name and not name:find("/") then list[#list + 1] = { name = name, file_type = "file" } end
 			end
 			table.sort(list, function(a, b) return a.name < b.name end)
 			return #list > 0 and list or nil

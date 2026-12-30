@@ -12,7 +12,7 @@
 local libc = require("c.libc")
 local input_methods = require("input.input_method")
 local text_input = require("window.text_input")
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local u32, read_u32, read_i32, read_string = wire.u32, wire.read_u32, wire.read_i32, wire.read_string
 
@@ -64,7 +64,7 @@ end
 
 local function no_event()
 	--: returns(Event)
-	return { type = "ime", preedit = nil, commit = nil, delete = nil }
+	return { discriminator = "ime", preedit = nil, commit = nil, delete = nil }
 end
 
 local function nothing_sent()
@@ -104,7 +104,7 @@ function TextInput:event(opcode, payload)
 		local text = read_string(payload, 0)
 		pending.commit = text ~= "" and text or nil
 	elseif opcode == 4 then
-		pending.delete = { before = read_u32(payload, 0), after = read_u32(payload, 4) }
+		pending.delete = { before_length_bytes = read_u32(payload, 0), after_length_bytes = read_u32(payload, 4) }
 	elseif opcode == 5 then -- done
 		self.pending = no_event()
 		local preedit, shown = pending.preedit, self.preedit

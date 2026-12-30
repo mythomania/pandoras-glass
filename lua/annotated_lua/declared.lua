@@ -3,7 +3,8 @@
 -- declared.start() -> all
 --   all.add(file, chunk, result, is_ours): takes one file. result: of names.lua. Not is_ours: its types only count as what others extend
 --   all.missing() -> the files with types that others extend and that weren't added, sorted
---   all.finish() -> { type = declaration[], member = declaration[] }, in the order in which the files were added
+--   all.finish() -> { type = declaration[], member = declaration[], linked }, in the order in which the files were added
+--     linked: { lower, upper }[]: pairs of members that are the same because of `extends`, so they need the same name
 --     declaration = { kind, file, name, from, to, type?, other?, count }
 --       type: of a member, the name of the type that it is in. A record without a name counts as part of the type around it, and is in "-" where there is none
 --       other: the first other declaration of the same kind and name that isn't explicitly the same one, if there is any. count: how many such there are, with this one
@@ -154,7 +155,7 @@ function M.start()
 			end
 		end
 		-- The members that some type above theirs has.
-		local is_same = {}
+		local is_same, linked = {}, {}
 		for lower in pairs(above) do
 			local seen, waiting = { [lower] = true }, { lower }
 			while #waiting > 0 do
@@ -163,7 +164,7 @@ function M.start()
 						seen[upper] = true
 						waiting[#waiting + 1] = upper
 						for name, member in pairs(lower.members) do
-							if upper.members[name] then is_same[member] = true end
+							if upper.members[name] then is_same[member], linked[#linked + 1] = true, { lower = member, upper = upper.members[name] } end
 						end
 					end
 				end
@@ -171,7 +172,7 @@ function M.start()
 		end
 		group(types, {})
 		group(members, is_same)
-		return { type = types, member = members }
+		return { type = types, member = members, linked = linked }
 	end
 
 	return all

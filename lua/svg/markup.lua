@@ -1,10 +1,10 @@
--- The elements of an SVG file as a tree (pages.tree), as pages.selectors takes them. Names are without a prefix, of attributes, too: "xlink:href" is "href".
+-- The elements of an SVG file as a tree (pages.dom_tree), as pages.selectors takes them. Names are without a prefix, of attributes, too: "xlink:href" is "href".
 --
 --   markup.read(text) -> the <svg>, or nil; why it can't be read, or nil; and whether it's incomplete
 --
 -- A file that is broken after some point is what it was up to there, as browsers show it.
-local tree = require("pages.tree")
-local tags = require("documents.tags")
+local tree = require("pages.dom_tree")
+local tags = require("documents.source_mapped_xml")
 local encodings = require("unicode.encodings")
 
 local M = {}
@@ -63,14 +63,14 @@ function M.read(given)
 				return own
 			end)
 		end
-		return tags.said(value, false)
+		return tags.decode_entities(value, false)
 	end
 	local top = tree.element("", {}, 0, "svg")
 	local open, at, count = { top }, 1, 0 --: is(open, List(Element))
 	local function say(value)
 		--: is(value, String)
 		--: returns()
-		if value ~= "" and #open > 1 then tree.add(open[#open] or top, tree.text(value)) end
+		if value ~= "" and #open > 1 then tree.append_child(open[#open] or top, tree.text(value)) end
 	end
 	while true do
 		local start = text:find("<", at, true)
@@ -135,7 +135,7 @@ function M.read(given)
 			-- Of other languages than SVG, such as Inkscape's. The words in them aren't shown either.
 			local is_other = prefix ~= nil and prefix ~= "svg" and prefix ~= "xhtml" and prefix ~= "html" and prefix ~= "h"
 			local new = tree.element(is_other and name or own or name, attributes, start - 1, "svg")
-			tree.add(open[#open] or top, new)
+			tree.append_child(open[#open] or top, new)
 			if not is_single then
 				open[#open + 1] = new
 				if #open > DEEPEST then error("its elements are too deep in one another", 0) end
@@ -144,7 +144,7 @@ function M.read(given)
 		end
 	end
 	local is_incomplete = #open > 1 or text:find("<", at, true) ~= nil
-	for _, node in ipairs(top.nodes) do if node.is == "element" and node.name == "svg" then return node, nil, is_incomplete end end
+	for _, node in ipairs(top.nodes) do if node.discriminator == "element" and node.name == "svg" then return node, nil, is_incomplete end end
 	return nil, "there is no <svg> in it", is_incomplete
 end
 

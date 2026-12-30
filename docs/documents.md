@@ -5,12 +5,12 @@ What docs/interfaces.md says holds here, too. This is what is particular to them
 | Interface | What it is for | Impls |
 |---|---|---|
 | `documents.document`: Reader, Document, Writer | what a text says and how it's built, changing it, making a new one | Markdown, HTML, Org, plain text, docx, epub, odt (all ours; odt is only read); pandoc; pdftotext; Tesseract |
-| `documents.converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
+| `documents.document_converter`: Converter | from one format to another | pandoc, LibreOffice, any Reader with any Writer |
 | `documents.syntax`: SyntaxReader | how a program is built | tree-sitter, our own parser of Lua |
-| `writing.helper`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
+| `writing.language_assistant`: Helper | mistakes, completion, definitions, renaming | language servers, Hunspell, our type checker (types.md, "In an editor") |
 | `tables.table`: Table, Tables | rows and columns | CSV, SQLite, xlsx |
 
-Ordinary functions that work with any of them: `documents.comparing` (two versions), `documents.joining` (two texts that came from the same one), `documents.searching` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
+Ordinary functions that work with any of them: `documents.document_diff` (two versions), `documents.text_merge` (two texts that came from the same one), `documents.searchable_text` (what is written in any file, for finding it: docs/finding.md), `writing.in_documents` (mistakes in a document),
 `tables.list_rows`, `tables.group` and `tables.sort`.
 
 ## Documents
@@ -30,7 +30,7 @@ A passage is given back as the block and two numbers in it, so there are no addr
 changed, is refused.
 
 **Nothing is changed blindly.** After each change the new source is read again. If a text doesn't say what it should then, for example since
-the new text would be a list in Markdown, the change fails and says so. This is one function for all of them (`documents/source.lua`).
+the new text would be a list in Markdown, the change fails and says so. This is one function for all of them (`documents/source_mapped_document.lua`).
 
 **What can't be changed in place has no `change`.** That is nil for what pandoc, pdftotext and Tesseract read, as they don't know where something came from, and for odt, whose reader does but has no writer yet.
 What's left is making a new one: `writer.write`. Its name says that nothing of the old file comes along that isn't in the blocks. Nothing falls back from
@@ -56,7 +56,7 @@ or a quote, rare names of signs in HTML, titles of links over several lines, HTM
 A database isn't a value: it's too large, and others write to it. So a Table is only asked for the rows that somebody wants to see, and `Tables.change` writes all changes at once, with what each cell was before. A row that somebody else has
 changed since isn't changed, and then nothing is. Only the fields that are others are written: a CSV file keeps how it's quoted, a spreadsheet its looks.
 
-Conditions are those of finding (`finding.property`), and each column is a property. That a source and all others mean the same by them is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
+Conditions are those of finding (`search.property`), and each column is a property. That a source and all others mean the same by them is why the interface says how values are ordered: nothing, false, true, numbers, moments, texts by their bytes, bytes.
 
 What a table can hold is told in `kinds`: CSV has only texts, SQLite has numbers of 64 bits that a Number can't hold, a spreadsheet has moments and formulas. A value that a table can't
 hold fails, also where a column of SQLite would silently make another one of it. Nothing here calculates: when a cell of a spreadsheet changes, the results of
@@ -66,7 +66,7 @@ A row of a spreadsheet can't be removed: whatever speaks of the rows below it wo
 
 ## Seeing, moving through and changing tables
 
-Built: the interface and what is behind it; the control in a window for viewing, sorting, filtering, finding, copying, editing and saving; the formatting of sheets; the view in the app (`pdog/ways/table.lua`) and the previews in folders. Not yet: the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
+Built: the interface and what is behind it; the control in a window for viewing, sorting, filtering, finding, copying, editing and saving; the formatting of sheets; the view in the app (`pdog/viewers/table.lua`) and the previews in folders. Not yet: the page. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran, with files made for it; **[R]** read in the source named; **[M]** from memory; the rest is concluded. What depends on the user is at the end.
 
 ### Asking for the rows that are in sight
 
@@ -80,14 +80,14 @@ Built: the interface and what is behind it; the control in a window for viewing,
 | | the end | sorting and filtering |
 |---|---|---|
 | **SQLite** | without reading what is between: the last 40 by key of a million take 1 ms, and the first question 3 ms, with starting the process [T] | in SQL. A text that isn't ASCII is folded otherwise here than there, so SQL gives such rows as candidates, and `property.fits` decides. The answer is the same as everywhere. A million rows are sorted in 1.5 s, and searched for a text in all their columns in 7 [T] |
-| **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/walked.lua`) |
+| **CSV** | needs one pass over the file: whether a line end is one depends on all quotation marks before it. The first rows are there at once, the pass goes on beside it (58 MB: 0.5 s in plain Lua [T]), and leaves where each 64th row begins. The file needn't fit into memory | by going through it once, in slices (`tables/sequential_table.lua`) |
 | **xlsx** | needs one unpacking of that sheet, as deflate only goes forward; not of the others | the same |
 
 A sheet over 256 MB unpacked (`file.MOST_AT_ONCE`) isn't read further, and says so. A Table shows the file as it was when it was opened.
 
 ### A database of somebody else
 
-SQLite is C, and the file can come from anybody. So it's opened by the `libsqlite.so` that comes with the program, in a process that is locked in (`apart/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
+SQLite is C, and the file can come from anybody. So it's opened by the `libsqlite.so` that comes with the program, in a process that is locked in (`library_process/database.lua`, `tables/sqlite_apart.lua`): it reaches the file and what SQLite keeps beside it, and no network. No `sqlite3` has to be installed.
 
 - **Looking can't write.** The kernel doesn't let that process, and it's opened only for reading. A change has a process of its own, which gets the directory, as SQLite makes a journal there, and ends with it.
 - **What the file brings** can't do anything outside of it: no function that does is there, SQLite is built with `trusted_schema` off, and extensions can't be loaded. A trigger that wants more makes the change fail, and nothing of it is written. A view that asks for a function that isn't there can't be opened, and says so; the other tables can. [T]
@@ -98,7 +98,7 @@ SQLite is C, and the file can come from anybody. So it's opened by the `libsqlit
 
 ### Changing: beside the table, until Ctrl+S
 
-**What was changed lies over the table** (`tables/changed.lua`, for every Table): which cells, new rows, removed rows. It's what "Edit" writes to, each action is one step of undo, also a pasted area, and it's kept over a new start as texts are. No impl knows
+**What was changed lies over the table** (`tables/table_edits.lua`, for every Table): which cells, new rows, removed rows. It's what "Edit" writes to, each action is one step of undo, also a pasted area, and it's kept over a new start as texts are. No impl knows
 of it. On Ctrl+S all of it goes in one call:
 
 ```lua
@@ -131,7 +131,7 @@ it's said under the name: "Saving removes 214 results until Excel or LibreOffice
 
 ### The control
 
-`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `lua/ui/grid_shown.lua` draws it in a window and has the pointer. `ui.things` gets it as the way a `table` is described; what now
+`lua/ui/grid.lua` has what is active and chosen, the keys, widths and what stays in sight, and asks for rows. It knows neither files nor fonts, so a page runs the same code. `lua/ui/grid_shown.lua` draws it in a window and has the pointer. `ui.page_description` gets it as the way a `table` is described; what now
 chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one table, also for a folder, tasks and songs. A cell can have a thing in it, such as a picture.
 
 - **Drawing.** In a window, the cells in sight are one drawing, and only what is typed into or has a thing in it is an element. Glide had an element for each: "Once you need to load/unload hundreds of DOM elements per frame nothing can save you"
@@ -160,18 +160,18 @@ chooses whole rows becomes a setting of it (`chooses = "rows"`), so there's one 
 | Delete | empties, while edited |
 | Ctrl+Page Up, Page Down | the table before, the next one (spreadsheets) |
 
-Ctrl+Space and Enter are taken in `pdog.shipped`, for finding and "Done editing". A table needs them first.
+Ctrl+Space and Enter are taken in `pdog.default_configuration`, for finding and "Done editing". A table needs them first.
 
 **Copying** gives text with tabs, quoted as Excel does, HTML with a `table`, and our own form with the kinds of the values. One cell is just its text. Numbers are given in full, not as shown. **Pasting** takes the best of ours and the text. One value fills all that is
 chosen; what is larger than the table adds rows if it can, and else says so and changes nothing. A formula is pasted as its result, as its references would mean other cells. LibreOffice also gives the exact day of a date, which is used instead of the displayed text, because 1/2/2026 is a different day in different countries. A workbook without a date format gets one when a date is saved in it; otherwise the date would appear as a number.
 
 **Cutting** leaves the cells where they are, dimmed, until they are pasted, as with files. This way nothing is lost if they never are, or if they are pasted in another program. Moving them within a table is one step to undo. Escape, copying something else, and sorting, filtering or changing the table end the cut; pasting then copies the cells.
 
-**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `default_view` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`pdog/drafted.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. As text it can have up to 100 MB, like any other.
+**A CSV or TSV file is a table and a text.** "Show as text" and "Show as table" (Ctrl+T) switch, as for data files, and `default_view` in the settings says how such files open. What isn't saved goes along. To the text, the changed cells are typed as one step, so that all else in the file stays as it was written. To the table, the text is a draft which the table reads instead of the file (`pdog/draft_file.lua`); the draft survives a restart, and saving writes it. If another program changes the file meanwhile, one chooses which version to keep. Steps in the text can be undone in the text, and those in the table in the table, as long as the text wasn't changed between. A file without any cell opens as text. As text it can have up to 100 MB, like any other.
 
 **Files that aren't UTF-8** ("Texts in other encodings" below) are converted as a whole when they're opened, as the table needs UTF-8 and reads the file in parts. If the first such character is only found while the rows are counted, the table is opened again.
 
-What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/copied.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. From other programs, a table in HTML is pasted as cells (`tables/copied_page.lua`), if there is nothing but that table; else the text is. LibreOffice and Excel say there which cells are texts, and LibreOffice the numbers as they are and not as they are shown. The page is read only as text: nothing runs, nothing is loaded, and what begins with "=" stays a text, since a formula could send cells to somebody.
+What is copied and pasted in the same table stays the kind that it was. Between two windows, our own form (`tables/clipboard_cells.lua`) keeps the types; a program that only takes HTML is told which cells are text, so "007" stays text there, too. From other programs, a table in HTML is pasted as cells (`tables/html_cells.lua`), if there is nothing but that table; else the text is. LibreOffice and Excel say there which cells are texts, and LibreOffice the numbers as they are and not as they are shown. The page is read only as text: nothing runs, nothing is loaded, and what begins with "=" stays a text, since a formula could send cells to somebody.
 
 **Not there while editing:** cells beyond the last column, and dragging a corner to go on with a row of numbers. More than 100,000 cells at once are refused.
 
@@ -181,7 +181,7 @@ What is copied and pasted in the same table stays the kind that it was. Between 
 
 **A workbook or a database is a thing that has tables in it, as a folder has files.** So each table is a thing: it has a name and a window, can be found, copied and opened beside another, and there's nothing new to learn and no room taken by tabs.
 
-- **The list** is a table itself (`tables/listed.lua`), whose rows are the names; Enter opens one.
+- **The list** is a table itself (`tables/table_names.lua`), whose rows are the names; Enter opens one.
 - **Opening the file** shows the sheet that was open when it was saved, as the file says so. A database doesn't, so it shows its tables, each by its small look; with only one, that one. VisiData begins with the list, too ([R](https://www.visidata.org/man/)).
 - **From one to the next:** Ctrl+Page Down; or the finder, where the tables of the file one is in come first; or up to the list. The name of the window says both: "Budget › Costs".
 
@@ -198,11 +198,11 @@ file untouched. Also not there: adding, removing and moving columns, joining tab
 ### Small, in a folder
 
 The first rows and columns in letters that can be read, about 6 by 3, and not a picture of the whole made small. CSV: the first MB, by which it is also guessed what the columns read as. SQLite: the first rows of its first table. xlsx: the list of the archive at its end, the workbook, the looks, and of the sheet and the texts only as
-much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. `tables/first.lua` reads 14 rows of 10 columns into memory and closes the file; if the first table of a database is empty, it tries the next ones, up to 5. After 4 seconds a preview is given up.
+much from the beginning as these cells need (256 KB at once). It is the same control with small letters (`small` in `ui.grid_shown`), that asks for as many rows as are in sight and for nothing else: neither how many there are nor the widths and merged cells of a sheet, which can stand after all rows. `tables/table_preview.lua` reads 14 rows of 10 columns into memory and closes the file; if the first table of a database is empty, it tries the next ones, up to 5. After 4 seconds a preview is given up.
 
 ### In which order
 
-1. The interface, the three impls, `tables/changed.lua`, conditions and order. 2. The control in a window: looking, moving, choosing, copying, widths; the small look. 3. Editing, pasting, saving, undo. 4. Looks of sheets. 5. Screen readers. 6. The page.
+1. The interface, the three impls, `tables/table_edits.lua`, conditions and order. 2. The control in a window: looking, moving, choosing, copying, widths; the small look. 3. Editing, pasting, saving, undo. 4. Looks of sheets. 5. Screen readers. 6. The page.
 
 ### What depends on the user
 
@@ -228,7 +228,7 @@ A Helper is told the text, as it need not be in a file yet. What it finds in oth
 which version it means once it has seen two. For each changed text whose problems are asked for, another harper-ls is started then, which only ever sees that version: a process each time, but no guess. An answer to a question is
 only told if no text that it is about has changed since. That of Lua says nothing if nothing is wrong. Nobody knows then, so `list_problems` tells "not now".
 
-**Servers for code** are found and started by `pdog/starting/code_help.lua`; the editor only gets their Helpers. Each is one file in `writing/language_servers/` and one line of `code_help` in the settings. An entry is there only if the real server was tried shut in.
+**Servers for code** are found and started by `pdog/startup/code_help.lua`; the editor only gets their Helpers. Each is one file in `writing/language_servers/` and one line of `code_help` in the settings. An entry is there only if the real server was tried shut in.
 
 | entry | for | without more |
 |---|---|---|
@@ -243,7 +243,7 @@ only told if no text that it is about has changed since. That of Lua says nothin
 - **Files that others change** are told to it, in up to 4096 folders, without hidden ones and those in `.gitignore`.
 - **If it's missing, slow or broken,** typing goes on, and "Go to definition" says why there is no answer. After three unexpected ends within a minute it isn't started again until the minute is over.
 
-**"Go to definition" (F12) and "Find uses" (Shift+F12)** ask all Helpers of the text. One place is gone to; several are a list, which can be searched by text and file name. Another file opens in a window of its own. Back and Forward (Alt+Left, Alt+Right) lead through these places first (`pdog/jumps.lua`). A definition outside the folder, such as in a system header, isn't opened, and that is said.
+**"Go to definition" (F12) and "Find uses" (Shift+F12)** ask all Helpers of the text. One place is gone to; several are a list, which can be searched by text and file name. Another file opens in a window of its own. Back and Forward (Alt+Left, Alt+Right) lead through these places first (`pdog/text_navigation.lua`). A definition outside the folder, such as in a system header, isn't opened, and that is said.
 
 **Servers that need more** have no entry. What they would need is from their documentation and source; none of them was tried.
 
@@ -285,7 +285,7 @@ wrong and the explanation.
 **With a description,** what isn't set is there as well, pale, with what holds then; typing into it sets it. An explanation shows at the entry one is on. What is wrong or missing is marked at its place, and "Next error" goes there.
 
 **Changing many:** "All like this one" at a value makes a path with a star, `services.*.image`. Conditions narrow it, such as `replicas` from 3 on. Then what to do: set, add beside, rename, replace a part of the text, remove. A list shows each place
-with what is there and what will be there; each can be left out. It's the same form and the same view as for all edits that aren't made yet, such as renaming in many files; who works on the text control designs it. Doing it is one step of undo. Conditions are those of finding (`finding.property`), each entry being a property by its path from the item, so there's no second way to look for
+with what is there and what will be there; each can be left out. It's the same form and the same view as for all edits that aren't made yet, such as renaming in many files; who works on the text control designs it. Doing it is one step of undo. Conditions are those of finding (`search.property`), each entry being a property by its path from the item, so there's no second way to look for
 things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same.
 
 ### What is kept, and how
@@ -294,10 +294,10 @@ things. Typed, it's written as JSONPath (RFC 9535), as far as that says the same
 somebody else has changed the file come from the text, and nothing here writes a file. It's also why all that isn't changed stays byte by byte: nothing ever writes the whole file from values.
 
 **A language** (`data/language.lua` has the interface; `json.lua`, `yaml.lua`, `toml.lua`, `ini.lua`) knows how it's written, and nothing else does; `data/languages.lua` knows which one a file is in, by its name. A value is its source, never a Number: 1.0, 1e3 and 12345678901234567890 stay as they are.
-JSON is read where it's looked at. The others are read into a tree that `data/tree.lua` compares before and after each edit; from 32 KB on in parts (see “Large files”). `data/rules.lua` says what a description means for what is there, for the tree and for the text.
+JSON is read where it's looked at. The others are read into a tree that `data/syntax_tree.lua` compares before and after each edit; from 32 KB on in parts (see “Large files”). `data/rules.lua` says what a description means for what is there, for the tree and for the text.
 
 - **A new or changed value is written as its neighbors are:** quotes, spaces, one line or several, a comma after the last. If there are none, as the rest of the file.
-- **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source` does). If it doesn't, nothing is done, and the reason is said.
+- **The result is read again before it counts,** and has to say what was meant and leave all else as it was (as `documents.source_mapped_document` does). If it doesn't, nothing is done, and the reason is said.
 - **What goes along is said by the action:** "Delete “port” and its comment". Typing into a value that stands for another (`*name`) says that it's replaced here only; the one that others use says in how many places, and can't be removed. TOML has no null: it's refused where
   it's typed or pasted.
 - **YAML is read as 1.2,** so `no` is a text. Readers of 1.1 take it for false and `22:22` for 1342 ([R](https://ruuda.nl/2023/the-yaml-document-from-hell)), and a file doesn't say who will read it. So a new text that either would take for something else
@@ -307,7 +307,7 @@ JSON is read where it's looked at. The others are read into a tree that `data/tr
 **Tables refuse what they can't write safely,** with the reason: a value that other places share (`&name`) is edited in the tree, as each of them would change; so is a row that takes entries from another (`<<`), whose cells for those are empty. New lines end as the others in the file do, and a file without a line end at its end stays so.
 
 **One reader of YAML instead of three** (`data/yaml_read.lua`). Before, `net/yaml.lua` gave values without places, and makes 1 of `1.0` and 1.2345678901234567e+19 of `12345678901234567890` [T]. `kernel/yaml.lua` joins the lines of a text after `|` into one, and of a key that is
-there twice it takes the second [T]. `notes/front.lua` looks for lines by itself. The new one knows places and sources; it gives the first two their values and the third its places. `web/json.lua` stays: it's for what comes from strangers, and refuses on
+there twice it takes the second [T]. `notes/front_matter.lua` looks for lines by itself. The new one knows places and sources; it gives the first two their values and the third its places. `web/json.lua` stays: it's for what comes from strangers, and refuses on
 purpose.
 
 ### Large files
@@ -322,7 +322,7 @@ lowest depth in it, and how many commas are there. The branches add that up, so 
 | memory besides the text | 0.4 MB | 6 MB |
 
 **Built for JSON** (`data/brackets.lua`), with commas and what is irregular in each piece, but only for the state that it really begins in. A list of 32 KB or more, and a file with a value on each line, is read only where somebody looks, as long as it's plain: no comments of its own and nothing missing. All else is read a whole list or record at a time, passing over what is
-in brackets there. The tree makes a line only once it's asked for (`data/structure.lua`), and mistakes that are known are carried on after a change, by looking around it. Tried without a window, with 50 lines read again after each change [T]:
+in brackets there. The tree makes a line only once it's asked for (`data/data_outline.lua`), and mistakes that are known are carried on after a change, by looking around it. Tried without a window, with 50 lines read again after each change [T]:
 
 | | 1 MB | 4 MB | 57 MB |
 |---|---|---|---|
@@ -334,7 +334,7 @@ in brackets there. The tree makes a line only once it's asked for (`data/structu
 It was compared with the reader before it on random texts and changes, also broken ones: the same. What does grow with the file: the first reading; a quote or `|` that is opened and not closed, as it changes what all that follows means; and looking for errors, which is done in slices of 4 ms, in files of any size. It stops when the text changes and goes on 0.3 s after the last change; until then the last number stays.
 A file opens up to 4 MB now, which is the limit of `pdog/open_text.lua`.
 
-**YAML, TOML and INI** (`data/cuts.lua`, `data/split.lua`): a text from 32 KB on is cut in front of entries whose line can't belong to anything above, into parts of 8 KB or more, also inside of a long entry. A part is read when somebody looks at it, up to 8 are kept, and a change reads only its own one again. With 4 MB of each [T]:
+**YAML, TOML and INI** (`data/safe_split_points.lua`, `data/incremental_tree.lua`): a text from 32 KB on is cut in front of entries whose line can't belong to anything above, into parts of 8 KB or more, also inside of a long entry. A part is read when somebody looks at it, up to 8 are kept, and a change reads only its own one again. With 4 MB of each [T]:
 
 | | first reading | change a value | memory besides the text |
 |---|---|---|---|
@@ -354,7 +354,7 @@ Those that can't be cut open as text beyond 450 KB of YAML, 350 KB of TOML and 7
 
 ### What is allowed
 
-One form for all, `net.types`, which `net/schema.lua` already makes of JSON Schema, with explanations and defaults. Our own types come from the annotations (`web/described.lua`). These have neither limits nor explanations nor defaults: the first two are said
+One form for all, `net.service_types`, which `net/schema.lua` already makes of JSON Schema, with explanations and defaults. Our own types come from the annotations (`web/type_descriptions.lua`). These have neither limits nor explanations nor defaults: the first two are said
 beside the type, and the default is what ships.
 
 Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
@@ -365,27 +365,27 @@ Built, in the tree (`data/schemas.lua`, `schema_names.lua`, `description.lua`):
 - **The list ships,** so no name of a file is sent anywhere: 1514 addresses with 3235 patterns, 32 KB. `bin/luajit lua/data/from_schemastore.lua` makes it again; as each update adds that much to the history, only when there's a reason. Looking a name up takes 2 to 3 ms [T].
 - **From the network only when the person says so,** with the whole address in sight, as a file from somebody else can name any address and so learn that it was opened. "Always download from…" holds for a site, and is in the settings. Where an address leads elsewhere, or a schema refers to others, that is asked for as well. Only over TLS. It's kept in the cache
   then, and gotten again with "Update schema". A schema on this computer is read as data; what it refers to is asked for like all else.
-- **Never from this computer or the local network because a file says so,** only if the person entered it: checked for the name, for each address that the name turns out to have (it connects to the very ones that were checked), and after redirections (`linux/dialing.lua`, `net/dns.lua`).
+- **Never from this computer or the local network because a file says so,** only if the person entered it: checked for the name, for each address that the name turns out to have (it connects to the very ones that were checked), and after redirections (`linux/tcp_client.lua`, `net/dns.lua`).
 - **It never stands in the way:** what doesn't fit is marked, and can be written. `schemas.on` and `schemas.formats` turn it off, as a whole or by format.
 - **What isn't checked is said** by "Next error" once there is none: `pattern`, `if`, `not`, `multipleOf`, `uniqueItems`, `contains`, `dependencies` and others, and which of several `patternProperties` a name fits. Records with more than 1000 entries aren't compared with what they could be.
 - **What isn't set** is seen with "Show unset fields".
 
-**In the text** the same is a Helper (`data/helping.lua`, for `writing/helper.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
+**In the text** the same is a Helper (`data/completion.lua`, for `writing/language_assistant.lua`, as language servers are): problems, with the choices as fixes; names and choices that can be there; and what they are for. To complete, it puts a word in that isn't in the text and reads that, so it works with a bracket, a value or a colon missing, the same way for each format. What the description finds is a doubt, what can't be read is a mistake.
 
 It's shown as everything that a Helper says, see “What is shown of a server's help”; the schema to download is offered above the text.
 
 *Missing:* offering the names and values that other items of a list have; schemas written in YAML.
 
-- **It's a Helper** (`writing.helper`: problems, completing, explaining), so the text control has all of it, too, with the same words.
+- **It's a Helper** (`writing.language_assistant`: problems, completing, explaining), so the text control has all of it, too, with the same words.
 
 ### Settings
 
-**The program's own** are `settings.toml` with a description (from `pdog/declared_settings.lua`). "Settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
+**The program's own** are `settings.toml` with a description (from `pdog/settings_schema.lua`). "Settings…" opens it as any other data file: all that can be set, what holds now, what is changed, with colors as colors.
 
 - **Tried at once, and not written:** as long as something is in the text that isn't in the file, the program goes by the text. A value that isn't allowed is marked, and what held before stays for that one; the rest holds.
 - **Written once,** on Ctrl+S or when the settings are closed. Actions such as "Make window more transparent" change the same text by path, which is written 3 seconds after the last one, or when the program ends. Until then it's kept with
   the state that brings windows back.
-- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path (`data/setting.lua`). Only where both changed the same setting, both values are shown and one version is chosen; if no window shows the file, what was changed here stays, and that is said. It's the same for any data file; for other texts, `documents.joining` can do it by words and lines.
+- **What somebody else writes meanwhile isn't lost:** both sets of changes are joined by path (`data/setting.lua`). Only where both changed the same setting, both values are shown and one version is chosen; if no window shows the file, what was changed here stays, and that is said. It's the same for any data file; for other texts, `documents.text_merge` can do it by words and lines.
 - **If the file can't be written,** it says so before one begins, and where the file comes from. What is tried holds anyway, and "Copy changes as JSON" gives the lines to put in. A link that leads to a file that can be written is written there.
 
 **Of other programs** (`settings.setting`: git, GSettings, sysctl) it's the same structure over another source: names and values, what is allowed, and for each where it comes from, what counts more, and when it takes effect. They can't be tried without
@@ -415,7 +415,7 @@ its name. *Not tried.*
 
 ### In which order
 
-1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/structure.lua`, `pdog/ways/data.lua`, and `pdog/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
+1. **JSON as structure:** seeing, moving, changing, adding, removing, beside the text. Up to 4 MB. Built: `data/json.lua`, `data/data_outline.lua`, `pdog/viewers/data.lua`, and `pdog/open_text.lua`, which has what a text does with its file. Tried in a private compositor: all of the keys above, a file with five mistakes,
    3.7 MB with 40,000 records, and going on after a new start. A screen reader gets level, place and whether it's open; that wasn't tried with one, nor was the page. Comments
    are changed, removed and moved by themselves only as text. A comma that is missing between two lines, too. A file opens as a tree, and as text if it's so large that a change in the tree takes more than about a quarter of a second (see “Large files”). Then that is said, with "Show as tree". `views` in the settings says it for each format.
 2. **The look as settings.** Built: all that is said above, tried in a private compositor, also with the program killed before it had written, and with a link to a file that can't be written. What isn't set stands after what is, in the order of the description.
@@ -427,7 +427,7 @@ its name. *Not tried.*
 
 **Agreed with those who work beside this.** *Tables:* the grid is handed what it writes to, so that a list in JSON, and a CSV that is open as text, become edits of that text; `tables.table` gets values for "not there" and for a list or record in a cell.
 *The text control:* several can follow a text (`on:follow`, on the branch `code`), its pieces take measures from others, the Helper's `change` takes edits, and the colors of YAML and TOML come from these readers. *The program:* it gets showing a thing by another Way,
-and one open text for each file; the part for step 1 is taken out of `ways/text.lua` here.
+and one open text for each file; the part for step 1 is taken out of `viewers/text.lua` here.
 
 ### What depends on the user
 
@@ -445,7 +445,7 @@ How it looks is best settled on the first version.
 
 ## Writing in a text, code included
 
-**Colors, long texts, tabs, hanging indents, monospace fonts and read-only texts are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.field`, `ui.typing`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
+**Colors, long texts, tabs, hanging indents, monospace fonts and read-only texts are built; the rest is designed.** It's about the one text control (`text.edit`, `text.editor`, `ui.text_field`, `ui.text_field_renderer`), so notes and mails get all of it. **[T]** tried or measured here, on a Ryzen 9 9900X while other work ran; **[R]** read
 in the source named, **[M]** from memory; the rest is concluded.
 
 ### Long texts
@@ -465,12 +465,12 @@ Before, 3.9 MB took 2.2 s to open, 17.5 ms per keystroke and 1.3 GB.
 - To know the same text again after a restart, its SHA-256 was calculated, in Lua: 2.3 s for 100 MB. A hash that isn't cryptographic takes 0.06 s, and checking for UTF-8 and control characters 0.1 s instead of 2.
 - At the first keystroke all of the text was written down for the next start, which took 3 s. Now that's done in parts of a few milliseconds, and what is typed meanwhile comes after them. If the program crashes in these seconds, what was typed since the first keystroke is lost; the file and what was written down before are not.
 - A step in which two lines far from each other changed, as after editing cells, kept all between them twice, for undoing. Such a step now has several places, by a comparison of lines.
-- The draft that a CSV table reads (`pdog/drafted.lua`) was part of the saved session, which is written again at every change of a window. Now it's written down as typed text is.
+- The draft that a CSV table reads (`pdog/draft_file.lua`) was part of the saved session, which is written again at every change of a window. Now it's written down as typed text is.
 - What a change is given was written into an address that nobody used, as JSON, so saving took 6 s for 94 MB.
 
 A file of 94 MB opens in 2 s and is saved in 1, and the window doesn't react meanwhile. Longer files aren't opened as text. *Not built:* searching in files still skips those above 4 MB.
 
-**A long text is in memory once.** Everything that needs it shares the one string that was read: `text/pieces.lua` is a tree of ranges of it, with what was typed as small pieces between them. What the file has, what is being saved, each undo step and what is still to be written down are such trees, too. With each comes an index: for every 2 KB, how many lines, characters and wrapped lines come before. It takes about 13 % of the size of the text. The memory of the whole program, in MB, in a private compositor with a second small window [T]; in brackets the highest since the step before:
+**A long text is in memory once.** Everything that needs it shares the one string that was read: `text/piece_tree.lua` is a tree of ranges of it, with what was typed as small pieces between them. What the file has, what is being saved, each undo step and what is still to be written down are such trees, too. With each comes an index: for every 2 KB, how many lines, characters and wrapped lines come before. It takes about 13 % of the size of the text. The memory of the whole program, in MB, in a private compositor with a second small window [T]; in brackets the highest since the step before:
 
 | | 1 MB | 10 MB | 97 MB | 97 MB before |
 |---|---|---|---|---|
@@ -500,7 +500,7 @@ What had held the rest:
 
 **What only undo needs is on disk:** a removed or inserted text of 256 KB or more is in the file of unsaved texts anyway (program.md), so memory lets go of it once it's written. Undoing reads it from there, and what comes back shares the memory of the file's own version where the two are the same. Without that it was there twice, and each look at whether something is unsaved compared all of it: 0.5 s for each key. If it can't be read, nothing changes, and the person is told "Can't undo: …". Nothing is let go of in a page, or where that file can't be written. All of a file of 97 MB deleted: 176 MB in memory and not 394; undone: 179 and not 369; closed after a restart: 77.
 
-**The parts of a text belong to `text/pieces.lua`.** Others ask with its functions, and of the fields only `bytes`: a reader of the inner ones had cut off every JSON file of more than 64 KB when they changed.
+**The parts of a text belong to `text/piece_tree.lua`.** Others ask with its functions, and of the fields only `bytes`: a reader of the inner ones had cut off every JSON file of more than 64 KB when they changed.
 
 **Saving.** A file that this program has just written isn't read again: what the call gave is at another address than the file, but both end with the same hash of size and time. "Saving…" stands under the name after half a second. A character that the encoding doesn't have is said at once, without looking at the file first, and the message goes away once nothing is unsaved. In an encoding with one byte per letter, writing needn't be checked by decoding everything again, unless a stand-in for a byte without a meaning is in the text. 97 MB until the program is idle again [T]: Latin-1 4.0 s, before 5.7–6.1; UTF-8 1.3.
 
@@ -515,13 +515,13 @@ measured, never counted. A tab goes to the next stop from the beginning of its l
 
 ### Text storage
 
-**A persistent balanced tree** (`text/pieces.lua`) of strings of about 1 KB, also cut within long lines. An edit makes a new tree that shares all but the pieces around the edit. So keeping the text as it was in the file, as a server knows it or as
+**A persistent balanced tree** (`text/piece_tree.lua`) of strings of about 1 KB, also cut within long lines. An edit makes a new tree that shares all but the pieces around the edit. So keeping the text as it was in the file, as a server knows it or as
 it is being saved costs nothing, and comparing two states only looks at what they don't share.
 
 **Measures** are sums over the pieces, each calculated once and kept: line ends and UTF-16 units for positions in the way of a language server, and the sizes that heights are estimated from. Anything that can be joined can be one, such as the
 nesting depth of brackets. Finding line 40,000 takes 4 µs.
 
-**`text.edit`** has the tree as `on.content`, and `on:length()` and `on:between(from, to)`. `on:text()` joins all of it into one string, which is fine for a field of one line and 2 ms per edit for 4 MB. `ui.field` tells of a change with a function
+**`text.edit`** has the tree as `on.content`, and `on:length()` and `on:between(from, to)`. `on:text()` joins all of it into one string, which is fine for a field of one line and 2 ms per edit for 4 MB. `ui.text_field` tells of a change with a function
 that returns the text, so it is only joined if somebody wants it.
 
 **An edit has several parts,** `{ pos, removed, inserted }` each, and there are several selections. Typing with three cursors, moving a line and renaming are one undo step each.
@@ -531,7 +531,7 @@ fragmented with each edit.
 
 ### Layout and wrapping
 
-**Only the viewport is laid out, plus one more on each side** (`text/long.lua`). The height of the rest is estimated from the number of paragraphs and their lengths, so the estimate is exact where lines aren't wrapped and use one font. When real
+**Only the viewport is laid out, plus one more on each side** (`text/virtualized_layout.lua`). The height of the rest is estimated from the number of paragraphs and their lengths, so the estimate is exact where lines aren't wrapped and use one font. When real
 heights replace estimated ones, the first visible line stays where it is and the scroll position is corrected; only the thumb of the scroll bar moves. The same holds when the width changes, or when something above is edited. What is more than four
 viewports away is dropped again.
 
@@ -551,7 +551,7 @@ Not built: long lines without wrapping, which would need the same horizontally; 
 
 Selected text can be dragged with the pointer: within its text it is moved, as one step to undo, and into another text it is copied (`Input:hold`, `Input:drop`). A caret shows where it would go. Files that are dropped on a text go into its folder.
 
-What the keys do in a text are commands in `ui.text_commands`, each with an id, default keys, and a label if it makes sense in a menu; `ui.typing` itself only handles typed letters. `typing.actions(field)` returns the commands with a label that the field has, for menus and the palette; `typing.bind(own)` sets a person's own keys, by id.
+What the keys do in a text are commands in `ui.text_commands`, each with an id, default keys, and a label if it makes sense in a menu; `ui.text_field_renderer` itself only handles typed letters. `typing.actions(field)` returns the commands with a label that the field has, for menus and the palette; `typing.bind(own)` sets a person's own keys, by id.
 
 | Command | Keys |
 |---|---|
@@ -573,7 +573,7 @@ Accessibility (AT-SPI), the input method and what is kept between starts only kn
 
 ### Where the colors come from
 
-**An interface, `writing.colorer`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
+**An interface, `writing.syntax_highlighter`:** `open(language, read, around)`, then `change(edits)` and `ask(from, to, told)`, which tells marks: from, to, and a word for what it is, such as `comment` or `function.call`. It knows no color. Tree-sitter is the first
 impl; a language server's semantic tokens can be a second, laid over the first. The same reader tells what is around a place: for folding, for selecting more, for the other bracket.
 
 **Tree-sitter as a library, in a locked process** (`lua/locked`), one for each open text that is seen. The process has the text, the tree and the grammar, and neither files nor network. A broken text can at worst color itself wrongly.
@@ -598,8 +598,8 @@ So it does **not** read only what changed: what a letter costs still grows with 
 **Which pattern counts:** of several for the same node the last, as tree-sitter's own highlighter has it ([R](https://github.com/tree-sitter/tree-sitter/blob/master/crates/highlight/src/highlight.rs)). Conditions such as `#match?` aren't
 done by the library ([R](https://github.com/tree-sitter/tree-sitter/blob/master/docs/src/using-parsers/queries/3-predicates-and-directives.md)); ours come as far as the grammars that ship use them.
 
-**Where the syntax is broken,** tree-sitter puts what it can't read into an `ERROR` node, and most queries color a keyword only in a complete statement. `writing.broken_code` adds patterns for the
-keywords in such nodes, taken from the query itself. `writing.unclosed` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`short_strings` in
+**Where the syntax is broken,** tree-sitter puts what it can't read into an `ERROR` node, and most queries color a keyword only in a complete statement. `writing.syntax_error_highlighting` adds patterns for the
+keywords in such nodes, taken from the query itself. `writing.unclosed_strings` is for strings that must end on their line, in languages whose grammar reads on to the next quote (`short_strings` in
 `writing/shipped_languages.lua`): the process gets the line's last character as the missing quote, so that the text below keeps its colors. That includes quotes that the grammar sees no string at all in, as in CSS. The text itself isn't changed. In shell scripts a broken
 statement can still lose its colors, as the parser leaves its words out.
 
@@ -646,7 +646,7 @@ every text has is part of the line of its language, such as JavaScript for HTML.
 
 ### How colors move along
 
-Marks are a list for what is in sight and 8 KB around it (`writing.coloring`), so that moving them all is nothing. One that is typed in grows, and what is new beside it is plain. If more comes in sight, more is asked for.
+Marks are a list for what is in sight and 8 KB around it (`writing.live_highlighting`), so that moving them all is nothing. One that is typed in grows, and what is new beside it is plain. If more comes in sight, more is asked for.
 
 An answer is about the text as it was asked. The edits since then are applied to it. Nothing waits for an answer: drawing takes the marks that are there.
 
@@ -660,11 +660,11 @@ A **language** is a record: its name, how it's recognized (endings of names, how
 lines, wrapping, which letters, the width of a tab, colors, folding, completing while typing. No bracket closes by itself. What ships says which habits a type of text has; what the person says lies over that, for all texts or for one
 type. Which color a word such as `comment` has is part of the look of the program; one that isn't there takes what stands before its last dot.
 
-Both are data beside `lua/pdog/shipped.lua`. The control only gets the habits, and knows no language.
+Both are data beside `lua/pdog/default_configuration.lua`. The control only gets the habits, and knows no language.
 
 ### What is shown of a server's help
 
-The Helpers that exist (`writing.helper`) stay the interface. It's changed in two ways: `change` takes edits, as the protocol does ([R](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/),
+The Helpers that exist (`writing.language_assistant`) stay the interface. It's changed in two ways: `change` takes edits, as the protocol does ([R](https://microsoft.github.io/language-server-protocol/specifications/lsp/3.17/specification/),
 `TextDocumentSyncKind.Incremental`), and places are found in the tree. Now each letter would send the whole text, and each place is looked for from its beginning.
 
 | | how it's seen |
@@ -678,7 +678,7 @@ The Helpers that exist (`writing.helper`) stay the interface. It's changed in tw
 
 Each is an action like all others, with an id, and says what it needs: a text, a place, a new name.
 
-*Built* for problems, fixes, completing and explaining (`writing/helped.lua` asks, `ui/field_help.lua` has the state and the keys, `ui/help_popup.lua` shows it); definitions, uses and renaming can ask by `helped:ask`. A Helper gets what was typed after a pause of 250 ms, as edits; one that fails three times isn't asked again. `help` in the settings turns problems, the list that comes by itself and the explanations at the pointer off, for all, a type or a thing; the actions stay. *Missing:* turning them off for one place in a text; showing them in a page.
+*Built* for problems, fixes, completing and explaining (`writing/assisted_text.lua` asks, `ui/field_help.lua` has the state and the keys, `ui/help_popup.lua` shows it); definitions, uses and renaming can ask by `helped:ask`. A Helper gets what was typed after a pause of 250 ms, as edits; one that fails three times isn't asked again. `help` in the settings turns problems, the list that comes by itself and the explanations at the pointer off, for all, a type or a thing; the actions stay. *Missing:* turning them off for one place in a text; showing them in a page.
 
 **A change over many files** is a list of edits by file, applied with one step in each text's history and one Change that takes all back. If one of the files has changed meanwhile, nothing is applied.
 
@@ -734,9 +734,9 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 **Built:** the diff, the view of one text (`field:compare(base)`), inline and side by side, with folding, two texts whose sides can be swapped (`ui.compared`), `next_change`, `previous_change` and `revert_change`, the edit sets (`text.edit_set`), and the list over many files (`ui.edit_review`): by file, a checkbox for each edit and each file, beside a preview of the selected one. `edit_set.apply` makes the selected edits in all texts as one step, which can be undone at once. Finding and replacing in the files of a folder opens this list (below). **Not built:** comparing things of other kinds. Removed lines have syntax colors if the base was opened in a colorer (`field:compare(base, how, colored)`). Screen readers get removed and added lines and folds as children of the text (`controls.Is.inner`), and can open a fold.
 
 **Finding and replacing in files** (`pdog.finding_in_files`, Ctrl+Shift+F in a folder's window) shows the matches in place of the folder's items. With nothing in "Replace with", they're only shown: no checkboxes, and Ctrl+Enter does nothing. With a replacement they're proposed edits. "Delete matches…" proposes deleting them, and only then can they be deleted, with a second button or Ctrl+Enter.
-- What is searched for (`text.matching`) is a plain text or a regular expression (`text.pattern`), with or without case and whole words. `text.pattern` never tries the same step at the same place twice, so an expression can't take exponential time. It has no lookahead, lookbehind or references to groups.
-- Which files (`pdog.file_search`) uses `folders.finding` with "text has" conditions from the text or from what an expression requires; the index can take its place. Hidden files, what `.gitignore` leaves out (`files.ignoring`, with the files of the folders further out, up to the one with `.git`) and `.git` aren't searched unless the person says so. Those, files that aren't text or not in UTF-8, and files over 100 MB are counted beside the result. Of files over 4 MiB, only those with a possible match are in memory as a whole; at most 256 MB of matching texts are kept. At most 5000 matches are shown. Nothing is held up while it searches: an expression works in parts of about 30 ms at most, also in a file of 4 MB. All 3300 files of this repository (80 MB) take about 1 s; the next files are read while one is searched (`files.read_ahead`), and results appear as they're found.
-- Applying (`pdog.texts_at`) changes the text of an open window directly. For any other file it stores the change as unsaved text in `pdog.written`, with its undo steps. "Save all" in the folder's window writes them, except a file that somebody else has changed since. Undo in that window takes everything back; after a restart, only undo in each text does.
+- What is searched for (`text.find_and_replace`) is a plain text or a regular expression (`text.regular_expression`), with or without case and whole words. `text.regular_expression` never tries the same step at the same place twice, so an expression can't take exponential time. It has no lookahead, lookbehind or references to groups.
+- Which files (`pdog.file_search`) uses `folders.folder_search` with "text has" conditions from the text or from what an expression requires; the index can take its place. Hidden files, what `.gitignore` leaves out (`files.gitignore`, with the files of the folders further out, up to the one with `.git`) and `.git` aren't searched unless the person says so. Those, files that aren't text or not in UTF-8, and files over 100 MB are counted beside the result. Of files over 4 MiB, only those with a possible match are in memory as a whole; at most 256 MB of matching texts are kept. At most 5000 matches are shown. Nothing is held up while it searches: an expression works in parts of about 30 ms at most, also in a file of 4 MB. All 3300 files of this repository (80 MB) take about 1 s; the next files are read while one is searched (`files.read_ahead`), and results appear as they're found.
+- Applying (`pdog.file_texts`) changes the text of an open window directly. For any other file it stores the change as unsaved text in `pdog.edited_texts`, with its undo steps. "Save all" in the folder's window writes them, except a file that somebody else has changed since. Undo in that window takes everything back; after a restart, only undo in each text does.
 - A table with changed cells isn't text at that moment. Applying to it fails before anything is changed, and says which file it is.
 - Not built: it isn't available in a page, since that needs all files of the folder.
 - "Open match" (Enter or a double-click in the list) opens the file in its window with the match selected. If the text has changed meanwhile, the nearest place with the same text is selected. A view without a text, such as a table, opens as usual.
@@ -752,7 +752,7 @@ should not be disturbed by a color that arrives. The browser leaves out the layo
 
 A part names its text, and not the other way around, so that one entry can move something from one file to another. An entry is applied as a whole or not at all. Entries don't overlap; those that insert at the same byte are applied in the order of the list. `check` sees the final text before it is applied, so that a data file can refuse a result with another meaning. JSON, YAML and settings give the label, such as `services.web.image`; without one the list shows the changed line.
 
-**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It can run in slices, but doesn't need to so far: comparing two texts of 60,000 lines takes 50 ms, and 30,000 lines with nothing but repetitions 70 ms [T]. After an edit only the region between the nearest unchanged anchors is compared again. `documents.comparing` can use it in place of its own, which stores a table for each step.
+**Diff** (`text.difference`). Lines are compared by number, not by content. Equal ends are cut off; lines that occur once in both texts are anchors (patience diff); between anchors runs Myers' algorithm in linear space, with a limit on the number of steps, beyond which the region counts as replaced. So time is O(n log n) plus the limit times n, and memory is linear. Within a changed region the same runs over the words of `documents.comparing.pieces`, unless it is longer than 64 KB. It can run in slices, but doesn't need to so far: comparing two texts of 60,000 lines takes 50 ms, and 30,000 lines with nothing but repetitions 70 ms [T]. After an edit only the region between the nearest unchanged anchors is compared again. `documents.document_diff` can use it in place of its own, which stores a table for each step.
 
 **View.** The current text stays the usual field: editable, colored, with undo.
 
@@ -761,7 +761,7 @@ A part names its text, and not the other way around, so that one entry can move 
 - Changed lines have a background, changed words a stronger one, and the gutter shows + and −, so nothing depends on color alone.
 - Unchanged parts are folded to one row, such as "124 unchanged lines", which expands when clicked. Three lines around each change stay.
 
-All of this needs one addition to `text.long`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
+All of this needs one addition to `text.virtualized_layout`: a row of a given height that stands for the paragraphs from a to b. With an empty range it is a removed block or a gap; otherwise it is a fold. Folding (step 7) uses the same.
 
 **Editing both texts.** `ui.compared` holds two fields and shows one as the base of the other. The action "Swap sides" goes on with the other one, at the corresponding line; both keep their unsaved changes, history and undo. The base may change while it isn't shown (`comparison:base_replaced`).
 
@@ -769,11 +769,11 @@ To type on both sides without swapping, the left column would need: carets and a
 
 **Folds and edits.** What an edit does never depends on what is folded. A step or a deletion by a character or a word goes into a fold, which opens it, and so does a caret or a selection that reaches into it; nothing that an edit changed is hidden afterwards. Up and Down skip a fold. `lua/pdog_tests/ui_test.lua` runs every editing command beside folds, with one and several cursors, and compares with the same edit in an unfolded text. Folding of code keeps to this, and the same file checks it.
 
-**What the editor shows** is set in the look under `editor` (`pdog.look_layers`), for everything, a type, or one thing; each has an action, too. Line numbers, indentation guides, and line, column and size of the selection (`pdog.text_place`, beside the window's name, on hover or always) are on in code if nothing is set; wrapping (Alt+Z) and highlighting other places with the selected text are on everywhere; visible spaces and tabs are off. Without wrapping, a text is scrolled sideways (`typing.across` in `ui.tree`); how far is known only from the lines that are laid out. A comparison always wraps. In a page, `page/edited.js` draws all this over the text field.
+**What the editor shows** is set in the look under `editor` (`pdog.appearance_layers`), for everything, a type, or one thing; each has an action, too. Line numbers, indentation guides, and line, column and size of the selection (`pdog.caret_description`, beside the window's name, on hover or always) are on in code if nothing is set; wrapping (Alt+Z) and highlighting other places with the selected text are on everywhere; visible spaces and tabs are off. Without wrapping, a text is scrolled sideways (`typing.across` in `ui.element_tree`); how far is known only from the lines that are laid out. A comparison always wraps. In a page, `page/edited.js` draws all this over the text field.
 
 **Marks for what changed since the last commit** stand beside the text: a green line for added lines, a blue line with gaps for changed ones, and a red line across where lines were removed. They are on by default (`editor.changed_lines` in the look, with actions). "Show changes since last commit" shows the same as a comparison.
 
-- **What a file had earlier is an interface** (`files.earlier`): `follow(path, told)` tells the bytes, and again when they are others. `pdog/starting/main.lua` has the list of implementations; `repositories.git_commit` is the only one so far. The editor knows nothing of Git.
+- **What a file had earlier is an interface** (`files.previous_versions`): `follow(path, told)` tells the bytes, and again when they are others. `pdog/startup/main.lua` has the list of implementations; `repositories.git_commit` is the only one so far. The editor knows nothing of Git.
 - **A Git repository is read by our own code** (`repositories.git_objects`), not by running `git`: loose objects, packs with their differences, packed references, several working trees and submodules, SHA-1 and SHA-256. It runs in a locked process (`lua/locked`) that can't open files. It names which part of which file it needs, and `git_commit` only gives it those that Git has in a repository, read by the process for disk access. Compared with `git show` for 84 files of a clone of this repository, and for small ones of both kinds: all the same [T]. Submodules weren't tried.
 - **Not read, so without marks:** objects borrowed from another repository (`objects/info/alternates`), references in reftables, pack indexes of version 1, and files that Git LFS keeps elsewhere. Files above 10 MB and files that aren't in the last commit have none either.
 - **Outside of a repository** nothing is started: the folders above the file are checked once for `.git`.
@@ -820,7 +820,7 @@ Whoever needs more hands it in: a place in the `call` of a language server. What
 
 ## Texts in other encodings
 
-All texts, code, data files and CSV open in any encoding of the [WHATWG standard](https://encoding.spec.whatwg.org/), but ISO-2022-JP. Everything above `pdog/encoded.lua` sees UTF-8, and nothing else has to know of it. `unicode/encodings.lua` converts, `unicode/encoding_guess.lua` guesses.
+All texts, code, data files and CSV open in any encoding of the [WHATWG standard](https://encoding.spec.whatwg.org/), but ISO-2022-JP. Everything above `pdog/transcoded_text_file.lua` sees UTF-8, and nothing else has to know of it. `unicode/encodings.lua` converts, `unicode/encoding_guess.lua` guesses.
 
 **The tables come with the program, 65 KB in Git for all of Shift-JIS, EUC-JP, GB18030, Big5 and EUC-KR.** What the systems have doesn't do, although it would cost nothing:
 

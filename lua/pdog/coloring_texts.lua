@@ -1,7 +1,7 @@
 -- Colors texts of other devices (pdog.text_colors) with the colorer of this computer.
 --
 --   coloring_texts(colorer, outliner, tools) -> a TextColors. outliner: another colorer, for writing.outlines. tools: of results
-local colorers = require("writing.colorer")
+local colorers = require("writing.syntax_highlighter")
 local results = require("results")
 local text_colors = require("pdog.text_colors")
 
@@ -11,19 +11,19 @@ local MOST = 4
 local LONGEST_MS, AGAIN_MS = 10000, 1000
 
 return function(colorer, outliner, tools)
-	--: is(colorer, colorers.Colorer); is(outliner, colorers.Colorer); is(tools, results.Tools)
+	--: is(colorer, colorers.Colorer); is(outliner, colorers.Colorer); is(tools, results.EventLoop)
 	local count = 0
 	local function read(by, what, told)
-		--: is(by, colorers.Colorer); is(what, text_colors.What); is(told, results.Told(text_colors.Colors))
-		--: returns(results.Running)
+		--: is(by, colorers.Colorer); is(what, text_colors.TextAnalysisRequest); is(told, results.ResultCallback(text_colors.Colors))
+		--: returns(results.Operation)
 		if count >= MOST then
-			local later = { is = "not now", why = "Too many files are being highlighted.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
-			return results.later(tools, told, later)
+			local later = { discriminator = "not now", error_message = "Too many files are being highlighted.", again_in_ms = AGAIN_MS } --: is(later, results.Result(text_colors.Colors))
+			return results.deliver_later(tools, told, later)
 		end
-		local colored = by.open(what.language, function() return what.text end, what.around)
+		local colored = by.open(what.language, function() return what.text end, what.host_language)
 		if not colored then
 			local unknown = results.failed("No syntax highlighting for this language.") --: is(unknown, results.Result(text_colors.Colors))
-			return results.later(tools, told, unknown)
+			return results.deliver_later(tools, told, unknown)
 		end
 		count = count + 1
 		local is_over = false
@@ -33,7 +33,7 @@ return function(colorer, outliner, tools)
 			--: returns()
 			if is_over then return end
 			is_over, count = true, count - 1
-			tools.wake(too_long, nil)
+			tools.schedule(too_long, nil)
 			colored.close()
 			told(result)
 		end
@@ -41,9 +41,9 @@ return function(colorer, outliner, tools)
 			--: returns()
 			finish(results.failed("Timed out."))
 		end
-		tools.wake(too_long, tools.now_ms() + LONGEST_MS)
+		tools.schedule(too_long, tools.now_ms() + LONGEST_MS)
 		colored.ask(0, #what.text, function(marks, is_partial)
-			--: is(marks, List(colorers.Mark)); is(is_partial, Optional(Boolean))
+			--: is(marks, List(colorers.HighlightedRange)); is(is_partial, Optional(Boolean))
 			if is_partial then return end
 			local names, places, numbers = {}, {}, {}
 			--: is(names, List(String)); is(places, List(Number)); is(numbers, Map(String, Number))
@@ -56,10 +56,10 @@ return function(colorer, outliner, tools)
 				local at = #places
 				places[at + 1], places[at + 2], places[at + 3] = one.from_byte, one.to_byte, number
 			end
-			local colors = { names = names, places = places } --: is(colors, text_colors.Colors)
-			finish(results.done(colors))
+			local colors = { names = names, token_ranges = places } --: is(colors, text_colors.Colors)
+			finish(results.success(colors))
 		end)
-		local running = { stop = function() finish({ is = "stopped" }) end } --: is(running, results.Running)
+		local running = { cancel = function() finish({ discriminator = "stopped" }) end } --: is(running, results.Operation)
 		return running
 	end
 	local own = { read = function(what, told) return read(colorer, what, told) end, outline = function(what, told) return read(outliner, what, told) end } --: is(own, text_colors.TextColors)

@@ -6,12 +6,12 @@
 --   Setter: listen(id) -> Listening
 --   Listening: says(): what the person can do now. hear(key) -> what came of it, once it's over ("": nothing to say); nil: it still listens. changed: the commands that got other keys
 --   key_setting.with_own(defaults, own, is_action) -> the defaults, and a binding for each action with a key of the person's that has none there
---   A command of the settings can be an action with arguments (actions.given), such as "set_property name=rating value=5": a binding of its own, under that text
+--   A command of the settings can be an action with arguments (actions.bound_action), such as "set_property name=rating value=5": a binding of its own, under that text
 --   key_setting.action_of(id) -> the id of the action that such a command runs; of any other its own
 --   key_setting.named(keys, pointer) -> the person's keys by command, with an entry for each action with arguments that is only bound to the pointer, as nothing else names it
-local bindings = require("ui.bindings")
+local bindings = require("ui.input_bindings")
 local controls = require("ui.control")
-local given = require("actions.given")
+local given = require("actions.bound_action")
 
 local M = {}
 
@@ -70,7 +70,7 @@ function M.with_own(defaults, own, is_action)
 		local is_free = true
 		for _, key in ipairs(own[id] or {}) do is_free = is_free and is_free_in_text(key) end
 		local with, has = given.read(id)
-		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free, runs = with and has and with.id or nil, args = with and has and with.args or nil }
+		out[#out + 1] = { id = id, scope = SCOPE, keys = {}, in_text = is_free, command_id = with and has and with.id or nil, args = with and has and with.args or nil }
 	end
 	return out
 end
@@ -111,7 +111,7 @@ function M.new(o)
 		local out, seen = {}, { [id] = true } --: is(out, List(String)); is(seen, Set(String))
 		for _, key in ipairs(keys) do
 			for _, scope in ipairs(SCOPES) do
-				for _, one in ipairs(o.bound.by_press[scope .. " " .. key] or {}) do
+				for _, one in ipairs(o.bound.bindings_by_input[scope .. " " .. key] or {}) do
 					if not seen[one.id] and not one.if_unused then out[#out + 1], seen[one.id] = one.id, true end
 				end
 			end
@@ -154,8 +154,8 @@ function M.new(o)
 					local name = o.name(other)
 					if name then names[#names + 1] = "“" .. name .. "”" end
 				end
-				local shown, pressed = {}, bindings.name_of(press) --: is(shown, List(String))
-				for i, one in ipairs(keys) do shown[i] = bindings.name_of(one) end
+				local shown, pressed = {}, bindings.get_key_label(press) --: is(shown, List(String))
+				for i, one in ipairs(keys) do shown[i] = bindings.get_key_label(one) end
 				wanted, question = press, table.concat(shown, ", ") .. (#shown > 1 and " are" or " is") .. " already used for " .. (#names > 0 and table.concat(names, " and ") or "something else") .. ". Press " .. pressed .. " again to use " .. (#shown > 1 and "them" or "it") .. " here instead."
 				return nil
 			end
@@ -171,9 +171,9 @@ function M.new(o)
 		end
 		return { changed = changed, says = function()
 			if wanted then return question end
-			return "Press the new shortcut." .. (#before > 0 and " Backspace: no shortcut." or "") .. (can_restore and " Delete: restore the default (" .. bindings.name_of(default[1] or "") .. ")." or "") .. " Esc: cancel."
+			return "Press the new shortcut." .. (#before > 0 and " Backspace: no shortcut." or "") .. (can_restore and " Delete: restore the default (" .. bindings.get_key_label(default[1] or "") .. ")." or "") .. " Esc: cancel."
 		end, hear = function(e)
-			if bindings.is_modifier(e) or e.again then return nil end
+			if bindings.is_modifier(e) or e.is_repeat then return nil end
 			local key = bindings.of_key(e)
 			if not key then return nil end
 			if key == "escape" then return "" end

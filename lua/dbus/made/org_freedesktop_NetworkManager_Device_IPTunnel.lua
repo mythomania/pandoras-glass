@@ -1,10 +1,10 @@
--- org.freedesktop.NetworkManager.Device.IPTunnel, made by lua/dbus/from_descriptions/write.lua from data/dbus/org.freedesktop.NetworkManager.Device.IPTunnel.xml. Changes belong there.
+-- org.freedesktop.NetworkManager.Device.IPTunnel, made by lua/dbus/from_descriptions/write_modules.lua from data/dbus/org.freedesktop.NetworkManager.Device.IPTunnel.xml. Changes belong there.
 -- lua/dbus/calls.lua says how it is used.
 local calls = require("dbus.calls")
-local live = require("dbus.live")
-local problems = require("dbus.problems")
+local live = require("dbus.mirrored_objects")
+local problems = require("dbus.call_errors")
 local services = require("dbus.service")
-local wire = require("dbus.wire")
+local wire = require("dbus.marshaling")
 
 local NAME = "org.freedesktop.NetworkManager.Device.IPTunnel"
 
@@ -27,107 +27,107 @@ local NAME = "org.freedesktop.NetworkManager.Device.IPTunnel"
 local read = {}
 
 function read.Mode(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Mode", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Mode", "u", calls.readers.u, options, done)
 end
 
 function read.Parent(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Parent", "o", calls.reading.o, options, done)
+	return calls.read(object, NAME, "Parent", "o", calls.readers.o, options, done)
 end
 
 function read.Local(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Local", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Local", "s", calls.readers.s, options, done)
 end
 
 function read.Remote(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Remote", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "Remote", "s", calls.readers.s, options, done)
 end
 
 function read.Ttl(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Ttl", "y", calls.reading.y, options, done)
+	return calls.read(object, NAME, "Ttl", "y", calls.readers.y, options, done)
 end
 
 function read.Tos(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Tos", "y", calls.reading.y, options, done)
+	return calls.read(object, NAME, "Tos", "y", calls.readers.y, options, done)
 end
 
 function read.PathMtuDiscovery(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Boolean), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "PathMtuDiscovery", "b", calls.reading.b, options, done)
+	return calls.read(object, NAME, "PathMtuDiscovery", "b", calls.readers.b, options, done)
 end
 
 function read.InputKey(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "InputKey", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "InputKey", "s", calls.readers.s, options, done)
 end
 
 function read.OutputKey(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(String), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "OutputKey", "s", calls.reading.s, options, done)
+	return calls.read(object, NAME, "OutputKey", "s", calls.readers.s, options, done)
 end
 
 function read.EncapsulationLimit(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "EncapsulationLimit", "y", calls.reading.y, options, done)
+	return calls.read(object, NAME, "EncapsulationLimit", "y", calls.readers.y, options, done)
 end
 
 function read.FlowLabel(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FlowLabel", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "FlowLabel", "u", calls.readers.u, options, done)
 end
 
 function read.FwMark(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "FwMark", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "FwMark", "u", calls.readers.u, options, done)
 end
 
 function read.Flags(object, options, done)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(done, Function({ Optional(Number), Optional(problems.Problem) }, {}))
 	--: returns(Function({}, {}))
-	return calls.read(object, NAME, "Flags", "u", calls.reading.u, options, done)
+	return calls.read(object, NAME, "Flags", "u", calls.readers.u, options, done)
 end
 
 local ROWS = {
@@ -228,15 +228,15 @@ local function read_onto(old, from)
 	}
 end
 
--- All of its properties, now and whenever some change (dbus.live).
+-- All of its properties, now and whenever some change (dbus.mirrored_objects).
 local function follow(object, options, tell)
-	--: is(object, services.Object)
-	--: is(options, services.Options)
+	--: is(object, services.ObjectProxy)
+	--: is(options, services.CallOptions)
 	--: is(tell, Function({ Optional(Properties), Optional(problems.Problem) }, {}))
-	--: returns(live.Live)
+	--: returns(live.MirrorSubscription)
 	local none = {}
 	--: is(none, Properties)
-	return live.kept(object, NAME, options, none, read_onto, tell)
+	return live.mirror_typed_properties(object, NAME, options, none, read_onto, tell)
 end
 
 return { read = read, NAME = NAME, follow = follow }

@@ -1,4 +1,4 @@
-{"openapi":"3.1.0","info":{"title":"WebDriver","version":"by hand, from https://www.w3.org/TR/webdriver2/ (sections 8 to 13), only what pages.in_browser needs"},
+{"openapi":"3.1.0","info":{"title":"WebDriver","version":"by hand, from https://www.w3.org/TR/webdriver2/ (sections 8 to 13), only what pages.webdriver_page needs"},
 "paths":{
 "/session":{"post":{"operationId":"newSession","requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","properties":{"capabilities":{}},"required":["capabilities"]}}}},"responses":{"200":{"description":"","content":{"application/json":{"schema":{"type":"object","properties":{"value":{"type":"object","properties":{"sessionId":{"type":"string"}},"required":["sessionId"]}},"required":["value"]}}}}}}},
 "/session/{session}":{"delete":{"operationId":"deleteSession","parameters":[{"$ref":"#/components/parameters/session"}],"responses":{"200":{"description":"","content":{"application/json":{"schema":{}}}}}}},

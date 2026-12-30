@@ -1,8 +1,8 @@
--- What was typed and isn't saved, written down as it goes (pdog.written, pdog.journal).
-local fields = require("ui.field")
+-- What was typed and isn't saved, written down as it goes (pdog.edited_texts, pdog.journal).
+local fields = require("ui.text_field")
 local journals = require("pdog.journal")
-local pieces = require("text.pieces")
-local writtens = require("pdog.written")
+local pieces = require("text.piece_tree")
+local writtens = require("pdog.edited_texts")
 local support = ...
 local eq = support.eq
 local T = {}
@@ -14,7 +14,7 @@ local function disk()
 		done(true)
 	end, begin = function(name)
 		files[name] = ""
-		return { add = function(text) files[name] = files[name] .. text end, settled = function(done) done(true) end, close = function() end }
+		return { append = function(text) files[name] = files[name] .. text end, call_when_written = function(done) done(true) end, close = function() end }
 	end, remove = function(name) files[name] = nil end, part = function(name, from, count) return files[name] and files[name]:sub(from + 1, from + count) end, list = function()
 		local out = {}
 		for name in pairs(files) do out[#out + 1] = name end
@@ -28,8 +28,8 @@ local function started(on_disk, saved)
 end
 local function typed_in(written, text)
 	local field = fields.new({ text = text, multiline = true, now_ms = function() return 0 end })
-	field.on.heard = function(how, edit) written.heard("thing", "text", how, edit, field) end
-	field.on:select(0, 0)
+	field.edited_text.on_edit_history_changed = function(how, edit) written.heard("thing", "text", how, edit, field) end
+	field.edited_text:select(0, 0)
 	return field
 end
 local function count(files)
@@ -44,28 +44,28 @@ function T.a_long_text_is_written_in_parts()
 	local files, on_disk = disk()
 	local written = started(on_disk, nil)
 	local field = typed_in(written, LONG)
-	field.on:type("a") field.on:type("b")
-	field.on:undo()
-	field.on:paste("c")
+	field.edited_text:type_text("a") field.edited_text:type_text("b")
+	field.edited_text:undo()
+	field.edited_text:paste("c")
 	assert(#files["written.1"] < #LONG / 2, "only its beginning so far")
 	written.settle()
 	local again = started(on_disk, written.out()).texts("thing").text
-	eq(pieces.whole(again.content) == "c" .. LONG, true)
-	eq(#again.done, 1)
+	eq(pieces.get_text(again.content) == "c" .. LONG, true)
+	eq(#again.undo_stack, 1)
 end
 
 function T.a_crash_leaves_the_one_before()
 	local files, on_disk = disk()
 	local written = started(on_disk, nil)
-	typed_in(written, LONG).on:type("first")
+	typed_in(written, LONG).edited_text:type_text("first")
 	written.settle()
-	written.closed("thing", { is = "null" }, true, true)
+	written.closed("thing", { discriminator = "null" }, true, true)
 	-- Another one begins, and the program ends in the middle of it.
-	typed_in(written, "second" .. LONG).on:type("x")
+	typed_in(written, "second" .. LONG).edited_text:type_text("x")
 	eq(count(files), 2)
 	local after = started(on_disk, written.out())
 	eq(count(files), 1)
-	eq(pieces.whole(after.texts("thing").text.content) == "first" .. LONG, true)
+	eq(pieces.get_text(after.texts("thing").text.content) == "first" .. LONG, true)
 end
 
 function T.places_far_from_each_other_are_changed_apart()
@@ -76,12 +76,12 @@ function T.places_far_from_each_other_are_changed_apart()
 	local after = table.concat(lines)
 	local field = fields.new({ text = before, multiline = true, now_ms = function() return 0 end })
 	local at = before:find("line 1500", 1, true) - 1
-	field.on:select(at, at)
+	field.edited_text:select(at, at)
 	field:replace_with(after)
 	eq(field:text() == after, true)
-	eq(#field.on.done[1].parts, 2)
-	eq(after:sub(field.on.caret + 1, field.on.caret + 9), "line 1500")
-	field:step(false)
+	eq(#field.edited_text.undo_stack[1].replacements, 2)
+	eq(after:sub(field.edited_text.caret + 1, field.edited_text.caret + 9), "line 1500")
+	field:undo_or_redo(false)
 	eq(field:text() == before, true)
 end
 
@@ -90,28 +90,28 @@ function T.what_undo_needs_is_read_from_the_file()
 	local files, on_disk = disk()
 	local written = started(on_disk, nil)
 	local field = typed_in(written, "ab" .. LONG .. "yz")
-	field.on:select(1, 2 + #LONG)
-	field.on:paste("-")
-	field.on:type("é")
-	local held = field.on.done[1].parts[1].removed_held
-	local in_memory = held.between
+	field.edited_text:select(1, 2 + #LONG)
+	field.edited_text:paste("-")
+	field.edited_text:type_text("é")
+	local held = field.edited_text.undo_stack[1].replacements[1].removed_held
+	local in_memory = held.read_text_range
 	written.settle()
-	assert(held.between ~= in_memory)
+	assert(held.read_text_range ~= in_memory)
 	eq(held.bytes, #LONG + 1)
 	eq(field:text(), "a-éyz")
-	field.on:undo() field.on:undo()
+	field.edited_text:undo() field.edited_text:undo()
 	eq(field:text() == "ab" .. LONG .. "yz", true)
-	field.on:redo() field.on:redo()
+	field.edited_text:redo() field.edited_text:redo()
 	written.settle()
 	-- The program ends in the middle of the next long one.
-	field.on:select_all()
-	field.on:paste(LONG)
+	field.edited_text:select_all()
+	field.edited_text:paste(LONG)
 	written.settle()
 	local whole = files["written.1"]
 	for _, left in ipairs({ 1, 2, #LONG }) do
 		files["written.1"] = whole:sub(1, -left)
 		local again = started(on_disk, written.out()).texts("thing").text
-		eq(pieces.whole(again.content) == (left == 1 and LONG or "a-éyz"), true)
+		eq(pieces.get_text(again.content) == (left == 1 and LONG or "a-éyz"), true)
 	end
 	files["written.1"] = whole
 	-- After each start it's begun anew with the next edit, and the file before is gone.
@@ -119,41 +119,41 @@ function T.what_undo_needs_is_read_from_the_file()
 	for round = 1, 3 do
 		local next_one = started(on_disk, out)
 		local on = fields.new({ multiline = true, now_ms = function() return 0 end }, next_one.texts("thing").text)
-		on.on.heard = function(how, edit) next_one.heard("thing", "text", how, edit, on) end
-		on.on:type("" .. round)
+		on.edited_text.on_edit_history_changed = function(how, edit) next_one.heard("thing", "text", how, edit, on) end
+		on.edited_text:type_text("" .. round)
 		next_one.settle()
 		out = next_one.out()
 		eq(count(files), 1)
-		while #on.on.done > 0 do on.on:undo() end
+		while #on.edited_text.undo_stack > 0 do on.edited_text:undo() end
 		eq(on:text() == "ab" .. LONG .. "yz", true)
-		while #on.on.undone > 0 do on.on:redo() end
+		while #on.edited_text.redo_stack > 0 do on.edited_text:redo() end
 		eq(on:text() == LONG .. ("123"):sub(1, round), true)
 		next_one.settle()
 	end
 	-- Only the last 500 steps are kept.
 	local last = started(on_disk, out)
 	local on = fields.new({ multiline = true, now_ms = function() return 0 end }, last.texts("thing").text)
-	on.on.heard = function(how, edit) last.heard("thing", "text", how, edit, on) end
-	for i = 1, 501 do on.on:paste("x") end
+	on.edited_text.on_edit_history_changed = function(how, edit) last.heard("thing", "text", how, edit, on) end
+	for i = 1, 501 do on.edited_text:paste("x") end
 	last.settle()
 	local after = started(on_disk, last.out()).texts("thing").text
-	eq(#after.done, 500)
-	eq(pieces.whole(after.content) == LONG .. "123" .. ("x"):rep(501), true)
+	eq(#after.undo_stack, 500)
+	eq(pieces.get_text(after.content) == LONG .. "123" .. ("x"):rep(501), true)
 	-- Without the file nothing can be undone past it, and nothing breaks.
-	field.on.heard = nil
+	field.edited_text.on_edit_history_changed = nil
 	local stuck = {}
-	field.on.stuck = function(is_forth) stuck[#stuck + 1] = is_forth end
-	eq(field:step(false), true)
+	field.edited_text.stuck = function(is_forth) stuck[#stuck + 1] = is_forth end
+	eq(field:undo_or_redo(false), true)
 	eq(files["written.1"], nil)
-	while field.on.done[1] do
-		local before = #field.on.done
-		field.on:undo()
-		if #field.on.done == before then break end
+	while field.edited_text.undo_stack[1] do
+		local before = #field.edited_text.undo_stack
+		field.edited_text:undo()
+		if #field.edited_text.undo_stack == before then break end
 	end
-	eq(#field.on.done, 1)
+	eq(#field.edited_text.undo_stack, 1)
 	eq(field:text(), "a-yz")
 	eq(#stuck, 1) eq(stuck[1], false)
-	eq(field:step(false), false)
+	eq(field:undo_or_redo(false), false)
 end
 
 return T

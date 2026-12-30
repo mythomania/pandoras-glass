@@ -1,25 +1,25 @@
--- Writes a description (ui.things) and its look as a page: HTML and CSS as one would write them by hand. It's the same
--- description that ui.shown shows in a window.
+-- Writes a description (ui.page_description) and its look as a page: HTML and CSS as one would write them by hand. It's the same
+-- description that ui.window_renderer shows in a window.
 --
 --   page.html(page, options) -> the document, with the elements from ui.markup. It's readable without scripts.
 --   page.css(page, pictures) -> the style sheet of its look (ui.styles). page.BASE: the part that is the same for all pages, which has to be
 --     loaded first.
-local filling_css = require("ui.filling_css")
+local filling_css = require("ui.object_fit_css")
 local markup = require("ui.markup")
 local styles = require("ui.styles")
-local things = require("ui.things")
+local things = require("ui.page_description")
 
 local M = {}
 
 M.BASE, M.css = styles.BASE, styles.css
 
---: local Piece = markup.Piece
+--: local Piece = markup.HtmlNode
 --: local Attribute = markup.Attribute
 
 -- rows: how many rows of a table to write; the page states the total. rtl: right-to-left. styles: the
 -- addresses of the style sheets, in order. others: those of additional looks that a script can switch to. scripts: addresses of modules.
 -- first: JSON for the scripts, in a script element of that type. pictures: as for page.css. documents: as for ui.markup.
---: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), first = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
+--: Options = { language = String, rtl = Boolean, rows = Number, styles = List(String), others = Optional(List(String)), initial_data_json = Optional(String), scripts = Optional(List(String)), pictures = Optional(filling_css.Pictures), documents = Optional(Function({ String }, { String })) }
 
 local function escape(text)
 	--: is(text, String)
@@ -37,7 +37,7 @@ local function element(tag, attributes, children)
 	--: is(attributes, List(Attribute))
 	--: is(children, List(Piece))
 	--: returns(Piece)
-	return { kind = "element", tag = tag, attributes = attributes, children = children }
+	return { discriminator = "element", tag = tag, attributes = attributes, children = children }
 end
 
 local VOID = { input = true, meta = true, link = true, img = true }
@@ -54,7 +54,7 @@ local function write(piece, out, ids, indent)
 	--: is(ids, Map(String, Boolean))
 	--: is(indent, Optional(String))
 	--: returns()
-	if piece.kind == "words" then
+	if piece.discriminator == "words" then
 		out[#out + 1] = escape(piece.text)
 		return
 	end
@@ -75,7 +75,7 @@ local function write(piece, out, ids, indent)
 	local deep = indent and (BLOCK[piece.tag] or piece.tag == "li" and #piece.children > 1) and #piece.children > 0
 	for _, child in ipairs(piece.children) do
 		-- Browsers read the content of a script literally, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
-		if piece.tag == "script" and child.kind == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
+		if piece.tag == "script" and child.discriminator == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
 		else write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
 	end
 	if deep and indent then out[#out + 1] = indent end
@@ -87,12 +87,12 @@ function M.html(page, o)
 	--: is(o, Options)
 	--: returns(String)
 	local head = { element("meta", { { "charset", "utf-8" } }, {}), element("meta", { { "name", "viewport" }, { "content", "width=device-width" } }, {}),
-		element("title", {}, { { kind = "words", text = page.title } }) }
+		element("title", {}, { { discriminator = "words", text = page.title } }) }
 	--: is(head, List(Piece))
 	for _, address in ipairs(o.styles) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address } }, {}) end
 	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
-	if o.first then head[#head + 1] = element("script", { { "type", "application/json" } }, { { kind = "words", text = o.first } }) end
+	if o.initial_data_json then head[#head + 1] = element("script", { { "type", "application/json" } }, { { discriminator = "words", text = o.initial_data_json } }) end
 	local body, out = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
 	--: is(out, List(String))
 	local ids = {}

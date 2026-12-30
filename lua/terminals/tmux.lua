@@ -10,7 +10,7 @@
 -- Other clients of the session aren't disturbed by this one: it has no size of its own. Changing the size of a terminal changes it for them, too.
 -- What tmux doesn't say: whether a program that it wasn't told to keep after its end has returned something; whether what is typed is shown; and why a program didn't start: the
 --   terminal is there then and has ended.
-local held = require("terminals.held")
+local held = require("terminals.terminal_session")
 local results = require("results")
 local streams = require("net.streams")
 local terminal = require("terminals.terminal")
@@ -18,9 +18,9 @@ local terminal = require("terminals.terminal")
 local M = {}
 
 --: local Terminal = terminal.Terminal
---: local Running = results.Running
---: Options = { tools = results.Tools, program = Function({ List(String) }, { streams.Reach }), session = String, history_bytes = Number }
---: Listing = { tools = results.Tools, program = Function({ List(String) }, { streams.Reach }) }
+--: local Running = results.Operation
+--: Options = { tools = results.EventLoop, program = Function({ List(String) }, { streams.Connector }), session = String, history_bytes = Number }
+--: Listing = { tools = results.EventLoop, program = Function({ List(String) }, { streams.Connector }) }
 -- What tmux says to one line of commands: done(blocks), the lines of each, or done(nil, why), of the first that failed.
 --: Answered = Function({ Optional(List(List(String))), Optional(String) }, {})
 -- count: how many commands are in the line, each of which has a block of its own
@@ -73,7 +73,7 @@ end
 
 function M.list_sessions(options, told)
 	--: is(options, Listing)
-	--: is(told, results.Told(List(String)))
+	--: is(told, results.ResultCallback(List(String)))
 	--: returns(Running)
 	local names, is_over, link = {}, false, nil
 	--: is(names, List(String)); is(link, Optional(streams.Link))
@@ -87,14 +87,14 @@ function M.list_sessions(options, told)
 	end
 	local cancel = options.program({ "list-sessions", "-F", "#{session_name}" }).open(function(stream, why)
 		if not stream then return tell(results.failed(why or "")) end
-		link = streams.link(stream, { got = lines_of(function(line) if line ~= "" then names[#names + 1] = line end end), ended = function(ended_why)
+		link = streams.link(stream, { on_data = lines_of(function(line) if line ~= "" then names[#names + 1] = line end end), on_ended = function(ended_why)
 			if ended_why ~= "closed" and not M.is_nobody_there(ended_why) then return tell(results.failed(ended_why)) end
-			tell(results.done(names))
-		end, sent = nil })
+			tell(results.success(names))
+		end, on_bytes_sent = nil })
 	end)
-	return { stop = function()
+	return { cancel = function()
 		cancel()
-		options.tools.wake(function() tell({ is = "stopped" }) end, options.tools.now_ms())
+		options.tools.schedule(function() tell({ discriminator = "stopped" }) end, options.tools.now_ms())
 	end }
 end
 
@@ -121,7 +121,7 @@ function M.new(options)
 		--: is(answered, Answered)
 		--: returns()
 		local way = link
-		if not way then return tools.wake(function() answered(nil, "there is no way to tmux right now") end, tools.now_ms()) end
+		if not way then return tools.schedule(function() answered(nil, "there is no way to tmux right now") end, tools.now_ms()) end
 		local new_one = { count = #commands, blocks = {}, answered = answered } --: is(new_one, Asked)
 		asked[#asked + 1] = new_one
 		way:send(table.concat(commands, " ; ") .. "\n")
@@ -226,7 +226,7 @@ function M.new(options)
 			-- All of its session, as closing the pane only tells them that it's gone.
 			end_now = function()
 				ask({ ("run-shell -b \"kill -KILL -%d\""):format(process) }, none)
-				tools.wake(function() if link then relist() end end, tools.now_ms() + 50)
+				tools.schedule(function() if link then relist() end end, tools.now_ms() + 50)
 			end,
 		})
 		return made
@@ -263,8 +263,8 @@ function M.new(options)
 						pane.is_dead = true
 						local returned, killed = tonumber(code or ""), tonumber(signal or "")
 						local function tell()
-							if killed then pane.held.ended({ is = "was ended", signal = killed }) elseif returned then pane.held.ended({ is = "returned", exit_code = returned })
-							else pane.held.ended({ is = "unclear", why = "tmux doesn't say how it ended" }) end
+							if killed then pane.held.ended({ discriminator = "was ended", signal = killed }) elseif returned then pane.held.ended({ discriminator = "returned", exit_code = returned })
+							else pane.held.ended({ discriminator = "unclear", error_message = "tmux doesn't say how it ended" }) end
 						end
 						if pane.is_loaded then tell() else load(pane, tell) end
 					elseif width ~= pane.columns or height ~= pane.rows then load(pane) end
@@ -273,7 +273,7 @@ function M.new(options)
 			for id, pane in pairs(panes) do
 				if not still[id] and not pane.is_dead then
 					pane.is_dead = true
-					pane.held.ended({ is = "unclear", why = "tmux has closed it and doesn't say how it ended" })
+					pane.held.ended({ discriminator = "unclear", error_message = "tmux has closed it and doesn't say how it ended" })
 				end
 			end
 			panes = still
@@ -283,9 +283,9 @@ function M.new(options)
 			waiting = {}
 			for _, one in ipairs(listening) do
 				if not one.has_begun or not is_same then
-					one.follower.started({ can_have_missed_some = one.has_begun })
+					one.follower.started({ can_have_missed_events = one.has_begun })
 					one.has_begun = true
-					one.follower.heard(now)
+					one.follower.on_event(now)
 				end
 			end
 			for _, act in ipairs(asking) do act(nil) end
@@ -307,20 +307,20 @@ function M.new(options)
 			for _, pane in pairs(panes) do pane.held.interrupted(why) end
 			for _, one in ipairs(listening) do one.follower.interrupted(why) end
 		else
-			for _, pane in pairs(panes) do if not pane.is_dead then pane.held.ended({ is = "unclear", why = "the session of tmux has ended" }) end end
+			for _, pane in pairs(panes) do if not pane.is_dead then pane.held.ended({ discriminator = "unclear", error_message = "the session of tmux has ended" }) end end
 			panes = {}
 			local is_same = tell_list()
 			for _, one in ipairs(listening) do
 				if not one.has_begun or not is_same then
-					one.follower.started({ can_have_missed_some = one.has_begun })
+					one.follower.started({ can_have_missed_events = one.has_begun })
 					one.has_begun = true
-					one.follower.heard({})
+					one.follower.on_event({})
 				end
 			end
 		end
 		for _, act in ipairs(asking) do act(why) end
 		if #listening > 0 or next(panes) then
-			tools.wake(function() open() end, tools.now_ms() + pause)
+			tools.schedule(function() open() end, tools.now_ms() + pause)
 			pause = math.min(LONGEST_MS, pause * 2)
 		end
 	end
@@ -329,7 +329,7 @@ function M.new(options)
 	local function relist_soon()
 		if is_relisting then return end
 		is_relisting = true
-		tools.wake(function()
+		tools.schedule(function()
 			is_relisting = false
 			if link then relist() end
 		end, tools.now_ms())
@@ -392,13 +392,13 @@ function M.new(options)
 			end
 			if not stream then return broke(why or "tmux doesn't start") end
 			local own = nil --: is(own, Optional(streams.Link))
-			own = streams.link(stream, { got = lines_of(function(line) if link == own then heard(line) end end), ended = function(ended_why)
+			own = streams.link(stream, { on_data = lines_of(function(line) if link == own then heard(line) end end), on_ended = function(ended_why)
 				if link ~= own then return end
 				local reason = last_error or ended_why
 				-- "%exit" is said when the session ends, and when somebody detaches this client, which the next try tells apart.
 				if reason == "%exit" then return broke("the session of tmux has let go") end
 				broke(not M.is_nobody_there(reason) and reason or nil)
-			end, sent = nil })
+			end, on_bytes_sent = nil })
 			link, is_absent = own, false
 			ask({ 'refresh-client -B "dead:%*:#{pane_dead} #{pane_dead_status} #{pane_dead_signal}"' }, none)
 			local earlier = panes
@@ -425,14 +425,14 @@ function M.new(options)
 
 	local function start_now(new, told)
 		--: is(new, terminal.NewTerminal)
-		--: is(told, results.Told(Terminal))
+		--: is(told, results.ResultCallback(Terminal))
 		--: returns()
 		local size = new.size
 		local parts = { 'new-window -d -a -t ":{end}" -P -F "#{pane_id}" -n ', quoted((new.name:gsub("#", "##"))), " -c ", quoted((new.directory:gsub("#", "##"))) }
 		for _, one in ipairs(new.environment) do parts[#parts + 1] = " -e " .. quoted(one.name .. "=" .. one.value) end
 		-- A single word would be given to a shell, which then does with it what it would do with any.
-		if #new.words == 1 then parts[#parts + 1] = " " .. quoted("exec '" .. (new.words[1] or ""):gsub("'", "'\\''") .. "'")
-		else for _, word in ipairs(new.words) do parts[#parts + 1] = " " .. quoted(word) end end
+		if #new.program_and_arguments == 1 then parts[#parts + 1] = " " .. quoted("exec '" .. (new.program_and_arguments[1] or ""):gsub("'", "'\\''") .. "'")
+		else for _, word in ipairs(new.program_and_arguments) do parts[#parts + 1] = " " .. quoted(word) end end
 		-- In one line, so that nothing can have ended in between.
 		ask({ table.concat(parts), 'set-option -p -t ":{end}" remain-on-exit on', 'set-option -p -t ":{end}" remain-on-exit-format ""', ('resize-window -t ":{end}" -x %d -y %d'):format(size.columns, size.rows) }, function(blocks, why)
 			local id = blocks and blocks[1] and blocks[1][1]
@@ -440,7 +440,7 @@ function M.new(options)
 			relist(function()
 				local pane = panes[id]
 				for _, one in pairs(panes) do if one.name == PLACEHOLDER then ask({ "kill-pane -t " .. one.id }, none) end end
-				if pane then told(results.done(pane.held.terminal)) else told({ is = "unclear", why = "it was started, but isn't there" }) end
+				if pane then told(results.success(pane.held.terminal)) else told({ discriminator = "unclear", error_message = "it was started, but isn't there" }) end
 			end)
 		end)
 	end
@@ -454,17 +454,17 @@ function M.new(options)
 				is_over = true
 				told(result)
 			end
-			tools.wake(function()
-				if is_absent then return tell(results.done({})) end
-				when_ready(function(why) tell(why and { is = "not now", why = why, again_in_ms = nil } or results.done(list or {})) end)
+			tools.schedule(function()
+				if is_absent then return tell(results.success({})) end
+				when_ready(function(why) tell(why and { discriminator = "not now", error_message = why, again_in_ms = nil } or results.success(list or {})) end)
 			end, tools.now_ms())
-			return { stop = function() tools.wake(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+			return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 		end,
 		start = function(new, told)
-			tools.wake(function()
+			tools.schedule(function()
 				local function go()
 					when_ready(function(why)
-						if why then return told({ is = "not now", why = why, again_in_ms = nil }) end
+						if why then return told({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 						if not is_absent then return start_now(new, told) end
 						connect({ "-C", "new-session", "-f", "ignore-size", "-s", session, "-n", PLACEHOLDER, "-x", ("%d"):format(new.size.columns), "-y", ("%d"):format(new.size.rows), "cat" },
 							function() start_now(new, told) end)
@@ -473,21 +473,21 @@ function M.new(options)
 				go()
 			end, tools.now_ms())
 			-- It isn't known at what point it is.
-			return { stop = function() end }
+			return { cancel = function() end }
 		end,
 		follow_list = function(follower)
 			local entry = { follower = follower, has_begun = false } --: is(entry, Listener)
 			listening[#listening + 1] = entry
-			tools.wake(function()
+			tools.schedule(function()
 				if entry.has_begun or not (is_absent or is_ready) then
 					open()
 					return
 				end
 				entry.has_begun = true
-				follower.started({ can_have_missed_some = false })
-				follower.heard(list or {})
+				follower.started({ can_have_missed_events = false })
+				follower.on_event(list or {})
 			end, tools.now_ms())
-			return { stop = function() for i, one in ipairs(listening) do if one == entry then table.remove(listening, i) return end end end }
+			return { cancel = function() for i, one in ipairs(listening) do if one == entry then table.remove(listening, i) return end end end }
 		end,
 	}
 	--: is(terminals, terminal.Terminals)

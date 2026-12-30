@@ -1,11 +1,11 @@
--- The process that builds the program of the web page: another LuaJIT process, as it takes most of a minute. companions.lua starts it: start=annotated_lua.page_companion PARENT TO
+-- The process that builds the program of the web page: another LuaJIT process, as it takes most of a minute. worker_process.lua starts it: start=annotated_lua.page_companion PARENT TO
 --   TO: the file that it writes. Answers "done", or what went wrong
 -- In KB, for what didn't change since the last time and isn't made again: some MB for each version of the app
 local MOST_KEPT = 16 * 1024
 
 return function(outside)
 	local parent, to = outside.arguments[1], outside.arguments[2]
-	local sys = outside.computer({ root = outside.root, companion_of = parent, process_name = require("pdog.starting.process_names").name("annotated_lua/page_companion") })
+	local sys = outside.computer({ root = outside.root, companion_of = parent, process_name = require("pdog.startup.process_names").name("annotated_lua/page_companion") })
 	if not sys then return false end
 	local said = {}
 	local is_good

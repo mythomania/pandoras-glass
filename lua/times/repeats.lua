@@ -15,7 +15,7 @@ local M = {}
 
 --: Unit = OneOf("second", "minute", "hour", "day", "week", "month", "year")
 --: RepeatedDay = { weekday = Number, nth = Optional(Number) }
---: Repeats = { unit = Unit, every = Number, times = Optional(Number), last_clock = Optional(Number), months = List(Number), weeks_of_year = List(Number), days_of_year = List(Number), days_of_month = List(Number), weekdays = List(RepeatedDay), hours = List(Number), minutes = List(Number), seconds = List(Number), positions = List(Number), week_starts_on = Number }
+--: Repeats = { unit = Unit, every = Number, occurrence_count = Optional(Number), last_clock = Optional(Number), months = List(Number), weeks_of_year = List(Number), days_of_year = List(Number), days_of_month = List(Number), weekdays = List(RepeatedDay), hours = List(Number), minutes = List(Number), seconds = List(Number), positions = List(Number), week_starts_on = Number }
 
 M.MOST = 10000
 -- After so many periods in a row without anything there won't be anything: February 29 comes within 8 years, and one that is a certain weekday within 40.
@@ -25,7 +25,7 @@ function M.simple(unit, every)
 	--: is(unit, Unit)
 	--: is(every, Number)
 	--: returns(Repeats)
-	return { unit = unit, every = every, times = nil, last_clock = nil, months = {}, weeks_of_year = {}, days_of_year = {}, days_of_month = {}, weekdays = {}, hours = {}, minutes = {}, seconds = {}, positions = {}, week_starts_on = 1 }
+	return { unit = unit, every = every, occurrence_count = nil, last_clock = nil, months = {}, weeks_of_year = {}, days_of_year = {}, days_of_month = {}, weekdays = {}, hours = {}, minutes = {}, seconds = {}, positions = {}, week_starts_on = 1 }
 end
 
 local function set(list)
@@ -59,7 +59,7 @@ local function day_test(rule, first)
 	--: is(rule, Repeats)
 	--: is(first, Number)
 	--: returns(Function({ Number }, { Boolean }))
-	local start = days.parts(first)
+	local start = days.date_and_time_from_clock(first)
 	local months, of_month, of_year, weeks = set(rule.months), set(rule.days_of_month), set(rule.days_of_year), set(rule.weeks_of_year)
 	local weekdays = rule.weekdays
 	local unit = rule.unit
@@ -119,7 +119,7 @@ function M.clocks(rule, first, from, before)
 	--: is(found, List(Number))
 	local unit, every = rule.unit, math.max(1, math.floor(rule.every))
 	local fits = day_test(rule, first)
-	local start, hour, minute, second = days.parts(first)
+	local start, hour, minute, second = days.date_and_time_from_clock(first)
 	local hours, minutes, seconds = sorted(rule.hours), sorted(rule.minutes), sorted(rule.seconds)
 	local hour_set, minute_set, second_set = set(hours), set(minutes), set(seconds)
 	if #hours == 0 then hours = { hour } end
@@ -131,7 +131,7 @@ function M.clocks(rule, first, from, before)
 	local function skipped(length)
 		--: is(length, Number)
 		--: returns(Number)
-		if rule.times or from <= first then return 0 end
+		if rule.occurrence_count or from <= first then return 0 end
 		return math.max(0, math.floor((from - first) / length / every) - 1)
 	end
 
@@ -154,7 +154,7 @@ function M.clocks(rule, first, from, before)
 		end
 		empty = #own == 0 and empty + 1 or 0
 		for _, clock in ipairs(own) do
-			local last, times = rule.last_clock, rule.times
+			local last, times = rule.last_clock, rule.occurrence_count
 			if last and clock > last or times and count >= times or clock >= before or #found >= M.MOST then
 				is_over = true
 				return
@@ -222,7 +222,7 @@ function M.clocks(rule, first, from, before)
 		step = function()
 			local begins, own = at, {}
 			--: is(own, List(Number))
-			local _, h, m, s = days.parts(begins)
+			local _, h, m, s = days.date_and_time_from_clock(begins)
 			local is_right = fits(math.floor(begins / 86400)) and (not next(hour_set) or hour_set[h] == true)
 			if unit ~= "hour" then is_right = is_right and (not next(minute_set) or minute_set[m] == true) end
 			if unit == "second" then is_right = is_right and (not next(second_set) or second_set[s] == true) end

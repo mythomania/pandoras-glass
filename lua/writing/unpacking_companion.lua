@@ -1,19 +1,19 @@
 -- Unpacks grammars for writing.unpacking, in a process of its own, as the larger ones take a while.
 --
---   unpacking_companion(sys): returns when the parent process is gone or no longer needs it; sys: companions.lua's Inside
+--   unpacking_companion(sys): returns when the parent process is gone or no longer needs it; sys: worker_process.lua's Inside
 --
 -- Each message is a list, and is answered with one text: "", or what went wrong.
 --   "unpack", packed file, target, SHA-256 of what is in it: nothing is written that has another one
 --   "only", folder, name...: removes every other file there
-local companions = require("companions")
+local companions = require("worker_process")
 local hash = require("web.hash")
 local inflates = require("inflate")
 local path = require("path")
 local streams = require("net.streams")
-local telling = require("finding.telling")
+local telling = require("search.index_protocol")
 
 return function(sys)
-	--: is(sys, companions.Inside)
+	--: is(sys, companions.WorkerContext)
 	local files, unpacker, is_gone = sys.files, inflates(sys.memory), false
 
 	local function is_right(bytes, sum)
@@ -24,7 +24,7 @@ return function(sys)
 	local function unpack_to(packed, to, sum)
 		--: is(packed, String); is(to, String); is(sum, String)
 		--: returns(String)
-		local there = files.kind(to) == "file" and files.read_file(to)
+		local there = files.find_file_type(to) == "file" and files.read_file(to)
 		if there and is_right(there, sum) then return "" end
 		local bytes, why = files.read_file(packed)
 		if not bytes then return why or "it can't be read" end
@@ -49,7 +49,7 @@ return function(sys)
 	end
 
 	local read, link = telling.reader(), nil --: is(link, Optional(streams.Link))
-	local own = streams.link(sys.parent, { got = function(data)
+	local own = streams.link(sys.parent, { on_data = function(data)
 		for _, message in ipairs(read(data)) do
 			local words = telling.unpacked(message)
 			local answer = "nobody asks that"
@@ -57,7 +57,7 @@ return function(sys)
 			elseif words[1] == "only" then answer = keep_only(words[2] or "", words) end
 			if link then link:send(telling.packed({ telling.packed({ answer }) })) end
 		end
-	end, ended = function() is_gone = true end })
+	end, on_ended = function() is_gone = true end })
 	link = own
 	while not is_gone do sys.wait(-1) end
 end

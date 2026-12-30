@@ -71,7 +71,7 @@ return function(sys)
 		-- One after the other into the memory that both have.
 		local at = 0
 		local function keep(bytes)
-			assert(sys.place.write(at, bytes))
+			assert(sys.shared_memory.write(at, bytes))
 			at = at + bytes:size()
 		end
 
@@ -159,7 +159,7 @@ return function(sys)
 				local ok, reason = f.swr_convert_frame(changer, target, frame)
 				check(ok, reason, "change")
 				local samples = f.AVFrame_nb_samples(target)
-				if samples > 0 then keep(assert(f.AVFrame_data(target, 0)):part(0, samples * 8)) end
+				if samples > 0 then keep(assert(f.AVFrame_data(target, 0)):subarray(0, samples * 8)) end
 				count = count + samples
 			end
 			decode(f.AVMEDIA_TYPE_AUDIO, function(frame)

@@ -2,10 +2,10 @@
 --
 --   source_edits.apply(text, edits) -> the text after them; or nil if they overlap, go backward or are outside of it
 --   source_edits.compose(text, first, second) -> the edits of `text` that do what `first` does to it, and `second` to what comes out. nil as for apply
---   source_edits.put(disk, hash, path, known, bytes) -> true; or nil and why, and then the file has what it had. disk: files.on_disk. hash(bytes) -> a text that is another one for other bytes.
+--   source_edits.put(disk, hash, path, known, bytes) -> true; or nil and why, and then the file has what it had. disk: files.file_system. hash(bytes) -> a text that is another one for other bytes.
 --     known: the hash of what the file had when it was read
 --     Several things that change one file are applied in memory, one after the other, and put there once.
-local on_disk = require("files.on_disk")
+local on_disk = require("files.file_system")
 
 local M = {}
 

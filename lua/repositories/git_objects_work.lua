@@ -1,4 +1,4 @@
--- What a locked process does with a Git repository: locked.process starts it, and repositories.git_commit asks. Nothing here can be relied on by the side that asks, since a broken repository may have taken
+-- What a locked process does with a Git repository: sandboxed_process.process starts it, and repositories.git_commit asks. Nothing here can be relied on by the side that asks, since a broken repository may have taken
 -- this over. It can't open files, so it says which part of which one it needs, and gets that.
 --
 -- What it gets is in its file, what it says in the shared memory, each from the first byte on:
@@ -8,12 +8,12 @@
 --   Either is answered with what, size, from, count; `size` bytes are written:
 --     1: it needs `count` bytes from byte `from` on of the file with this name. 2: it needs the names in this folder, each followed by a zero byte
 --     3: the id, a line end, and the bytes that the file had. 4: the known id is right. 5: the file isn't in the last commit, or the repository can't be read; why
-local child = require("locked.child")
+local child = require("sandboxed_process.child")
 local git_objects = require("repositories.git_objects")
 local inflates = require("inflate")
 local memories = require("bind.memory")
 
---: System = { film = Optional(child.Film), place = child.Place, memory = memories.Memory }
+--: System = { film = Optional(child.Film), shared_memory = child.SharedMemoryWriter, memory = memories.Memory }
 --: Said = { what = Number, text = String, from = Number, count = Number }
 
 return function(sys)
@@ -33,7 +33,7 @@ return function(sys)
 		if size == 0 then return "" end
 		local room, got = memory.Bytes(size), 0
 		while film and got < size do
-			local more = film.read(got, room:part(got, size - got))
+			local more = film.read(got, room:subarray(got, size - got))
 			if not more or more == 0 then error("something is missing", 0) end
 			got = got + more
 		end
@@ -44,8 +44,8 @@ return function(sys)
 		--: returns(List(Number), String)
 		if #one.text > 0 then
 			local room = memory.Bytes(#one.text)
-			room:put(0, one.text)
-			if not sys.place.write(0, room) then error("the shared memory can't be written", 0) end
+			room:write_string(0, one.text)
+			if not sys.shared_memory.write(0, room) then error("the shared memory can't be written", 0) end
 		end
 		return { one.what, #one.text, one.from, one.count }, ""
 	end
@@ -72,8 +72,8 @@ return function(sys)
 					return names
 				end } --: is(source, git_objects.Source)
 				local found = git_objects.committed(source, decoder, path, known, most)
-				if found.is == "text" then said = { what = 3, text = found.id .. "\n" .. found.bytes, from = 0, count = 0 }
-				elseif found.is == "same" then said = { what = 4, text = "", from = 0, count = 0 }
+				if found.discriminator == "text" then said = { what = 3, text = found.id .. "\n" .. found.bytes, from = 0, count = 0 }
+				elseif found.discriminator == "same" then said = { what = 4, text = "", from = 0, count = 0 }
 				else said = { what = 5, text = found.why, from = 0, count = 0 } end
 			end)
 		end

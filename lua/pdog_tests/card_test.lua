@@ -1,6 +1,6 @@
--- linux.card with a pretended process that has the graphics card.
-local cards = require("linux.card")
-local values = require("apart.values")
+-- linux.gpu_process with a pretended process that has the graphics card.
+local cards = require("linux.gpu_process")
+local values = require("library_process.protocol")
 local support = ...
 
 local eq = support.eq
@@ -16,12 +16,12 @@ function T.each_buffer_gets_to_whoever_asked_for_it()
 	card.own, card.connection = {}, { send = nothing, close = nothing, recv = function() return table.remove(answers, 1) end }
 	local got, id = {}, card:new_id()
 	card:export(id, 308, 92, {}, function(export) got.small = export end)
-	card:gone(id)
+	card:release_image(id)
 	card:give_id(id)
 	eq(card:new_id(), id)
 	card:export(id, 3836, 2133, {}, function(export) got.large = export end)
 	for index, pitch in ipairs({ 1536, 15360 }) do
-		answers[index] = { fds = { 100 + index }, data = values.write({ word = "exported", id = id, name = "", values = { { kind = "fields", fields = { offset = 0, pitch = pitch, high = 0, low = 0, most_w = 1, most_h = 1 } } } }) }
+		answers[index] = { fds = { 100 + index }, data = values.write({ word = "exported", id = id, name = "", values = { { discriminator = "fields", fields = { offset = 0, pitch = pitch, high = 0, low = 0, most_w = 1, most_h = 1 } } } }) }
 	end
 	card:receive()
 	card:receive()

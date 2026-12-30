@@ -7,7 +7,7 @@ local fonts = require("text.fonts")
 local glyphs = require("text.glyphs")
 local harfbuzz = require("text.harfbuzz")
 local inflate = require("inflate")
-local keeping = require("ui.kept")
+local keeping = require("ui.persistent_state")
 local layouts = require("text.layout")
 local keyboards = require("input.keyboard")
 local libc = require("c.libc")
@@ -31,8 +31,8 @@ local windows = require("window.window")
 --:     program = Function({ String, Rest(String) }, { String }), setting = Function({ String, Number }, { Number }),
 --:     eq = Function({ Optional(ComparedValue), Optional(ComparedValue), Optional(String) }, {}), traceback = Function({ String }, { String }),
 --:     memory = memories.Memory, libc = libc.Library, zlib = inflate.inflate, png = png.M, glyphs = Function({ Optional(Number) }, { glyphs.M }),
---:     style = Function({ Optional(Number) }, { layouts.Wanted }),
---:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.Saved }, { keeping.Saved }),
+--:     style = Function({ Optional(Number) }, { layouts.TextStyle }),
+--:     weighing = Function({ Number }, { layouts.Fonts }), through_text = Function({ keeping.UiStateSnapshot }, { keeping.UiStateSnapshot }),
 --:     connections = Function({ Function({ String }, {}) }, { sockets.M, descriptors.M, Function({}, { sockets.Socket, sockets.Socket }) }),
 --:     socket_pair = Function({}, { sockets.Socket, sockets.Socket }), compositor = { new = Function({ Globals }, { Compositor }) }, is_close_on_exec = Function({ Number }, { Boolean }),
 --:     architecture = String, platform = String, clock = Function({}, { Number }), now_ms = Function({}, { Number }), files = linux_files.M,

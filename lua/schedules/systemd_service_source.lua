@@ -1,5 +1,5 @@
 -- systemd_service_source(tools, service) -> the schedules.service_sources Source of the services that one systemd looks after. service: org.freedesktop.systemd1 on a bus, the system's or
--- a user's, as for running.systemd_units
+-- a user's, as for processes.systemd_units
 --
 -- All of it is asked in two calls, and the time of each unit that runs in one more, so nothing is loaded that systemd hasn't loaded. While it's followed, systemd tells what
 -- changes (org.freedesktop.systemd1(5)): PropertiesChanged of every unit through one rule, UnitNew and UnitRemoved. A bus lets a connection have a few hundred rules, so not one per unit.
@@ -13,7 +13,7 @@ local results = require("results")
 local services = require("dbus.service")
 local sources = require("schedules.service_sources")
 local systemd_service = require("schedules.systemd_service")
-local systemd_units = require("running.systemd_units")
+local systemd_units = require("processes.systemd_units")
 local unit_made = require("dbus.made.org_freedesktop_systemd1_Unit")
 
 -- path: of its object while systemd has it loaded. active, sub: its ActiveState and SubState; nil: nobody said yet. has_file: whether a file describes it
@@ -29,8 +29,8 @@ local PATH = "/org/freedesktop/systemd1"
 local PROPERTIES = "org.freedesktop.DBus.Properties"
 local ENDING = ".service"
 local PATTERNS = { "*" .. ENDING }
-local OPTIONS = { within = bus_outcomes.WITHIN_MS }
---: is(OPTIONS, services.Options)
+local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS }
+--: is(OPTIONS, services.CallOptions)
 -- How many units are asked for their time at once.
 local AT_ONCE = 16
 -- Changes of files come several at a time.
@@ -43,7 +43,7 @@ local function is_service(id)
 end
 
 return function(tools, service)
-	--: is(tools, results.Tools)
+	--: is(tools, results.EventLoop)
 	--: is(service, services.Service)
 	local made = systemd_service.new(tools, service)
 	local units, object = made.units, service.object(PATH)
@@ -63,13 +63,13 @@ return function(tools, service)
 	local function tell(seens)
 		--: is(seens, sources.Seens)
 		--: returns()
-		for _, follower in ipairs({ unpack(followers) }) do follower.heard(seens) end
+		for _, follower in ipairs({ unpack(followers) }) do follower.on_event(seens) end
 	end
 	local function tell_missed()
 		--: returns()
 		for _, follower in ipairs({ unpack(followers) }) do
 			follower.interrupted("systemd read its files again")
-			follower.started({ can_have_missed_some = true })
+			follower.started({ can_have_missed_events = true })
 		end
 	end
 
@@ -88,7 +88,7 @@ return function(tools, service)
 	end
 
 	local function hear_unit(got)
-		--: is(got, Optional(messages.Got))
+		--: is(got, Optional(messages.ReceivedMessage))
 		--: returns()
 		local path = got and got.message.path
 		if not got or not path or got.message.signature ~= "sa{sv}as" then return end
@@ -112,11 +112,11 @@ return function(tools, service)
 	local function add(id, path)
 		--: is(id, String); is(path, String)
 		--: returns()
-		local steps = results.steps()
-		units.look(steps, id, function() end, function(unit)
+		local steps = results.create_operation_sequence()
+		units.read_unit_properties(steps, id, function() end, function(unit)
 			if known[id] or names[path] ~= id then return end
 			local file_state = unit.UnitFileState
-			local own = { seen = { service = made.of({ name = id, about = unit.Description ~= id and unit.Description or nil, is_active = unit.ActiveState == "active", file_state = file_state }), phase = nil, since_unix_seconds = nil, starts = systemd_service.starts(file_state) },
+			local own = { seen = { service = made.of({ name = id, description = unit.Description ~= id and unit.Description or nil, is_active = unit.ActiveState == "active", file_state = file_state }), phase = nil, since_unix_seconds = nil, starts = systemd_service.starts(file_state) },
 				path = path, active = nil, sub = nil, has_file = false }
 			--: is(own, Known)
 			known[id] = own
@@ -129,7 +129,7 @@ return function(tools, service)
 	local function begin()
 		--: returns()
 		stops = {
-			object.at(PATH .. "/unit").hear_below(PROPERTIES, "PropertiesChanged", function(got) hear_unit(got) end),
+			object.get_object(PATH .. "/unit").subscribe_to_subtree_signals(PROPERTIES, "PropertiesChanged", function(got) hear_unit(got) end),
 			manager.hear.UnitNew(object, function(signal)
 				if not signal or not is_service(signal.id) then return end
 				note(function()
@@ -149,17 +149,17 @@ return function(tools, service)
 					tell({ seen = {}, gone = { own.seen.service.name } })
 				end)
 			end),
-			manager.hear.UnitFilesChanged(object, function(signal) if signal then tools.wake(tell_missed, tools.now_ms() + SETTLED_MS) end end),
-			manager.hear.Reloading(object, function(signal) if signal and not signal.active then tools.wake(tell_missed, tools.now_ms() + SETTLED_MS) end end),
+			manager.hear.UnitFilesChanged(object, function(signal) if signal then tools.schedule(tell_missed, tools.now_ms() + SETTLED_MS) end end),
+			manager.hear.Reloading(object, function(signal) if signal and not signal.active then tools.schedule(tell_missed, tools.now_ms() + SETTLED_MS) end end),
 		}
 	end
 
 	local own = { list = function(told)
-		--: is(told, results.Told(List(sources.Seen)))
-		local steps, is_over = results.steps(), false
+		--: is(told, results.ResultCallback(List(sources.Seen)))
+		local steps, is_over = results.create_operation_sequence(), false
 		listing = listing + 1
 		local function fail(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
 			if is_over then return end
 			is_over, listing = true, listing - 1
@@ -174,7 +174,7 @@ return function(tools, service)
 					-- "not-found": only something else has its name in it.
 					if one.item3 ~= "not-found" then
 						local id = one.item1
-						local own = { seen = { service = made.of({ name = id, about = one.item2 ~= id and one.item2 or nil, is_active = one.item4 == "active", file_state = nil }), phase = systemd_service.phase_of(one.item4, one.item5),
+						local own = { seen = { service = made.of({ name = id, description = one.item2 ~= id and one.item2 or nil, is_active = one.item4 == "active", file_state = nil }), phase = systemd_service.phase_of(one.item4, one.item5),
 							since_unix_seconds = nil, starts = nil }, path = one.item7, active = one.item4, sub = one.item5, has_file = false }
 						--: is(own, Known)
 						all[id], paths[one.item7], order[#order + 1] = own, id, id
@@ -186,10 +186,10 @@ return function(tools, service)
 					local own = all[id]
 					if own then
 						-- The Service was made before its file's state was known, which decides whether it has at_start.
-						own.has_file, own.seen = true, { service = made.of({ name = id, about = own.seen.service.about, is_active = own.active == "active", file_state = one.item2 }), phase = own.seen.phase, since_unix_seconds = nil, starts = systemd_service.starts(one.item2) }
+						own.has_file, own.seen = true, { service = made.of({ name = id, description = own.seen.service.about, is_active = own.active == "active", file_state = one.item2 }), phase = own.seen.phase, since_unix_seconds = nil, starts = systemd_service.starts(one.item2) }
 					-- A pattern for units is no unit, and another name of a unit isn't another unit.
 					elseif not id:find("@.", 1, true) and one.item2 ~= "alias" then
-						all[id], order[#order + 1] = { seen = { service = made.of({ name = id, about = nil, is_active = false, file_state = one.item2 }), phase = "stopped", since_unix_seconds = nil, starts = systemd_service.starts(one.item2) },
+						all[id], order[#order + 1] = { seen = { service = made.of({ name = id, description = nil, is_active = false, file_state = one.item2 }), phase = "stopped", since_unix_seconds = nil, starts = systemd_service.starts(one.item2) },
 							path = nil, active = "inactive", sub = "dead", has_file = true }, id
 					end
 				end
@@ -206,7 +206,7 @@ return function(tools, service)
 						local own = all[id]
 						if own then seens[i] = own.seen end
 					end
-					told(results.done(seens))
+					told(results.success(seens))
 				end
 				local at, left = 1, #running
 				local go_on = function() end
@@ -226,17 +226,17 @@ return function(tools, service)
 				for _ = 1, AT_ONCE do go_on() end
 			end)
 		end)
-		return { stop = function()
+		return { cancel = function()
 			if is_over then return end
-			steps.running.stop()
-			fail({ is = "stopped" })
+			steps.operation.cancel()
+			fail({ discriminator = "stopped" })
 		end }
 	end, follow = function(follower)
 		--: is(follower, results.Follower(sources.Seens))
 		followers[#followers + 1] = follower
-		follower.started({ can_have_missed_some = false })
+		follower.started({ can_have_missed_events = false })
 		if #followers == 1 then begin() end
-		return { stop = function()
+		return { cancel = function()
 			for i, one in ipairs(followers) do
 				if one == follower then
 					table.remove(followers, i)
@@ -244,7 +244,7 @@ return function(tools, service)
 				end
 			end
 			if #followers > 0 then return end
-			tools.wake(tell_missed, nil)
+			tools.schedule(tell_missed, nil)
 			for _, stop in ipairs(stops) do stop() end
 			stops = {}
 		end }

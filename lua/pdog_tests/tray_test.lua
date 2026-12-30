@@ -3,9 +3,9 @@ local entries = require("programs.desktop_entry")
 local icon_file = require("pdog.icon_file")
 local own_entries = require("applications.own_entry")
 local status_notifier = require("tray.status_notifier")
-local types = require("dbus.types")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local types = require("dbus.signature_types")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local support = ...
 local eq, memory = support.eq, support.memory
@@ -18,7 +18,7 @@ local function made_up_bus()
 	local own = { registered = registered, signals = signals }
 	own.bus = { offer = function(name, answer) serve, own.name = answer, name end, close = function() own.is_closed = true end,
 		signal = function(path, _, member) signals[#signals + 1] = path .. " " .. member end,
-		service = function() return { there = function(tell) there = tell return function() there = nil end end, object = function()
+		service = function() return { subscribe_to_availability = function(tell) there = tell return function() there = nil end end, object = function()
 			return { call = function(ask)
 				local to = wire.writer(memory)
 				ask.write(to)
@@ -30,7 +30,7 @@ local function made_up_bus()
 	function own.call(path, interface, member, signature, ...)
 		local to, given, out, trouble = wire.writer(memory), { ... }, {}, nil
 		for i, one in ipairs(types.parse(signature)) do values.write(to, one, given[i]) end
-		serve({ message = { path = path, interface = interface, member = member }, body = wire.reader(memory, to:bytes(), true, {}), refuse = function(name) trouble = name end, answer = function(sent, write)
+		serve({ message = { path = path, interface = interface, member = member }, body = wire.reader(memory, to:bytes(), true, {}), refuse = function(name) trouble = name end, reply = function(sent, write)
 			local back = wire.writer(memory)
 			write(back)
 			local from = wire.reader(memory, back:bytes(), true, {})
@@ -149,7 +149,7 @@ function M.the_pictures_come_from_the_icon_file()
 end
 
 local function made_up_disk(there)
-	return { kind = function(path) return there[path] and "file" or nil end, is_link = function() return false end, read_file = function(path) return there[path] end,
+	return { find_file_type = function(path) return there[path] and "file" or nil end, is_link = function() return false end, read_file = function(path) return there[path] end,
 		replace_file = function(path, bytes) there[path] = bytes return true end, remove = function(path) there[path] = nil return true end }
 end
 local function entry(there, folder)
@@ -159,7 +159,7 @@ local FILE = "/apps/pdog.desktop"
 
 local function started(bytes)
 	local follow, own = nil, { shown = 0, removed = 0, said = {} }
-	own.start = require("pdog.starting.tray")({ show_icon = function()
+	own.start = require("pdog.startup.tray")({ show_icon = function()
 		own.shown = own.shown + 1
 		return { items_changed = function() end, remove_icon = function() own.removed = own.removed + 1 end }
 	end }, { follow = function(told) follow = told end, change = function() own.set(true) end }, "T", function() return bytes, not bytes and "no such file" or nil end, function(text) own.said[#own.said + 1] = text end,
@@ -200,7 +200,7 @@ function M.the_entry_follows_a_folder_that_was_moved()
 	there["/old/run"], there["/old/icon"] = nil, nil
 	eq(entry(there, '/a $"\\ b').follow_program(), nil)
 	local keys = entries.read(there[FILE])
-	eq_all(entries.words(keys.Exec), { '/a $"\\ b/run' })
+	eq_all(entries.parse_exec_without_field_codes(keys.Exec), { '/a $"\\ b/run' })
 	eq_all({ keys.TryExec, keys.Icon }, { '/a $"\\ b/run', '/a $"\\ b/icon' })
 	eq(entry(there, "/new").set_added(false), nil)
 	eq(there[FILE], nil)

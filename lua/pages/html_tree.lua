@@ -8,7 +8,7 @@
 --   DEEPEST: as in Chromium: an element that is deeper goes beside the one that it would be in.
 --   FURTHEST: with more open elements than this, a further one closes the last. Where it goes is the same, as that is too deep anyway.
 --   MOST_FORMATS, and the formats opened again in a whole page (`budget`): "<b a=1><b a=2>…<p>x<p>x…" makes each paragraph repeat all of them.
-local tree = require("pages.tree")
+local tree = require("pages.dom_tree")
 local tokens = require("pages.html_tokens")
 
 local M = {}
@@ -307,7 +307,7 @@ function Builder:write(text)
 	if text == "" then return end
 	local parent, before = self:place(nil)
 	local last = parent.nodes[(before and before.index or #parent.nodes + 1) - 1]
-	if last and last.is == "text" then
+	if last and last.discriminator == "text" then
 		local parts = self.parts[last]
 		if parts then parts[#parts + 1] = text else self.parts[last] = { last.text, text } end
 	else tree.insert(parent, tree.text(text), before) end
@@ -511,7 +511,7 @@ function Builder:end_format(name)
 				self.is_format[node], self.is_format[new] = nil, true
 				self.formats[listed] = format_of(new, format.name, format.key)
 				if last == block then bookmark = listed + 1 end
-				tree.add(new, last)
+				tree.append_child(new, last)
 				last = new
 			end
 		end
@@ -522,7 +522,7 @@ function Builder:end_format(name)
 		local holder = self.contents[block] or block
 		new.nodes, holder.nodes = holder.nodes, {}
 		for _, node in ipairs(new.nodes) do node.parent = new end
-		tree.add(holder, new)
+		tree.append_child(holder, new)
 		local was = self:format_position(old)
 		local format = self.formats[was]
 		self:forget(was)
@@ -1338,7 +1338,7 @@ function Builder:tidy(root)
 		local function add(node)
 			--: is(node, tree.Node)
 			--: returns()
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				if not last then
 					last, parts = node, {}
 					nodes[#nodes + 1] = node
@@ -1363,11 +1363,11 @@ function Builder:tidy(root)
 			local node = table.remove(waiting)
 			if not node then break end
 			add(node)
-			if node.is == "element" and depth >= DEEPEST then
+			if node.discriminator == "element" and depth >= DEEPEST then
 				local own, others = {}, {}
 				--: is(own, List(tree.Node)); is(others, List(tree.Node))
 				for _, inner in ipairs(node.nodes) do
-					if inner.is == "text" then own[#own + 1] = inner else others[#others + 1] = inner end
+					if inner.discriminator == "text" then own[#own + 1] = inner else others[#others + 1] = inner end
 				end
 				node.nodes = own
 				for i = #others, 1, -1 do
@@ -1380,7 +1380,7 @@ function Builder:tidy(root)
 		element.nodes = nodes
 		for i, node in ipairs(nodes) do
 			node.parent, node.index = element, i
-			if node.is == "element" and #node.nodes > 0 then
+			if node.discriminator == "element" and #node.nodes > 0 then
 				todo[#todo + 1] = node
 				depths[#depths + 1] = depth + 1
 			else continue end
@@ -1415,7 +1415,7 @@ end
 local WITHIN = { title = "words", textarea = "words", style = "raw", xmp = "raw", iframe = "raw", noembed = "raw", noframes = "raw", script = "script", plaintext = "plain" }
 --: is(WITHIN, Map(String, tokens.Within))
 
-function M.piece(source, context)
+function M.parse_fragment(source, context)
 	--: is(source, String); is(context, tree.Element)
 	--: returns(tree.Element, Map(tree.Element, tree.Element))
 	local self = builder(source)

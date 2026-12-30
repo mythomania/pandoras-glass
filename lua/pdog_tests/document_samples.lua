@@ -5,7 +5,7 @@ local M = { FORMATS = {} }
 -- Archives are made with our own ZIP, from an empty one.
 local NO_ARCHIVE = "PK\5\6" .. ("\0"):rep(18)
 function M.archive_tools(world)
-	return { now_ms = world.tools.now_ms, wake = world.tools.wake, unix_time = world.tools.unix_time, memory = support.memory }
+	return { now_ms = world.tools.now_ms, schedule = world.tools.schedule, unix_time = world.tools.unix_time, memory = support.memory }
 end
 function M.archived(world, files)
 	local archives, tools = require("documents.archive"), M.archive_tools(world)

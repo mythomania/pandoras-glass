@@ -1,13 +1,13 @@
--- Finding and replacing in an editable text (ui.field): what the search bar (ui.search) searches there.
+-- Finding and replacing in an editable text (ui.text_field): what the search bar (ui.search) searches there.
 --
 --   field_search.new(field, timers) -> a ui.search Searched with `editing`
 -- The matches are those of the current text: after an edit it's searched again when somebody asks. A long text or a slow expression is searched in parts, and has no matches until that's done.
 local edits = require("text.edit")
 local editor = require("text.editor")
-local fields = require("ui.field")
-local matching = require("text.matching")
-local pattern = require("text.pattern")
-local pieces = require("text.pieces")
+local fields = require("ui.text_field")
+local matching = require("text.find_and_replace")
+local pattern = require("text.regular_expression")
+local pieces = require("text.piece_tree")
 local search = require("ui.search")
 local timers_of = require("ui.timer")
 
@@ -25,8 +25,8 @@ function M.new(field, timers)
 	--: is(field, fields.Field); is(timers, timers_of.Timers)
 	--: returns(search.Searched)
 	local options = { case = false, word = false, pattern = false } --: is(options, Map(String, Boolean))
-	local on, sought, start = field.on, "", 0
-	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(pieces.Pieces)); is(all, List(pattern.Match))
+	local on, sought, start = field.edited_text, "", 0
+	local content, all, has_more, is_done = nil, {}, false, true --: is(content, Optional(pieces.PieceTree)); is(all, List(pattern.Match))
 	local with, wrong, timer, goes = nil, nil, nil, false --: is(with, Optional(matching.Matching)); is(wrong, Optional(String)); is(timer, Optional(timers_of.Timer))
 
 	-- The marks and the bar are drawn again, without scrolling to the caret.
@@ -40,7 +40,7 @@ function M.new(field, timers)
 		while low < high do
 			local middle = math.floor((low + high) / 2)
 			local one = all[middle]
-			if one and one.from < at then low = middle + 1 else high = middle end
+			if one and one.start_byte < at then low = middle + 1 else high = middle end
 		end
 		return low
 	end
@@ -50,7 +50,7 @@ function M.new(field, timers)
 		local from, to = on:selection()
 		local at = index_from(from)
 		local one = all[at]
-		return one and one.from == from and one.to == to and #on.selected == 1 and at or nil
+		return one and one.start_byte == from and one.end_byte == to and #on.selected == 1 and at or nil
 	end
 
 	local function choose(at)
@@ -58,14 +58,14 @@ function M.new(field, timers)
 		--: returns()
 		local one = all[at]
 		if not one then return end
-		on:select(one.from, one.to)
+		on:select(one.start_byte, one.end_byte)
 		field:show_caret()
 	end
 
 	local function stop()
 		local before = timer
 		timer = nil
-		if before then timers:stop(before) end
+		if before then timers:cancel_timer(before) end
 	end
 
 	-- The first match from where the search began, once it's known.
@@ -84,11 +84,11 @@ function M.new(field, timers)
 		is_done = false
 		local function go_on()
 			timer = nil
-			local mine = step or own.begin(on:text(), MOST)
+			local mine = step or own.start_search(on:text(), MOST)
 			step = mine
 			local found, more = mine()
 			if not found then
-				timer = timers:after(0, go_on)
+				timer = timers:schedule_after(0, go_on)
 				return
 			end
 			all, has_more, is_done = found, more, true
@@ -100,15 +100,15 @@ function M.new(field, timers)
 				told()
 			elseif timer then
 				local before = timer
-				timers:stop(before)
-				timer = timers:after(0, later)
+				timers:cancel_timer(before)
+				timer = timers:schedule_after(0, later)
 			end
 		end
-		if on:length() > LONG then timer = timers:after(PAUSE, later) return end
+		if on:length() > LONG then timer = timers:schedule_after(PAUSE, later) return end
 		go_on()
 		if not is_done then
 			stop()
-			timer = timers:after(0, later)
+			timer = timers:schedule_after(0, later)
 		end
 	end
 
@@ -135,21 +135,21 @@ function M.new(field, timers)
 		local out = {} --: is(out, List(pattern.Match))
 		local at = index_from(from)
 		local before = all[at - 1]
-		if before and before.to > from then out[1] = before end
+		if before and before.end_byte > from then out[1] = before end
 		while true do
 			local one = all[at]
-			if not one or one.from >= to then return out end
+			if not one or one.start_byte >= to then return out end
 			out[#out + 1], at = one, at + 1
 		end
 	end
-	local mark = { between = between } --: is(mark, editor.Finding)
+	local mark = { list_matches_in_range = between } --: is(mark, editor.SearchMatchProvider)
 
 
 	local function find(text)
 		--: is(text, String)
 		--: returns()
 		local worn = field.worn
-		if worn then worn.editor.found = text ~= "" and mark or nil end
+		if worn then worn.editor.search_match_provider = text ~= "" and mark or nil end
 		if text ~= sought then goes = text ~= "" end
 		search_for(text)
 		arrive()
@@ -179,16 +179,16 @@ function M.new(field, timers)
 		else next_ = index_from(from) + by end
 		next_ = (next_ - 1) % #all + 1
 		local one = all[next_]
-		if one then start = one.from end
+		if one then start = one.start_byte end
 		choose(next_)
 	end
 
 	local function state()
 		--: returns(search.State)
-		field:shown()
+		field:get_edit_revision()
 		field:colored()
 		up_to_date()
-		return { count = #all, at = current(), is_done = is_done and not has_more, said = "", wrong = wrong }
+		return { count = #all, current_match_index = current(), is_complete = is_done and not has_more, current_match_text = "", wrong = wrong }
 	end
 
 
@@ -201,7 +201,7 @@ function M.new(field, timers)
 		if not on.can_change or not matcher then return end
 		if not one then return go(1) end
 		local new = matcher.replaced(on:text(), one, by)
-		on:change({ { pos = one.from, removed = on:between(one.from, one.to), inserted = new } }, "replace", { { anchor = one.from + #new, caret = one.from + #new } })
+		on:change({ { pos = one.start_byte, removed = on:get_text_range(one.start_byte, one.end_byte), inserted = new } }, "replace", { { anchor = one.start_byte + #new, caret = one.start_byte + #new } })
 		field:touched()
 		go(1)
 	end
@@ -212,22 +212,22 @@ function M.new(field, timers)
 		up_to_date()
 		local matcher, first, last = with, all[1], all[#all]
 		if not on.can_change or not matcher or not is_done or not first or not last then return 0 end
-		local text, parts, caret, moved = on:text(), {}, on.caret, 0 --: is(parts, List(edits.Part))
+		local text, parts, caret, moved = on:text(), {}, on.caret, 0 --: is(parts, List(edits.TextReplacement))
 		for i, one in ipairs(all) do
 			local new = matcher.replaced(text, one, by)
-			parts[i] = { pos = one.from, removed = text:sub(one.from + 1, one.to), inserted = new }
-			if one.to <= caret then moved = moved + #new - (one.to - one.from)
-			elseif one.from < caret then moved = one.from + #new - caret + moved end
+			parts[i] = { pos = one.start_byte, removed = text:sub(one.start_byte + 1, one.end_byte), inserted = new }
+			if one.end_byte <= caret then moved = moved + #new - (one.end_byte - one.start_byte)
+			elseif one.start_byte < caret then moved = one.start_byte + #new - caret + moved end
 		end
 		local count = #parts
 		if count > MOST_PARTS then
-			local out, at = {}, first.from --: is(out, List(String))
+			local out, at = {}, first.start_byte --: is(out, List(String))
 			for _, part in ipairs(parts) do
 				out[#out + 1] = text:sub(at + 1, part.pos)
 				out[#out + 1] = part.inserted
 				at = part.pos + #part.removed
 			end
-			parts = { { pos = first.from, removed = text:sub(first.from + 1, last.to), inserted = table.concat(out) } }
+			parts = { { pos = first.start_byte, removed = text:sub(first.start_byte + 1, last.end_byte), inserted = table.concat(out) } }
 		end
 		on:change(parts, "replace", { { anchor = max(0, caret + moved), caret = max(0, caret + moved) } })
 		field:touched()
@@ -249,7 +249,7 @@ function M.new(field, timers)
 		local now = on.content
 		number = max(1, min(number, count_lines()))
 		local at, stop = pieces.line_start(now, number), pieces.line_start(now, number + 1)
-		local inside = pieces.between(now, at, min(stop, at + 1000000)):gsub("[\r\n]+$", "")
+		local inside = pieces.get_text_range(now, at, min(stop, at + 1000000)):gsub("[\r\n]+$", "")
 		local left = (tonumber(column) or 1) - 1
 		for letter in inside:gmatch("[^\128-\191][\128-\191]*") do
 			if left <= 0 then break end
@@ -276,13 +276,13 @@ function M.new(field, timers)
 		--: returns(Optional(String))
 		local from, to = on:selection()
 		if to == from or to - from > 200 then return nil end
-		local text = on:between(from, to)
+		local text = on:get_text_range(from, to)
 		return not text:find("[\r\n]") and text or nil
 	end
 
 	local editing = { options = options, check = check, begins = function() start = (on:selection()) end, leaves = leaves, selected = selected, can_replace = function() return field:can_change() end, replace = replace,
 		replace_all = replace_all, go_to_line = go_to_line, count_lines = count_lines }  --: is(editing, search.Editing)
-	local own = { find = find, go = go, state = state, editing = editing } --: is(own, search.Searched)
+	local own = { set_search_text = find, move_by_matches = go, state = state, editing = editing } --: is(own, search.Searched)
 	return own
 end
 

@@ -29,11 +29,11 @@
             # lua/gpu/from_khronos/shaders.lua, which is given the paths of `glslang` and `spirv-val`
             glslang
             spirv-tools
-            # lua/built_from_source/sources.lua, lua/data/from_schemastore.lua
+            # lua/built_from_source/pinned_downloads.lua, lua/data/from_schemastore.lua
             curl
             # lua/annotated_lua/tests/all.lua, lua/windows/packaged/package.lua
             git
-            # lua/built_from_source/films.lua, lua/built_from_source/pictures.lua
+            # lua/built_from_source/ffmpeg_build.lua, lua/built_from_source/image_encoder_build.lua
             bubblewrap
             # `unshare` and `setpriv` for lua/pdog_tests/apart.lua
             util-linux

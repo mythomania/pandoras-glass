@@ -1,4 +1,4 @@
--- XML as DTDs describe it, as types (net.types) with the names that net.xml_values needs. For the ones in RFCs, which have namespaces.
+-- XML as DTDs describe it, as types (net.service_types) with the names that net.xml_values needs. For the ones in RFCs, which have namespaces.
 --
 --   dtd.reader() -> a Reader. Several documents can be read into one, as they refer to each other
 --   Reader: read(text, space): all its declarations; space: the namespace of names without one. In a list, "DAV:prop" is "prop" in the
@@ -7,7 +7,7 @@
 --     names: the Types, by M.name(space, name). properties: { space, name } of each that is marked with "<!-- property -->"
 -- An element without anything in it is an empty record, one of several is a record in which each may be there, and an element that has both text
 -- and attributes has its text in the field "".
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
@@ -75,7 +75,7 @@ function M.reader()
 					end
 					local usual, stop = rest:match('^"([^"]*)"()', after)
 					if not stop then stop = rest:match("^#%u+()", after) end
-					list[#list + 1] = { name = called, type = { is = "text", choices = choices }, is_required = rest:find("^#REQUIRED", after) ~= nil, usual = usual,
+					list[#list + 1] = { name = called, data_type = { discriminator = "text", choices = choices }, is_required = rest:find("^#REQUIRED", after) ~= nil, default_value = usual,
 						xml = { name = called, is_attribute = true, is_flat = false } }
 					at = stop or after
 				end
@@ -98,12 +98,12 @@ function M.reader()
 			local space, own = split(name, element.space)
 			local place = by_name[own]
 			local before = place and fields[place]
-			local of = { is = "named", name = M.name(space, own) }
+			local of = { discriminator = "named", name = M.name(space, own) }
 			--: is(of, Type)
 			if before and place then is_required, is_many = is_required and before.is_required, true end
-			local listed = { is = "list", of = of }
+			local listed = { discriminator = "list", element_type = of }
 			--: is(listed, Type)
-			local field = { name = own, type = is_many and listed or of, is_required = is_required, xml = { name = own, space = space, is_attribute = false, is_flat = is_many } }
+			local field = { name = own, data_type = is_many and listed or of, is_required = is_required, xml = { name = own, space = space, is_attribute = false, is_flat = is_many } }
 			--: is(field, types.Field)
 			if place then fields[place] = field else
 				fields[#fields + 1] = field
@@ -160,10 +160,10 @@ function M.reader()
 				local fields, has_text, is_any = content(element)
 				for _, one in ipairs(attributes[key] or {}) do fields[#fields + 1] = one end
 				local is_plain = #fields == 0
-				if has_text and is_plain then names[key] = { is = "text" }
+				if has_text and is_plain then names[key] = { discriminator = "text" }
 				else
-					if has_text then fields[#fields + 1] = { name = "", type = { is = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
-					names[key] = { is = "record", fields = fields, others = (is_any or not has_text) and types.anything("others can have more in it") or nil }
+					if has_text then fields[#fields + 1] = { name = "", data_type = { discriminator = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
+					names[key] = { discriminator = "record", fields = fields, additional_fields_type = (is_any or not has_text) and types.anything("others can have more in it") or nil }
 				end
 			end
 		end

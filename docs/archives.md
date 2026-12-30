@@ -6,22 +6,22 @@ The user's words: files can contain files, "tar, tar.gz, zip, rar, 7z, asar, zst
 
 An archive opens as a folder, in the same view as any folder, and what is inside can be opened, copied out and dragged out. "Unpack" copies everything out, beside the archive. Nothing here is a new kind of window, store or setting.
 
-The formats were already read by `lua/files/inside.lua` and its Formats, which return an ordinary `Folder`. The program didn't use them. What is new is the wiring:
+The formats were already read by `lua/files/container_formats.lua` and its Formats, which return an ordinary `Folder`. The program didn't use them. What is new is the wiring:
 
 | Part | Where |
 |---|---|
-| The inside of a file as a thing with an address | `Opener.open_inside({ path, within })` in `pdog/opener.lua`, `pdog/opening.lua` |
-| An archive shown as a folder | the Way `pdog/ways/archive.lua`, which hands the inside to the Way for folders |
-| Copying out | `pdog/files_here.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.add_copy`, which work for any Folder |
+| The inside of a file as a thing with an address | `Opener.open_inside({ path, within })` in `pdog/resource_opener.lua`, `pdog/local_opener.lua` |
+| An archive shown as a folder | the Way `pdog/viewers/archive.lua`, which hands the inside to the Way for folders |
+| Copying out | `pdog/local_file_operations.lua`: a source that isn't on the disk is copied with `folders.copy_folder` and `folders.add_copy`, which work for any Folder |
 | Unpack | `doing.unpack`, the action `unpack` |
-| Pack | `files/packing.lua`, `files_here.pack`, `doing.pack`, the action `compress` |
-| Files for other programs | `pdog/handed.lua`: `text/uri-list` for things that have no path, unpacked when a program asks for it |
+| Pack | `files/archive_writer.lua`, `files_here.pack`, `doing.pack`, the action `compress` |
+| Files for other programs | `pdog/item_transfer.lua`: `text/uri-list` for things that have no path, unpacked when a program asks for it |
 
 **Addresses.** `open/open_inside={"path":"/a/b.zip","within":[]}/list/docs/list/readme.txt`. `within` names archives inside the archive, each by its path in the one before, so nesting has no limit and nothing is opened that nobody asked for. `disk.inside_of(at)` reads such an address.
 
-**Listings are kept** for the last few archives that were opened (`opening.lua`, `KEPT`), by path and by the file's version on disk, because every address inside an archive leads through `open_inside`. A changed file is listed again.
+**Listings are kept** for the last few archives that were opened (`local_opener.lua`, `KEPT`), by path and by the file's version on disk, because every address inside an archive leads through `open_inside`. A changed file is listed again.
 
-**Archives are read-only in the program for now.** The Formats can add, rename and remove entries in ZIP, tar and asar, by writing the whole archive again. That is switched off (`opening.lua` hands the Format a file without `replace`), because undo for it would need the trash, which only holds files of the disk. So dropping something on an archive says that it can't be changed.
+**Archives are read-only in the program for now.** The Formats can add, rename and remove entries in ZIP, tar and asar, by writing the whole archive again. That is switched off (`local_opener.lua` hands the Format a file without `replace`), because undo for it would need the trash, which only holds files of the disk. So dropping something on an archive says that it can't be changed.
 
 ## Copying out and unpacking
 
@@ -39,7 +39,7 @@ An archive comes from strangers. Nothing is ever written outside of the target f
 |---|---|
 | names with `..`, absolute names, a zero byte | not shown, not unpacked, listed in `problems` (`files/archive.lua`, `clean`) |
 | a link that leads outside of what is copied | not created, reported as a loss |
-| a link, and an entry below it | the folder counts and the link isn't shown; the disk never follows links when it writes (`files/disk_work.lua`) |
+| a link, and an entry below it | the folder counts and the link isn't shown; the disk never follows links when it writes (`files/disk_worker_tasks.lua`) |
 | devices, pipes, sockets | not created, reported as a loss |
 | permissions | only "executable" is kept. No owner, no setuid |
 | the same name twice | the last one counts |
@@ -50,7 +50,7 @@ An archive comes from strangers. Nothing is ever written outside of the target f
 | a name that the file system can't hold, or two names that differ only in case on a file system that doesn't tell them apart | unpacking stops there and says which; nothing stays |
 | encrypted entries | listed; reading fails with that reason |
 
-Code in C never reads an archive in the program's own process: ZIP, tar, gzip and asar are read by our own Lua, the others by libarchive in a process per archive that can reach no files and no network (`apart/archives.lua`).
+Code in C never reads an archive in the program's own process: ZIP, tar, gzip and asar are read by our own Lua, the others by libarchive in a process per archive that can reach no files and no network (`library_process/archives.lua`).
 
 ## Formats
 
@@ -60,10 +60,10 @@ Code in C never reads an archive in the program's own process: ZIP, tar, gzip an
 | tar | our own | listing reads every header, not the contents; one entry is read directly |
 | tar.gz, tgz | our own (gzip, then tar) | no: gzip has no index. Listing unpacks all of it once in memory-sized pieces, and reading an entry unpacks everything before it. Reading on from where the last read ended doesn't start over, so unpacking all of it is one pass |
 | asar | our own | yes |
-| 7z, RAR, tar.xz, tar.zst, tar.bz2, and single files packed with xz, zstd or bzip2 | libarchive, if the system has `libarchive.so.13` where its loader looks, or in a directory of `LD_LIBRARY_PATH` (`linux/archives.lua`) | 7z and RAR as far as the archive is in separate blocks; the others as tar.gz |
+| 7z, RAR, tar.xz, tar.zst, tar.bz2, and single files packed with xz, zstd or bzip2 | libarchive, if the system has `libarchive.so.13` where its loader looks, or in a directory of `LD_LIBRARY_PATH` (`linux/libarchive_process.lua`) | 7z and RAR as far as the archive is in separate blocks; the others as tar.gz |
 | cab, iso, dmg, deb, rpm, lzh, … | not read | |
 
-Without libarchive, those formats say that it can't be used and why. It isn't shipped in `native/`; shipping it would make them work everywhere. More formats are more Formats in `opening.lua`'s list. A Format that runs an installed program (`7z`, `unrar`) would fit the same interface: list with `7z l -slt`, read an entry with `7z x -so`, in the sandbox that `linux/commands.lua` has. It isn't built.
+Without libarchive, those formats say that it can't be used and why. It isn't shipped in `native/`; shipping it would make them work everywhere. More formats are more Formats in `local_opener.lua`'s list. A Format that runs an installed program (`7z`, `unrar`) would fit the same interface: list with `7z l -slt`, read an entry with `7z x -so`, in the sandbox that `linux/commands.lua` has. It isn't built.
 
 A file with one packed content and no folder in it (`notes.txt.gz`) isn't shown as a folder. Showing its content as the file it is isn't built.
 
@@ -79,8 +79,8 @@ A thing inside an archive has no path, and other programs take files by path (`t
 
 "Compress…" (`compress`) makes one archive of the selected files and folders, beside the first of them. It asks for the format, then for the name, which is proposed: one item gives its own name without the ending, several give the name of the folder they're in. A name that is taken gets a number. Progress and stopping are those of copying (`pasting.transfer`), and undo removes the archive.
 
-- **The writer** (`files/packing.lua`) takes the items and writes once, from the first byte to the last, a piece of a file at a time, so nothing holds a whole file or archive. Folders are written with everything in them, in the order of their names; links as links; anything else is left out and said afterwards.
-- **Formats** are those the app could already write: ZIP ("deflate", sizes behind the content, ZIP64 for files above 2 GB) and tar inside gzip with code of our own, and tar inside Zstandard through the system's libarchive, offered only once the library has packed a trial piece, as `files/formats/packed.lua` already packed with it. 7z isn't offered, because nothing here writes it. What the two kinds of writers share is in `files/formats/zip_parts.lua`, `tar_heads.lua` and `gzip_packer.lua`.
+- **The writer** (`files/archive_writer.lua`) takes the items and writes once, from the first byte to the last, a piece of a file at a time, so nothing holds a whole file or archive. Folders are written with everything in them, in the order of their names; links as links; anything else is left out and said afterwards.
+- **Formats** are those the app could already write: ZIP ("deflate", sizes behind the content, ZIP64 for files above 2 GB) and tar inside gzip with code of our own, and tar inside Zstandard through the system's libarchive, offered only once the library has packed a trial piece, as `files/formats/libarchive_single_file.lua` already packed with it. 7z isn't offered, because nothing here writes it. What the two kinds of writers share is in `files/formats/zip_parts.lua`, `tar_heads.lua` and `gzip_packer.lua`.
 - **Nothing of it is there until all of it is**: the archive is written under a hidden `.NAME.part-…` name (`folder.add_file_in_pieces`) and removed when it fails or is stopped.
 - Only for what is on a disk of this computer; not in a web page, and not for what is inside an archive.
 

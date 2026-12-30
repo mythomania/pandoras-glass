@@ -9,22 +9,22 @@
 -- list_unsaved has to reach it. If others have saved since, nothing can be saved before take_in_what_others_saved. The folder is always at one
 -- version as a whole. What isn't noted yet is noted by list_unsaved, as with "svn add" and "svn delete". The content of a link begins with "link " in a
 -- version. Properties go along, but aren't told. The history of a branch goes on in that of where it came from.
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
-local keeping = require("repositories.keeping")
-local places = require("commands.places")
+local keeping = require("repositories.repository_implementation")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local svn = require("commands.made.svn")
 local times = require("services.times")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 local xml = require("net.xml")
 
 --: Layout = { main = String, folder = String }
---: Options = { tools = results.Tools, program = commands.Program, place = places.Place, folder = folders.Folder, login = Optional(results.Login), branches = Optional(Layout) }
---: local Steps = results.Steps
+--: Options = { tools = results.EventLoop, program = commands.Program, place = places.Place, folder = folders.Folder, login = Optional(results.Login), branches = Optional(Layout) }
+--: local Steps = results.OperationSequence
 -- root: the address of the repository. at: the folder in it that this one is of, "" or as "/trunk", as in an address
 --: Info = { root = String, at = String, revision = Number }
 --: Status = { path = String, what = String, has_conflict = Boolean }
@@ -78,7 +78,7 @@ end
 return function(options)
 	--: is(options, Options)
 	local folder, login, layout = options.folder, options.login, options.branches
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, environment = {}, is_busy = function(said)
+	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, environment = {}, is_busy_message = function(said)
 		-- svn_error_codes.h: SVN_ERR_WC_LOCKED
 		return said:find("E155004", 1, true) ~= nil
 	end })
@@ -86,17 +86,17 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
 		--: is(is_change, Boolean)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		local all = { words.raw("--non-interactive"), words.raw("--no-auth-cache") }
 		--: is(all, List(words.Argument))
 		-- Others can see the words of a command.
 		if login then all[#all + 1], all[#all + 2] = words.raw("--username=" .. login.user_name), words.raw("--password-from-stdin") end
-		local first = { table.remove(call.words, 1) or "" }
+		local first = { table.remove(call.arguments, 1) or "" }
 		local with = words.call(call.program, first, all)
-		for _, one in ipairs(call.words) do with.words[#with.words + 1] = one end
-		running.ask(runner, steps, with, { is_change = is_change, input = login and login.password .. "\n" or nil, network = true }, fail, function(output) next_(output) end)
+		for _, one in ipairs(call.arguments) do with.arguments[#with.arguments + 1] = one end
+		running.ask(runner, steps, with, { has_side_effects = is_change, input = login and login.password .. "\n" or nil, network = true }, fail, function(output) next_(output) end)
 	end
 	-- arguments: after the name of the command
 	local function call(name, arguments)
@@ -108,7 +108,7 @@ return function(options)
 	local function read(steps, what, fail, next_)
 		--: is(steps, Steps)
 		--: is(what, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ xml.Element }, {}))
 		--: returns()
 		ask(steps, what, false, fail, function(output)
@@ -119,7 +119,7 @@ return function(options)
 	local function run(steps, what, fail, next_)
 		--: is(steps, Steps)
 		--: is(what, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		ask(steps, what, true, fail, function() next_() end)
@@ -127,7 +127,7 @@ return function(options)
 
 	local function info(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Info }, {}))
 		--: returns()
 		read(steps, svn.info.call({ svn.info.xml(), svn.info.text(".") }), fail, function(told)
@@ -145,7 +145,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(id, String)
 		--: is(path, Optional(String))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		local at, revision = parts_of(id)
@@ -165,7 +165,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(id, String)
 		--: is(count, Optional(Number))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Logged) }, {}))
 		--: returns()
 		local at, revision = parts_of(id)
@@ -195,7 +195,7 @@ return function(options)
 	-- next_(the id of the newest version that is in the folder, or "")
 	local function current(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String, Info }, {}))
 		--: returns()
 		info(steps, fail, function(now) log(steps, id_of(now.at, now.revision), 1, fail, function(all)
@@ -205,7 +205,7 @@ return function(options)
 	local function files(steps, id, fail, next_)
 		--: is(steps, Steps)
 		--: is(id, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(String) }, {}))
 		--: returns()
 		if id == "" then return next_({}) end
@@ -221,7 +221,7 @@ return function(options)
 
 	local function read_status(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Status) }, {}))
 		--: returns()
 		read(steps, svn.status.call({ svn.status.xml(), svn.status.text(".") }), fail, function(told)
@@ -241,7 +241,7 @@ return function(options)
 	-- Lets svn note what is new, gone, or something else than it was; next_(all that isn't saved, folders too)
 	local function note(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Status) }, {}))
 		--: returns()
 		read_status(steps, fail, function(all)
@@ -269,7 +269,7 @@ return function(options)
 				local path = table.remove(left)
 				if path then
 					-- Noted as gone, and there again.
-					return files_of.find(steps, folder, path, fail, function(entry)
+					return files_of.find_entry(steps, folder, path, fail, function(entry)
 						if entry then back[#back + 1], is_new = path, true end
 						go_on()
 					end)
@@ -284,7 +284,7 @@ return function(options)
 	end
 	local function unsaved(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(keeping.Differing) }, {}))
 		--: returns()
 		note(steps, fail, function(status)
@@ -303,9 +303,9 @@ return function(options)
 					local one = table.remove(left)
 					if not one then return next_(all) end
 					if one.path == "." or one.path == "" then return go_on() end
-					files_of.find(steps, folder, one.path, fail, function(entry)
+					files_of.find_entry(steps, folder, one.path, fail, function(entry)
 						local is_there, was = false, was_there[one.path] == true
-						if entry then if entry.is == "folder" then is_there = false else is_there = true end end
+						if entry then if entry.discriminator == "folder" then is_there = false else is_there = true end end
 						if one.what == "modified" or one.what == "conflicted" then was = is_there or was end
 						if is_there or was then all[#all + 1] = { path = one.path, was_there = was, is_there = is_there } end
 						-- Of a folder that is gone, only itself is told.
@@ -331,7 +331,7 @@ return function(options)
 	-- Fails if somebody has saved since: what was in the folder would be saved together with something that nobody here has seen.
 	local function unless_behind(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Info }, {}))
 		--: returns()
 		info(steps, fail, function(now)
@@ -345,7 +345,7 @@ return function(options)
 	end
 	local function update(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		run(steps, call("update", { words.raw("--accept=postpone"), words.raw("--quiet"), words.raw(".") }), fail, next_)
@@ -360,7 +360,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(description, String)
 		--: is(paths, Optional(List(String)))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		-- An own message can look like the name of a file.
@@ -370,13 +370,13 @@ return function(options)
 		if not paths then arguments[#arguments + 1] = words.raw(".") end
 		run(steps, call("commit", arguments), fail, function()
 			is_merging = false
-			update(steps, function(trouble) fail({ is = "unclear", why = "it was saved, but: " .. results.why(trouble) }) end, next_)
+			update(steps, function(trouble) fail({ discriminator = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) }) end, next_)
 		end)
 	end
 	-- Only when nothing that somebody has made isn't saved: then all that is different comes from what is taken back.
 	local function revert(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		is_merging, clashes = false, {}
@@ -387,7 +387,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(before, String)
 		--: is(after, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(keeping.Differing) }, {}))
 		--: returns()
 		address(steps, before, nil, fail, function(old) address(steps, after, nil, fail, function(new)
@@ -418,7 +418,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(path, String)
 		--: is(id, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Boolean, List(keeping.OpenConflict) }, {}))
 		--: returns()
 		read(steps, call("info", { words.raw("--xml"), here(path) }), fail, function(told)
@@ -467,7 +467,7 @@ return function(options)
 					local one = conflict_at(path)
 					if is_merge then return next_(true, { one }) end
 					-- The folder is at the newer version already, but the file is as somebody here has made it.
-					return files_of.find(steps, folder, path, fail, function(entry)
+					return files_of.find_entry(steps, folder, path, fail, function(entry)
 						one.ours = entry and { id = nil, path = path } or nil
 						next_(false, { one })
 					end)
@@ -513,7 +513,7 @@ return function(options)
 	end
 	local function open(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(keeping.OpenMerge) }, {}))
 		--: returns()
 		read_status(steps, fail, function(status)
@@ -546,7 +546,7 @@ return function(options)
 	end
 	local function has_conflicts(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Boolean, List(Status) }, {}))
 		--: returns()
 		read_status(steps, fail, function(status)
@@ -560,7 +560,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(path, String)
 		--: is(content, Optional(String))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local function put(also)
@@ -607,14 +607,14 @@ return function(options)
 		local function url_of(steps, name, fail, next_)
 			--: is(steps, Steps)
 			--: is(name, String)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ String, Info }, {}))
 			--: returns()
 			info(steps, fail, function(now) next_(now.root .. place_of(name), now) end)
 		end
 		local function list(steps, fail, next_)
 			--: is(steps, Steps)
-			--: is(fail, Function({ results.Trouble }, {}))
+			--: is(fail, Function({ results.ErrorResult }, {}))
 			--: is(next_, Function({ List(keeping.FoundBranch) }, {}))
 			--: returns()
 			info(steps, fail, function(now)
@@ -633,7 +633,7 @@ return function(options)
 					if entry then add(own.main:match("[^/]*$") or own.main, entry) end
 					read(steps, call("list", { words.raw("--xml"), words.raw(now.root .. "/" .. encoded(own.folder) .. "@HEAD") }), function(trouble)
 						-- svn_error_codes.h: SVN_ERR_FS_NOT_FOUND, as before the first branch.
-						if results.why(trouble):find("W160013", 1, true) then next_(all) else fail(trouble) end
+						if results.error_message_from_result(trouble):find("W160013", 1, true) then next_(all) else fail(trouble) end
 					end, function(told)
 						local found = xml.child(told, "list")
 						for _, one in ipairs(found and xml.children(found, "entry") or {}) do if one.attributes.kind == "dir" then add(text_in(one, "name"), one) end end
@@ -659,9 +659,9 @@ return function(options)
 		end, merge = function(steps, branch, description, fail, next_)
 			unless_behind(steps, fail, function(now)
 				local function back(trouble)
-					--: is(trouble, results.Trouble)
+					--: is(trouble, results.ErrorResult)
 					--: returns()
-					revert(steps, function(other) fail({ is = "unclear", why = results.why(trouble) .. "; and it can't be taken back: " .. results.why(other) }) end, function() fail(trouble) end)
+					revert(steps, function(other) fail({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. "; and it can't be taken back: " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
 				end
 				run(steps, call("merge", { words.raw("--accept=postpone"), words.raw("--quiet"), words.raw(now.root .. (branch.newest or "")), words.raw(".") }), back, function() has_conflicts(steps, back, function(is_any, status)
 					if is_any then

@@ -5,8 +5,8 @@ local outside = ...
 local flat = require("annotated_lua.flat")
 local generate = require("annotated_lua.tests.programs")
 local formatter = outside.library("formatting.formatter")
-local pieces = outside.library("formatting.pieces")
-local places = outside.library("formatting.places")
+local pieces = outside.library("formatting.style_components")
+local places = outside.library("formatting.grammar_positions")
 local source_edits = outside.library("text.source_edits")
 local spelling = outside.library("formatting.spelling")
 local s = outside.library("formatting.style")
@@ -26,7 +26,7 @@ local function pick(list)
 	return list[random(#list)]
 end
 
-local listed, keys = places.listed(), {}
+local listed, keys = places.get_allowed_gaps(), {}
 for key in pairs(listed) do
 	keys[#keys + 1] = key
 end
@@ -65,9 +65,9 @@ local function condition()
 end
 local function override()
 	local inside, after, before = pick(keys):match("^(.-)\t(.-)\t(.*)$")
-	local where = s.at(inside, after, before)
+	local where = s.position_pattern(inside, after, before)
 	local kind = random(6)
-	local one = kind == 1 and s.depth(where, pick(s.ANSWERS.depth)) or kind == 2 and s.run(s.at(inside, "_", "_"), pick(s.ANSWERS.run)) or s.gap(where, pick(s.ANSWERS.gap))
+	local one = kind == 1 and s.depth(where, pick(s.ANSWERS.depth)) or kind == 2 and s.run(s.position_pattern(inside, "_", "_"), pick(s.ANSWERS.run)) or s.gap(where, pick(s.ANSWERS.gap))
 	return random(2) == 1 and s.when(condition(), one) or one
 end
 local function random_style()
@@ -76,9 +76,9 @@ local function random_style()
 		of[index] = override()
 	end
 	local own = {
-		pieces.comments_stay, pieces.annotations_stay, pieces.blocks(pick({ s.fits(width), s.all({ s.no(s.more_than(1, pieces.BLOCKS)), s.fits(width) }), s.no(s.broken_at(s.at("_", ") do repeat then else", pieces.BLOCKS))) })),
+		pieces.comments_stay, pieces.annotations_stay, pieces.blocks(pick({ s.fits(width), s.all_of({ s.no(s.more_than(1, pieces.BLOCKS)), s.fits(width) }), s.no(s.broken_at(s.position_pattern("_", ") do repeat then else", pieces.BLOCKS))) })),
 		pick({ pieces.author_blanks, pieces.no_blanks, pieces.blanks_around_long(width) }), pick({ pieces.filled_tables(width), pieces.listed_tables(width) }), pieces.filled_lists(width),
-		pieces.operators_lead(width), pieces.ternaries_lead(width), pieces.usual_spaces, pieces.steps, pieces.parts,
+		pieces.operators_lead(width), pieces.ternaries_lead(width), pieces.usual_spaces, pieces.indentation, pieces.line_break_groups,
 	}
 	for _, one in ipairs(own) do
 		of[#of + 1] = one
@@ -94,7 +94,7 @@ local function random_style()
 		end
 	end
 	of[#of + 1] = pieces.spelled_as_is
-	return s.first(of)
+	return s.first_match(of)
 end
 
 local make = generate(random)
@@ -110,7 +110,7 @@ function program()
 	return flat.read(text, false) and outside.compile(text) and text or program()
 end
 
-local plainest = assert(formatter.new(tools, outside.library("formatting.plainest")))
+local plainest = assert(formatter.new(tools, outside.library("formatting.canonical_style")))
 local sound, tried, texts = 0, 0, 0
 while sound < count and tried < 40 * count do
 	tried = tried + 1

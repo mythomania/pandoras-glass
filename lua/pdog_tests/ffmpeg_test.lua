@@ -82,7 +82,7 @@ T.sound = function()
 	eq(answer.numbers[2], 8000)
 	-- As floats: a power of two in the divisor makes them exact, and two channels
 	-- are made of one with 1 / sqrt(2) or with the same.
-	local floats = memory.words(room:text(0, 16000 * 8))
+	local floats = memory.uint32s_from_string(room:text(0, 16000 * 8))
 	local one = floats:get(2 * 8192)
 	eq(floats:get(2 * 8192 + 1), one)
 	assert(one == 0x3E800000 or one == 0x3E3504F3 or one == 0x3E3504F4, ("%x"):format(one))

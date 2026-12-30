@@ -1,14 +1,14 @@
 -- Asks GNOME Shell for what only an extension of it can do. Ours is data/gnome; without it, windows are opened where GNOME wants them.
 --
---   gnome_desktop({ bus }) -> ask, for wayland.scripted. bus: dbus.service's Bus of the session
-local scripted = require("wayland.scripted")
+--   gnome_desktop({ bus }) -> ask, for wayland.desktop_script_positions. bus: dbus.service's Bus of the session
+local scripted = require("wayland.desktop_script_positions")
 local services = require("dbus.service")
 
 --: Options = { bus = services.Bus }
 
 local function gnome_desktop(o)
 	--: is(o, Options)
-	--: returns(scripted.Ask)
+	--: returns(scripted.DesktopScriptRequestFunction)
 	-- The extension's name on the bus.
 	local object = o.bus.service("pdog.Pinning").object("/pdog/Placing")
 	return function(request, told)

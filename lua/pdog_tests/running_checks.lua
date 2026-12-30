@@ -1,4 +1,4 @@
--- What holds for every impl of lua/running/running_program.lua: used by lua/pdog_tests/by_hand/running_test.lua.
+-- What holds for every impl of lua/processes/running_program.lua: used by lua/pdog_tests/by_hand/running_test.lua.
 --
 -- An impl gives { programs, find(list) -> the one that the test made, which is busy until it ends, stubborn: whether it ignores being asked to end; progress(): a number that grows while it
 --   runs, or nil: then what it measures is asked }
@@ -58,16 +58,16 @@ function CHECKS.asking_one_that_is_paused_to_end(world, own, eq)
 		local running = one.ask_to_end(function(told) result = told end)
 		wait(world, function() return state(world, one) == "running" end)
 		eq(result, nil)
-		running.stop()
+		running.cancel()
 		world.run(function() return result end)
-		eq(result.is, "unclear")
+		eq(result.discriminator, "unclear")
 		return
 	end
 	world.value(one.ask_to_end)
 	eq(state(world, one), "ended")
 	world.value(one.ask_to_end)
-	eq(world.ask(one.pausing.pause).is, "failed")
-	eq(world.ask(one.measure).is, "failed")
+	eq(world.ask(one.pausing.pause).discriminator, "failed")
+	eq(world.ask(one.measure).discriminator, "failed")
 	eq(own.find(world.value(own.programs.list)), nil)
 end
 

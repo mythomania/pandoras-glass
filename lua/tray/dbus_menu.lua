@@ -8,8 +8,8 @@ local connections = require("dbus.connection")
 local served_object = require("dbus.served_object")
 local services = require("dbus.service")
 local tray = require("tray.tray")
-local values = require("dbus.values")
-local wire = require("dbus.wire")
+local values = require("dbus.variant_values")
+local wire = require("dbus.marshaling")
 
 local M = { INTERFACE = "com.canonical.dbusmenu" }
 
@@ -105,7 +105,7 @@ function M.new(bus, path, items, chosen)
 			end
 			if depth == 0 then below = {} end
 			if parent == 0 and depth ~= 0 then told = now end
-			call.answer("u(ia{sv}av)", function(to)
+			call.reply("u(ia{sv}av)", function(to)
 				to:u(revision)
 				write_row(to, own)
 				wire.write_items(to, 1, below, function(writer, row)
@@ -121,7 +121,7 @@ function M.new(bus, path, items, chosen)
 			local all = rows()
 			table.insert(all, 1, top())
 			for _, row in ipairs(all) do if #wanted == 0 or is_wanted[row.row_number] then out[#out + 1] = row end end
-			call.answer("a(ia{sv})", function(to) wire.write_items(to, 8, out, write_row) end)
+			call.reply("a(ia{sv})", function(to) wire.write_items(to, 8, out, write_row) end)
 		end,
 		GetProperty = function(call)
 			local number, name = call.body:i(), call.body:s()
@@ -129,13 +129,13 @@ function M.new(bus, path, items, chosen)
 			table.insert(all, 1, top())
 			for _, row in ipairs(all) do
 				local value = row.row_number == number and row.row_properties[name]
-				if value then return call.answer("v", function(to) values.write_variant(to, value) end) end
+				if value then return call.reply("v", function(to) values.write_variant(to, value) end) end
 			end
 			call.refuse(ERROR .. "InvalidArgs", "no such item or property")
 		end,
 		Event = function(call)
 			local is_known = happened(call.body:i(), call.body:s())
-			if is_known then call.answer("", function() end) else call.refuse(ERROR .. "InvalidArgs", "no such item") end
+			if is_known then call.reply("", function() end) else call.refuse(ERROR .. "InvalidArgs", "no such item") end
 		end,
 		EventGroup = function(call)
 			local unknown = {} --: is(unknown, List(Number))
@@ -148,15 +148,15 @@ function M.new(bus, path, items, chosen)
 			end)) do
 				if not happened(one.number, one.what) then unknown[#unknown + 1] = one.number end
 			end
-			call.answer("ai", function(to) write_numbers(to, unknown) end)
+			call.reply("ai", function(to) write_numbers(to, unknown) end)
 		end,
 		AboutToShow = function(call)
 			local needs = is_other()
-			call.answer("b", function(to) to:b(needs) end)
+			call.reply("b", function(to) to:b(needs) end)
 		end,
 		AboutToShowGroup = function(call)
 			local needs = is_other()
-			call.answer("aiai", function(to)
+			call.reply("aiai", function(to)
 				write_numbers(to, needs and { 0 } or {})
 				write_numbers(to, {})
 			end)

@@ -4,7 +4,7 @@
 -- the compiler refuses can be left out.
 local HEAD = [==[
 -- Made by lua/annotated_lua/javascript/tests/random.lua.
-local texts = require("unicode.texts")
+local texts = require("unicode.text_operations")
 
 local M = {}
 --: Rec = { n = Optional(Number), s = Optional(String), b = Boolean, next = Optional(Rec) }

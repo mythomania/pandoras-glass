@@ -3,7 +3,7 @@ local handed = require("pdog_tests.handed")
 local support = ... or error("lua/pdog_tests/run.lua runs this", 0)
 --: is(support, handed.Support)
 local eq, memory = support.eq, support.memory
-local digest, hash = require("things.digest"), require("web.hash")
+local digest, hash = require("object_store.incremental_sha256"), require("web.hash")
 local T = {}
 
 function T.pieces_give_what_the_whole_gives()
@@ -14,7 +14,7 @@ function T.pieces_give_what_the_whole_gives()
 			for at = 1, size, piece do
 				local part = text:sub(at, at + piece - 1)
 				local bytes = memory.Bytes(#part)
-				bytes:put(0, part)
+				bytes:write_string(0, part)
 				one.add(bytes, #part)
 			end
 			eq(hash.hex(one.finish()), hash.hex(hash.sha256(text)), tostring(size))

@@ -5,7 +5,7 @@
 --
 -- The formats: https://docs.comfy.org/specs/workflow_json, versions 0.4 (links are lists) and 1 (links are objects), as they are also in subgraphs. A prompt is what the server is asked to run:
 -- { [id] = { class_type, inputs = { [name] = value or { id, number of the output } }, _meta = { title } } }.
-local entries = require("picture.metadata.entries")
+local entries = require("image.metadata.entries")
 local graphs = require("graphs.graph")
 local json = require("web.json")
 local language = require("data.language")
@@ -29,33 +29,33 @@ local MUTED_MODE, BYPASSED_MODE = 2, 4
 local AFTER_SEED = { fixed = true, increment = true, decrement = true, randomize = true } --: is(AFTER_SEED, Set(String))
 
 local function kind_of(doc, inside)
-	--: is(doc, language.Doc); is(inside, language.Inside)
+	--: is(doc, language.Doc); is(inside, language.ContainerContent)
 	--: returns(Optional(OneOf("placed", "unplaced")))
-	if inside.kind ~= "record" then return nil end
+	if inside.node_type ~= "record" then return nil end
 	local nodes, has_links, prompts = nil, false, 0 --: is(nodes, Optional(language.Entry))
 	for i = 1, math.min(FIRST, inside.count) do
 		local one = inside.entry(i)
 		if not one then break end
-		if one.name == "nodes" and one.kind == "list" then nodes = one end
-		if one.name == "links" and one.kind == "list" then has_links = true end
-		if i > SOME or one.kind ~= "record" then continue end
-		local within, has_class, has_inputs = doc.inside(one.value_from, one.key), false, false
+		if one.name == "nodes" and one.node_type == "list" then nodes = one end
+		if one.name == "links" and one.node_type == "list" then has_links = true end
+		if i > SOME or one.node_type ~= "record" then continue end
+		local within, has_class, has_inputs = doc.get_container_content(one.value_from, one.key), false, false
 		for j = 1, math.min(FIRST, within.count) do
 			local each = within.entry(j)
-			if each and each.name == "class_type" and each.kind == "text" then has_class = true end
-			if each and each.name == "inputs" and each.kind == "record" then has_inputs = true end
+			if each and each.name == "class_type" and each.node_type == "text" then has_class = true end
+			if each and each.name == "inputs" and each.node_type == "record" then has_inputs = true end
 		end
 		if has_class and has_inputs then prompts = prompts + 1 end
 	end
 	if inside.count > 0 and prompts == math.min(SOME, inside.count) then return "unplaced" end
 	if not nodes or not has_links then return nil end
-	local first = doc.inside(nodes.value_from, nodes.key).entry(1)
+	local first = doc.get_container_content(nodes.value_from, nodes.key).entry(1)
 	if not first then return "placed" end
-	if first.kind ~= "record" then return nil end
-	local within = doc.inside(first.value_from, first.key)
+	if first.node_type ~= "record" then return nil end
+	local within = doc.get_container_content(first.value_from, first.key)
 	for i = 1, math.min(FIRST, within.count) do
 		local one = within.entry(i)
-		if one and one.name == "type" and one.kind == "text" then return "placed" end
+		if one and one.name == "type" and one.node_type == "text" then return "placed" end
 	end
 	return nil
 end
@@ -66,12 +66,12 @@ local EMPTY = {} --: is(EMPTY, List(Json))
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Fields)
-	return type(value) == "table" and value.is == "object" and value.fields or NONE
+	return type(value) == "table" and value.discriminator == "object" and value.fields or NONE
 end
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return type(value) == "table" and value.is == "list" and value.items or EMPTY
+	return type(value) == "table" and value.discriminator == "list" and value.items or EMPTY
 end
 local function number_of(value)
 	--: is(value, Optional(Json))
@@ -95,7 +95,7 @@ end
 local function type_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(String))
-	if type(value) == "table" then return value.is == "list" and "COMBO" or nil end
+	if type(value) == "table" then return value.discriminator == "list" and "COMBO" or nil end
 	return id_of(value)
 end
 
@@ -127,7 +127,7 @@ local function shown(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return value end
-	if type(value) == "table" and value.is == "null" then return "" end
+	if type(value) == "table" and value.discriminator == "null" then return "" end
 	return json.write(value)
 end
 
@@ -153,7 +153,7 @@ local function values_of(value, names)
 	--: is(value, Optional(Json)); is(names, List(String))
 	--: returns(List(Value))
 	local out = {} --: is(out, List(Value))
-	if type(value) == "table" and value.is == "object" then
+	if type(value) == "table" and value.discriminator == "object" then
 		for _, name in ipairs(value.order or {}) do
 			local one = value.fields[name]
 			-- How videos were shown, not a setting.
@@ -183,11 +183,11 @@ local function node_of(value, index, names)
 	for i, each in ipairs(items_of(own.inputs)) do
 		local input = fields_of(each)
 		local name = text_of(fields_of(input.widget).name)
-		inputs[i] = { name = text_of(input.label) or text_of(input.name) or "", type = type_of(input.type), value = name and (index_of[name] or #values + 1) or nil }
+		inputs[i] = { name = text_of(input.label) or text_of(input.name) or "", data_type = type_of(input.type), value = name and (index_of[name] or #values + 1) or nil }
 	end
 	for i, each in ipairs(items_of(own.outputs)) do
 		local output = fields_of(each)
-		outputs[i] = { name = text_of(output.label) or text_of(output.name) or "", type = type_of(output.type), value = nil }
+		outputs[i] = { name = text_of(output.label) or text_of(output.name) or "", data_type = type_of(output.type), value = nil }
 	end
 	return { id = id_of(own.id) or "no ID " .. index, title = text_of(own.title) or names[kind] or kind, type = names[kind] or kind, x = place[1], y = place[2], w = size[1], h = size[2], is_collapsed = fields_of(own.flags).collapsed == true,
 		state = mode == MUTED_MODE and "Muted" or mode == BYPASSED_MODE and "Bypassed" or nil, is_pale = mode == MUTED_MODE or mode == BYPASSED_MODE, tint = mode == BYPASSED_MODE and BYPASSED or nil,
@@ -201,7 +201,7 @@ local function edge_of(value, ports, id, title)
 	local place, all = numbers_of(fields_of(value).bounding), {} --: is(all, List(Port))
 	for i, each in ipairs(items_of(ports)) do
 		local port = fields_of(each)
-		all[i] = { name = text_of(port.label) or text_of(port.name) or "", type = type_of(port.type), value = nil }
+		all[i] = { name = text_of(port.label) or text_of(port.name) or "", data_type = type_of(port.type), value = nil }
 	end
 	local is_input = title == "Inputs"
 	return { id = id_of(fields_of(value).id) or id, title = title, type = title, x = place[1], y = place[2], w = place[3], h = nil, is_collapsed = false, state = nil, is_pale = false, tint = nil, color = nil, ground = nil,
@@ -210,7 +210,7 @@ end
 
 local function workflow_of(own)
 	--: is(own, Fields)
-	--: returns(graphs.Found)
+	--: returns(graphs.ParsedGraph)
 	local nodes, links, groups, names = {}, {}, {}, {} --: is(nodes, List(FoundNode)); is(links, List(FoundLink)); is(groups, List(FoundGroup)); is(names, Map(String, String))
 	for _, each in ipairs(items_of(fields_of(own.definitions).subgraphs)) do
 		local id, name = text_of(fields_of(each).id), text_of(fields_of(each).name)
@@ -236,19 +236,19 @@ end
 
 local function prompt_of(own, order)
 	--: is(own, Fields); is(order, List(String))
-	--: returns(graphs.Found)
+	--: returns(graphs.ParsedGraph)
 	local nodes, links, by_id = {}, {}, {} --: is(nodes, List(FoundNode)); is(links, List(FoundLink)); is(by_id, Map(String, FoundNode))
 	for _, id in ipairs(order) do
 		local fields = fields_of(own[id])
 		local kind, given = text_of(fields.class_type), fields.inputs
 		if not kind then continue end
 		local inputs, values = {}, {} --: is(inputs, List(Port)); is(values, List(Value))
-		for _, name in ipairs(type(given) == "table" and given.is == "object" and given.order or {}) do
+		for _, name in ipairs(type(given) == "table" and given.discriminator == "object" and given.order or {}) do
 			local value = fields_of(given)[name]
 			local items = items_of(value)
 			local from, port = items[1], items[2]
 			if #items == 2 and type(from) == "string" and type(port) == "number" and port >= 0 and port < 1000 and port % 1 == 0 then
-				inputs[#inputs + 1] = { name = name, type = nil, value = nil }
+				inputs[#inputs + 1] = { name = name, data_type = nil, value = nil }
 				links[#links + 1] = { from = from, from_port = port + 1, to = id, to_port = #inputs, type = nil }
 			elseif value ~= nil then values[#values + 1] = { name = name, text = shown(value) } end
 		end
@@ -260,7 +260,7 @@ local function prompt_of(own, order)
 		local from = by_id[link.from]
 		if not from then continue end
 		for i = #from.outputs + 1, link.from_port do
-			local output = { name = "Output " .. i, type = nil, value = nil } --: is(output, Port)
+			local output = { name = "Output " .. i, data_type = nil, value = nil } --: is(output, Port)
 			from.outputs[i] = output
 		end
 	end
@@ -269,16 +269,16 @@ end
 
 function M.read(text)
 	--: is(text, String)
-	--: returns(Optional(graphs.Found), Optional(String))
+	--: returns(Optional(graphs.ParsedGraph), Optional(String))
 	local source = entries.json_of(text)
 	if not source then return nil, "it isn't valid JSON" end
 	-- Seeds have more digits than a Number.
 	local value, why = json.read_in_order(entries.exact(source), nil)
-	if type(value) ~= "table" or value.is ~= "object" then return nil, why or "it isn't a graph" end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil, why or "it isn't a graph" end
 	if value.fields.nodes and value.fields.links then return workflow_of(value.fields), nil end
 	return prompt_of(value.fields, value.order or {}), nil
 end
 
-M.kind_of = kind_of
+M.detect_format = kind_of
 
 return M

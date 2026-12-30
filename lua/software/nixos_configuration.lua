@@ -14,7 +14,7 @@
 -- A configuration elsewhere (a flake in a home folder, given to nixos-rebuild by hand) isn't found: nothing on a running system records where it was built from.
 --
 -- A file of /etc/nixos that was changed after the system was built makes the whole answer nil: the system that runs was built from something else.
-local sources = require("software.source")
+local sources = require("software.software_source")
 
 local M = {}
 
@@ -25,13 +25,13 @@ local M = {}
 --: }
 --: Names = {
 --:   system = Set(String),
---:   by_user = Map(String, Set(String)),
+--:   package_names_by_user = Map(String, Set(String)),
 --:   undecided = Number,
 --:   files = List(String),
 --: }
 -- is: "name" (an identifier or a keyword), "text" (a string without ${}), "path", "sign" (one of = ; . { } [ ] ( ) and "${"), "other"
 --: Token = {
---:   is = String,
+--:   discriminator = String,
 --:   text = String,
 --: }
 -- An attribute set that is open. prefix: the option path that its attributes continue
@@ -59,7 +59,7 @@ local function tokens_of(source)
 	local function add(is, text)
 		--: is(is, String); is(text, String)
 		--: returns()
-		out[#out + 1] = { is = is, text = text }
+		out[#out + 1] = { discriminator = is, text = text }
 	end
 	while at <= size do
 		local char = source:sub(at, at)
@@ -148,7 +148,7 @@ function M.read(o)
 	--: is(o, Options)
 	--: returns(Optional(Names))
 	local disk, root = o.disk, o.root
-	local names = { system = {}, by_user = {}, undecided = 0, files = {} } --: is(names, Names)
+	local names = { system = {}, package_names_by_user = {}, undecided = 0, files = {} } --: is(names, Names)
 	local seen = {} --: is(seen, Set(String))
 	local is_newer = false
 	local read = function(_, _) end --: is(read, Function({ String, List(String) }, {}))
@@ -161,7 +161,7 @@ function M.read(o)
 		-- A file copied into the store was written beside the others of the configuration.
 		if from == root .. COPIED then folder = root .. FOLDER end
 		local path = written:sub(1, 1) == "/" and root .. written or folder .. "/" .. written
-		if disk.kind(path) == "dir" then path = path .. "/default.nix" end
+		if disk.find_file_type(path) == "dir" then path = path .. "/default.nix" end
 		read(path, prefix)
 	end
 
@@ -172,7 +172,7 @@ function M.read(o)
 		local source = disk.read_file(real)
 		if not source then return end
 		names.files[#names.files + 1] = real
-		local changed, built = disk.changed(real), o.built_unix_seconds
+		local changed, built = disk.read_modified_unix_seconds(real), o.built_unix_seconds
 		if path ~= root .. COPIED and changed and built and changed > built then is_newer = true end
 		local tokens = tokens_of(source)
 		local open, bindings, withs = {}, {}, {} --: is(open, List(Frame)); is(bindings, List(Binding)); is(withs, List(Number))
@@ -196,7 +196,7 @@ function M.read(o)
 			local deep, i = 0, from
 			while tokens[i] do
 				local token = tokens[i]
-				if token and token.is == "sign" then
+				if token and token.discriminator == "sign" then
 					if CLOSES[token.text] then deep = deep + 1 elseif token.text == "}" or token.text == "]" or token.text == ")" then deep = deep - 1 end
 				end
 				i = i + 1
@@ -213,27 +213,27 @@ function M.read(o)
 			while tokens[i] do
 				local token = tokens[i]
 				if not token then break end
-				if token.is == "sign" and token.text == "]" then return i + 1 end
-				if token.is == "sign" and CLOSES[token.text] then
+				if token.discriminator == "sign" and token.text == "]" then return i + 1 end
+				if token.discriminator == "sign" and CLOSES[token.text] then
 					if into then names.undecided = names.undecided + 1 end
 					i = skip(i)
-				elseif token.is == "name" then
+				elseif token.discriminator == "name" then
 					local last, is_plain = token.text, true
 					i = i + 1
 					while true do
 						local dot, part = tokens[i], tokens[i + 1]
-						if not dot or dot.is ~= "sign" or dot.text ~= "." or not part then break end
-						if part.is == "name" or part.is == "text" then last, i = part.text, i + 2
+						if not dot or dot.discriminator ~= "sign" or dot.text ~= "." or not part then break end
+						if part.discriminator == "name" or part.discriminator == "text" then last, i = part.text, i + 2
 						else
 							is_plain = false
-							i = part.is == "sign" and CLOSES[part.text] and skip(i + 1) or i + 2
+							i = part.discriminator == "sign" and CLOSES[part.text] and skip(i + 1) or i + 2
 						end
 					end
 					if into then
 						if is_plain then into[last:lower()] = true else names.undecided = names.undecided + 1 end
 					end
 				else
-					if token.is == "path" and follows then follow(real, token.text, follows) elseif into and token.is ~= "sign" then names.undecided = names.undecided + 1 end
+					if token.discriminator == "path" and follows then follow(real, token.text, follows) elseif into and token.discriminator ~= "sign" then names.undecided = names.undecided + 1 end
 					i = i + 1
 				end
 			end
@@ -244,24 +244,24 @@ function M.read(o)
 			local token = tokens[at]
 			if not token then break end
 			local binding = bindings[#bindings]
-			local sign = token.is == "sign" and token.text or nil
+			local sign = token.discriminator == "sign" and token.text or nil
 			local after = tokens[at + 1]
-			if token.is == "name" and token.text == "with" then
+			if token.discriminator == "name" and token.text == "with" then
 				withs[#withs + 1] = #open
 				at = at + 1
-			elseif token.is == "name" and token.text == "import" and after and after.is == "path" then
+			elseif token.discriminator == "name" and token.text == "import" and after and after.discriminator == "path" then
 				follow(real, after.text, prefix_now())
 				at = at + 2
-			elseif token.is == "name" or token.is == "text" then
+			elseif token.discriminator == "name" or token.discriminator == "text" then
 				-- An attribute path and "=": an attribute begins.
 				local path, i = { token.text }, at + 1 --: is(path, List(String))
 				while true do
 					local dot, part = tokens[i], tokens[i + 1]
-					if not dot or dot.is ~= "sign" or dot.text ~= "." or not part or (part.is ~= "name" and part.is ~= "text") then break end
+					if not dot or dot.discriminator ~= "sign" or dot.text ~= "." or not part or (part.discriminator ~= "name" and part.discriminator ~= "text") then break end
 					path[#path + 1], i = part.text, i + 2
 				end
 				local equals = tokens[i]
-				if equals and equals.is == "sign" and equals.text == "=" and not (binding and binding.deep == #open) then
+				if equals and equals.discriminator == "sign" and equals.text == "=" and not (binding and binding.deep == #open) then
 					local whole = {} --: is(whole, List(String))
 					for _, part in ipairs(prefix_now()) do whole[#whole + 1] = part end
 					for _, part in ipairs(path) do whole[#whole + 1] = part end
@@ -272,8 +272,8 @@ function M.read(o)
 				local target, last = target_of(binding.path), binding.path[#binding.path]
 				if target == "" then at = take_list(at, names.system, nil)
 				elseif target then
-					local of_user = names.by_user[target] or {}
-					names.by_user[target] = of_user
+					local of_user = names.package_names_by_user[target] or {}
+					names.package_names_by_user[target] = of_user
 					at = take_list(at, of_user, nil)
 				elseif last == "imports" then
 					local inside = {} --: is(inside, List(String))
@@ -306,7 +306,7 @@ function M.read(o)
 	end
 
 	for _, path in ipairs({ root .. COPIED, root .. FOLDER .. "/flake.nix", root .. FOLDER .. "/configuration.nix" }) do
-		if disk.kind(path) == "file" then
+		if disk.find_file_type(path) == "file" then
 			read(path, {})
 			break
 		end

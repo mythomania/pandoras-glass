@@ -3,8 +3,8 @@
 -- differently.
 --
 --   json.read(text) -> value, or nil and why not. A text, a number or a boolean is itself; the others are tables that
---     say which they are, as an empty list and an empty object would be the same: { is = "null" }, { is = "list", items },
---     { is = "object", fields }. text has to be valid UTF-8 already.
+--     say which they are, as an empty list and an empty object would be the same: { discriminator = "null" }, { discriminator = "list", items },
+--     { discriminator = "object", fields }. text has to be valid UTF-8 already.
 --     json.read(text, deepest, pause): deepest: how deep it may be instead of DEEPEST, for what isn't from strangers alone. pause: called between values, as in_pieces has it
 --   json.read_in_order(text, deepest): the same, where each object also has `order`: the names of its fields as they come in the text
 --   json.read_at(text, at, deepest): the value that begins at this byte, and the first byte after it, for who goes through a long text themselves. The third is why there's no value
@@ -23,9 +23,9 @@ local byte, floor = string.byte, math.floor
 local DEEPEST = 32
 local HUGE = math.huge
 
---: Null = { is = "null" }
---: Items = { is = "list", items = List(Json) }
---: Object = { is = "object", fields = Map(String, Json), order = Optional(List(String)) }
+--: Null = { discriminator = "null" }
+--: Items = { discriminator = "list", items = List(Json) }
+--: Object = { discriminator = "object", fields = Map(String, Json), order = Optional(List(String)) }
 --: Table = OneOf(Null, Items, Object)
 --: Json = OneOf(String, Number, Boolean, Table)
 
@@ -139,13 +139,13 @@ local function read_list(text, at, depth, how)
 	local items = {}
 	--: is(items, List(Json))
 	at = skip(text, at + 1)
-	if byte(text, at) == 93 then return { is = "list", items = items }, at + 1 end
+	if byte(text, at) == 93 then return { discriminator = "list", items = items }, at + 1 end
 	while true do
 		local item, after = read_value(text, at, depth, how)
 		items[#items + 1] = item
 		after = skip(text, after)
 		local mark = byte(text, after)
-		if mark == 93 then return { is = "list", items = items }, after + 1 end
+		if mark == 93 then return { discriminator = "list", items = items }, after + 1 end
 		if mark ~= 44 then error("a list without an end", 0) end
 		at = after + 1
 	end
@@ -161,7 +161,7 @@ local function read_object(text, at, depth, how)
 	--: is(fields, Map(String, Json))
 	local order = how.keeps_order and {} or nil --: is(order, Optional(List(String)))
 	at = skip(text, at + 1)
-	if byte(text, at) == 125 then return { is = "object", fields = fields, order = order }, at + 1 end
+	if byte(text, at) == 125 then return { discriminator = "object", fields = fields, order = order }, at + 1 end
 	while true do
 		at = skip(text, at)
 		if byte(text, at) ~= 34 then error("a field without a name", 0) end
@@ -174,13 +174,13 @@ local function read_object(text, at, depth, how)
 		if order then order[#order + 1] = name end
 		after = skip(text, after)
 		local mark = byte(text, after)
-		if mark == 125 then return { is = "object", fields = fields, order = order }, after + 1 end
+		if mark == 125 then return { discriminator = "object", fields = fields, order = order }, after + 1 end
 		if mark ~= 44 then error("an object without an end", 0) end
 		at = after + 1
 	end
 end
 
-local WORDS = { { "true", true }, { "false", false }, { "null", { is = "null" } } }
+local WORDS = { { "true", true }, { "false", false }, { "null", { discriminator = "null" } } }
 --: is(WORDS, List({ String, Json }))
 
 function read_value(text, at, depth, how)
@@ -297,10 +297,10 @@ local function write(value, write_text)
 	if type(value) == "string" then return write_text(value) end
 	if type(value) == "number" then return M.number(value) end
 	if type(value) == "boolean" then return value and "true" or "false" end
-	if value.is == "null" then return "null" end
+	if value.discriminator == "null" then return "null" end
 	local parts = {}
 	--: is(parts, List(String))
-	if value.is == "list" then
+	if value.discriminator == "list" then
 		for _, item in ipairs(value.items) do parts[#parts + 1] = write(item, write_text) end
 		return "[" .. table.concat(parts, ",") .. "]"
 	end

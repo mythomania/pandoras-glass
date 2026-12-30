@@ -13,7 +13,7 @@
 --   - which keys a dictionary of variants, a{sv}, can have. For some, member.keys has what the documentation says
 --   - the names of the fields of a struct
 --   - what can stop something that has begun, or says how far it is
-local types = require("dbus.types")
+local types = require("dbus.signature_types")
 local xml = require("dbus.xml")
 
 local M = {}
@@ -113,7 +113,7 @@ local function keys_of(docs)
 	for line in (docs .. "\n"):gmatch("([^\n]*)\n") do
 		local space, name, signature = line:match("^(%s*)[%*%-] ``([^`]+)`` ?%(``([^`]+)``")
 		if not name then space, name, signature = line:match("^(%s*).-<term>([%w_%.%-]+) ([%a%(%){}]+)</term>") end
-		if space and name and signature and types.one(signature) then
+		if space and name and signature and types.parse_single_type(signature) then
 			local key = { name = name, signature = signature, docs = "", is_result = is_result }
 			--: is(key, Key)
 			keys[#keys + 1] = key
@@ -160,7 +160,7 @@ function M.read(text)
 		for _, child in ipairs(element.children) do
 			if child.name == "arg" then
 				local signature, name = child.attributes.type or "", child.attributes.name or ""
-				local one, trouble = types.one(signature)
+				local one, trouble = types.parse_single_type(signature)
 				if not one then error(where .. ": " .. (trouble or ""), 0) end
 				local own = docs_of(child)
 				local arg = { name = name, signature = signature, docs = own ~= "" and own or docs_of_arg(docs, name), notes = notes_of(child) }
@@ -212,7 +212,7 @@ function M.read(text)
 						signals[#signals + 1] = signal
 					elseif member.name == "property" then
 						local signature, access = member.attributes.type or "", member.attributes.access or ""
-						local one, trouble = types.one(signature)
+						local one, trouble = types.parse_single_type(signature)
 						if not one then error(where .. ": " .. (trouble or ""), 0) end
 						local said = own[SPEC .. "Property.EmitsChangedSignal"] or notes[SPEC .. "Property.EmitsChangedSignal"]
 						local tells = said and TELLS[said]

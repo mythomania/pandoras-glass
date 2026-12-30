@@ -5,10 +5,10 @@ The type checker provides the types that make this possible.
 
 - `bin/pdog start=annotated_lua.run page.lua DIR [handed=FILE:TYPE] [one=FILE.js] [FILE.lua]...` compiles the modules that a page uses. `one=` bundles everything into one file.
 - `lua/annotated_lua/to_js.lua` is the command-line compiler, `lua/annotated_lua/javascript/compile.lua` the module.
-- `lua/annotated_lua/all.lua` compiles the modules that `page/` imports and all `*_carried.lua` modules, so a construct that the compiler refuses is an error there, too.
+- `lua/annotated_lua/all.lua` compiles the modules that `page/` imports and all `*_codec.lua` modules, so a construct that the compiler refuses is an error there, too.
 - What was compiled is kept (`lua/annotated_lua/cache.lua`): the JavaScript of a module depends on its source and on the sources of everything that it requires, directly or not. An unchanged tree takes under 1 s, a changed module 3 to 4 s, and one that almost everything uses, such as `lua/results.lua`, about 10 s, like a full build.
-- `page/` contains the hand-written JavaScript. A file there replaces the Lua module with the same path, such as `page/unicode/texts.js`. The others are about the DOM, which browsers handle themselves: text fields, scrolling, dialogs.
-- `lua/web/browser.lua` has the types of what a browser provides, for Lua that only runs in a page, such as `lua/in_page/program.lua`. `page/pdog/start.js` passes `window` to that.
+- `page/` contains the hand-written JavaScript. A file there replaces the Lua module with the same path, such as `page/unicode/text_operations.js`. The others are about the DOM, which browsers handle themselves: text fields, scrolling, dialogs.
+- `lua/web/browser.lua` has the types of what a browser provides, for Lua that only runs in a page, such as `lua/browser_client/program.lua`. `page/pdog/start.js` passes `window` to that.
 
 ## Output
 
@@ -42,7 +42,7 @@ Objects of the browser have the names that they have in JavaScript, and null bec
 
 ### For other programs
 
-What JavaScript itself provides has its types in the files of `lua/annotated_lua/javascript/provided.lua`: `lua/web/browser.lua` for browsers, `lua/in_vscode/` for VS Code and Node. `thing.on.data(hear)` is Node's `thing.on("data", hear)`.
+What JavaScript itself provides has its types in the files of `lua/annotated_lua/javascript/provided.lua`: `lua/web/browser.lua` for browsers, `lua/vscode_extension/` for VS Code and Node. `thing.on.data(hear)` is Node's `thing.on("data", hear)`.
 null becomes nil in what a field or a call gives, but not in what a callback gets.
 
 A program that loads our code calls a function of it, such as `activate`. `lua/annotated_lua/to_js.lua entry=FILE:FUNCTION` makes `entry.js` for that (`lua/annotated_lua/javascript/entry.lua`): it imports the modules that the types of the function's first
@@ -58,7 +58,7 @@ If that isn't enough, the compiler emits code that is correct for every value, o
 ### Text
 
 Lua strings are bytes, JavaScript strings are UTF-16, so lengths and positions differ, and no type shows it. Code that runs in the page therefore can't use positions or lengths: `#text`, `:sub`, `:byte`, `:lower`, `<` and the position returned by `:find` are refused.
-Use `unicode/texts` instead (`starts`, `fold`, `repeats`, `first`, `size`). `table.sort` on texts uses `compare`, which sorts by code point like Lua.
+Use `unicode/text_operations` instead (`starts`, `fold`, `repeats`, `first`, `size`). `table.sort` on texts uses `compare`, which sorts by code point like Lua.
 
 ### Differences that aren't detected
 
@@ -72,7 +72,7 @@ Use `unicode/texts` instead (`starts`, `fold`, `repeats`, `first`, `size`). `tab
 
 The page first arrives as HTML that the program rendered with `ui.markup`. The script then takes over the existing elements (hydration). Both use the same compiled `ui.markup`, so they can't disagree, and typed text, focus and scroll position are kept.
 
-This part is in `lua/in_page`: `showing.lua` passes on events, `matching.lua` updates the DOM to match `ui.markup`, `rows.lua` handles large tables, `planes.lua` planes, `menus.lua` menus. `place_shown.lua` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `port.lua` keeps the scroll position when the header changes height. `page/native.js` has what Lua has no words for: positions in UTF-16, and functions that only some browsers have. Colored, numbered and completed text in fields, and the plates of their tokens (`colored.js`, `edited.js`, `helped.js`, `tokened.js`), is JavaScript, as it's all about such positions.
+This part is in `lua/in_page`: `dom_renderer.lua` passes on events, `dom_update.lua` updates the DOM to match `ui.markup`, `table_rows.lua` handles large tables, `planes.lua` planes, `menus.lua` menus. `fragment_visibility.lua` works around a Firefox bug where the page isn't redrawn after a list gets shorter, and `viewport.lua` keeps the scroll position when the header changes height. `page/native.js` has what Lua has no words for: positions in UTF-16, and functions that only some browsers have. Colored, numbered and completed text in fields, and the plates of their tokens (`colored.js`, `edited.js`, `helped.js`, `tokened.js`), is JavaScript, as it's all about such positions.
 
 In the page run the views, looks, selection, lists and menus. Data, files, history and sorting stay with the program. The song example is 188 KB with comments, 51 KB compressed.
 
@@ -98,17 +98,17 @@ Where both have a function, it names as many parameters, also the constructor of
 
 **What is weaker than it should be.** Where the Lua has an object of a class that the page has no code for, the JavaScript would have to have all of that class, by the rule: for `field.on` that is all of `text.edit`, which works in bytes and so can't be compiled, and of which a page needs a twelfth. So it's held to what compiled code uses of that class by name (`asked.lua`): `field.on.caret`. A use through a declared type that such an object is given as, and that isn't its class, isn't seen. `docs/questions.md`, "JavaScript written by hand", has what would end this.
 
-**Classes that nothing stands for.** Compiled code also uses members of classes that the page has no code for and that no replaced module gives out: `draw.list`'s DisplayList (`round_rect`, `stroke`, `shape`, `filter`) and `ui.near`'s Near (`close`, `popup`, `win`). `page/drawings/over.js` stands for the first without having its path (it has all of these but `filter`), and nothing says so where this could read it. They aren't checked.
+**Classes that nothing stands for.** Compiled code also uses members of classes that the page has no code for and that no replaced module gives out: `draw.list`'s DisplayList (`round_rect`, `stroke`, `shape`, `filter`) and `ui.attached_popup`'s Near (`close`, `popup`, `win`). `page/drawings/over.js` stands for the first without having its path (it has all of these but `filter`), and nothing says so where this could read it. They aren't checked.
 
 ## The line
 
-The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.carried` and `lua/in_page/asking.lua`, described in interfaces.md, "From elsewhere". `lua/web/line.lua` and `page/line.js` are the two sides.
+The line connects the page to the program's data over a WebSocket. It was built for the song example and only carries records of functions. Its replacement for the real interfaces is `web.codec` and `lua/browser_client/resource_requests.lua`, described in interfaces.md, "From elsewhere". `lua/web/page_connection.lua` and `page/line.js` are the two sides.
 
 In a window, the UI calls the data objects directly. In a page, it calls proxies of the same type, which `bin/pdog start=annotated_lua.run page.lua … handed=FILE:TYPE` generates, together with the checked Lua module for the other side. The type determines the kind of each function:
 
 | Kind | Signature | In the page |
 |---|---|---|
-| read | returns one value, with `{ is = "waiting" }` as a possible case | returns what is there, or `waiting`; the view is updated when the value arrives or changes |
+| read | returns one value, with `{ discriminator = "waiting" }` as a possible case | returns what is there, or `waiting`; the view is updated when the value arrives or changes |
 | ask | last parameter is a callback with one value | answered later; meanwhile further input waits, so the order of keys stays right |
 | change | returns nothing; optional last parameter is a callback with `done`, `refused` (with `why`) or `unknown` | sent; the callback is called exactly once |
 

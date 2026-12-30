@@ -1,15 +1,15 @@
 -- Finds with the program FFmpeg.
 --
---   ffmpeg_finder(workshop) -> { sounds, scenes }: a SoundFinder and a SceneFinder (media.finding). workshop: media.workshop's, with the program `ffmpeg`
+--   ffmpeg_finder(workshop) -> { sounds, scenes }: a SoundFinder and a SceneFinder (media.media_analysis). workshop: media.media_tool_sandbox's, with the program `ffmpeg`
 --   It has no PictureFinder: cropdetect only knows black borders, and ssim takes squares of 8 px instead of a Gaussian
 local ffmpeg = require("commands.made.ffmpeg")
-local finding = require("media.finding")
-local images = require("media.images")
+local finding = require("media.media_analysis")
+local images = require("media.pixel_buffer")
 local memories = require("bind.memory")
-local pictures = require("media.pictures")
+local pictures = require("media.images")
 local results = require("results")
 local sounds = require("media.sounds")
-local workshops = require("media.workshop")
+local workshops = require("media.media_tool_sandbox")
 
 local abs, min = math.abs, math.min
 
@@ -26,23 +26,23 @@ return function(workshop, memory)
 	local function listen(source, filters, told)
 		--: is(source, sounds.SoundSource)
 		--: is(filters, String)
-		--: is(told, results.Told(String))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(String))
+		--: returns(results.Operation)
 		local seconds, rate = source.seconds or 0, source.samples_per_second
 		local total, at, progress = math.floor(seconds * rate + 0.5), 0, results.steps_with_progress()
-		progress.now(workshops.work(workshop, {}, function(bench)
+		progress.set_current_operation(workshops.work(workshop, {}, function(bench)
 			bench.feed(command.call({ command.hide_banner(), command.raw("-nostats"), command.f("f32le"), command.ar(("%d"):format(rate), nil), command.ch_layout(("%dc"):format(source.channels), nil), command.i("pipe:0"), command.af(filters), command.f("null"), command.raw("-") }), function(give)
 				if at >= total then return give(nil) end
 				local count = min(total - at, math.floor(PIECE * rate))
-				bench.steps.now(source.read({ first = at, count = count }, function(result)
-					if result.is ~= "done" then return bench.tell(result) end
+				bench.steps.set_current_operation(source.read({ first = at, count = count }, function(result)
+					if result.discriminator ~= "done" then return bench.tell(result) end
 					at = at + count
-					progress.tell_progress({ done = at / rate, total = seconds, unit = "seconds" })
+					progress.report_progress({ completed_count = at / rate, total = seconds, unit = "seconds" })
 					give(result.value.values:bytes():text(0, count * source.channels * 4))
 				end))
-			end, function(_, said) bench.tell(results.done(said)) end)
+			end, function(_, said) bench.tell(results.success(said)) end)
 		end, told))
-		return progress.running
+		return progress.operation
 	end
 
 	local function problem_of(source)
@@ -55,16 +55,16 @@ return function(workshop, memory)
 
 	local function find_silence(wanted, told)
 		--: is(wanted, finding.SilenceSearch)
-		--: is(told, results.Told(List(finding.Silence)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(List(finding.Silence)))
+		--: returns(results.Operation)
 		local source = wanted.source
 		local problem = problem_of(source)
-		if problem then return results.later(tools, told, results.failed(problem)) end
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		local rate = source.samples_per_second
 		-- Just above, as it wants samples below it. And it doesn't tell a piece that is exactly as long as wanted.
 		return listen(source, ("silencedetect=noise=%.12g:duration=%.6f"):format(wanted.quieter_than * (1 + 1e-6) + 1e-12, math.max(0, wanted.at_least_seconds - 1 / rate)), function(result)
 			--: is(result, results.Result(String))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local found, from = {}, nil
 			--: is(found, List(finding.Silence))
 			--: is(from, Optional(Number))
@@ -78,19 +78,19 @@ return function(workshop, memory)
 					from = nil
 				end
 			end
-			told(results.done(found))
+			told(results.success(found))
 		end)
 	end
 
 	local function measure_loudness(source, told)
 		--: is(source, sounds.SoundSource)
-		--: is(told, results.Told(finding.Loudness))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(finding.Loudness))
+		--: returns(results.Operation)
 		local problem = finding.problem_of_loudness(source)
-		if problem then return results.later(tools, told, results.failed(problem)) end
+		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		return listen(source, "astats=measure_perchannel=none:measure_overall=Peak_level,ebur128=framelog=quiet:metadata=1,ametadata=print:key=lavfi.r128.I:file=/dev/stderr", function(result)
 			--: is(result, results.Result(String))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			-- What it is for all until then, again and again. Its summary has only one digit after the point.
 			local lufs = nil
 			--: is(lufs, Optional(Number))
@@ -99,33 +99,33 @@ return function(workshop, memory)
 			local decibels = tonumber(peak or "")
 			-- It says -70 where nothing is louder than that.
 			local measured = { integrated_lufs = lufs and lufs > -70 and lufs or nil, largest = decibels and decibels > -math.huge and 10 ^ (decibels / 20) or 0 } --: is(measured, finding.Loudness)
-			told(results.done(measured))
+			told(results.success(measured))
 		end)
 	end
 
 	local function find_scene_changes(wanted, told)
 		--: is(wanted, finding.SceneSearch)
-		--: is(told, results.Told(List(finding.SceneChange)))
-		--: returns(results.Running)
+		--: is(told, results.ResultCallback(List(finding.SceneChange)))
+		--: returns(results.Operation)
 		local source = wanted.source
 		local seconds = source.seconds
-		if not seconds then return results.later(tools, told, results.failed("its duration is unknown")) end
+		if not seconds then return results.deliver_later(tools, told, results.failed("its duration is unknown")) end
 		local total, number, progress, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), 0, results.steps_with_progress(), source.width_px * source.height_px
 		if total < 2 then
 			local none = {} --: is(none, List(finding.SceneChange))
-			return results.later(tools, told, results.done(none))
+			return results.deliver_later(tools, told, results.success(none))
 		end
-		progress.now(workshops.work(workshop, {}, function(bench)
+		progress.set_current_operation(workshops.work(workshop, {}, function(bench)
 			local size = ("%dx%d"):format(source.width_px, source.height_px)
 			bench.feed(command.call({ command.hide_banner(), command.loglevel("error"), command.f("rawvideo"), command.pix_fmt("gray16le", nil), command.s(size, nil), command.i("pipe:0"),
 				command.vf("scale=in_range=pc:out_range=pc,format=yuv444p16le,tblend=c0_mode=difference:c1_mode=normal:c2_mode=normal,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"), command.f("null"), command.raw("-") }), function(give)
 				if number >= total then return give(nil) end
-				bench.steps.now(source.read(number / wanted.pictures_per_second, function(result)
-					if result.is ~= "done" then return bench.tell(result) end
+				bench.steps.set_current_operation(source.read(number / wanted.pictures_per_second, function(result)
+					if result.discriminator ~= "done" then return bench.tell(result) end
 					local brightness, values = images.brightness(memory, result.value), memory.UInt16s(count)
 					for i = 0, count - 1 do values:set(i, math.floor(brightness:get(i) * 65535 + 0.5)) end
 					number = number + 1
-					progress.tell_progress({ done = number, total = total, unit = "pictures" })
+					progress.report_progress({ completed_count = number, total = total, unit = "pictures" })
 					give(values:bytes():text(0, count * 2))
 				end))
 			end, function(output)
@@ -139,10 +139,10 @@ return function(workshop, memory)
 					if least > wanted.least then found[#found + 1] = { at_seconds = n / wanted.pictures_per_second, difference = least } end
 					last = own
 				end
-				bench.tell(results.done(found))
+				bench.tell(results.success(found))
 			end)
 		end, told))
-		return progress.running
+		return progress.operation
 	end
 
 	return { sounds = { name = "FFmpeg", most_off_seconds = 1e-6, most_off_decibels = 0.01, find_silence = find_silence, measure_loudness = measure_loudness }, scenes = { name = "FFmpeg", most_off = 5e-5, find_scene_changes = find_scene_changes } }

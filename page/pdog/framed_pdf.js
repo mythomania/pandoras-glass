@@ -1,8 +1,8 @@
-// Shows a PDF file with the browser's own viewer, in a frame, for lua/in_page/pdf.lua.
+// Shows a PDF file with the browser's own viewer, in a frame, for lua/browser_client/pdf.lua.
 //
 //   framed_pdf(address) -> a Framed; undefined if this browser has no viewer
-/** @import { Surface } from "../in_page/drawn.js" */
-/** @import { Framed } from "../in_page/pdf.js" */
+/** @import { Surface } from "../browser_client/canvas_document.js" */
+/** @import { Framed } from "../browser_client/pdf.js" */
 
 /** @param {() => string} address @returns {Framed} */
 function framed(address) {

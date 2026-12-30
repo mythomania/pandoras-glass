@@ -7,7 +7,7 @@
 --   packets.type(fields, others) -> a record
 -- A field is only there if its flag is set in "flags", which write works out itself. Fields that are repeated become "each", a list of records.
 local json = require("web.json")
-local types = require("net.types")
+local types = require("net.service_types")
 
 local M = {}
 
@@ -78,7 +78,7 @@ local function number_at(bytes, at, size)
 	for i = at, at + size - 1 do value = value * 256 + (bytes:byte(i) or 0) end
 	return value
 end
-M.number, M.number_at = number, number_at
+M.number, M.decode_integer = number, number_at
 local SIZES = { byte = 1, uint32 = 4, uint64 = 8 }
 --: is(SIZES, Map(String, Number))
 
@@ -89,7 +89,7 @@ local function one(kind, value, others)
 	--: returns(String)
 	local size, other = SIZES[kind], others[kind]
 	if size then return number(type(value) == "number" and value or 0, size) end
-	if other then return other.write(value == nil and { is = "object", fields = NONE } or value) end
+	if other then return other.write(value == nil and { discriminator = "object", fields = NONE } or value) end
 	if kind == "boolean" then return value == true and "\1" or "\0" end
 	local text = type(value) == "string" and value or ""
 	return number(#text, 4) .. text
@@ -122,7 +122,7 @@ local function take_one(kind, bytes, at, others)
 end
 M.take_one = take_one
 
-function M.take(fields, bytes, others)
+function M.decode_fields(fields, bytes, others)
 	--: is(fields, Fields)
 	--: is(bytes, String)
 	--: is(others, Others)
@@ -147,14 +147,14 @@ function M.take(fields, bytes, others)
 				if value == nil then return nil end
 				own[field.name], at = value, stop
 			end
-			items[#items + 1] = { is = "object", fields = own }
+			items[#items + 1] = { discriminator = "object", fields = own }
 		end
-		values.each = { is = "list", items = items }
+		values.each = { discriminator = "list", items = items }
 	end
 	return values
 end
 
-function M.type(fields, others)
+function M.record_type_from_fields(fields, others)
 	--: is(fields, List(Field))
 	--: is(others, Others)
 	--: returns(types.Record)
@@ -162,12 +162,12 @@ function M.type(fields, others)
 	--: is(list, List(types.Field))
 	for _, field in ipairs(fields) do
 		local other = others[field.type]
-		local own = { is = "bytes" }
+		local own = { discriminator = "bytes" }
 		--: is(own, types.Type)
-		if other then own = other.type elseif SIZES[field.type] then own = { is = "number", is_whole = true, least = 0, most = 256 ^ (SIZES[field.type] or 4) - 1 } elseif field.type == "boolean" then own = { is = "boolean" } end
-		list[#list + 1] = { name = field.name, type = own, is_required = not other and not field.flag }
+		if other then own = other.type elseif SIZES[field.type] then own = { discriminator = "number", is_integer = true, min_value = 0, max_value = 256 ^ (SIZES[field.type] or 4) - 1 } elseif field.type == "boolean" then own = { discriminator = "boolean" } end
+		list[#list + 1] = { name = field.name, data_type = own, is_required = not other and not field.flag }
 	end
-	return { is = "record", fields = list, others = nil }
+	return { discriminator = "record", fields = list, additional_fields_type = nil }
 end
 
 return M

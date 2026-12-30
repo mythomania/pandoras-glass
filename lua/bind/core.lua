@@ -1,7 +1,7 @@
 -- Calls C for checked code: memory, callbacks, and loading libraries. This file decides what is allowed, and raw.lua
 -- executes it: raw.lua contains everything that touches C values, and this file has no FFI. A wrong rule here can still corrupt memory,
 -- and no type checker detects that. docs/c.md, "What the rules assume", lists what it must guarantee, and lua/pdog_tests/bind
--- attacks it. cells.lua tracks lifetimes, checks.lua checks plain values, and wrappers.lua generates the wrappers, which
+-- attacks it. lifetimes.lua tracks lifetimes, argument_checks.lua checks plain values, and wrappers.lua generates the wrappers, which
 -- call C using the functions below.
 --
 -- core(outside) -> { load, view, count, open, digest, libc_build, memory, state, result_of, channel_test, share, all }. outside:
@@ -22,13 +22,13 @@
 -- count() -> the number of living C objects, for tests
 -- state.is_in_use: whether a wrapper has called any C function
 -- result_of, channel_test, all: see raw.lua
-local make_cells = require("bind.cells")
-local ids_ = require("bind.ids")
-local kept = require("bind.kept")
-local checks = require("bind.checks")
+local make_cells = require("bind.lifetimes")
+local ids_ = require("bind.handle_ids")
+local kept = require("bind.binding_cache")
+local checks = require("bind.argument_checks")
 local make_records = require("bind.records")
 local memories = require("bind.memory")
-local make = require("bind.plan")
+local make = require("bind.call_plan")
 local wrappers = require("bind.wrappers")
 
 local floor = math.floor
@@ -343,7 +343,7 @@ return function(outside)
 		end), store)
 	end
 
-	-- In generated wrappers, `keep` is that of ids.lua.
+	-- In generated wrappers, `keep` is that of handle_ids.lua.
 	tools.needs = cells.keep
 
 	-- C's own memory that Lua may also write to.

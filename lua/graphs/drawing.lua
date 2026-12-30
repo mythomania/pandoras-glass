@@ -1,9 +1,9 @@
 -- Draws the visible part of a graph (graphs.graph), at any scale. Each node is drawn once, in the units of the graph, and that is scaled, so zooming doesn't lay out its texts again.
 --
 --   drawings.new(graph, { style, colors }) -> drawing. style(size) -> what text.layout needs for texts of that size. colors: ink, solid (behind letters), accent, halo (of letters on nothing, or nil)
---   drawing:showing(node or nil) -> for what ui.shown calls `large`, with the links of this node highlighted
-local boxes = require("draw.boxes")
-local changes = require("things.changes")
+--   drawing:showing(node or nil) -> for what ui.window_renderer calls `large`, with the links of this node highlighted
+local boxes = require("draw.bounding_box_index")
+local changes = require("object_store.change_tracking")
 local controls = require("ui.control")
 local display = require("draw.list")
 local graphs = require("graphs.graph")
@@ -30,7 +30,7 @@ local PIECES, LEAST_PIECE = 24, 6
 local MOST_TEXT = 4000
 
 --: Colors = { ink = Number, solid = Number, accent = Number, halo = Optional(display.Halo) }
---: Options = { style = Function({ Number }, { layouts.Wanted }), colors = Colors }
+--: Options = { style = Function({ Number }, { layouts.TextStyle }), colors = Colors }
 --: Curve = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, from_x = Number, from_y = Number, to_x = Number, to_y = Number, bend = Number, color = Number, link = graphs.Link }
 --: extends(Curve, boxes.Box); extends(layouts.Layout, display.Layout)
 -- By detail: 1: boxes, 2: with ports, 3: with texts.
@@ -76,7 +76,7 @@ end
 
 -- On one line, shortened with an ellipsis if it's wider than this.
 local function laid(text, style, most)
-	--: is(text, String); is(style, layouts.Wanted); is(most, Number)
+	--: is(text, String); is(style, layouts.TextStyle); is(most, Number)
 	--: returns(Optional(layouts.Layout))
 	if most < 4 then return nil end
 	text = clean(text, false)
@@ -97,7 +97,7 @@ Drawing.__index = Drawing
 local function curve_of(self, link)
 	--: is(self, Drawing); is(link, graphs.Link)
 	--: returns(Curve)
-	local from, to = link.from, link.to
+	local from, to = link.source_node, link.target_node
 	local a, b = self.heights[from], self.heights[to]
 	local x0, y0 = from.x + from.w, from.y + (a and a.outputs[link.from_port] or TITLE / 2)
 	local x1, y1 = to.x, to.y + (b and b.inputs[link.to_port] or TITLE / 2)
@@ -123,7 +123,7 @@ function M.new(graph, o)
 	for i, link in ipairs(graph.links) do
 		local curve = curve_of(drawing, link)
 		curves[i], bounds[i] = curve, curve
-		for _, node in ipairs({ link.from, link.to }) do
+		for _, node in ipairs({ link.source_node, link.target_node }) do
 			local all = by_node[node] or {}
 			all[#all + 1], by_node[node] = curve, all
 		end
@@ -181,8 +181,8 @@ local function node_list(self, node, detail)
 	local own, wide = self.heights[node] or { inputs = {}, outputs = {} }, #node.outputs > 0 and #node.inputs > 0 and w / 2 - 16 or w - 24
 	local linked = {} --: is(linked, Set(String))
 	for _, curve in ipairs(self.by_node[node] or {}) do
-		if curve.link.from == node then linked["o" .. curve.link.from_port] = true end
-		if curve.link.to == node then linked["i" .. curve.link.to_port] = true end
+		if curve.link.source_node == node then linked["o" .. curve.link.from_port] = true end
+		if curve.link.target_node == node then linked["i" .. curve.link.to_port] = true end
 	end
 	local rows = graphs.rows(node)
 	for _, row in ipairs(rows) do list:round_rect(10, row.y, w - 20, row.h, 4, mixed(ink, ground, 0.08), nil, nil) end
@@ -192,7 +192,7 @@ local function node_list(self, node, detail)
 			local y, x, is_linked = (is_input and own.inputs or own.outputs)[i] or 0, is_input and 0 or w, linked[side .. i]
 			-- Unlinked values can only be told by their row.
 			if port.value and not is_linked or node.is_collapsed and not is_linked then continue end
-			local color = faded(color_of(port.type) or mixed(colors.ink, colors.solid, 0.5))
+			local color = faded(color_of(port.data_type) or mixed(colors.ink, colors.solid, 0.5))
 			list:round_rect(x - 5, y - 5, 10, 10, 5, is_linked and color or ground, 2, color)
 			if detail < 3 or node.is_collapsed or port.value then continue end
 			local name = laid(port.name, self.o.style(SIZE), wide)
@@ -245,7 +245,7 @@ local function draw(self, list, active, seen, scale)
 		at = self.tree:next(at, x0, y0, x1, y1)
 		local curve = at and self.curves[at]
 		if not at or not curve then break end
-		if not active or curve.link.from ~= active and curve.link.to ~= active then draw_curve(inner, curve, 2, scale) end
+		if not active or curve.link.source_node ~= active and curve.link.target_node ~= active then draw_curve(inner, curve, 2, scale) end
 		at = at + 1
 	end
 	for _, curve in ipairs(active and self.by_node[active] or {}) do draw_curve(inner, curve, 5, scale) end
@@ -259,7 +259,7 @@ local function draw(self, list, active, seen, scale)
 		local drawn = self.drawn[node] or {}
 		local own = drawn[detail] or node_list(self, node, detail)
 		drawn[detail], self.drawn[node] = own, drawn
-		inner:group(own, { at = { node.x, node.y } })
+		inner:group(own, { translation_xy = { node.x, node.y } })
 		at = at + 1
 	end
 	list:group(inner, { map = { scale, 0, 0, scale, 0, 0 } })

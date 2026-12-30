@@ -1,7 +1,7 @@
 -- Fingers (window.touch), on the compositor of lua/pdog_tests/compositor.lua: messages
 -- made up by the text of wl_touch, as no hidden compositor sends any.
 local support = ...
-local wire = require("wayland.wire")
+local wire = require("wayland.wire_format")
 
 local compositor = support.compositor
 local eq, draw = support.eq, compositor.draw
@@ -14,7 +14,7 @@ local T = {}
 local function shown(events)
 	local out = {}
 	for i, e in ipairs(events) do
-		out[i] = e.type:gsub("^touch_", "") .. " " .. e.id .. (e.x and (" %g,%g"):format(e.x, e.y) or "")
+		out[i] = e.discriminator:gsub("^touch_", "") .. " " .. e.id .. (e.x and (" %g,%g"):format(e.x, e.y) or "")
 			.. (e.popup and " popup" or "")
 	end
 	return table.concat(out, "; ")

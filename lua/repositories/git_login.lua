@@ -8,8 +8,8 @@
 local hash = require("web.hash")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
-local words = require("commands.words")
+local running = require("repositories.command_queue")
+local words = require("commands.argument_list")
 
 local M = {}
 
@@ -33,11 +33,11 @@ end
 
 function M.ask(runner, steps, call, source, login, fail, next_)
 	--: is(runner, running.Runner)
-	--: is(steps, results.Steps)
+	--: is(steps, results.OperationSequence)
 	--: is(call, words.Call)
 	--: is(source, repositories.NewSource)
 	--: is(login, Optional(results.Login))
-	--: is(fail, Function({ results.Trouble }, {}))
+	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ Optional(String) }, {}))
 	--: returns()
 	local environment = {}
@@ -49,13 +49,13 @@ function M.ask(runner, steps, call, source, login, fail, next_)
 		environment = { "GIT_CONFIG_COUNT=2", "GIT_CONFIG_KEY_0=http." .. url .. ".extraHeader", "GIT_CONFIG_VALUE_0=Authorization: Basic " .. hash.base64(login.user_name .. ":" .. login.password),
 			"GIT_CONFIG_KEY_1=http.followRedirects", "GIT_CONFIG_VALUE_1=false" }
 	end
-	running.ask(runner, steps, call, { is_change = true, environment = environment, network = true }, function(trouble)
-		local why = trouble.is == "failed" and trouble.why or ""
+	running.ask(runner, steps, call, { has_side_effects = true, environment = environment, network = true }, function(trouble)
+		local why = trouble.discriminator == "failed" and trouble.error_message or ""
 		local for_what = why:match("could not read Username for '([^\n]-)'") or why:match("could not read Password for '([^\n]-)'") or why:match("Authentication failed for '([^\n]-)'")
 		if for_what then return next_(for_what) end
 		-- What git says when it reaches nobody, over HTTP and over SSH.
-		if why:find("Failed to connect to", 1, true) or why:find("ould not resolve host", 1, true) or why:find("ssh: connect to host", 1, true) then return fail({ is = "not now", why = why, again_in_ms = nil }) end
-		if why:find("unexpected disconnect", 1, true) or why:find("hung up unexpectedly", 1, true) then return fail({ is = "unclear", why = why }) end
+		if why:find("Failed to connect to", 1, true) or why:find("ould not resolve host", 1, true) or why:find("ssh: connect to host", 1, true) then return fail({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
+		if why:find("unexpected disconnect", 1, true) or why:find("hung up unexpectedly", 1, true) then return fail({ discriminator = "unclear", error_message = why }) end
 		fail(trouble)
 	end, function() next_(nil) end)
 end

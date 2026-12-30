@@ -13,26 +13,26 @@
 -- part of the state then, until a version is saved that has none. Only the Repository that began the merge knows what it came from and can give it up.
 -- Who wrote the lines can only be asked for in the newest version of a channel. A source is known by its address, its branches as "ADDRESS/CHANNEL", and
 -- only the channel called like the current one is brought. What is new is noted as such by list_unsaved, as with "pijul add".
-local commands = require("commands.running")
+local commands = require("commands.process_runner")
 local contents = require("files.file")
 local files_of = require("repositories.files")
 local folders = require("folders.folder")
 local json = require("web.json")
-local keeping = require("repositories.keeping")
-local insides = require("files.inside")
+local keeping = require("repositories.repository_implementation")
+local insides = require("files.container_formats")
 local pijul = require("commands.made.pijul")
-local places = require("commands.places")
+local places = require("commands.path_capabilities")
 local repositories = require("repositories.repository")
 local results = require("results")
-local running = require("repositories.running")
+local running = require("repositories.command_queue")
 local schema = require("net.schema")
 local times = require("services.times")
-local words = require("commands.words")
+local words = require("commands.argument_list")
 
---: Options = { tools = results.Tools, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
---: local Steps = results.Steps
+--: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
+--: local Steps = results.OperationSequence
 -- content: of a link where it leads
---: Entry = { is = OneOf("file", "link"), content = String, can_run = Boolean }
+--: Entry = { discriminator = OneOf("file", "link"), content = String, can_run = Boolean }
 --: Files = Map(String, Entry)
 --: Logged = { hash = String, state = String, found = keeping.Found, is_first = Boolean }
 --: Status = { path = String, what = String }
@@ -62,19 +62,19 @@ end
 return function(options)
 	--: is(options, Options)
 	local folder = options.folder
-	local runner = running.new({ tools = options.tools, program = options.program, place = options.place, is_busy = function() return false end, environment = options.environment })
+	local runner = running.new({ event_loop = options.tools, program = options.program, working_directory = options.place, is_busy_message = function() return false end, environment = options.environment })
 	local function look(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
-		running.look(runner, steps, call, fail, next_)
+		running.run_read_only(runner, steps, call, fail, next_)
 	end
 	local function run(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		running.run(runner, steps, call, fail, function() next_() end)
@@ -97,7 +97,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(channel, String)
 		--: is(count, Optional(Number))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Logged) }, {}))
 		--: returns()
 		local list = pijul.log
@@ -121,7 +121,7 @@ return function(options)
 	-- What differs from the newest state, folders too. is_new: whether something isn't noted yet.
 	local function read_status(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Statuses }, {}))
 		--: returns()
 		look(steps, pijul.status.call({ pijul.status.output_format("json") }), fail, function(output)
@@ -143,7 +143,7 @@ return function(options)
 	end
 	local function add_all(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		run(steps, pijul.add.call({ pijul.add.recursive(), pijul.add.text(".") }), fail, next_)
@@ -151,7 +151,7 @@ return function(options)
 	-- next_(the id of the newest state, or "" in an empty repository)
 	local function current(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ String }, {}))
 		--: returns()
 		read_status(steps, fail, function(status) read_log(steps, status.channel, 1, fail, function(all)
@@ -163,7 +163,7 @@ return function(options)
 	local function unpack(steps, file, fail, next_)
 		--: is(steps, Steps)
 		--: is(file, contents.File)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Files }, {}))
 		--: returns()
 		local files = {}
@@ -173,9 +173,9 @@ return function(options)
 			--: is(prefix, String)
 			--: is(done, Function({}, {}))
 			--: returns()
-			steps.now(results.list_all(folder_there.list, function(listed)
+			steps.set_current_operation(results.list_all(folder_there.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local at = 0
 				local function go_on()
 					--: returns()
@@ -183,13 +183,13 @@ return function(options)
 					local entry = listed.value[at]
 					if not entry then return done() end
 					local path = prefix .. entry.name
-					if entry.is == "folder" then return walk(entry, path .. "/", go_on)
-					elseif entry.is == "link" then files[path] = { is = "link", content = entry.leads_to, can_run = false }
-					elseif entry.is == "file" then
+					if entry.discriminator == "folder" then return walk(entry, path .. "/", go_on)
+					elseif entry.discriminator == "link" then files[path] = { discriminator = "link", content = entry.link_target, can_run = false }
+					elseif entry.discriminator == "file" then
 						local own = entry.file
-						return steps.now(own.read(function(content)
-							if content.is ~= "done" then return fail(content) end
-							files[path] = { is = "file", content = content.value, can_run = own.is_program == true }
+						return steps.set_current_operation(own.read(function(content)
+							if content.discriminator ~= "done" then return fail(content) end
+							files[path] = { discriminator = "file", content = content.value, can_run = own.is_program == true }
 							go_on()
 						end))
 					else return fail(results.failed(path .. " in the version isn't a file")) end
@@ -198,14 +198,14 @@ return function(options)
 				go_on()
 			end))
 		end
-		steps.now(options.gzip.look_inside(file, function(unpacked)
-			if unpacked.is ~= "done" then return fail(unpacked) end
+		steps.set_current_operation(options.gzip.look_inside(file, function(unpacked)
+			if unpacked.discriminator ~= "done" then return fail(unpacked) end
 			local content = unpacked.value
-			if content.is ~= "one content" then return fail(results.failed("the version isn't one content")) end
-			steps.now(options.tar.look_inside(content.file, function(inside)
-				if inside.is ~= "done" then return fail(inside) end
+			if content.discriminator ~= "one content" then return fail(results.failed("the version isn't one content")) end
+			steps.set_current_operation(options.tar.look_inside(content.file, function(inside)
+				if inside.discriminator ~= "done" then return fail(inside) end
 				local own = inside.value
-				if own.is ~= "folder" then return fail(results.failed("the version isn't a folder")) end
+				if own.discriminator ~= "folder" then return fail(results.failed("the version isn't a folder")) end
 				-- What can't be shown would be taken away by bringing it back.
 				if own.problems[1] then return fail(results.failed("the version can't be read: " .. own.problems[1])) end
 				walk(own.folder, "", function() next_(files) end)
@@ -216,7 +216,7 @@ return function(options)
 	local function read(steps, id, fail, next_)
 		--: is(steps, Steps)
 		--: is(id, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Files }, {}))
 		--: returns()
 		local known = states[id]
@@ -225,13 +225,13 @@ return function(options)
 		if state == "" then return next_({}) end
 		local archive, name = pijul.archive, HIDDEN .. "/" .. ARCHIVE
 		look(steps, archive.call({ archive.state(state), archive.raw("--channel=" .. channel), archive.o(name) }), fail, function()
-			files_of.find(steps, folder, name .. ".tar.gz", fail, function(written)
-				if not written or written.is ~= "file" then return fail(results.failed("pijul hasn't written the version")) end
+			files_of.find_entry(steps, folder, name .. ".tar.gz", fail, function(written)
+				if not written or written.discriminator ~= "file" then return fail(results.failed("pijul hasn't written the version")) end
 				local remove = written.remove
 				if not remove then return fail(results.failed("nothing can be removed from the folder")) end
 				unpack(steps, written.file, fail, function(files)
-					steps.now(remove(function(removed)
-						if removed.is ~= "done" then return fail(removed) end
+					steps.set_current_operation(remove(function(removed)
+						if removed.discriminator ~= "done" then return fail(removed) end
 						states[id], read_last[#read_last + 1] = files, id
 						if #read_last > MOST_STATES then states[table.remove(read_last, 1) or ""] = nil end
 						next_(files)
@@ -249,7 +249,7 @@ return function(options)
 		--: is(paths, List(String))
 		for path, one in pairs(before) do
 			local other = after[path]
-			if not other or other.is ~= one.is or other.content ~= one.content or other.can_run ~= one.can_run then paths[#paths + 1] = path end
+			if not other or other.discriminator ~= one.discriminator or other.content ~= one.content or other.can_run ~= one.can_run then paths[#paths + 1] = path end
 		end
 		for path in pairs(after) do if not before[path] then paths[#paths + 1] = path end end
 		table.sort(paths)
@@ -260,7 +260,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(paths, List(String))
 		--: is(files, Files)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		-- Those that go are first, as a folder can take the place of a file.
@@ -280,7 +280,7 @@ return function(options)
 
 	local function unsaved(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(keeping.Differing) }, {}))
 		--: returns()
 		read_status(steps, fail, function(first)
@@ -301,9 +301,9 @@ return function(options)
 							all[#all + 1] = { path = one.path, was_there = true, is_there = true }
 							return go_on()
 						end
-						files_of.find(steps, folder, one.path, fail, function(entry)
+						files_of.find_entry(steps, folder, one.path, fail, function(entry)
 							local is_there, was_there = false, before ~= nil and before[one.path] ~= nil
-							if entry then if entry.is == "folder" then is_there = false else is_there = true end end
+							if entry then if entry.discriminator == "folder" then is_there = false else is_there = true end end
 							if is_there or was_there then all[#all + 1] = { path = one.path, was_there = was_there, is_there = is_there } end
 							go_on()
 						end)
@@ -325,7 +325,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(description, String)
 		--: is(paths, Optional(List(String)))
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		-- In one word, as pijul doesn't take a value of its own that begins with "-".
@@ -346,7 +346,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(id, String)
 		--: is(status, Statuses)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(Clash) }, {}))
 		--: returns()
 		read(steps, id, fail, function(files)
@@ -377,7 +377,7 @@ return function(options)
 	end
 	local function open(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Optional(keeping.OpenMerge) }, {}))
 		--: returns()
 		read_status(steps, fail, function(status) read_log(steps, status.channel, 1, fail, function(log)
@@ -435,7 +435,7 @@ return function(options)
 	local function only_in(steps, channel, fail, next_)
 		--: is(steps, Steps)
 		--: is(channel, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(String) }, {}))
 		--: returns()
 		read_status(steps, fail, function(status) read_log(steps, status.channel, nil, fail, function(own) read_log(steps, channel, nil, fail, function(theirs)
@@ -450,7 +450,7 @@ return function(options)
 		--: is(steps, Steps)
 		--: is(branch, keeping.FoundBranch)
 		--: is(_, String)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ keeping.Became }, {}))
 		--: returns()
 		only_in(steps, branch.name, fail, function(hashes)
@@ -492,16 +492,16 @@ return function(options)
 	end
 	local function give_up(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
 		local now = merging
 		local ours = now and now.ours
 		if not now or not ours then return fail(results.failed("what was there before the merge isn't known any more")) end
 		local function lost(trouble)
-			--: is(trouble, results.Trouble)
+			--: is(trouble, results.ErrorResult)
 			--: returns()
-			fail({ is = "unclear", why = "the merge is only partly taken back: " .. results.why(trouble) })
+			fail({ discriminator = "unclear", error_message = "the merge is only partly taken back: " .. results.error_message_from_result(trouble) })
 		end
 		local function reset(go_on)
 			--: is(go_on, Function({}, {}))
@@ -529,7 +529,7 @@ return function(options)
 				if #back == 1 then return unrecord() end
 				run(steps, pijul.remove.call(back), function(trouble)
 					-- They aren't noted any more if they were settled by removing them. If it's something else, the next step says so.
-					if trouble.is == "failed" then unrecord() else lost(trouble) end
+					if trouble.discriminator == "failed" then unrecord() else lost(trouble) end
 				end, unrecord)
 			end) end)
 		end) end)
@@ -537,7 +537,7 @@ return function(options)
 
 	local function list_sources(steps, fail, next_)
 		--: is(steps, Steps)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(repositories.NewSource) }, {}))
 		--: returns()
 		look(steps, pijul.remote.call({}), fail, function(output)
@@ -554,10 +554,10 @@ return function(options)
 	local function reach(steps, call, fail, next_)
 		--: is(steps, Steps)
 		--: is(call, words.Call)
-		--: is(fail, Function({ results.Trouble }, {}))
+		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		running.ask(runner, steps, call, { is_change = true, network = true }, fail, function() next_() end)
+		running.ask(runner, steps, call, { has_side_effects = true, network = true }, fail, function() next_() end)
 	end
 
 	return keeping({ runner = runner, folder = folder, is_seen_by_others = false }, {
@@ -586,7 +586,7 @@ return function(options)
 				for _, path in ipairs(compare(own, other)) do
 					local before, after = own[path], other[path]
 					for _, one in ipairs({ before or after, after or before }) do
-						if one.is ~= "file" then return fail(results.failed(path .. " is a link, which this can't make or take away")) end
+						if one.discriminator ~= "file" then return fail(results.failed(path .. " is a link, which this can't make or take away")) end
 					end
 					if after and after.can_run ~= (before ~= nil and before.can_run) then return fail(results.failed(path .. " can be run as a program in only one of the versions, which this can't change")) end
 				end

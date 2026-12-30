@@ -1,12 +1,12 @@
--- Pictures by picture.picture, as a program sees them. FFmpeg runs in locked processes.
+-- Pictures by image.image, as a program sees them. FFmpeg runs in locked processes.
 --
 -- The files in data/tests/picture/ were made with ImageMagick and avifenc from nothing that is somebody's. four.jpg, alpha.* and p3.avif have 48x32
 -- pixels: red 200 30 40 at the upper left, green 30 180 60 at the upper right, blue 40 60 210 at the lower left, and light gray
 -- 240 240 230. In alpha.*, green is half transparent (128 of 255) and blue wholly. p3.avif says that these numbers mean the colors of
 -- Display P3. anim.*: 20x10, red, green and blue, for 0.2, 0.5 and 1 second. grid.avif is made of four tiles. bits.bmp: 9x7, one bit
 -- for a pixel, all white but 3, 2.
-local colors = require("picture.colors")
-local pictures = require("picture.picture")
+local colors = require("image.colors")
+local pictures = require("image.image")
 local support = ...
 local eq, memory, c = support.eq, support.memory, support.libc
 
@@ -180,7 +180,7 @@ function T.a_picture_made_of_tiles()
 		is_near(at(image, x, 24), COLORS[i % 2 == 1 and "B" or "W"], 3, "below, " .. x)
 	end
 	-- Across the seam.
-	local some = read(picture, { part = { x = 40, y = 3, width = 17, height = 5 } })
+	local some = read(picture, { crop_rectangle = { x = 40, y = 3, width = 17, height = 5 } })
 	for y = 0, 4 do
 		for x = 0, 16 do is_near(at(some, x, y), at(image, x + 40, y + 3), 0, "a part at " .. x .. " " .. y) end
 	end
@@ -267,7 +267,7 @@ function T.a_broken_tile_leaves_the_others()
 end
 
 function T.what_a_file_says_of_a_picture()
-	local heif = support.library("picture.heif")
+	local heif = support.library("image.heif")
 	local function about(bytes, id)
 		local properties_of = heif(function(from, count) return bytes:sub(from + 1, from + count) end)
 		return properties_of and properties_of(id or 1)
@@ -320,7 +320,7 @@ function T.each_way_that_a_picture_can_be_turned()
 		has(read(picture, { fit = { width = 16, height = 16 } }), wanted, "small, way " .. way)
 		-- Any part has the pixels of the whole.
 		local part = { x = 5, y = 9, width = 23, height = 11 }
-		local some = read(picture, { part = part })
+		local some = read(picture, { crop_rectangle = part })
 		for y = 0, 10 do
 			for x = 0, 22 do is_near(at(some, x, y), at(all, x + 5, y + 9), 0, "way " .. way .. " at " .. x .. " " .. y) end
 		end
@@ -348,8 +348,8 @@ function T.sizes()
 		assert(why:find(wanted, 1, true), why)
 	end
 	refused({ number = 1 }, "the number of a picture can't be 1")
-	refused({ part = { x = 40, y = 0, width = 9, height = 1 } }, "the width of a part can't be 9")
-	refused({ part = { x = 0.5, y = 0, width = 9, height = 1 } }, "the left of a part can't be 0.5")
+	refused({ crop_rectangle = { x = 40, y = 0, width = 9, height = 1 } }, "the width of a part can't be 9")
+	refused({ crop_rectangle = { x = 0.5, y = 0, width = 9, height = 1 } }, "the left of a part can't be 0.5")
 	refused({ size = { width = 2 ^ 20, height = 2 ^ 20 } }, "an image can't have 1048576x1048576 pixels")
 	refused({ size = { width = 0, height = 5 } }, "the width of an image can't be 0")
 	has(read(picture), "RGBW", "after what was refused")
@@ -434,7 +434,7 @@ end
 
 function T.pixels_of_one_bit()
 	local picture = open("bits.bmp")
-	local some = read(picture, { part = { x = 3, y = 1, width = 5, height = 4 } })
+	local some = read(picture, { crop_rectangle = { x = 3, y = 1, width = 5, height = 4 } })
 	for y = 0, 3 do
 		for x = 0, 4 do eq(at(some, x, y)[2], x == 0 and y == 1 and 0 or 255) end
 	end
@@ -522,11 +522,11 @@ end
 -- A content's file has no name that says what it is, and lies in a directory that only this user can look into.
 function T.a_picture_of_a_store_is_opened_by_its_path()
 	local directory, now = support.directory(), 0
-	local keeper = assert(require("things.store").open({ library = support.sqlite, memory = memory, path = directory.path .. "/things", random = function(n) return ("r"):rep(n) end,
+	local keeper = assert(require("object_store.store").open({ library = support.sqlite, memory = memory, path = directory.path .. "/things", random = function(n) return ("r"):rep(n) end,
 		clock = function() return 1 end, log = fail, now_ms = function()
 			now = now + 1
 			return now
-		end, contents = require("things.contents").open({ files = support.files, memory = memory, directory = directory.path .. "/things-contents",
+		end, contents = require("object_store.blob_files").open({ files = support.files, memory = memory, directory = directory.path .. "/things-contents",
 			random = function(n) return ("r"):rep(n) end, clock = function() return 1 end }) }))
 	local content
 	keeper.take_in(path_of("four.jpg"), function(one, why) content = assert(one, why) end)
