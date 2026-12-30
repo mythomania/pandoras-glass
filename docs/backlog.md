@@ -170,7 +170,11 @@ might as well think carefully about it".
       It's kept as a structure, and Lua is made from that. Single files picked from a group aren't part of the program.
     - To run it: "check once + permissions dialog (iff necessary) + loadstring". Once for each change of the structure; the value of a divider is an argument. Grabbing files is the permission for them. Results are written on Ctrl+S.
       Each call of a group pauses, so a loop that never ends doesn't freeze the app and can be stopped.
+    - Also wanted by the user: "cron, `watch -n 1`, text find and replace, selecting files matching a certain pattern, naming batch converted files using e.g. %counter%_%originalfilename%_%MM%_%DD%_%YYYY%_%HH%:%mm%:%ss% etc etc".
+      The assistant's thoughts on these: a counter depends on the order of the whole group, so it isn't a function of one file; a date has to say which one it is (today's, the file's, the photo's);
+      a program can also be started by a time or by a file that arrives, not only by hand.
     - Open: whether the interfaces are few enough to show all of them at first.
+    - Open: a program that runs by itself writes without Ctrl+S. The assistant's proposal: setting it to run by itself is the permission, and undo works as always.
   - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
     Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
   - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
