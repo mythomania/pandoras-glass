@@ -222,6 +222,15 @@ might as well think carefully about it".
   - **Array accesses proven in range by the type checker,** as in Wuffs (the user's example). Today each access to a `bind.memory` is checked at runtime. The assistant's: number types with ranges, facts from conditions and loops, memories with their size in the type;
     the checker doesn't search for proofs, so it stays fast. A mistake in the checker or in `lua_library.lua` would then corrupt memory and break the sandbox. So the runtime checks stay in at first, and one that fails on a proven access shows a mistake in the checker.
     To consider: numbers that aren't integers, NaN, facts about values that change, shared memory that another process shrinks. Not measured yet: what the runtime checks cost.
+  - **Notes.** Still being discussed ("we're not done"), nothing built. What isn't quoted is the assistant's.
+    - What people note down is "structured data": a list, a phone number, a sketch, a photo, and also "browser bookmarks... cli commands... software...". That it's only text while somebody writes it "is as idiotic as saying programming languages are text"; "if anything the text is garbage".
+      For "milk, eggs, bread", writing is right.
+    - Not a separate notes app and not a mode of its own: what somebody keeps are the same things that the app shows already.
+    - "sticky notes + hotkey": a global shortcut opens a new note, without asking for a name or a place. "the notes you write with the hotkey shouldnt all be sticky".
+    - A sticky note reminds at the right moment without being looked for. It sticks to a thing, not to the screen, and is shown where that thing is. "page and project are things", like files, people, programs and other notes, so there is no rule for each.
+      A note that is in the way is "in the wrong place"; closing it is no answer to that.
+    - What is open in other apps comes from one interface with several implementations: a browser extension, accessibility, the files and folders that a process has open, media players, window titles. None of it was tried for this.
+    - Open: how a note is stuck to something; notes whose moment is a time ("call mom at 6" was the assistant's example); how notes that aren't sticky are found again.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
