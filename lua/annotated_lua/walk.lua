@@ -2506,7 +2506,8 @@ return function(state, types, annotations, library)
 						types.bind(type, goal, where)
 					end
 				end
-				types.constrain(type, wanted, where)
+				-- What a parameter is said to be is demanded of the callers.
+				types.constrain(type, in_signature[call_node] and wanted or types.stored(wanted), where)
 				stated[declaration] = wanted
 				set_type(declaration, wanted.kind == "union" and from_here(wanted, node) or wanted, true)
 			end
@@ -2547,10 +2548,13 @@ return function(state, types, annotations, library)
 			letters = outer
 			if mistakes > before or lower.is_wrong or upper.is_wrong then
 				return
+			elseif lower.kind == "prim" and upper.kind == "prim" and lower.plain ~= upper.plain then
+				report(node, messages.extends_plain(show(lower), lower.plain, show(upper), upper.plain))
+				return
 			elseif lower.declared and upper.declared and lower.kind ~= upper.kind then
 				report(node, messages.extends_kinds(show(lower), show(upper), lower.kind == "function"))
 				return
-			elseif lower.kind ~= upper.kind or not (lower.declared or lower.open) or not upper.declared
+			elseif lower.kind ~= upper.kind or not (lower.declared or lower.open) or not (upper.declared or upper.kind == "prim")
 				or node.args[1].type == "Table" or node.args[2].type == "Table" then
 				report(node, messages.extends_target())
 				return
@@ -2648,7 +2652,7 @@ return function(state, types, annotations, library)
 					file.refused[#file.refused + 1] = statement
 					local target = kind == "Assign" and #statement.targets == 1 and statement.targets[1]
 					if target and target.type == "Name" then
-						report(statement, messages.type_declaration(target.name), nil, nil, nil, file.path .. " " .. target.name)
+						report(statement, (messages.type_declaration(target.name)), nil, nil, nil, file.path .. " " .. target.name)
 					else
 						report(statement, messages.wrong_annotation(name))
 					end

@@ -17,7 +17,7 @@ local M = {}
 --: local Fields = schema.Fields
 --: Options = { tools = http.Tools, reach = streams.Reach, path = String, headers = List(http.Header), silent_ms = Number }
 --: Heard = { text = Optional(String), ending = Optional(OneOf("finished", "too long", "refused")), trouble = Optional(results.Trouble) }
---: Told = results.Told(results.Part(model.Piece))
+--: local Told = results.Told(results.Part(model.Piece))
 
 local function read(text)
 	--: is(text, String)

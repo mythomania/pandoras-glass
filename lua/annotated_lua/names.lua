@@ -221,7 +221,7 @@ local function checker(data, inside, files)
 		local name = node.target or node.targets[1]
 		local value = node.values and node.values[1]
 		if level == 0 or name.type ~= "Name" or node.targets and (#node.targets ~= 1 or #node.values ~= 1
-			or value.type ~= "Table" and value.type ~= "Call") then
+			or value.type ~= "Table" and value.type ~= "Call" and value.type ~= "Name" and value.type ~= "Index") then
 			return nil
 		end
 		local variable = visible[name.name]

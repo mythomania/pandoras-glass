@@ -63,9 +63,10 @@ return function(types)
 				and (passes == true or fits(type, demand.no, seen, orders))
 		elseif kind == "ordered" then
 			-- Only Numbers can be compared, or only Strings.
-			local base = demand.base or orders[demand] or type
+			local own = type.kind == "prim" and types.base_of(type) or type
+			local base = demand.base or orders[demand] or own
 			orders[demand] = base
-			return base == type and (type == types.NUMBER or type == types.STRING)
+			return base == own and (own == types.NUMBER or own == types.STRING)
 		end
 		for _, member in ipairs(demand.members or {}) do
 			if fits(type, member, seen, orders) then

@@ -139,7 +139,7 @@ local function new_reader(module_name)
 
 	local function describe_one(type)
 		if type.kind == "prim" then
-			return { is = type.name == "String" and "text" or type.name:lower(), annotation = type.name }
+			return { is = type.plain == "String" and "text" or (type.plain or type.name):lower(), annotation = type.plain or type.name }
 		elseif type.kind == "nil" then
 			return { is = "nil" }
 		elseif type.kind == "literal" and type.base.name == "String" then

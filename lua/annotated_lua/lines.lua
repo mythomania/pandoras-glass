@@ -49,7 +49,7 @@ return function(types)
 		if type.kind == "literal" then
 			return KINDS[type.base.name]
 		elseif type.kind == "prim" then
-			return KINDS[type.name]
+			return KINDS[type.plain]
 		end
 		return (type.kind == "nil" or type.kind == "table" or type.kind == "function") and type.kind or nil
 	end

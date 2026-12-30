@@ -18079,4 +18079,210 @@ function m.find(songs, name)
 	return nil, "there is no " .. name
 end
 return m]] } },
+{ "99 a String is no SongName", "refused", [[
+--: SongName = String
+local function play(name)
+	--: is(name, SongName)
+	--: returns()
+end
+local text = "a" .. "b"
+play(text)
+play("a")]] },
+{ "99 a SongName is no String", "refused", [[
+--: SongName = String
+local function shout(text)
+	--: is(text, String)
+	--: returns(String)
+	return text:upper()
+end
+local name = "a" --: is(name, SongName)
+return shout(name)]] },
+{ "99 a SongName that extends String", "passes", [[
+--: SongName = String
+--: extends(SongName, String)
+local function shout(text, other)
+	--: is(text, String); is(other, Optional(String))
+	--: returns(String)
+	return text:upper() .. (other or "")
+end
+local name = "a" --: is(name, SongName)
+assert(name < "b" and #name == 1 and name .. "b" == "ab" and name:upper() == "A")
+assert(shout(name, name) == "AA")]] },
+{ "99 a String where a SongName extends it", "refused", [[
+--: SongName = String
+--: extends(SongName, String)
+local function play(name)
+	--: is(name, SongName)
+	--: returns()
+end
+local name = "a" --: is(name, SongName)
+play(name:upper())]] },
+{ "99 one named String for another", "refused", [[
+--: SongName = String; AlbumName = String
+--: extends(SongName, String); extends(AlbumName, String)
+local function play(name)
+	--: is(name, SongName)
+	--: returns()
+end
+local album = "a" --: is(album, AlbumName)
+play(album)]] },
+{ "99 a name of a named String", "passes", [[
+--: Name = String; SongName = Name
+--: extends(SongName, Name)
+local function greet(name)
+	--: is(name, Name)
+	--: returns(Name)
+	return name
+end
+local song = "a" --: is(song, SongName)
+assert(greet(song) == "a")]] },
+{ "99 a name of a named String, the other way round", "refused", [[
+--: Name = String; SongName = Name
+--: extends(SongName, Name)
+local function play(name)
+	--: is(name, SongName)
+	--: returns()
+end
+local name = "a" --: is(name, Name)
+play(name)]] },
+{ "99 what is makes a SongName of", "refused", [[
+--: SongName = String; Count = Number
+--: extends(Count, Number)
+local one = 5 --: is(one, SongName)
+local two = nil --: is(two, SongName)
+local three = {} --: is(three, SongName)
+local count = 5 --: is(count, Count)
+local four = count --: is(four, SongName)
+local five = "a" --: is(five, SongName)
+local six = five --: is(six, String)]] },
+{ "99 what is makes an Optional(SongName) of", "passes", [[
+--: SongName = String
+local function first(list)
+	--: is(list, List(String))
+	--: returns(Optional(SongName))
+	local found = list[1] --: is(found, Optional(SongName))
+	return found
+end
+assert(first({ "a" }) and not first({}))]] },
+{ "99 is on what may be a number", "refused", [[
+--: SongName = String
+local function name_of(value)
+	--: is(value, OneOf(String, Number))
+	--: returns(SongName)
+	local name = value --: is(name, SongName)
+	return name
+end
+return name_of(1)]] },
+{ "99 a parameter doesn't become a SongName by accident", "refused", [[
+--: SongName = String
+local function play(name)
+	--: is(name, SongName)
+end
+play("a" .. "b")]] },
+{ "99 a list of SongNames", "refused", [[
+--: SongName = String
+--: extends(SongName, String)
+local names = {} --: is(names, List(SongName))
+names[1] = "a" .. "b"
+local texts = names --: is(texts, List(String))]] },
+{ "99 arithmetic with a Moment", "refused", [[
+--: Moment = Number
+local now = 5 --: is(now, Moment)
+local later = now + 1
+local is_late = now < now
+local text = now .. ""]] },
+{ "99 comparing SongNames, and testing what they are", "passes", [[
+--: SongName = String; IsLoud = Boolean
+local function kind(value)
+	--: is(value, OneOf(SongName, Number))
+	--: returns(String)
+	if type(value) == "string" then
+		local name = value --: is(name, SongName)
+		assert(name == value)
+		return "name"
+	end
+	return "number " .. value + 1
+end
+local name = "a" --: is(name, SongName)
+local loud = false --: is(loud, IsLoud)
+assert(kind(name) == "name" and kind(1) == "number 2")
+if loud then error("loud") end]] },
+{ "99 a named Boolean can be false", "refused", [[
+--: IsLoud = Boolean
+local function loud(value)
+	--: is(value, IsLoud)
+	--: returns(IsLoud)
+	return value
+end
+local yes = true --: is(yes, IsLoud)
+local sure = loud(yes) and 5
+return sure + 1]] },
+{ "99 cases that are the same at runtime", "refused", [[
+--: SongName = String; AlbumName = String
+--: One = OneOf(SongName, AlbumName)
+--: Two = OneOf(SongName, String)
+--: Three = OneOf(SongName, "none")]] },
+{ "99 names that go wrong", "refused", [[
+--: A = B; B = A
+--: C = C
+--: D = E
+--: F = { x = Number }
+--: G = F
+--: SongName = String; Count = Number
+--: extends(SongName, Number)
+--: extends(SongName, Count)
+--: extends(String, SongName)]] },
+{ "99 a SongName of another file", "refused", { main = [[
+local songs = require("songs")
+--: local SongName = songs.SongName
+local function play(name)
+	--: is(name, SongName)
+	--: returns()
+end
+play(songs.first())
+play("b" .. "c")
+return songs.first() .. ""]],
+songs = [[
+--: SongName = String
+local songs = {}
+function songs.first()
+	--: returns(SongName)
+	local name = "a" --: is(name, SongName)
+	return name
+end
+return songs]] } },
+{ "99 a SongName of another file, as a String", "passes", { main = [[
+local songs = require("songs")
+--: OwnName = songs.SongName
+--: extends(OwnName, songs.SongName)
+local own = "b" --: is(own, OwnName)
+assert(songs.shout(own) == "B")
+assert(songs.first() .. "" == "a")]],
+songs = [[
+--: SongName = String
+--: extends(SongName, String)
+local songs = {}
+function songs.first()
+	--: returns(SongName)
+	local name = "a" --: is(name, SongName)
+	return name
+end
+function songs.shout(name)
+	--: is(name, SongName)
+	--: returns(String)
+	return name:upper()
+end
+return songs]] } },
+{ "99 what another file makes a SongName of", "refused", { main = [[
+local songs = require("songs")
+songs.make("a" .. "b")
+songs.make(5)]],
+songs = [[
+--: SongName = String
+local songs = {}
+function songs.make(text)
+	local name = text --: is(name, SongName)
+	return name
+end
+return songs]] } },
 }

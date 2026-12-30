@@ -40,6 +40,8 @@ local function show(type, depth)
 		return type.name .. "(" .. table.concat(args, ", ") .. ")"
 	elseif kind == "prim" or kind == "param" or kind == "constructor" then
 		return type.name
+	elseif kind == "stored" then
+		return type.of.name
 	elseif kind == "union" and type.base and type.base.args then
 		return "Optional(" .. show(type.base, depth) .. ")"
 	elseif kind == "literal" then

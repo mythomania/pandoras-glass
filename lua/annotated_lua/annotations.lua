@@ -113,8 +113,14 @@ return function(types)
 
 		-- At least one field has to tell the cases apart: a string literal in each, and never the same.
 		local function check_cases(node, union)
-			local cases, has = {}, {}
+			local cases, has, plain = {}, {}, {}
 			for _, member in ipairs(union.members or {}) do
+				local stored = member.plain or member.base and member.base.plain
+				local other = plain[stored or union]
+				if other and (other.declared or member.declared) then
+					return fail(node, messages.same_plain(show(other), show(member), stored))
+				end
+				plain[stored or union] = stored and (other or member)
 				local kind = member.kind == "function" and "Function" or member.kind == "table" and member.index and not member.open
 					and "List or Map"
 				if member.kind == "param" then
@@ -274,6 +280,13 @@ return function(types)
 			local type = resolve(node, true)
 			if type.unfinished then
 				type = fail(node, messages.circular_type(name))
+			end
+			if type.kind == "prim" then
+				type = { kind = "prim", name = name, plain = type.plain, declared = true }
+				begin(type)
+				return type
+			elseif node.type ~= "Call" and not type.is_wrong then
+				type = fail(node, messages.type_declaration(name))
 			end
 			types.adjust(type, 0)
 			types.finish_union(union, type)

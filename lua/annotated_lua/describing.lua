@@ -141,7 +141,9 @@ return function(whole)
 	function show(type, depth, is_read, seen)
 		local kind = type.kind
 		seen = seen or {}
-		if kind == "prim" then
+		if kind == "stored" then
+			return type.of.name
+		elseif kind == "prim" then
 			return type.name
 		elseif kind == "param" then
 			return type.name

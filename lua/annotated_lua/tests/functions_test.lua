@@ -6,9 +6,14 @@ local run = require("annotated_lua.tests.runner")(outside)
 local seed, count = tonumber(outside.arguments[1]), tonumber(outside.arguments[2])
 
 local HEAD = "--: Animal = { name = String }\n--: Dog = { name = String, age = Number }\n--: extends(Dog, Animal)\n"
-local VALUES = { Number = "1", String = "\"a\"", Animal = "{ name = \"Tom\" }", Dog = "{ name = \"Rex\", age = 3 }" }
+	.. "--: Name = String; SongName = Name; Moment = Number\n--: extends(SongName, Name); extends(Name, String)\n"
+	.. "local name = \"a\" --: is(name, Name)\nlocal song_name = \"a\" --: is(song_name, SongName)\nlocal now = 1 --: is(now, Moment)\n"
+-- What each can be used as, besides itself
+local ABOVE = { Dog = { Animal = true }, Name = { String = true }, SongName = { Name = true, String = true }, Moment = {} }
+local PLAIN = { "Number", "String", "Animal", "Dog", "Name", "SongName", "Moment" }
+local VALUES = { Name = "name", SongName = "song_name", Moment = "now", Number = "1", String = "\"a\"", Animal = "{ name = \"Tom\" }", Dog = "{ name = \"Rex\", age = 3 }" }
 
--- A type: { is = "Number" | "String" | "Animal" | "Dog" | "Optional" (of) | "Named" (a declared one)
+-- A type: { is = one of PLAIN | "Optional" (of) | "Named" (a declared one)
 -- | "Function" (params, result?) }. A declared one: { name, func, parents }
 local function text_of(type)
 	if type.is == "Optional" then
@@ -43,7 +48,7 @@ local function fits(a, b)
 	elseif b.is == "Named" then
 		return a.is == "Named" and descends(a.named, b.named)
 	elseif b.is ~= "Function" then
-		return a.is == b.is or a.is == "Dog" and b.is == "Animal"
+		return a.is == b.is or ABOVE[a.is] ~= nil and ABOVE[a.is][b.is] == true
 	end
 	a = a.is == "Named" and a.named.func or a
 	if a.is ~= "Function" or #a.params > #b.params or b.result and not a.result then
@@ -73,7 +78,7 @@ local function program(random)
 	local function a_type(depth)
 		local kind = random(depth > 0 and 9 or 6)
 		if kind <= 4 then
-			return { is = ({ "Number", "String", "Animal", "Dog" })[kind] }
+			return { is = PLAIN[random(#PLAIN)] }
 		elseif kind == 5 and all[1] or kind == 6 and all[1] then
 			return { is = "Named", named = all[random(#all)] }
 		elseif kind == 7 then

@@ -76,7 +76,7 @@ return function(types, scope, taken, is_own)
 		local kind = type.kind
 		if type.is_wrong then
 			return none("unknown")
-		elseif kind == "prim" then
+		elseif kind == "prim" and not type.declared then
 			return type.name
 		elseif kind == "literal" then
 			return type.base.name

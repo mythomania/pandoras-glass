@@ -104,7 +104,7 @@ function M.is_ignored(levels, name, is_folder)
 	return false
 end
 
---: Told = results.Told(results.Part(folders.Entry))
+--: local Told = results.Told(results.Part(folders.Entry))
 
 function M.noted(o)
 	--: is(o, ToNote)

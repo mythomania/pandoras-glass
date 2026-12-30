@@ -1376,7 +1376,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'String' is not declared for code: only annotations have it
 == 17 a type declared twice
 2: the type 'Song' is declared twice
-3: 'List' can only be declared as a table or OneOf, as in List = { x = Number }
+3: 'List' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in List = { x = Number }
 == 18 library functions as values with their results
 8: cannot use 'function(a, b) return match(a, b) end' as a Number or nil: it can be a String or a Number, depending on the pattern
 9: this function returns a String, but 'use' needs it to return a Number or nil
@@ -2102,7 +2102,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'ipairs' needs a List, but 'song' is a Song
 7: '#' needs a String or a List, but 'song' is a Song
 == 23 a circle of declared types
-1: 'A' can only be declared as a table or OneOf, as in A = { x = Number }
+1: type 'A' is declared as itself
+   help: give it fields, as in A = { next = Optional(A) }
 2: type 'B' is declared as itself
    help: give it fields, as in B = { next = Optional(B) }
 4: type 'C' is declared as itself
@@ -2175,10 +2176,10 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'nothing' is not a module that this file can require
 4: '+' needs a Number, but 's.name' is a String
 == 24 types that aren't declared rightly
-1: 'Song' can only be declared as a table or OneOf, as in Song = { x = Number }
+1: 'Song' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in Song = { x = Number }
 2: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 3: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
-6: 'x' can only be declared as a table or OneOf, as in x = { x = Number }
+6: 'x' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in x = { x = Number }
 7: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 8: 'is' is written as in is(song, Song)
 9: 'extends' is written as in extends(Dog, Animal)
@@ -2540,7 +2541,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
    help: add a branch for C, or 'else'
 6: 'z' is not declared
 == 31 found by a search, 29
-1: 'Album' can only be declared as a table or OneOf, as in Album = { x = Number }
+1: 'more' is not declared
 1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 31 found by a search, 30
 1: 'f' is not declared
@@ -5164,7 +5165,7 @@ m2.lua:14: 'p100' is not declared
 14: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 15: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 16: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
-17: 'X' can only be declared as a table or OneOf, as in X = { x = Number }
+17: 'X' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in X = { x = Number }
 18: 'S' is not declared
 == 93 the letter of a function in a type that it uses
 5: 'T' is not declared
@@ -5285,7 +5286,7 @@ m2.lua:14: 'p100' is not declared
 == 94 what isn't a declaration of a type, 1
 1: an annotation can be Song = { name = String }, is(song, Song), returns(Song, Nil), is_function(string.rep, { String, Number }, { String }) or extends(Dog, Animal)
 == 94 what isn't a declaration of a type, 2
-1: 'Aa' can only be declared as a table or OneOf, as in Aa = { x = Number }
+1: 'Aa' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in Aa = { x = Number }
 == 92 named functions, 2
 11: 'use' needs a Blur, but 'edges' is a Sharpen, which isn't declared as one
    help: Sharpen takes and returns what a Blur has to. If it's meant to be one, write --: extends(Sharpen, Blur)
@@ -5739,7 +5740,8 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
    help: did you mean 'Aa'?
 2: type 'Bb' is declared as itself
    help: give it fields, as in Bb = { next = Optional(Bb) }
-3: 'Cc' can only be declared as a table or OneOf, as in Cc = { x = Number }
+3: type 'Cc' is declared as itself
+   help: give it fields, as in Cc = { next = Optional(Cc) }
 == 96 a type for an Optional doesn't name another Optional
 6: 'f' needs a Short, but "a" is a String
 6: 'f' needs a Number or nil, but "b" is a String
@@ -6099,3 +6101,60 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 98 one of several results from another file, not tested
 3: 'why' is possibly nil
    help: test it first, as in: if why then
+== 99 a String is no SongName
+7: 'play' needs a SongName, but 'text' is a String
+8: 'play' needs a SongName, but "a" is a String
+== 99 a SongName is no String
+8: 'shout' needs a String, but 'name' is a SongName
+== 99 a String where a SongName extends it
+8: 'play' needs a SongName, but 'name:upper()' is a String, and not every String is a SongName
+== 99 one named String for another
+8: 'play' needs a SongName, but 'album' is an AlbumName
+== 99 a name of a named String, the other way round
+8: 'play' needs a SongName, but 'name' is a Name, and not every Name is a SongName
+== 99 what is makes a SongName of
+3: 'one' has to be a SongName here, but is a Number
+4: 'two' has to be a SongName here, but is possibly nil
+   help: test it first, as in: if two then
+5: 'three' has to be a SongName here, but is a table
+7: 'four' has to be a SongName here, but is a Count
+9: 'six' has to be a String here, but is a SongName
+== 99 is on what may be a number
+5: 'name' has to be a SongName here, but is a Number
+== 99 a parameter doesn't become a SongName by accident
+5: 'play' needs a SongName, but "a" .. "b" is a String
+== 99 a list of SongNames
+4: 'names[1]' needs a SongName or nil, but "a" .. "b" is a String, and not every String is a SongName
+5: 'texts' contains a SongName, but it has to be a List(String)
+   help: it has to be of exactly the same type, as any String can be put into it
+== 99 arithmetic with a Moment
+3: '+' needs a Number, but 'now' is a Moment
+4: '<' needs a Number or a String, but 'now' is a Moment
+4: '<' needs a Number or a String, but 'now' is a Moment
+5: '..' needs a String or a Number, but 'now' is a Moment
+== 99 a named Boolean can be false
+9: '+' needs a Number, but 'sure' is an IsLoud
+== 99 cases that are the same at runtime
+2: OneOf cannot tell SongName from AlbumName: when the program runs, both are a String
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+3: OneOf cannot tell SongName from String: when the program runs, both are a String
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+4: OneOf cannot tell SongName from String: when the program runs, both are a String
+   help: put each in a table with a field that names it, as in { kind = "first", value = ... }
+== 99 names that go wrong
+1: type 'B' is declared as itself
+   help: give it fields, as in B = { next = Optional(B) }
+2: type 'C' is declared as itself
+   help: give it fields, as in C = { next = Optional(C) }
+3: 'E' is not declared
+   help: a letter stands for any type only in the annotation of a function that is defined once, or inside of that function
+5: 'G' can only be declared as a table, a OneOf, a String, a Number or a Boolean, as in G = { x = Number }
+   help: if it's only a short name for a type that has one, write local before it, as in local Song = songs.Song
+7: 'SongName' can't extend 'Number': the one is a String, the other a Number
+8: 'SongName' can't extend 'Count': the one is a String, the other a Number
+9: 'extends' needs a declared type or a class, and then a declared type, as in extends(Dog, Animal)
+== 99 a SongName of another file
+8: 'play' needs a SongName, but "b" .. "c" is a String
+9: '..' needs a String or a Number, but 'songs.first()' is a SongName
+== 99 what another file makes a SongName of
+3: 'songs.make' needs a SongName, but 5 is a Number

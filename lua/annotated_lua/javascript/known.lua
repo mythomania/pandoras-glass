@@ -10,7 +10,7 @@ local tree = require("annotated_lua.javascript.tree")
 local add_proof = require("annotated_lua.javascript.proof")
 local strip, each = tree.strip, tree.each
 
-local BOOLEAN = { kind = "prim", name = "Boolean" }
+local BOOLEAN = { kind = "prim", name = "Boolean", plain = "Boolean" }
 
 return function(c)
 	local facts, source = c.facts, c.facts.source

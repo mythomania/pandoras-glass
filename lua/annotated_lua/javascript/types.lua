@@ -204,7 +204,7 @@ return function(path, module_name, own)
 		local has, parts, is_optional = {}, {}, false
 		for _, one in ipairs(list) do
 			if one.kind == "prim" then
-				has[one.name] = true
+				has[one.plain or one.name] = true
 			elseif one.kind == "literal" and one.base.name == "Boolean" then
 				has[one.value] = true
 			end
@@ -220,7 +220,7 @@ return function(path, module_name, own)
 			if one.kind == "nil" then
 				is_optional = true
 			elseif one.kind == "prim" then
-				add(one.name:lower())
+				add((one.plain or one.name):lower())
 			elseif one.kind == "literal" and one.base.name == "Boolean" then
 				add(has.Boolean and "boolean" or tostring(one.value))
 			elseif one.kind == "literal" then

@@ -35,7 +35,7 @@ local M = {}
 local MOST, MOST_HELD, BEGINS, SMALL, LARGE, PART = 5000, 256 * 2 ^ 20, 4096, 2 ^ 17, 4 * 2 ^ 20, 2 ^ 20
 M.MOST = MOST
 
---: Told = results.Told(results.Part(folders.Entry))
+--: local Told = results.Told(results.Part(folders.Entry))
 
 function M.new(o)
 	--: is(o, Options)

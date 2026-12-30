@@ -103,7 +103,8 @@ becomes whichever it's first used as.
 ### Declared types are nominal
 
 Two declared types with the same fields or signature are different types unless `extends` relates them, because equal structure rarely means equal
-meaning. A `OneOf` is the exception: its name is only an alias for its cases.
+meaning. So is a `String`, `Number` or `Boolean` that gets a name, see below. For now, a `OneOf`, `List`, `Map`, `Set` or `Optional` is
+the exception, and what another module's type with parameters makes, such as `Told = results.Told(Song)`: the name is only an alias for it.
 
 ```lua
 --: Animal = { name = String }
@@ -126,6 +127,27 @@ main.lua:9:14: error: 'greet' needs an Animal, but 'dog' is a Dog, which isn't d
 A literal written where a type is expected gets that type, so callbacks need no annotation. A named function type such as `Blur` only accepts function
 literals, functions annotated with `is(f, Blur)`, and subtypes. The reverse is allowed: a `Blur` can be used as a plain `Function(...)` with the same
 signature. To accept any callback, use `Function({}, {})`.
+
+A named `String`, `Number` or `Boolean` costs nothing when the program runs:
+
+```lua
+--: SongName = String; AlbumName = String
+--: extends(SongName, String)
+
+local function play(name)
+	--: is(name, SongName)
+	--: returns(String)
+	return "playing " .. name
+end
+local name = "One" --: is(name, SongName)
+return play(name)
+```
+
+- A `String` isn't a `SongName`, not even one that is written there: `play("One")` is an error. `is` on a local makes one of a `String`.
+- With `extends(SongName, String)`, a `SongName` can be used as a `String`. Without it, as with `AlbumName`, `..`, `<`, `#` and the methods of strings refuse it.
+- A `OneOf` can't have two cases that are the same when the program runs, such as `SongName` and `AlbumName`.
+
+`--: local Song = songs.Song` declares nothing. It's a short name in this file for the type of the other module.
 
 ### Functions and results
 
