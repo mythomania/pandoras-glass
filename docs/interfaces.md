@@ -12,7 +12,7 @@ An interface describes something that people do on a computer. Code that uses a 
 
 ### Results (`lua/results.lua`)
 
-No function blocks. An asynchronous function returns a `Running` at once, which can be stopped, and calls `told` exactly once, later, with a result:
+No function blocks. An asynchronous function returns an `Operation` at once, which can be canceled, and calls its `ResultCallback` exactly once, later, with a result:
 
 | Result | Did it happen? | Retry? |
 |---|---|---|
@@ -20,14 +20,14 @@ No function blocks. An asynchronous function returns a `Running` at once, which 
 | `failed`, with a reason | no, or only partly where the interface says so | not without a change |
 | `not now`, with a reason | no | later |
 | `unclear`, with a reason | unknown | it might happen twice |
-| `stopped` | no, the caller stopped it in time | |
+| `stopped` | no, the caller canceled it in time | |
 
 A stop that comes too late to know the outcome results in `unclear`. Never report `failed` if the operation may have happened.
 
-- **Long lists** return a `Part`: `{ items, losses, list_more }`. `list_more` fetches the next part and is nil at the end.
-- **Losses.** A function that can succeed while losing something returns `WithLosses(T)`: `{ value, losses }`. A `Part` has `losses` too, for items that exist but can't be read; otherwise "can't be read" would look like "doesn't exist". User-written text goes only into a loss's `content`, so that logs can omit it.
-- **Followers** receive events: `started` when listening begins, `heard` for each event, and `interrupted` when nothing can be received for now. It resumes by itself with another `started`, which says whether events may have been missed.
-- **Progress:** `Running.follow_progress` reports `{ done, total, unit }`. It's nil if progress is unknown, and `total` is nil if the total is.
+- **Long lists** return a `ListPage`: `{ items, data_losses, list_more }`. `list_more` fetches the next part and is nil at the end.
+- **Data losses.** A function that can succeed while losing something returns `WithDataLosses(T)`: `{ value, data_losses }`. A `ListPage` has `data_losses` too, for items that exist but can't be read; otherwise "can't be read" would look like "doesn't exist". User-written text goes only into a data loss's `content`, so that logs can omit it.
+- **Event listeners** (`EventListener(T)`) receive events: `on_started` when listening begins, `on_event` for each event, and `on_interrupted` when nothing can be received for now. Listening resumes by itself with another `on_started`, which says whether events may have been missed.
+- **Progress:** `Operation.subscribe_to_progress` reports `{ completed_count, total, unit }`. It's nil if progress is unknown, and `total` is nil if the total is.
 - **Questions** are results. If a function needs an answer, its value describes the question and has a function to continue: a merge returns `conflicted` with the conflicts and `finish`, and sending versions returns `needs login` with `go_on(login, told)`. The type shows that this can happen, and nothing hangs if nobody answers.
 
 ### Optional features
@@ -51,7 +51,7 @@ These types from `lua/results.lua` don't change anything for the type checker, b
 | `ImmutableResult(F)` | ReadOnly, and the answer never changes |
 | `Idempotent(F)` | repeating it has the same effect as doing it once, also after a failure |
 | `Destructive(F)` | destroys something that the interface can't bring back |
-| `Unwatched(T)` | too frequent or too private for watchers |
+| `Unobserved(T)` | too frequent or too private for watchers |
 
 An unmarked function counts as unknown: it's called with POST, never cached and never repeated automatically. Never infer these from a function's name. Functions that make a `Plan` stay unmarked, because a repeated call could return a plan that the user didn't agree to.
 
@@ -138,7 +138,7 @@ Archives are untrusted. What a Folder can't represent is listed in `problems`:
 
 **Page** is text, links, forms and metadata of a web page. A web service should be implemented as the interface that fits it, such as Mailbox or Store. Page is the fallback.
 
-**Downloads** outlive the program, so they are a list and not a `Running`. For content that is only needed now, use `downloads.saving`.
+**Downloads** outlive the program, so they are a list and not an `Operation`. For content that is only needed now, use `downloads.saving`.
 
 **Feed** covers blogs, podcasts and video channels.
 
@@ -172,7 +172,7 @@ Pages call interfaces over HTTP, using code that is generated from the annotatio
 | followers, and progress after 5 s | the page's one WebSocket |
 | `stop` | a GET is aborted. Otherwise `POST calls/{key}/stop`, because a lost connection doesn't mean "stop" |
 
-Interface functions can't take callbacks other than `Told` and `Follower`; the generator rejects them.
+Interface functions can't take callbacks other than `ResultCallback` and `EventListener`; the generator rejects them.
 
 | File | Role |
 |---|---|
@@ -232,4 +232,4 @@ A folder of 200 photos takes 4.9 KB compressed and 0.2 KB when unchanged. Reques
 ### Known problems
 
 - `is_same_as` and `has_same_path` answer synchronously, which isn't possible remotely. Compare keys instead.
-- A `Running` may lack `follow_progress`, which a page can't know in advance.
+- An `Operation` may lack `subscribe_to_progress`, which a page can't know in advance.
