@@ -216,6 +216,12 @@ might as well think carefully about it".
   - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29. "for all vector ops obviously we'd need vanilla as fallback": other processors, and web pages.
     The assistant's: each operation is described once, and plain Lua and the vector versions are generated from that, with the same results. The app chooses at startup by what the processor supports.
     Useful where many files are processed ("batch"): encoding and decoding images, resizing, checksums.
+  - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". The type checker trusts `lua/annotated_lua/lua_library.lua`, and `library_test.lua` compares it with LuaJIT by calls with random arguments.
+    Of 284 mistakes planted there, the tests missed 36 (`data/tests/annotated_lua/unnoticed.txt`), mostly in `assert`, `string.match`, `gmatch` and `gsub`. Nobody has checked how many of those are harmless.
+    The assistant's: arguments chosen by hand from the manual and LuaJIT's source, in addition to the random ones; the expected result always comes from running LuaJIT. Then the same mistakes are planted again, and each one still missed is looked at.
+  - **Array accesses proven in range by the type checker,** as in Wuffs (the user's example). Today each access to a `bind.memory` is checked at runtime. The assistant's: number types with ranges, facts from conditions and loops, memories with their size in the type;
+    the checker doesn't search for proofs, so it stays fast. A mistake in the checker or in `lua_library.lua` would then corrupt memory and break the sandbox. So the runtime checks stay in at first, and one that fails on a proven access shows a mistake in the checker.
+    To consider: numbers that aren't integers, NaN, facts about values that change, shared memory that another process shrinks. Not measured yet: what the runtime checks cost.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
