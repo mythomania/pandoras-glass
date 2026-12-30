@@ -40,3 +40,9 @@ Different from Mechvibes: it converts a pack of the first format without `sound`
 A pack comes from a stranger. Paths that lead out of it are refused before anything is looked up, and links aren't followed. The decoder runs in the locked process that films have. Limits: 64 MB for a file, 10 s for a sound, 64 MB of memory for all sounds of
 a pack, 20 s for decoding a file and 60 s for all. What is left out is listed in the page, as are wrong times.
 
+Measured in a headless Sway with a private PulseAudio, on 61 presses, some after a rest of 25 s and 52 of them 60 ms apart: from just before a virtual keyboard sent the key to the moment when the output took the first samples, the median is 5 ms and
+95 % are below 11 ms. The first key in a window took 55 to 77 ms: 70 ms of that is the table of compose sequences, which each window reads at its first key (16 ms in a second window), also without a pack.
+Not in it: the way from a real keyboard to the compositor, and what comes after: the sound server, which is asked to keep 50 ms of a short sound, its mixing, and the device.
+
+Not measured or tried: a real keyboard and speakers, GNOME, Hyprland, Windows. Windows says neither which key it was nor when it's let go, so there the key is found by what it types, as on a US keyboard, and only a click has the sound for letting go.
+Beside a folder, in its preview, a pack can only be clicked. The app's web page has no such view; its list of Ways shows a pack as the folder or archive that it is.

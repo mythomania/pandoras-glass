@@ -124,6 +124,8 @@ function M.new(here)
 		local pack, why_not, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(why_not, Optional(String)); is(icon, Optional(paints.Image))
 		local decoded, typed = nil, nil --: is(decoded, Optional(decoded_sounds.DecodedSounds)); is(typed, Optional(typed_sounds.TypedSounds))
 		local drawn, high = {}, 0 --: is(drawn, List(DrawnKey))
+		-- In a part of another thing's window, key_moved is told of that thing's view instead.
+		local how_to_hear = around.starts_still and "Click a key to hear it." or "Press a key, or click one, to hear it."
 		local clicked, rules = nil, nil --: is(clicked, Optional(String)); is(rules, Optional(PackRules))
 		local function changed()
 			--: returns()
@@ -309,7 +311,7 @@ function M.new(here)
 			if about then top[#top + 1] = { kind = "text", key = "about", text = about } end
 			if own and sounds then
 				top[#top + 1] = { kind = "text", key = "covers", text = said_of(own) }
-				top[#top + 1] = { kind = "text", key = "state", live = "status", look = sheet.pack_note, text = sounds.has_decoded_all() and "Press a key, or click one, to hear it." or "Reading the sounds…" }
+				top[#top + 1] = { kind = "text", key = "state", live = "status", look = sheet.pack_note, text = sounds.has_decoded_all() and how_to_hear or "Reading the sounds…" }
 			end
 			local function fault(text)
 				--: is(text, String)
@@ -332,7 +334,7 @@ function M.new(here)
 				marks[i] = { key = one.key_place.code_name, look = (presses or releases) and sheet.pack_key or sheet.pack_key_silent, x = box.x, y = box.y, w = box.w, h = box.h, text = one.key_place.cap_text }
 			end
 			over.version = over.version + 1
-			return { title = name, look = document.sheet, top = above, main = { kind = "plane", key = "keyboard", look = sheet.pack_keyboard, label = "Keyboard. Press a key to hear it", w = key_places.WIDE * UNIT, h = high, plane = plane, over = over, marks = marks } }
+			return { title = name, look = document.sheet, top = above, main = { kind = "plane", key = "keyboard", look = sheet.pack_keyboard, label = "Keyboard. " .. how_to_hear, w = key_places.WIDE * UNIT, h = high, plane = plane, over = over, marks = marks } }
 		end
 
 		load(function(is_pack)
