@@ -57,6 +57,46 @@ Formatting the repository waits for 3 and 4, as they change the layout again.
 
 ## Next, in this order
 
+From December 30. Quotes are the user's, the rest is the assistant's.
+
+1. **The cleanup of names, comments, docs and interface texts,** in all folders, before anything else is built. First the names used across folders, then the folders in parallel.
+2. **Holes in the type checking,** as everything else relies on it.
+   - A function that other files get has a declared type. What the checker infers from a body, such as `{ stop = Function({}, {}) }`, is "not a type". On December 30, 14 functions returned that where an `Operation` with `cancel` was meant, without an error.
+     A function that is written where it's handed over is "fully contextually typed" and needs nothing. A separate one has its signature and says what it is, as in `is(title_comes_before, SongOrder)`; that its signature fits isn't enough.
+   - What a locked process is handed is compared with what it says it needs. `lua/locked/start.lua` isn't checked today, so seven modules could call a function that no longer existed.
+   - Planted mistakes that nothing noticed are gone through. Edge cases for Lua's own functions are written by hand (below).
+3. **Screenshots open immediately.** "the take a screenshot action is way too slow": today the app encodes a PNG in Lua before the window opens, and is blocked meanwhile.
+   - The window shows the captured pixels from shared memory. Several screens are combined in shared memory too. Another process reads it and stores the unsaved screenshot as QOI, so it survives a restart. The raw pixels would take 33 MB for 3840×2160: "too big".
+   - PNG only when it's saved, pasted or dragged out: "shouldnt we encode only at the end", "png is too slow". With a faster encoder: rows as differences to the row above, matches only with the previous pixel, one Huffman table.
+   - Standard QOI. A marker for groups of incompressible pixels made strong noise smaller (25 instead of 31 to 33 MB) and nothing else: "idk if it's worth violating spec".
+   - Measured with encoders written in Lua, one core, at 3840×2160. App windows: PNG today 0.91 s, fast PNG 0.35 s, QOI 0.06 s. A photo: 4.66 s, 1.42 s, 0.15 s. Sizes are similar, except for strong noise. They aren't in the repository.
+4. **An icon for Edit:** a pencil.
+5. **The rest of the type checking,** "also pretty critical". The order is the assistant's.
+   - **Subtyping instead of `OneOf` in our own code:** `Shape`, with `extends(Circle, Shape)` and `extends(Rectangle, Shape)`, and "exhaustiveness for subtyping": an error where a case is forgotten. The error comes first, then our code is changed. It doesn't wait longer because of "context poisoning": whoever reads our code writes more of it.
+     Enums are the same without data, and never strings ("eww strings"): `Left`, `Right` and `Center` are each a `TextAlignment`, a value declared once and referred to. Text is only used where something leaves the program, such as in a saved file, and is converted there.
+     In the way: such a value is an empty table, and the checker lets any `{}` pass as one. Most `OneOf`s in our code are enums.
+     "closed sets ever being right should be rare": code asks the value, such as an alignment for the position of the text, instead of listing the cases. Then a subtype that an extension adds needs no change in our code.
+     A lint of ours, not the type checker, refuses code that lists the cases of a type, unless the type is in "a comprehensive list" for our code. The assistant's: the list is the only place where a type is said to be closed, with the reason why it can never grow.
+     So `OneOf` isn't replaced one to one. A tool can find the places that list cases; what they ask instead is thought through for each type.
+   - **One refactoring tool** that finds places by what they mean, instead of one each for names, files, `Mutable` and forms. What it can't decide it lists.
+   - **Types for the files that aren't checked:** 355 on December 29, of the checker, the tests and the tools. Refactoring gets stuck in them.
+   - **Newtypes, errors as types, and `Mutable`,** as things and properties are built from them.
+   - **Linear types,** after `Mutable`: used at most once, for a table that is filled and then put somewhere, which can also become immutable that way; and exactly once, for what has to be closed. See "What can't change, and who owns a value".
+   - **Checking names** isn't designed yet.
+6. **Things and their properties,** the foundation that the UI stands on. The assistant's place for it ("up to u"): the UI shows things and views of them, so built before this it would have to be built again.
+   - Code gets the thing, not its path or a typed name ("Older steps, from December 28").
+   - Properties are statically typed, the same for every kind of thing, and a value can be a thing. Metadata on our own code is no different.
+   - Views, searches and filters are one thing. These two are described under "Notes", but aren't about notes only.
+   - It needs a design first, which begins with how the code does each of these today.
+7. **The UI is Lua that can be changed on the screen,** and automations: below.
+
+**Vector instructions** don't depend on any of these and can be done at the same time as anything after the cleanup: "wouldn't be super low priority". See "Vectors" below.
+
+
+## Older steps, from December 29
+
+What isn't finished here has no place in the order above yet, unless a step there names it.
+
 From December 29, the assistant's order: the few causes of most `Mutable`; then 3 below, only the move; then 1, also for what was moved; then readonly,
 immutable with lists, and what has to be closed ("What can't change, and who owns a value"); then the callbacks. The move comes before readonly, so that
 all code is gone through once. 2 waits for the rules of form ("Consistency").
@@ -102,7 +142,9 @@ all code is gone through once. 2 waits for the rules of form ("Consistency").
    it has no graphics card or sound.
 6. **Files that are one huge function,** divided once annotations are written by the tool.
 
-## Next, from December 28, evening
+## Older steps, from December 28, evening
+
+The same goes for these.
 
 What is in quotation marks is the user's; the rest is the assistant's summary.
 
@@ -186,6 +228,7 @@ might as well think carefully about it".
     - **Groups made by hand,** by dragging one button onto another. While dragging, it's visible whether the button will be moved or grouped. Without a name, a group shows the icons of its actions.
     - **A selection** gets the row of the type that all items share. It says what is selected ("198 pictures, 2 texts"), and a click on one of these narrows the selection to it. An action that isn't possible for some says so before the click ("Rotate 195 of 198").
     - **Shortcuts:** buttons show them while Ctrl is held. A click on a shortcut, wherever it's shown, changes it. The marking menu no longer adapts to use; it's changed by dragging entries, also from the row.
+    - **Context menu:** "right click can show the context menu and seven directions". The menu takes the place of one of the marking menu's eight directions; the assistant would take the lower one, and its action moves into the menu.
     - **Settings** in a window with search: first what was changed, then groups by purpose, each setting with where it applies; shortcuts on a drawn keyboard. Also reachable from the tray menu.
     - **Search** finds actions, groups and settings by aliases: "we should have a complete set of aliases". A check refuses an action without any. It also finds words with typos ("like 'trun' or 'rotte'"). Whether it does today wasn't checked.
     - **Learning from wrong guesses:** "we want to approach zero". Somebody who opens Share, doesn't find Resize and then uses it from Edit gets it in Share too, from the first time on. Giving up counts as well. The app only adds, at the end of a group, and
@@ -197,7 +240,62 @@ might as well think carefully about it".
     - **Open:** which changes on the screen turn into which changes of the Lua; what such a function is given; how the app knows that actions belong together; the player and the search window; updates of a default that the user has changed.
   - **Converting is an interface,** generic in two types, from the user's `ConvertFrom(T, U)` and `ConvertInto(T, U)`. Whoever writes a conversion declares it as one, so the app finds what something can become by its type.
     Which of the two, and the order: "whatever works". The assistant's choice: only `ConvertFrom(Result, Source)`, the result first as in `hex_from_bytes`.
-  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29.
+  - **Vectors:** "vector assembler + dsl probably in lua so we don't have to fork luajit", instead of the vectors in the compiler that were agreed on December 29. "for all vector ops obviously we'd need vanilla as fallback": other processors, and web pages.
+    The assistant's: each operation is described once, and plain Lua and the vector versions are generated from that, with the same results. The app chooses at startup by what the processor supports.
+    Useful where many files are processed ("batch"): encoding and decoding images, resizing, checksums.
+  - **Edge cases for Lua's own functions:** "shouldnt we manually make edge cases for stdlib functions". The type checker trusts `lua/annotated_lua/lua_library.lua`, and `library_test.lua` compares it with LuaJIT by calls with random arguments.
+    Of 284 mistakes planted there, the tests missed 36 (`data/tests/annotated_lua/unnoticed.txt`), mostly in `assert`, `string.match`, `gmatch` and `gsub`. Nobody has checked how many of those are harmless.
+    The assistant's: arguments chosen by hand from the manual and LuaJIT's source, in addition to the random ones; the expected result always comes from running LuaJIT. Then the same mistakes are planted again, and each one still missed is looked at.
+  - **Array accesses proven in range by the type checker,** as in Wuffs (the user's example). Today each access to a `bind.memory` is checked at runtime. The assistant's: number types with ranges, facts from conditions and loops, memories with their size in the type;
+    the checker doesn't search for proofs, so it stays fast. A mistake in the checker or in `lua_library.lua` would then corrupt memory and break the sandbox. So the runtime checks stay in at first, and one that fails on a proven access shows a mistake in the checker.
+    To consider: numbers that aren't integers, NaN, facts about values that change, shared memory that another process shrinks. Not measured yet: what the runtime checks cost.
+  - **Notes.** Still being discussed ("we're not done"), nothing built. What isn't quoted is the assistant's.
+    - What people note down is "structured data": a list, a phone number, a sketch, a photo, and also "browser bookmarks... cli commands... software...". That it's only text while somebody writes it "is as idiotic as saying programming languages are text"; "if anything the text is garbage".
+      For "milk, eggs, bread", writing is right.
+    - Not a mode of its own: what somebody keeps are the same things that the app shows already.
+    - **All notes in one place.** That is what makes Notion, Obsidian, Evernote and the like similar, and what sticky notes, Notepad and Word don't have. It contains what the user wrote or kept, not every file on the disk. A note that sticks to a thing is there too.
+    - **Where a note belongs** can be set before, while or after it's written, and changed at any time. Many people sort their notes as they write them. "or when youre jotting something down in a rush": then nothing is asked, and the note is in "unsorted notes" until it's put somewhere.
+    - **Links.** A link is words in a sentence that are connected to a thing; there is no syntax for it in the note ("i hate dsls"). Writing the link makes the thing, not the first click on it. Editing the words doesn't change what the link is connected to.
+      The rest of this point is the assistant's:
+      - Something that is only mentioned isn't stored as a note. It exists as long as something mentions it, so a corrected typo leaves nothing behind. As soon as it has text, a property or a sticky note, it is kept.
+      - A list "Not written yet" shows what is mentioned and has no text. While somebody types a link, existing things are suggested, and it shows when the link would make a new one. Two things that turn out to be the same can be joined.
+      - A thing that the user hasn't named is called what the links to it say, with several links what most of them say. Editing a link never changes a name that the user gave.
+    - **Typing Markdown, BBCode, wikitext and the like** ("dwim?", the user's idea, not decided): a way of typing, never what the note is. The rest is the assistant's:
+      - `**bold**` becomes bold and the marks disappear. One Ctrl+Z gives back exactly what was typed. Where languages disagree, Markdown's meaning is used, and that can be changed.
+      - Typing a closing mark at the end of something steps out of it, however it was started: `]]` after a link that was picked from the suggestions, `**` after Ctrl+B. No closing marks are added by themselves in notes.
+      - Ctrl+B at the end of bold text steps out as well, and pressed again goes back in. Whether the next letter will be bold is shown at the cursor.
+    - **Grouping by properties,** not by tags: "i dont like tags", "'tags' are a subset of arbitrary metadata no?". A property says how the two are related, and its value can be a thing. A folder is a property with one value; nobody has to use folders, and everybody can.
+    - **Properties are the same for every kind of thing** ("files should not be specialcased") and "statically typed". Today a file's properties are written into its extended attributes and everything else's into the store; declaring a type is optional; a value can't be a thing.
+      Tags are values of a property that says what they are for, "`content_tags` or similar", name open. Tags from other programs don't say what they mean, so they stay under a plain name.
+    - **Views, searches and filters are one thing:** "'view' = 'search' = 'filter'". There is one way to say what should be shown, everywhere in the program, and whatever can be typed there can be kept. The rest is the assistant's:
+      - One that is kept has a name, and can have a color, an arrangement and settings. It exists even if nothing matches. Removing it doesn't remove what it shows.
+      - "Unsorted notes" and "Not written yet" are such views, not hardcoded. So a search has to be able to ask for what is missing: no place, no text, nothing that links to it.
+      - What is written while a view is open gets a property for each condition that exactly one settable value fulfills: "work" and "not done", but not "work or study" or "longer than a page". If it still doesn't match the view, it stays visible while it is being written, and says that it won't be shown there later.
+    - **Every way to look at notes is supported,** also those that the assistant doesn't find useful: a graph of the links, a folder tree at the side, a canvas, a note for each day. "we need to support everything".
+    - **A vault is a saved view** ("'saved views'..."), so there is nothing to build for vaults alone. In two threads of the Obsidian forum, people split their notes so that the rest is out of the way and so that they notice where they are. What annoyed them: deciding where a note goes, switching, forgetting the other vault, no links between them, and setting up each one.
+      What has to be really separate goes into another instance of the program (below), not into another store of the same one.
+    - **Permissions belong to the place:** "if it's in x it has x permissions in x". They are never combined, so they can't contradict each other. Where else a thing is and who can change it there is shown to its owner, and the consequence of putting it somewhere is shown immediately.
+      In several places it is the same thing by default. It can be forked: separate from then on, or following the original until it is changed. Keys while dragging, not decided ("ok possibly"): none moves it, Alt keeps the same thing in both, Ctrl copies, Ctrl+Alt makes a copy that follows. What will happen is shown at the cursor.
+      For this, the store has to give access to a group and not only to one thing, and without the titles of linked things outside it.
+    - **A page** that shows a table, a checklist and a picture: "the page is a thing", "the table is a thing". The page only shows the table, so deleting the page doesn't delete it. What prevents this today is that views are hardcoded.
+    - **Tens of thousands of notes** are normal, so a list by date isn't enough. The assistant's ideas: record what was open when a note was written, to find it by that, without showing the note there; show related notes while somebody writes a new one.
+    - **General form,** the assistant's: things (also parts of things, days and times), connections between things, and functions that select or show things. A sticky note, a reminder, a backlink, a page and a trip are connections; a search, a table and a map are functions.
+    - **Keeping something** ("save this webpage") means to have a thing; when it's needed is often not known. People rarely want the page, but what is on it, such as a recipe or a receipt. One function for everything, with an interface that each type implements: what of it is kept.
+      If a type has no implementation: a picture of what is on the screen, and its text where the app exposes it.
+    - Exists without a UI: `lua/notes` reads and writes the notes of Obsidian, Logseq, Org, Joplin and Notion, updates links when a note is renamed, and saves a text without asking for a title or a place ([notes.md](notes.md)). The app uses it only for search and tasks.
+    - What other notes apps have and this one doesn't, from the assistant's memory: working on a note with others, sync and phone apps, databases with fields and views of one's own, backlinks, a page for each day, links to single lines, saving web pages, finding text in photos.
+    - "sticky notes + hotkey": a global shortcut opens a new note, without asking for a name or a place. "the notes you write with the hotkey shouldnt all be sticky".
+    - A sticky note reminds at the right moment without being looked for. It sticks to a thing, not to the screen, and is shown where that thing is. "page and project are things", like files, people, programs and other notes, so there is no rule for each.
+      A note that is in the way is "in the wrong place"; closing it is no answer to that.
+    - What is open in other apps comes from one interface with several implementations: a browser extension, accessibility, the files and folders that a process has open, media players, window titles. None of it was tried for this.
+    - Sticking a note, the assistant's idea: the note is put on the thing and pressed down, also on a paragraph or on a file in a folder, and pulled off again. A reminder is a note that is stuck to a time.
+    - Open: sticking a note to something that isn't on the screen; whether related notes can be found well enough.
+  - **Separate instances that can be locked down.** "if you need private stuff for work just. make another instance", with "fully lock down work stuff like enterprise grade" as a bonus. "we want the groundwork to be there". Every layer is "composable + dip + optional". The rest is the assistant's.
+    - An instance is defined from outside: where its store, settings and cache are, and which abilities it is handed. Whoever sets it up decides that: a company, a parent ("parental control"), or the user.
+    - From inside, the abilities can only be reduced.
+    - Layers: a user or a sandbox of its own, as two instances of the same user can read each other's files; encryption with a key of its own; the list of abilities; a log of what leaves the instance.
+    - Encryption needs one place through which everything is written: the store, large contents, caches, the clipboard history and temporary files. Not checked: how many places write files today.
+    - The user of an instance always sees that somebody else decides, what is restricted and what is logged; there is no setting that hides it. Deciding the list gives no right to replace the program. Whoever controls the computer can still do both.
   - **Extension APIs,** "every extension api in the world", "unifying": one interface for tabs, with Firefox, Chromium, VS Code and our own windows behind it, and "Firefox tabs sync, chromium, vscode etc state sync".
     Running extensions made for those in ours: "TEMPTING".
   - **Btrfs on Windows:** "filesystem 'drivers'", and "we'd need to be able to install winbtrfs too".
@@ -378,7 +476,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
   - Settled later on December 30, after "why do we have aliases at all": if a type gets a name, it's a type of its own, also a `String`, a `Number`, a `OneOf` or a type of another module.
     `--: local Foo = module.Foo` is only a short name in its file for the same type ("oh. yeah."). Such a name is `Foo` or `ModuleFoo`, the two cases that the user named.
     - Done for `String`, `Number` and `Boolean`. Missing: a `OneOf`, `List`, `Map`, `Set`, `Optional` or generic type that gets a name is still only short for what it stands for.
-    - In the way for `OneOf`: about 57,000 values arrive at a named one in 1,122 files, nearly all as one of its cases. Whether a case counts as its named `OneOf` by itself is for the user to say.
+    - In the way for `OneOf`: about 57,000 values arrive at a named one in 1,122 files, nearly all as one of its cases. This hardly matters once our own code has no `OneOf`.
   - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
     is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
     do something different for each, as the types are gone at runtime.
@@ -388,7 +486,7 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - Refactoring tools; other languages than Lua and JavaScript to compile to (a direction, not ordered).
 - **`OneOf`, enums, DUs and literal types** "can be a thing, HOWEVER we want to avoid using them ourselves imo", and "ideally sooner rather than later",
   like the names and the checker. So the checker keeps them, and our code should get rid of them: 490 places written by hand, 266 of them only fixed
-  texts, 151 only types of ours. What takes their place isn't settled. One candidate, "worth evaluating as one potential solution with tradeoffs":
+  texts, 151 only types of ours. What takes their place is subtyping, also for enums ("Next, in this order"). An earlier candidate, "worth evaluating as one potential solution with tradeoffs":
   `BoardEdit = { add = , remove = , new_place = , }`, the interpreter pattern. It says the same as a DU of steps, so the change alone gains nothing;
   what counts is whether code has to know which kind it has at all ("possibly...").
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
