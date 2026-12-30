@@ -1,27 +1,20 @@
--- Time zones: which time it is when a clock on the wall somewhere shows something, and the other way around.
---
---   Zone: name: as in the IANA database ("Europe/Berlin"), or as whoever made it up calls it
---     offset_seconds(unix_seconds) -> how far its clocks are ahead of UTC then
---     rule: how it changes from now on, as POSIX writes it ("CET-1CEST,M3.5.0,M10.5.0/3"), or nil if nobody knows
---
---   zones.utc
---   zones.of(read) -> a function that gives the Zone of a name, or nil. read(name) -> the content of its file in the IANA database (TZif), or nil
---   zones.read(name, bytes) -> a Zone, from such a file (RFC 9636), or nil and why not
---   zones.fixed(name, offset_seconds) -> a Zone whose clocks never change
---   zones.changing(name, first_offset, changes) -> a Zone. changes(unix_seconds) -> its offset, or nil before the first change
---   zones.clock(zone, unix_seconds) -> what its clocks show then (days.lua)
---   zones.unix_seconds(zone, clock) -> when they show that. If they do so twice, it's the first time; if never, as if they hadn't been changed yet (RFC 5545, section 3.3.5)
---   zones.rule(text) -> { standard, summer }, or nil if it's none: summer: nil without one. Each has an offset_seconds, and, with summer, `begins`: { month, nth, weekday, clock_seconds }:
---     the nth (-1: last) such weekday (1 for Monday) of the month. clock_seconds: from midnight on, by the clock before it changes
+-- Converts between points in time (Unix seconds) and local times in a time zone (clock values, see times.days).
 local days = require("times.days")
 
 local M = {}
 
+-- name: The name in the IANA database, such as "Europe/Berlin", or one chosen by whoever created the zone.
+-- get_offset_seconds(unix_seconds): Returns how far local time is ahead of UTC at this time.
+-- posix_tz_string: The rule for future changes as a POSIX TZ string, such as "CET-1CEST,M3.5.0,M10.5.0/3"; nil if unknown.
 --: TimeZone = { name = String, get_offset_seconds = Function({ Number }, { Number }), posix_tz_string = Optional(String) }
+-- The nth weekday of a month. nth: From 1; -1 is the last. weekday: 1 for Monday to 7 for Sunday. clock_seconds: Seconds since midnight, in
+-- the local time before the change.
 --: TransitionRule = { month = Number, nth = Number, weekday = Number, clock_seconds = Number }
+-- start_rule: When it starts each year; nil if the zone has no daylight saving time.
 --: Observance = { offset_seconds = Number, start_rule = Optional(TransitionRule) }
 --: PosixTimeZoneRule = { standard_time = Observance, daylight_time = Optional(Observance) }
 
+-- Returns a zone whose offset never changes.
 function M.create_fixed_zone(name, offset_seconds)
 	--: is(name, String)
 	--: is(offset_seconds, Number)
@@ -30,6 +23,8 @@ function M.create_fixed_zone(name, offset_seconds)
 end
 M.utc = { name = "UTC", get_offset_seconds = function() return 0 end, posix_tz_string = "UTC0" } --: is(M.utc, TimeZone)
 
+-- Returns a zone with the offsets of find_offset_seconds(unix_seconds). Where that returns nil, before the first change,
+-- initial_offset_seconds applies.
 function M.create_changing_zone(name, initial_offset_seconds, find_offset_seconds)
 	--: is(name, String)
 	--: is(initial_offset_seconds, Number)
@@ -45,6 +40,7 @@ function M.clock_from_unix_seconds(zone, unix_seconds)
 	return unix_seconds + zone.get_offset_seconds(unix_seconds)
 end
 
+-- If the local time occurs twice, returns the first time. If it's skipped, uses the offset before the change (RFC 5545, section 3.3.5).
 function M.unix_seconds_from_clock(zone, clock)
 	--: is(zone, TimeZone)
 	--: is(clock, Number)
@@ -55,7 +51,7 @@ function M.unix_seconds_from_clock(zone, clock)
 	return clock - offset_before
 end
 
--- "-1", "3:30", "<+0330>-3:30": hours and what may follow.
+-- Parses hours, and optionally minutes and seconds, such as "-1" or "3:30".
 local function parse_duration(text)
 	--: is(text, String)
 	--: returns(Optional(Number))
@@ -76,6 +72,7 @@ local function parse_transition_rule(text)
 	return { month = tonumber(month) or 1, nth = week_number == 5 and -1 or week_number, weekday = weekday_number == 0 and 7 or weekday_number, clock_seconds = clock_seconds }
 end
 
+-- Returns nil if the text isn't a POSIX TZ string, or if it has a rule in a form other than "Mm.n.d".
 function M.parse_posix_tz(text)
 	--: is(text, String)
 	--: returns(Optional(PosixTimeZoneRule))
@@ -92,7 +89,7 @@ function M.parse_posix_tz(text)
 	return { standard_time = { offset_seconds = -offset_seconds, start_rule = end_rule }, daylight_time = { offset_seconds = -(daylight_offset_seconds or 0), start_rule = start_rule } }
 end
 
--- When it begins in that year, by the clock before.
+-- Returns when the change happens in this year, in the local time before it.
 local function get_transition_clock(transition_rule, year)
 	--: is(transition_rule, TransitionRule)
 	--: is(year, Number)
@@ -131,11 +128,12 @@ local function read_signed_integer(bytes, position, byte_count)
 	return value
 end
 
+-- Returns the zone of a compiled file of the IANA database (TZif, RFC 9636), or nil and the error.
 function M.parse_tzif(name, bytes)
 	--: is(name, String)
 	--: is(bytes, String)
 	--: returns(Optional(TimeZone), Optional(String))
-	-- The first part has times of 32 bits, for programs that know no other.
+	-- Version 1 data has 32-bit times. Files of later versions repeat it with 64-bit times after it.
 	local function read_header_counts(header_position)
 		--: is(header_position, Number)
 		--: returns(Number, Number, Number, Number, Number, Number)
@@ -176,6 +174,8 @@ function M.parse_tzif(name, bytes)
 	end }
 end
 
+-- Returns a function that finds a zone by its name in the IANA database, or returns nil. It caches the zones.
+-- read_zone_file(name): Returns the content of the zone's TZif file, or nil.
 function M.create_zone_finder(read_zone_file)
 	--: is(read_zone_file, Function({ String }, { Optional(String) }))
 	--: returns(Function({ String }, { Optional(TimeZone) }))
@@ -186,7 +186,7 @@ function M.create_zone_finder(read_zone_file)
 		if name == "UTC" or name == "Etc/UTC" then return M.utc end
 		local cached_zone = zone_cache[name]
 		if cached_zone then return cached_zone end
-		-- Calendars from strangers have names, and `read` can be the disk.
+		-- The name can come from an untrusted calendar, and read_zone_file may use it as a path.
 		if not name:find("^%a[%w+_/-]*$") or name:find("//", 1, true) then return nil end
 		local bytes = read_zone_file(name)
 		local zone = bytes and M.parse_tzif(name, bytes) or nil

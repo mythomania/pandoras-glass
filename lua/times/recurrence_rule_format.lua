@@ -1,7 +1,5 @@
--- A Repeats (recurrence.lua) as calendars write it (RFC 5545, section 3.3.10): { FREQ = "MONTHLY", BYDAY = "-1FR" }.
---
---   rules.read(words, clock_of) -> a Repeats, or nil and why not. clock_of(text) -> the Clock of what UNTIL has, or nil
---   rules.write(repeats, until_) -> the words. until_(clock) -> how UNTIL is written
+-- Converts recurrence rules (times.recurrence) from and to the parts of an iCalendar RRULE (RFC 5545, section 3.3.10), such as { FREQ =
+-- "MONTHLY", BYDAY = "-1FR" }.
 local recurrence = require("times.recurrence")
 
 local M = {}
@@ -33,6 +31,8 @@ local function parse_numbers(text, min_value, max_value, is_signed)
 	return parsed_numbers
 end
 
+-- Returns the rule, or nil and the error. clock_from_text(text): Converts the value of UNTIL to a clock value (times.days), or returns nil
+-- if it's invalid.
 function M.parse(rule_parts, clock_from_text)
 	--: is(rule_parts, RecurrenceRuleParts)
 	--: is(clock_from_text, Function({ String }, { Optional(Number) }))
@@ -63,6 +63,8 @@ function M.parse(rule_parts, clock_from_text)
 	return rule_or_error, nil
 end
 
+-- text_from_clock(clock): Returns the value of UNTIL. It's omitted if the rule has an occurrence_count, because RFC 5545 doesn't allow
+-- both.
 function M.serialize(rule, text_from_clock)
 	--: is(rule, recurrence.RecurrenceRule)
 	--: is(text_from_clock, Function({ Number }, { String }))

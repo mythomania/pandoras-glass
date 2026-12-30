@@ -1,30 +1,37 @@
--- Data exchange between programs: the clipboard, on some systems the primary selection (pasted with a middle click), and drag and drop. All work the same way: one program offers
--- something in several types, and another reads one of them. Types are MIME types on every system; implementations convert them.
---
---   selections.text(text) -> an Offered of it. text_type(types) -> the best text type among those, or nil
---   selections.read_text(given, fn): fn(text or nil), from within the window's poll
---   selections.from_here(offered, later) -> a Given of something that this program offers. later(fn): calls fn afterwards
+-- Data exchange between programs: the clipboard, on some systems the primary selection (pasted with a middle click), and drag and drop. In
+-- all of them, one program offers data in several types, and another reads one of these. The types are MIME types on every system; the
+-- implementations convert them.
 local latin1 = require("window.latin1")
 
--- Offered by this program. types: MIME types, the best first. write(type, give): must call give(bytes) once, now or later; nil if the data isn't available
--- after all. ended(is_taken, is_let_go): of a drag: it's over, and whether anything accepted it. is_let_go: it was let go where nothing is; only desktops that tell say so (Hyprland), on
--- others that ends like a drag that was canceled. On the clipboard: something else is there now.
--- can_move: of a drag of files: other programs may move them if the person asks for that. nil: they may only copy.
--- keeps: the types from which the others can be produced again, for a clipboard history; nil: all of them.
+-- Data that this program offers.
+-- types: MIME types, the best first.
+-- write(type, callback): Must call callback(bytes) once, immediately or later, or callback(nil) if the data isn't available anymore.
+-- on_offer_ended(was_accepted, was_dropped_outside): For a drag: it has ended. was_dropped_outside: It was dropped where there is no
+--   window. Only some desktops report this (Hyprland); on others, it looks like a canceled drag. For the clipboard: the data was replaced,
+--   and both are false.
+-- allows_move: For dragged files: other programs may move them if the user asks for it. nil: they may only copy them.
+-- types_to_store: The types from which a clipboard history can restore the others; nil: all types.
 --: DataSource = { types = List(String), write = Function({ String, Function({ Optional(String) }, {}) }, {}), on_offer_ended = Optional(Function({ Boolean, Boolean }, {})), allows_move = Optional(Boolean), types_to_store = Optional(List(String)) }
--- Received from any program. read(type, fn): fn(bytes or nil) from within poll.
--- read_part(type, most, fn) -> stop: the same, but fn(nil) as soon as there are more than `most` bytes; not called after stop(). nil: not supported here.
--- Only for drags: take(type): it would be accepted here, as that type; nil: it wouldn't. done(): everything needed has been read.
--- keys() -> the modifiers held, at the drop those held then, or nil if the desktop doesn't tell; nil: not supported here. can_move() -> whether the program it's from allows moving.
--- shows(verb): "copy", "move" or "link", for the pointer, where the program under it decides about that.
 --: PressedModifiers = { ctrl = Boolean, shift = Boolean, alt = Boolean }
+-- Data offered by any program. All callbacks run during the window's poll.
+-- read(type, callback): Calls callback(bytes), or callback(nil) if it failed.
+-- read_with_limit(type, max_byte_count, callback): Like read, but calls callback(nil) as soon as there is more data than that. Returns a
+--   function that stops reading; the callback isn't called after that. nil if not supported.
+-- The rest is only for drags:
+-- accept_type(type): Tells the source that the data would be accepted here as this type; nil: it wouldn't.
+-- finish_reading(): Must be called after a drop, when everything needed was read.
+-- get_pressed_modifiers(): Returns the modifiers that are pressed, or after a drop those that were pressed then. Returns nil if the desktop
+--   doesn't provide them. nil if not supported.
+-- is_move_allowed(): Returns whether the source allows moving the files.
+-- set_drop_effect(effect): Sets the effect that the pointer shows ("copy", "move" or "link"), on systems where the program under the
+--   pointer determines it.
 --: DataOffer = { get_pressed_modifiers = Optional(Function({}, { Optional(PressedModifiers) })), is_move_allowed = Optional(Function({}, { Boolean })), set_drop_effect = Optional(Function({ String }, {})), read_with_limit = Optional(Function({ String, Number, Function({ Optional(String) }, {}) }, { Function({}, {}) })), types = Map(String, Boolean), read = Function({ String, Function({ Optional(String) }, {}) }, {}), accept_type = Function({ Optional(String) }, {}), finish_reading = Function({}, {}) }
 --: DataOfferCallback = Function({ Optional(DataOffer) }, {})
 
 
 local M = {}
 
--- The text types to offer and to request, best first; STRING is Latin-1.
+-- The text types to offer and to request, the best first. STRING is Latin-1.
 local TEXT_TYPES = { "text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING" }
 
 local function create_text_source(text)
@@ -33,6 +40,7 @@ local function create_text_source(text)
 	return { types = TEXT_TYPES, write = function(media_type, callback) callback(media_type == "STRING" and latin1.from_utf8(text) or text) end }
 end
 
+-- Returns the best text type in a set of types, or nil.
 local function find_text_type(types)
 	--: is(types, Map(String, Boolean))
 	--: returns(Optional(String))
@@ -42,6 +50,7 @@ local function find_text_type(types)
 	return nil
 end
 
+-- Calls callback(text), or callback(nil) if it failed, during the window's poll.
 local function read_text(data_offer, callback)
 	--: is(data_offer, DataOffer)
 	--: is(callback, Function({ Optional(String) }, {}))
@@ -55,6 +64,7 @@ end
 
 local function do_nothing() end
 
+-- Returns an offer of data that this program provides itself. schedule(callback): Calls the function later.
 function M.create_local_offer(data_source, schedule)
 	--: is(data_source, DataSource)
 	--: is(schedule, Function({ Function({}, {}) }, {}))

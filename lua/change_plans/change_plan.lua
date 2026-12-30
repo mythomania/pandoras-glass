@@ -1,37 +1,36 @@
--- What would change, before it does. Whoever asks for something that is hard to take back gets a Plan first, looks at it or shows it to somebody, and then
--- carries it out: a new program, another state of the whole computer, other partitions.
---
---   Plan:
---     changes: all that is known, in the order in which it's done. Nothing in it: everything is as it should be already
---     losses: what can't be had back once it's carried out, such as the files on a partition
---     unknowns: what nobody can say before, in words for people, such as what a script does. Nothing in it: the changes are all
---     download_bytes: nil if nobody knows
---     carry_out(told): does just that. If something is no longer as it was when the plan was made, it fails and nothing is done. If it fails later, some of the
---       changes can have been made; why says how far it got if that is known. It can be carried out once
---     give_up(told): it won't be carried out, and what was kept for it goes. It does nothing once carry_out was called, or a second time. nil where nothing is kept. What nobody gives up is
---       gone at the latest when this program ends
---   Change: is: "runs" for what is done and leaves nothing behind that could be compared. from, to: what it is before and after, for people, nil where there is
---     nothing or where nobody knows. waits_for_restart: whether it's only in effect once the computer has started again
---   Earlier: how something was at a time, such as all programs of a person. plan_return: to make it like that again
---
---   plans.is_empty(plan) -> whether there is nothing to do, as far as anybody knows
---   plans.once(tools, carry_out) -> a carry_out that fails the second time. For impls
+-- Describes changes before they are made. Operations that are hard to undo return a plan first, which the caller can inspect or show to the
+-- user, and then apply: installing a program, restoring a system state, partitioning a disk.
 local results = require("results")
 
 local M = {}
 
 --: ChangeAction = OneOf("adds", "changes", "replaces", "removes", "runs")
+-- "runs": Something that is executed and leaves nothing to compare.
+-- previous_value, new_value: For the user; nil if there is none, or if it's unknown.
+-- requires_restart: The change takes effect after the computer has restarted.
 --: PlannedChange = { discriminator = ChangeAction, label = String, previous_value = Optional(String), new_value = Optional(String), requires_restart = Boolean }
+-- Something that can't be restored after the plan was applied, such as the files on a partition.
 --: IrreversibleLoss = { lost_item_description = String, reason = String }
+-- changes: All known changes, in the order in which they are made. Empty if everything already is as requested.
+-- unknown_effects: Descriptions for the user of what can't be known in advance, such as what a script does. If empty, `changes` is
+--   complete.
+-- download_size_bytes: nil if unknown.
+-- apply_changes(callback): Makes exactly these changes. Works only once. Fails without changing anything if the state has changed since the
+--   plan was made. If it fails later, some changes may have been made; the error says which, if that is known.
+-- discard(callback): Deletes what is stored for the plan. Does nothing after apply_changes or a previous discard. nil if nothing is stored.
+--   Without a call, it's deleted when the program ends at the latest.
 --: ChangePlan = { changes = List(PlannedChange), irreversible_losses = List(IrreversibleLoss), unknown_effects = List(String), download_size_bytes = Optional(Number), apply_changes = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))), discard = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
+-- A previous state that can be restored, such as the set of all programs that a user had installed.
 --: RestorableState = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_restore = Function({ results.ResultCallback(ChangePlan) }, { results.Operation }) }
 
+-- Returns whether there is nothing to do, as far as that is known.
 function M.is_empty(plan)
 	--: is(plan, ChangePlan)
 	--: returns(Boolean)
 	return #plan.changes == 0 and #plan.unknown_effects == 0
 end
 
+-- Returns an apply_changes function that fails when it's called again. For implementations of ChangePlan.
 function M.create_single_use_apply(event_loop, apply_changes)
 	--: is(event_loop, results.EventLoop)
 	--: is(apply_changes, Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))

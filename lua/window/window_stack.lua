@@ -1,21 +1,16 @@
--- Overlapping windows within an area, such as a web page: their positions, sizes, stacking order, and which one is active. It doesn't draw anything or handle input.
---
---   stack.new(w, h) -> a Stack for an area of this size (all lengths are logical pixels)
---     stack:add(id, w, h): adds a window of this size and makes it active. It's placed beside the active one if there is enough space, otherwise slightly offset from it. stack:remove(id): the window below it becomes active
---     stack:raise(id): brings it to the front and makes it active. stack:active() -> its id, or nil
---     stack:move(id, x, y), stack:resize(id, x, y, w, h), stack:fill(id, is_filling): maximizes it, until it's moved
---     stack:fit(w, h): the size of the area has changed. stack:is_single(): two windows don't fit beside each other, so only the active one is shown, and fills the area
---     stack:placed(id) -> its Placed, or nil. order: 1 is the lowest
---   A window can be partly outside, but enough of its top edge stays inside to drag it. If the area shrinks and grows again, windows return to their previous positions.
+-- The positions, sizes and stacking order of overlapping windows within an area, such as a web page. It draws nothing and handles no input.
+-- All lengths are in logical pixels.
 local M = {}
 
+-- order: 1 is the lowest window.
 --: WindowGeometry = { x = Number, y = Number, w = Number, h = Number, order = Number, is_filling = Boolean, is_visible = Boolean }
 --: StackedWindow = { id = String, x = Number, y = Number, w = Number, h = Number, is_filling = Boolean }
 
--- The minimum size of a window, and how much of it stays inside.
+-- MIN_VISIBLE_LENGTH: How much of a window's top edge always stays inside the area, so that it can be dragged.
 local MIN_WIDTH, MIN_HEIGHT, MIN_VISIBLE_LENGTH = 320, 160, 64
 M.MIN_WIDTH, M.MIN_HEIGHT = MIN_WIDTH, MIN_HEIGHT
--- The distance of new windows from the edges and from each other.
+-- GAP: The distance of new windows from the edges and from each other. CASCADE_OFFSET: The offset if there is no space beside the active
+-- one.
 local GAP, CASCADE_OFFSET = 16, 32
 
 local function clamp(value, min_value, max_value)
@@ -27,6 +22,7 @@ end
 local WindowStack = {}
 WindowStack.__index = WindowStack
 
+-- Creates an empty stack for an area of this size.
 function M.create_window_stack(w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns(WindowStack)
@@ -41,12 +37,14 @@ function WindowStack:find_window(id)
 	return nil, 0
 end
 
+-- Returns the id of the top window, or nil if there is none.
 function WindowStack:get_active_id()
 	--: returns(Optional(String))
 	local active_window = self.windows[#self.windows]
 	return active_window and active_window.id or nil
 end
 
+-- Adds a window and makes it active. It's placed beside the previously active one if there is enough space, otherwise offset from it.
 function WindowStack:add_window(id, w, h)
 	--: is(id, String); is(w, Number); is(h, Number)
 	--: returns()
@@ -64,6 +62,7 @@ function WindowStack:add_window(id, w, h)
 	self.windows[#self.windows + 1] = stacked_window
 end
 
+-- Removes a window. If it was active, the one below it becomes active.
 function WindowStack:remove_window(id)
 	--: is(id, String)
 	--: returns()
@@ -71,6 +70,7 @@ function WindowStack:remove_window(id)
 	if index > 0 then table.remove(self.windows, index) end
 end
 
+-- Brings a window to the front and makes it active.
 function WindowStack:raise_window(id)
 	--: is(id, String)
 	--: returns()
@@ -92,12 +92,13 @@ function WindowStack:resize_window(id, x, y, w, h)
 	--: returns()
 	local stacked_window = self:find_window(id)
 	if not stacked_window then return end
-	-- When the minimum size is reached, the opposite edge stays in place.
+	-- At the minimum size, the opposite edge stays in place.
 	if w < MIN_WIDTH and x ~= stacked_window.x then x = x - (MIN_WIDTH - w) end
 	if h < MIN_HEIGHT and y ~= stacked_window.y then y = y - (MIN_HEIGHT - h) end
 	stacked_window.x, stacked_window.y, stacked_window.w, stacked_window.h, stacked_window.is_filling = x, y, math.max(MIN_WIDTH, w), math.max(MIN_HEIGHT, h), false
 end
 
+-- Maximizes a window until it's moved or resized, or restores it.
 function WindowStack:set_filling(id, is_filling)
 	--: is(id, String); is(is_filling, Boolean)
 	--: returns()
@@ -105,12 +106,14 @@ function WindowStack:set_filling(id, is_filling)
 	if stacked_window then stacked_window.is_filling = is_filling end
 end
 
+-- Changes the size of the area. If it shrinks and grows again, windows return to their previous positions.
 function WindowStack:set_area_size(w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns()
 	self.w, self.h = w, h
 end
 
+-- Returns whether the area is too narrow for two windows beside each other. Then only the active one is shown, and it fills the area.
 function WindowStack:shows_single_window()
 	--: returns(Boolean)
 	return self.w < 2 * MIN_WIDTH + 3 * GAP

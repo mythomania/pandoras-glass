@@ -1,11 +1,10 @@
--- Computes the position of a popup, for systems where the program does that. A Wayland compositor uses the same rules (xdg_positioner).
---
---   placing.place(place, rect, room) -> x, y, w, h: of the popup without its margin. rect: the anchor rectangle; room: the allowed area. These, and the numbers in place, are screen pixels
+-- Computes the position of a popup, for systems where the program has to do that. Wayland compositors use the same rules (xdg_positioner).
 local popups = require("window.popup")
 
 --: local Rect = popups.Rect
 --: local PopupPlacement = popups.PopupPlacement
--- One axis. at: the anchor point on the rectangle; to: on which side of that point the popup lies: each -1, 0 or 1
+-- One axis. anchor_side: The anchor point on the rectangle. gravity_side: The side of that point on which the popup lies. Both are -1, 0 or
+-- 1.
 --: PopupAxis = { anchor_rect_start = Number, anchor_rect_size = Number, anchor_side = Number, gravity_side = Number, offset_px = Number, popup_size = Number, min_position = Number, max_position = Number }
 
 local M = {}
@@ -38,7 +37,7 @@ local function fit_axis(axis, allowed_adjustments)
 		local flipped_start = compute_start(axis, -axis.anchor_side, -axis.gravity_side, -axis.offset_px)
 		if fits(flipped_start) then start = flipped_start end
 	end
-	-- If it doesn't fit, its start stays visible.
+	-- If the popup is larger than the available space, its start stays visible.
 	if allowed_adjustments.slide then start = math.max(min_position, math.min(start, max_position - size)) end
 	if allowed_adjustments.resize and not fits(start) then
 		local finish = math.min(start + size, max_position)
@@ -48,6 +47,8 @@ local function fit_axis(axis, allowed_adjustments)
 	return math.floor(start + 0.5), math.floor(size + 0.5)
 end
 
+-- Returns the x, y, w and h of the popup without its margin. All values, including those of the placement, are in screen pixels.
+-- rect: The anchor rectangle, used instead of placement.rect.
 function M.compute_popup_rect(placement, rect, available_rect)
 	--: is(placement, PopupPlacement)
 	--: is(rect, Rect); is(available_rect, Rect)

@@ -1,19 +1,21 @@
--- How much a person uses each action, by context, with recent use outweighing old. From ~/git/interact, packages/actions, which has the reasons.
---
---   usage.new(state, changed) -> Usage. state: plain data that is kept, {} at first; changed(): it's to be kept
---     use(contexts, id, weight): counts it in each; weight: nil for 1. score(contexts, id): its share of use in the first context, from 0 to 1, drawn toward that in the next by how little the
---     first has seen
---   contexts: from the most specific to the most general, such as this thing, its type and everywhere
+-- Estimates how much the user uses each action in a context. Recent uses count more. Based on ~/git/interact, packages/actions, which gives
+-- the reasons.
 local M = {}
 
 --: ActionUsage = { weight = Number, last_use_clock = Number }
 --: ContextUsage = { clock = Number, usage_by_action_id = Map(String, ActionUsage) }
 --: UsageByContext = Map(String, ContextUsage)
+-- contexts: From the most specific to the most general, such as this object, its type, and everything.
+-- record_use(contexts, id, weight): Counts a use in each context. weight: Default 1.
+-- estimate_usage_share(contexts, id): Returns the action's share of the uses in the first context, from 0 to 1. The fewer uses that context
+--   has, the more the result depends on the share in the next one.
 --: UsageTracker = { record_use = Function({ List(String), String, Optional(Number) }, {}), estimate_usage_share = Function({ List(String), String }, { Number }) }
 
--- After so many uses in a context an old one weighs half; so many a context has to see before its own count outweighs the next one's.
+-- HALF_LIFE_USES: After this many uses in a context, an earlier use counts half.
+-- PRIOR_STRENGTH: The share in the next context counts as much as this many uses.
 local HALF_LIFE_USES, PRIOR_STRENGTH = 50, 2
 
+-- usage_by_context: The saved state, initially {}. It's modified in place. on_changed(): Called when it has to be saved.
 function M.create_usage_tracker(usage_by_context, on_changed)
 	--: is(usage_by_context, UsageByContext)
 	--: is(on_changed, Function({}, {}))

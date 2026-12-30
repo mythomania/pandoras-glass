@@ -1,10 +1,9 @@
--- ISO 8859-1 (Latin-1) to and from UTF-8, for selections offered as
--- STRING, whose text is Latin-1 (ICCCM).
+-- Converts between ISO 8859-1 (Latin-1) and UTF-8, for clipboard data of the type STRING, whose text is Latin-1 (ICCCM).
 local M = {}
 
 local char = string.char
 
--- The characters from 0x80 on.
+-- Only for the characters from 0x80.
 local utf8_by_latin1, latin1_by_utf8 = {}, {}
 for code_point = 0x80, 0xff do
 	local utf8, latin1 = char(0xc0 + math.floor(code_point / 64), 0x80 + code_point % 64), char(code_point)

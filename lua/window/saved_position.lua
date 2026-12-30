@@ -1,14 +1,6 @@
--- The saved position of a window, and where to put it on the current monitors in a later run. For desktops that don't restore positions themselves (xdg-session-management), but provide a way to read and set them.
---
---   placed.out(place) -> JSON; placed.read(json) -> Place, or nil if it isn't valid
---   placed.of(box, screens, on, kind) -> Place: for a window with this box that belongs to screen `on`
---   placed.at(spot) -> Place: for a new window with its middle at this point of a screen, or as near to it as all of it is visible. Its size is the window's own
---   placed.sized(place, w, h) -> the same place for a window of this size, if `place` is one of at()
---   placed.on_desktop(place, name) -> the same without values that are specific to a different desktop
---   placed.screen_of(place, screens) -> the screen it was on, or nil if that no longer exists
---   placed.target(place, screens, on) -> Box: the position on that screen. If the screen hasn't changed, the exact previous one. Otherwise inside its usable area, and smaller if necessary
---
--- All in logical pixels.
+-- The saved position of a window, and where to restore it on the current screens. For desktops that provide a way to read and set window
+-- positions, but don't restore them themselves (xdg-session-management).
+-- All values are in logical pixels.
 local json = require("web.json")
 local argument_validation = require("web.json_validation")
 
@@ -18,11 +10,16 @@ local max, min, floor = math.max, math.min, math.floor
 
 --: local Json = json.Json
 --: WindowBox = { x = Number, y = Number, w = Number, h = Number }
--- name: of its connector. about: manufacturer, model and serial number, "" if unknown. work: its area without panels. is_active: the one in use.
+-- name: The name of the connector. monitor_description: Manufacturer, model and serial number, "" if unknown. work_area: The area without
+-- panels. is_active: The screen that is in use.
 --: MonitorGeometry = { name = String, monitor_description = String, x = Number, y = Number, w = Number, h = Number, work_area = WindowBox, is_active = Boolean }
--- x, y: relative to its screen, whose size is screen_w, screen_h. shows: the visible fraction of its area, 0 to 1. w, h: 0 for a place of at(); x, y are then the window's middle. workspace: in the format of `desktop`. is_sticky: on all workspaces of its screen.
+-- x, y: Relative to the screen, whose size was screen_w, screen_h.
+-- w, h: 0 for a new window whose size isn't known yet. x, y are the window's center then.
+-- visible_fraction: The fraction of the window's area that was visible, 0 to 1.
+-- workspace: In the format of the desktop `desktop_name`.
+-- is_sticky: The window is on all workspaces of its screen.
 --: WindowPlacement = { monitor_connector_name = String, saved_monitor_description = String, screen_w = Number, screen_h = Number, x = Number, y = Number, w = Number, h = Number, visible_fraction = Number, workspace = Optional(String), is_floating = Boolean, is_sticky = Boolean, desktop_name = Optional(String) }
--- screen: the name of its connector. x, y: relative to it.
+-- x, y: Relative to the screen.
 --: ScreenPosition = { monitor_connector_name = String, x = Number, y = Number }
 --: WindowDesktopState = { desktop_name = String, workspace = Optional(String), is_floating = Boolean, is_sticky = Boolean }
 
@@ -36,6 +33,7 @@ local function compute_visible_fraction(box, screens)
 	return min(1, area / max(1, box.w * box.h))
 end
 
+-- screen: The one that the window belongs to.
 function M.placement_from_box(box, screens, screen, desktop_state)
 	--: is(box, WindowBox); is(screens, List(MonitorGeometry)); is(screen, MonitorGeometry); is(desktop_state, WindowDesktopState)
 	--: returns(WindowPlacement)
@@ -43,13 +41,16 @@ function M.placement_from_box(box, screens, screen, desktop_state)
 		is_floating = desktop_state.is_floating, is_sticky = desktop_state.is_sticky, desktop_name = desktop_state.desktop_name }
 end
 
+-- Returns the placement of a new window with its center at this position, or as close to it as the whole window fits. It needs with_size()
+-- before it's used.
 function M.placement_from_center_position(center_position)
 	--: is(center_position, ScreenPosition)
 	--: returns(WindowPlacement)
-	-- No screen has this size, so M.target keeps the window within the usable area.
+	-- No screen has the size 0, so compute_target_box keeps the window within the work area.
 	return { monitor_connector_name = center_position.monitor_connector_name, saved_monitor_description = "", screen_w = 0, screen_h = 0, x = center_position.x, y = center_position.y, w = 0, h = 0, visible_fraction = 1, workspace = nil, is_floating = true, is_sticky = false, desktop_name = nil }
 end
 
+-- Sets the size if the placement comes from placement_from_center_position(). Returns others unchanged.
 function M.with_size(placement, w, h)
 	--: is(placement, WindowPlacement); is(w, Number); is(h, Number)
 	--: returns(WindowPlacement)
@@ -58,6 +59,7 @@ function M.with_size(placement, w, h)
 		is_floating = placement.is_floating, is_sticky = placement.is_sticky, desktop_name = placement.desktop_name }
 end
 
+-- Removes the values that are specific to another desktop.
 function M.for_desktop(placement, desktop_name)
 	--: is(placement, WindowPlacement); is(desktop_name, String)
 	--: returns(WindowPlacement)
@@ -66,6 +68,7 @@ function M.for_desktop(placement, desktop_name)
 		is_floating = placement.is_floating, is_sticky = false, desktop_name = desktop_name }
 end
 
+-- Returns the screen that the window was on, or nil if it isn't connected.
 function M.find_screen(placement, screens)
 	--: is(placement, WindowPlacement); is(screens, List(MonitorGeometry))
 	--: returns(Optional(MonitorGeometry))
@@ -77,15 +80,17 @@ function M.find_screen(placement, screens)
 			by_name = screen
 		elseif is_same_monitor and not by_monitor then by_monitor = screen end
 	end
-	-- Prefer the same monitor on another connector to a different monitor on the same one.
+	-- Prefer the same monitor on another connector to another monitor on the same connector.
 	return by_monitor or by_name
 end
 
+-- Returns the exact previous position if the size of the screen hasn't changed. Otherwise fits the window into the work area, and reduces
+-- its size if necessary.
 function M.compute_target_box(placement, screens, screen)
 	--: is(placement, WindowPlacement); is(screens, List(MonitorGeometry)); is(screen, MonitorGeometry)
 	--: returns(WindowBox)
 	local box = { x = screen.x + placement.x, y = screen.y + placement.y, w = placement.w, h = placement.h } --: is(box, WindowBox)
-	-- The user may have moved it partly off the screen on purpose, but don't hide more of it than before.
+	-- The user may have moved the window partly off the screen on purpose. Hide no more of it than before.
 	if screen.w == placement.screen_w and screen.h == placement.screen_h and compute_visible_fraction(box, screens) >= placement.visible_fraction - 0.01 then return box end
 	local work_area = screen.work_area
 	local scale = min(1, work_area.w / max(1, box.w), work_area.h / max(1, box.h))
@@ -109,6 +114,7 @@ function M.serialize_placement(placement)
 	return { discriminator = "object", fields = fields }
 end
 
+-- Returns nil if the value isn't valid.
 function M.placement_from_json(json_value)
 	--: is(json_value, Optional(Json))
 	--: returns(Optional(WindowPlacement))

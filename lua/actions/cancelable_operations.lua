@@ -1,10 +1,10 @@
--- What was begun and isn't over yet, so that one place can call it off, the latest first. From ~/git/interact, packages/actions.
---
---   pending.new() -> Pending: start() -> Work. cancel() -> whether there was anything to call off. is_active()
---   Work: is_stopped(). when_stopped(f): f runs once if it's called off; the last f given is the one. done(): it's over, however it ended
+-- Keeps track of running operations, so that the latest one can be canceled from one place. Based on ~/git/interact, packages/actions.
 local M = {}
 
+-- set_cancel_callback(callback): Sets the function that is called once if the operation is canceled. Replaces the previous one.
+-- mark_finished(): Must be called when the operation has ended, whether or not it succeeded.
 --: CancelableOperation = { is_operation_canceled = Function({}, { Boolean }), set_cancel_callback = Function({ Function({}, {}) }, {}), mark_finished = Function({}, {}) }
+-- cancel_latest(): Returns whether there was an operation to cancel.
 --: CancelableOperations = { start = Function({}, { CancelableOperation }), cancel_latest = Function({}, { Boolean }), has_operations = Function({}, { Boolean }) }
 --: OperationState = { was_canceled = Boolean, on_cancel = Optional(Function({}, {})) }
 

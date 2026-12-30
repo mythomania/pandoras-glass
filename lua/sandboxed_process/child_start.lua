@@ -1,15 +1,17 @@
--- What a locked process runs: LuaJIT, started anew. It is outside (sandbox.lua)
--- and nothing checks it, so it only puts together what linux.lua or windows.lua and
--- sandboxed_process.child do. linux.sandboxed_process and windows.sandboxed_process start it, with these arguments:
+-- The program that a sandboxed process runs, in a new LuaJIT. It runs outside of the program's own sandbox (sandbox.lua) and isn't
+-- type-checked, so it only connects linux.lua or windows.lua with sandboxed_process.child. linux.sandboxed_process and
+-- windows.sandboxed_process start it:
 --
---   child_start.lua ROOT DIRECTORY MODULE PARENT MEMORY FILE COMPILES COUNT [READABLE]... [LIBRARY]...
+-- child_start.lua ROOT MODULE_FOLDER MODULE PARENT_ID MAX_MEMORY MAX_SHARED_MEMORY ALLOWS_JIT READABLE_COUNT [READABLE_PATH]...
+--   [LIBRARY]...
 --
--- MODULE is what the process is for, a file of DIRECTORY (which ends in "/"),
--- after those of lua/: it returns function(sys) -> prepare, of sandboxed_process.child.
--- sys: a System of sandboxed_process.child, with memory and libraries. LIBRARY: as for linux.lua.
--- PARENT: the id of the process that started it. MEMORY, FILE: the limits. COMPILES: 1 if LuaJIT
--- may go on compiling, otherwise 0; on Windows it never may. READABLE: as many as
--- COUNT, the files besides the film that it may read, which it opens before it's locked.
+-- MODULE_FOLDER: Ends in "/". MODULE: A file in it, without ".lua". The file can also require the modules in lua/. It returns
+--   function(platform), which returns a PrepareRequestHandler of sandboxed_process.child. platform: A ChildProcessPlatform with the
+--   additional field `libraries`.
+-- PARENT_ID: The process id of the parent. MAX_MEMORY, MAX_SHARED_MEMORY: In bytes.
+-- ALLOWS_JIT: 1 if LuaJIT may keep compiling, otherwise 0. Ignored on Windows, where it never may.
+-- READABLE_PATH: Files that the process may read in addition to the input file. They are opened before it enters the sandbox.
+-- LIBRARY: As for linux.lua.
 local root, module_folder_path, module_name, parent_process_id, max_memory_text, max_shared_memory_text, compiles_flag, readable_count = ...
 local readable_paths = {}
 for i = 1, tonumber(readable_count) do readable_paths[i] = (select(8 + i, ...)) end
@@ -18,12 +20,13 @@ local modules = dofile(root .. "/lua/sandbox.lua").modules(root .. "/lua/")
 modules.install()
 local open = dofile(root .. "/lua/" .. (jit.os == "Windows" and "windows" or "linux") .. ".lua")
 local is_loaded, system = pcall(open, { root = root, libraries = { select(9 + #readable_paths, ...) }, only_c = true })
--- Without them, the process can only say why it doesn't start, such as "libffmpeg.so: it's incomplete".
+-- If the libraries can't be loaded, open the system without them, so that the process can report the reason, such as "libffmpeg.so: it's
+-- incomplete".
 local error_message
 if not is_loaded then error_message, system = tostring(system):gsub("^[^:]*[/\\]", ""), open({ root = root, libraries = {}, only_c = true }) end
 if jit.os == "Linux" then system.c.prctl_PR_SET_NAME(require("pdog.startup.process_names").name(module_name)) end
--- Compiled code needs memory that can be executed, which the lock refuses. Until
--- here it saves most of the time, as every byte of a library is looked at.
+-- Compiled code needs executable memory, which the sandbox doesn't allow. Until this point, compiling saves most of the start time, because
+-- every byte of a library is checked.
 local can_compile = compiles_flag == "1" and jit.os ~= "Windows"
 if not can_compile then
 	jit.off()
@@ -33,7 +36,7 @@ local create_prepare_function = error_message and function() return function() e
 local limits = { max_memory_bytes = tonumber(max_memory_text), max_shared_memory_bytes = tonumber(max_shared_memory_text), allows_jit = can_compile }
 local platform
 if jit.os == "Windows" then
-	-- Neither the program's modules nor what is bound of Windows can open files in a container.
+	-- In the container, neither the program's modules nor the Windows bindings can open files.
 	local files = {}
 	for i, path in ipairs(readable_paths) do
 		local file = io.open(path, "rb")

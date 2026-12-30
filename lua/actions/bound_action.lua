@@ -1,17 +1,16 @@
--- An action with arguments given beforehand, as one text: what the settings bind a key or a pointer input to, so that it runs the action with them and doesn't ask.
+-- An action with preset arguments, as text. The settings bind keys and pointer inputs to it, so that they run the action without asking.
 --
 --   set_property name=rating value=5
 --   set_property name="to read" value=""
 --
--- The action's id, then each argument as its name, "=" and its value: a word, or a text in double quotes, which can't contain one. Values are texts.
---
---   given.read(text) -> the id and the arguments; nil: it isn't written so. A text that is only an id has no arguments
+-- The action's id is followed by the arguments. A value is a word, or a text in double quotes that contains no double quote.
 local actions = require("actions.action")
 
 local M = {}
 
 --: BoundAction = { id = String, preset_arguments = actions.ActionArguments }
 
+-- Returns the action, and whether the text has any arguments. Returns nil if the syntax is invalid. All values are strings.
 function M.parse(text)
 	--: is(text, String)
 	--: returns(Optional(BoundAction), Optional(Boolean))

@@ -1,22 +1,26 @@
--- Which action is in which slot of a marking menu: set by hand at first, then by use, one slot at a time and seldom, as directions are learned. From ~/git/interact, packages/actions
--- (adaptiveSlots), which has the reasons.
---
---   slots.new({ count, usage, state, changed }) -> Slots. state: plain data that is kept, {} at first; changed(): it's to be kept
---     arrange(contexts, available, initial) -> by slot, from 1 on: the action there, or nil. The slots are those of the first context. One that can't be done now leaves its slot empty.
---       initial: by slot: what a context begins with. If that is another than it was, it holds again, unless the person has placed something in that context
---       is_apart(id), an option: this one only gets a slot by place(). group(id), an option: of those with the same group, one slot is enough: one that can be done takes the slot of one that can't
---     place(context, id, slot): where the person wants it; it stays there, and what was there gets its old slot
+-- Assigns actions to the slots of a marking menu: first the initial ones, later those that are used most. Assignments change rarely,
+-- because users learn the directions.
+-- Based on ~/git/interact, packages/actions (adaptiveSlots), which gives the reasons.
 local usage_trackers = require("actions.usage_tracker")
 
 local M = {}
 
--- began: the initial slots that these come from, as text; nil: from before that was kept.
+-- serialized_initial_slots: The initial assignment that this one started from; nil: saved by a version that didn't store it.
 --: ContextSlots = { action_ids_by_slot = Map(Number, String), user_placed_action_ids = Set(String), serialized_initial_slots = Optional(String) }
 --: SlotsByContext = Map(String, ContextSlots)
+-- is_manual_placement_only(id): Returns whether only place_action can give this action a slot.
+-- find_group(id): Returns the action's group. Actions of the same group share one slot, which shows one that is available.
+-- slots_by_context: The saved state, initially {}. It's modified in place. on_slots_changed(): Called when it has to be saved.
 --: SlotAssignmentOptions = { is_manual_placement_only = Function({ String }, { Boolean }), find_group = Function({ String }, { Optional(String) }), slot_count = Number, usage_tracker = usage_trackers.UsageTracker, slots_by_context = SlotsByContext, on_slots_changed = Function({}, {}) }
+-- assign_slots(contexts, available, initial_action_ids): Returns the action ids by slot, from 1. contexts: As in actions.usage_tracker; the
+--   slots belong to the first one. The slot of an action that isn't available stays empty, unless another one of its group is. If
+--   initial_action_ids differs from the last call, the context starts again from it, unless the user has placed an action there.
+-- place_action(context, id, slot): Puts the action into this slot permanently. If it had a slot before, the action that it replaces moves
+--   there. Does nothing before the first assign_slots for this context.
 --: SlotAssigner = { assign_slots = Function({ List(String), List(String), Map(Number, String) }, { Map(Number, String) }), place_action = Function({ String, String, Number }, {}) }
 
--- So many times as much one is used before it takes another's slot; with so many uses' weight those set by hand begin.
+-- REPLACEMENT_RATIO: An action replaces the least used one if its share of use is more than this many times as large.
+-- INITIAL_WEIGHT: The number of uses that the initial actions start with.
 local REPLACEMENT_RATIO, INITIAL_WEIGHT = 2, 5
 
 function M.create_slot_assigner(options)

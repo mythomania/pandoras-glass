@@ -1,27 +1,25 @@
--- What a locked process and the program that started it say to each other
--- (sandboxed_process.process): messages of a fixed size, so that nothing in one says how
--- long it is. The other side may be in the hands of whoever made the file it
--- reads, so read() believes nothing.
+-- The messages between a sandboxed process and its parent (sandboxed_process.process). All have the same size, so none contains a length.
+-- An attacker who made the input file may control the other side, so parse() validates everything.
 --
---   write(kind, numbers, text) -> the message, SIZE bytes
---   read(bytes) -> { kind, numbers, text }, or nil if these SIZE bytes aren't
---     what write makes
---   kind: a letter. numbers: at most COUNT whole ones, from -MOST to MOST; what
---     is left out is 0. text: printable ASCII; the end is cut off if it's
---     longer than there is room for, and what isn't printable becomes "?"
+-- Message types: "p": the shared memory is attached. "r": ready for requests; its first number is 1 if the process is fully sandboxed. "q":
+--   a request. "a": the answer. "e": an error, with its text.
 local M = {}
 
 M.SIZE_BYTES = 256
 M.MAX_NUMBER_COUNT = 8
 M.MAX_INTEGER = 2 ^ 52 - 1
 
--- A number takes 7 bytes, the lowest first, and is stored with MOST added, so
--- that there are no signs. The kind takes one.
+-- A message is its type letter, the numbers and the text, filled with zero bytes. Numbers are little-endian, with MAX_INTEGER added so that
+-- they are never negative.
 local BYTES_PER_NUMBER = 7
 local TEXT_OFFSET = 1 + M.MAX_NUMBER_COUNT * BYTES_PER_NUMBER
 
 --: Message = { message_type_letter = String, numbers = List(Number), text = String }
 
+-- Returns a message of SIZE_BYTES bytes.
+-- message_type: One letter.
+-- numbers: At most MAX_NUMBER_COUNT integers from -MAX_INTEGER to MAX_INTEGER. Missing ones become 0. Raises an error for others.
+-- text: Characters other than printable ASCII become "?". Text that is too long is truncated.
 function M.serialize(message_type, numbers, text)
 	--: is(message_type, String)
 	--: is(numbers, List(Number))
@@ -42,6 +40,7 @@ function M.serialize(message_type, numbers, text)
 	return table.concat(parts) .. printable_text .. ("\0"):rep(M.SIZE_BYTES - TEXT_OFFSET - #printable_text)
 end
 
+-- Returns nil if serialize() can't have produced these bytes.
 function M.parse(bytes)
 	--: is(bytes, String)
 	--: returns(Optional(Message))

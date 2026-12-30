@@ -1,26 +1,29 @@
--- What happens again and again: every second Tuesday, the last working day of each month (RFC 5545, section 3.3.10).
---
---   Repeats: each `every` of a `unit`, which are days, weeks and so on. All lists can be empty: nothing is said about it then, and it's as at the first time.
---     times: how often, with the first; last_clock: none begins later (days.lua). nil: without an end, unless the other is there
---     weekdays: 1 for Monday to 7. nth: only the nth of these in the month, or in the year; -1: the last. days_of_month, days_of_year, weeks_of_year, positions:
---       from 1 on, or from -1 back from the end. positions: only these of all that a period would have
---     week_starts_on: 1 for Monday
---
---   repeats.simple(unit, every) -> a Repeats that says no more than that
---   repeats.clocks(rule, first, from, before) -> the Clocks at which it begins, from <= clock < before, in order, and whether it gave up, as nothing comes up any more.
---     first: the first time, which is always one. Not all of them, if they are more than MOST
+-- Recurring dates and times, such as every second Tuesday or the last working day of each month (RFC 5545, section 3.3.10).
 local days = require("times.days")
 
 local M = {}
 
 --: RecurrenceUnit = OneOf("second", "minute", "hour", "day", "week", "month", "year")
+-- weekday: 1 for Monday to 7 for Sunday. nth: Only the nth such weekday of the month or year; negative values count from the end, -1 is the
+-- last. Ignored for other units.
 --: RecurrenceWeekday = { weekday = Number, nth = Optional(Number) }
+-- interval: Repeats every `interval` units.
+-- occurrence_count: The number of occurrences, including the first. last_clock: No occurrence is later than this clock value (times.days).
+--   If both are nil, it repeats forever.
+-- The lists restrict the occurrences, or add some within each unit, as the BY... parts of RFC 5545 do. An empty list has no effect; what
+--   the rule leaves open is as in the first occurrence.
+-- days_of_month, days_of_year, weeks_of_year, positions: From 1, or from -1 backward from the end. positions: Keeps only these occurrences
+--   of each period (BYSETPOS).
+-- week_starts_on: 1 for Monday.
 --: RecurrenceRule = { unit = RecurrenceUnit, interval = Number, occurrence_count = Optional(Number), last_clock = Optional(Number), months = List(Number), weeks_of_year = List(Number), days_of_year = List(Number), days_of_month = List(Number), weekdays = List(RecurrenceWeekday), hours = List(Number), minutes = List(Number), seconds = List(Number), positions = List(Number), week_starts_on = Number }
 
+-- The most occurrences that list_occurrence_clocks returns.
 M.MAX_OCCURRENCES = 10000
--- After so many periods in a row without anything there won't be anything: February 29 comes within 8 years, and one that is a certain weekday within 40.
+-- After this many consecutive periods without an occurrence, no further one is expected. February 29 occurs within 8 years, and on a given
+-- weekday within 40.
 local MAX_EMPTY_PERIODS = 20000
 
+-- Returns a rule without any restrictions.
 function M.create_rule(unit, interval)
 	--: is(unit, RecurrenceUnit)
 	--: is(interval, Number)
@@ -37,7 +40,8 @@ local function set_from_list(numbers)
 	return number_set
 end
 
--- Which week of its year a day is in, and how many weeks that year has. The first week is the one that has four days of the year.
+-- Returns the number of the week that contains the day, and the number of weeks in that week's year. The first week is the one with at
+-- least four days in the year.
 local function get_week_of_year(day_number, week_starts_on)
 	--: is(day_number, Number)
 	--: is(week_starts_on, Number)
@@ -54,7 +58,7 @@ local function get_week_of_year(day_number, week_starts_on)
 	return math.floor((day_number - get_first_week_start(year)) / 7) + 1, (get_first_week_start(year + 1) - get_first_week_start(year)) / 7
 end
 
--- Whether a day fits all that the rule says about days.
+-- Returns a function that checks whether a day number matches all restrictions of the rule that concern days.
 local function create_day_filter(rule, first_clock)
 	--: is(rule, RecurrenceRule)
 	--: is(first_clock, Number)
@@ -109,6 +113,9 @@ local function sorted_copy(numbers)
 	return sorted_numbers
 end
 
+-- Returns the clock values of the occurrences with start_clock <= clock < end_clock in ascending order, at most MAX_OCCURRENCES. Also
+-- returns whether it stopped because the rule seems to have no further occurrences.
+-- first_clock: The first occurrence. It counts as one even if it doesn't match the rule.
 function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 	--: is(rule, RecurrenceRule)
 	--: is(first_clock, Number)
@@ -127,7 +134,7 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 	if #seconds == 0 then seconds = { second } end
 	local first_day = math.floor(first_clock / 86400)
 
-	-- Periods before `from` are only gone through where all have to be counted.
+	-- Periods before start_clock can only be skipped if the occurrences don't have to be counted.
 	local function count_skipped_periods(period_seconds)
 		--: is(period_seconds, Number)
 		--: returns(Number)
@@ -165,7 +172,6 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 			end
 		end
 	end
-	-- The first is there whatever the rule says.
 	occurrence_count = 1
 	if first_clock >= start_clock and first_clock < end_clock then clocks[1] = first_clock end
 
@@ -183,7 +189,7 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 		return period_clocks
 	end
 
-	-- Each step: when the period begins, and what it has.
+	-- Returns the start of the next period, and its occurrences before `positions` is applied.
 	local read_next_period
 	if unit == "year" then
 		local year = start_day.year + count_skipped_periods(366 * 86400) * interval
@@ -232,7 +238,7 @@ function M.list_occurrence_clocks(rule, first_clock, start_clock, end_clock)
 				else period_clocks[1] = period_start end
 			end
 			unit_start = unit_start + unit_seconds * interval
-			-- On to the next day, hour or minute that can have one.
+			-- Skips to the next day, hour or minute that can contain an occurrence.
 			local skip_seconds = not is_matching_day(math.floor(period_start / 86400)) and 86400 or next(hour_set) and not hour_set[h] and 3600 or unit == "second" and next(minute_set) and not minute_set[m] and 60 or nil
 			if skip_seconds then
 				local next_start = period_start - period_start % skip_seconds + skip_seconds

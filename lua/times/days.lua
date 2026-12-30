@@ -1,17 +1,12 @@
--- Days of the Gregorian calendar, and clocks on the wall: what a clock shows in some place, without which place.
---
---   Day: month: 1 to 12
---   Clock: a number: the seconds from 1970-01-01 00:00 to what the clock shows, as if there were no zones. It isn't a time: time_zones.lua makes one of it
---
---   days.number(day) -> days since 1970-01-01. days.from_number(number) -> a Day
---   days.clock(day, hour, minute, second) -> a Clock. days.parts(clock) -> Day, hour, minute, second
---   days.weekday(number) -> 1 for Monday to 7 for Sunday
---   days.in_month(year, month) -> how many days it has
---   days.is_real(day) -> whether there is such a day
+-- Dates in the Gregorian calendar, and local times without a time zone.
+-- A clock value is the number of seconds from 1970-01-01 00:00 to a local date and time, as if there were no time zones. It isn't a point
+-- in time: times.time_zones converts it.
+-- A day number is the number of days since 1970-01-01.
 local http = require("net.http")
 
 local M = {}
 
+-- month: 1 to 12.
 --: Day = { year = Number, month = Number, day = Number }
 
 local floor = math.floor
@@ -43,6 +38,7 @@ function M.clock_from_date_and_time(day, hour, minute, second)
 	return M.day_number_from_day(day) * 86400 + hour * 3600 + minute * 60 + second
 end
 
+-- Returns the day, hour, minute and second.
 function M.date_and_time_from_clock(clock)
 	--: is(clock, Number)
 	--: returns(Day, Number, Number, Number)
@@ -51,7 +47,7 @@ function M.date_and_time_from_clock(clock)
 	return M.day_from_day_number(day_number), floor(remaining_seconds / 3600), floor(remaining_seconds / 60) % 60, remaining_seconds % 60
 end
 
--- 1970-01-01 was a Thursday.
+-- Returns 1 for Monday to 7 for Sunday. 1970-01-01 was a Thursday.
 function M.weekday_from_day_number(day_number)
 	--: is(day_number, Number)
 	--: returns(Number)
@@ -66,6 +62,7 @@ function M.get_days_in_month(year, month)
 	return (month == 4 or month == 6 or month == 9 or month == 11) and 30 or 31
 end
 
+-- Returns whether this day exists.
 function M.is_valid_day(day)
 	--: is(day, Day)
 	--: returns(Boolean)

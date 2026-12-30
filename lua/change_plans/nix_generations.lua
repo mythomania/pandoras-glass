@@ -1,9 +1,4 @@
--- What Nix keeps of a profile: numbered links beside it, one for each time that it was changed.
---
---   generations.list(runner, profile, steps, fail, next): next(List(Generation)), the newest first; none if there is no such profile. runner: of nix-env, with TZ=UTC in its
---     environment, as it tells local times. profile: its path
---   Generation: { number, made_at_unix_seconds, is_current }
---   generations.is_busy(said) -> whether Nix failed because another one was at it. For runners
+-- Lists the generations of a Nix profile: numbered links next to it, one for each time that it was changed.
 local nix_env = require("commands.made.nix-env").itself
 local results = require("results")
 local command_queue = require("repositories.command_queue")
@@ -13,6 +8,8 @@ local M = {}
 
 --: Generation = { number = Number, made_at_unix_seconds = Optional(Number), is_current = Boolean }
 
+-- Calls callback(generations), the newest first. The list is empty if the profile doesn't exist.
+-- runner: Runs nix-env. Its environment needs TZ=UTC, because nix-env prints local times.
 function M.list_generations(runner, profile_path, operation_sequence, on_failure, callback)
 	--: is(runner, command_queue.Runner)
 	--: is(profile_path, String)
@@ -32,6 +29,7 @@ function M.list_generations(runner, profile_path, operation_sequence, on_failure
 	end)
 end
 
+-- Returns whether this error output of Nix means that another Nix process has locked the database. For command_queue.Runner.
 function M.is_lock_error(message)
 	--: is(message, String)
 	--: returns(Boolean)

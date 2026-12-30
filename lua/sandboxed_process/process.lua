@@ -1,52 +1,43 @@
--- Programs that read what strangers made, each in a process of its own to which
--- the kernel refuses nearly everything else (docs/media.md, "The process that decodes"). linux.sandboxed_process and windows.sandboxed_process start them.
---
---   processes({ start, wake, now_ms, log }) -> start; start: a StartOther
---   start({ directory, module, libraries, film, readable, limits, start_ms }) -> a
---     Process, or nil and why. directory, module, libraries: as in child_start.lua;
---     film: a file for it to read (files.file_system), or nil. It stays the caller's, and
---     where it is in the file has nothing to do with where the process is;
---     readable: paths of more files that it may read, opened before it's locked. Not a user's files: whatever takes the process over can put what is in them into its answers;
---     limits: how much memory it may have, and how much may be in what it shares with this side (bytes); start_ms: how long it may calculate until it's locked. What only waits to be started has
---     minutes: a virus scanner can read a whole library first, which takes half a minute on a slow computer
---   Process:
---     ask(numbers, text, most_ms, done): done(answer, why) runs while a recv
---       waits: with { numbers, text }, or with nil and why it has none. It may
---       calculate for most_ms to find the answer, all its threads together: one
---       question after the other. If that isn't enough, the process is ended, and
---       with it all that was asked. Waiting for a slow disk doesn't count, but
---       if it neither calculates nor reads for 30 seconds, it is ended as well. Until it has started, nothing of that counts
---     calculated_ms() -> for how long it has calculated so far, in steps of 10
---     read(at, into) -> whether the file in its memory has bytes for all of
---       `into` (bind.memory's Bytes) from byte `at`, which are there then. They
---       can be anything, and change while it answers a question
---     problem() -> why it is no longer there, or nil
---     is_doubly_locked() -> whether all helps that the newest systems have (Landlock on Linux), once it has answered
---     close(): ends it
---   StartOther(work) -> an Other, the process as its system has it, or nil and why; it runs sandboxed_process/child_start.lua, and nothing if it couldn't be shut in
---     hear(handler): runs whenever there is something to read; nil: no more. read(max) -> bytes, "" if there are none now, or nil at the end. write(bytes): there's room for one message
---     settle(kind) -> whether all is right that came with a message of this kind
---     progress() -> for how long it has calculated (ms) and how many bytes it has read, also of one that has just ended; nil if the system doesn't say
---     look(at, into) -> as Process:read
---     leave(most_ms, told): waits for its end, and ends it after that time. told(how it ended). Nil: ends it now
---     close(): lets go of the connection and the memory
+-- Runs code that reads untrusted files in separate processes, which the kernel denies nearly everything else (docs/media.md, "The process
+-- that decodes"). linux.sandboxed_process and windows.sandboxed_process start them.
 local memories = require("bind.memory")
 local message = require("sandboxed_process.message")
 local file_system = require("files.file_system")
 
--- How long one that closed its socket has until it's told to end.
+-- How long the process may take to exit after it has closed its socket.
 local EXIT_GRACE_MS = 200
--- How often one that hasn't answered yet is looked after, and after which time without any sign it won't answer any more.
--- START_STILL_MS: the same until it has started.
+-- CHECK_INTERVAL_MS: How often the limits are checked while a request is running.
+-- MAX_INACTIVE_MS, MAX_INACTIVE_START_MS: How long the process may neither compute nor read, while it handles a request and while it
+-- starts. Starting takes longer because a virus scanner may read a whole library first, which takes half a minute on a slow computer.
 local CHECK_INTERVAL_MS, MAX_INACTIVE_MS, MAX_INACTIVE_START_MS = 1000, 30000, 300000
 local MIN_CHECK_INTERVAL_MS = 10
 
--- compiles: whether LuaJIT may compile in it, which needs memory that can be executed. Only for a module in Lua without a C library: docs/media.md, "What it may still do"
+-- allows_jit: Lets LuaJIT compile, which needs executable memory. Only for Lua modules that use no C library: docs/media.md, "What it may
+-- still do".
 --: SandboxLimits = { max_memory_bytes = Number, max_shared_memory_bytes = Number, allows_jit = Optional(Boolean) }
+-- The process as the system's module provides it.
+-- set_readable_handler(handler): Calls handler() whenever there is something to read; nil stops that.
+-- read(max_byte_count): Returns "" if nothing is available, or nil at the end of the stream.
+-- write(bytes): There is always space for one message.
+-- accept_message_attachments(message_type_letter): Returns whether what was attached to a message of this type is valid.
+-- get_progress(): Returns the CPU time in ms, or nil if the system doesn't provide it, and the number of bytes read. Also works right after
+--   the process has exited.
+-- read_shared_memory(offset, destination): As SandboxedProcess:read_from_shared_memory.
+-- terminate_after(max_ms, callback): Waits for the process to exit, and kills it after this time. nil: kills it immediately. Calls
+--   callback(exit_description).
+-- close(): Closes the connection and releases the shared memory.
 --: ProcessHandle = { set_readable_handler = Function({ Optional(Function({}, {})) }, {}), read = Function({ Number }, { Optional(String) }), write = Function({ String }, {}), accept_message_attachments = Function({ String }, { Boolean }), get_progress = Function({}, { Optional(Number), Number }), read_shared_memory = Function({ Number, memories.Bytes }, { Boolean }), terminate_after = Function({ Optional(Number), Function({ String }, {}) }, {}), close = Function({}, {}) }
+-- Starts sandboxed_process/child_start.lua. Returns nil and the error if it couldn't be started or sandboxed.
 --: StartProcess = Function({ SandboxedProcessOptions }, { Optional(ProcessHandle), Optional(String) })
+-- log(message): Receives the errors of response callbacks.
 --: ProcessStarterDependencies = { start_process = StartProcess, schedule = Function({ Function({}, {}), Optional(Number) }, {}), now_ms = Function({}, { Number }), log = Function({ String }, {}) }
+-- module_folder_path, module_name, libraries: As in child_start.lua.
+-- input_file: Stays open and has to be closed by the caller. The process has its own position in it.
+-- readable_file_paths: Further files that the process may read. They must not contain the user's data: an attacker who controls the process
+--   can put their content into its answers.
+-- max_start_cpu_ms: The CPU time that the process may use until it's ready.
 --: SandboxedProcessOptions = { module_folder_path = String, module_name = String, libraries = List(String), input_file = Optional(file_system.File), readable_file_paths = List(String), limits = SandboxLimits, max_start_cpu_ms = Number }
+-- Receives the answer, or nil and the error.
 --: SandboxResponseCallback = Function({ Optional(message.Message), Optional(String) }, {})
 --: PendingRequest = { message_bytes = String, max_request_cpu_ms = Number, on_response = SandboxResponseCallback }
 
@@ -55,7 +46,7 @@ SandboxedProcess.__index = SandboxedProcess
 
 local close_with_error, send_next_request
 
--- Told what it asked, in the middle of other work, which goes on if that fails.
+-- Logs errors of the callback, so that they don't interrupt the caller.
 local function call_response_callback(self, callback, response, error_message)
 	--: is(self, SandboxedProcess)
 	--: is(callback, SandboxResponseCallback)
@@ -68,7 +59,7 @@ local function call_response_callback(self, callback, response, error_message)
 	if not is_success then self.dependencies.log(callback_error_message) end
 end
 
--- From now on it has most_ms for what it does next.
+-- Limits the CPU time from now on to max_cpu_ms.
 local function start_time_limit(self, max_cpu_ms)
 	--: is(self, SandboxedProcess)
 	--: is(max_cpu_ms, Number)
@@ -80,7 +71,7 @@ local function start_time_limit(self, max_cpu_ms)
 	self.dependencies.schedule(self.check_time_limits, now_ms + math.min(max_cpu_ms, CHECK_INTERVAL_MS))
 end
 
--- Nothing is asked or read any more. why: for all that still wait.
+-- Closes the connection. All pending requests fail with this error.
 function close_with_error(self, error_message)
 	--: is(self, SandboxedProcess)
 	--: is(error_message, String)
@@ -109,12 +100,11 @@ function send_next_request(self)
 	local request = self.pending_requests[1]
 	if not request or not self.is_ready then return end
 	start_time_limit(self, request.max_request_cpu_ms)
-	-- There is room for it, as it's the only one. If the other side is gone, a
-	-- recv says so.
+	-- There is space for it, because no other request is being sent. If the process has exited, the next read detects that.
 	self.process_handle.write(request.message_bytes)
 end
 
--- One message. Returns false if it isn't one that can come now.
+-- Returns false if this message isn't valid in the current state.
 local function handle_message(self, received_message)
 	--: is(self, SandboxedProcess)
 	--: is(received_message, message.Message)
@@ -145,7 +135,7 @@ local function receive_message_bytes(self)
 	--: is(self, SandboxedProcess)
 	local bytes = self.process_handle.read(message.SIZE_BYTES - #self.received_bytes)
 	if not bytes then
-		-- It closed the connection, and most likely ends now, or has, which says more.
+		-- The process has closed the connection, so it has probably exited or is about to. Its exit status is a better error message.
 		self.is_waiting_for_exit = true
 		self.process_handle.set_readable_handler(nil)
 		return self.process_handle.terminate_after(EXIT_GRACE_MS, function(exit_description) close_with_error(self, exit_description) end)
@@ -157,6 +147,10 @@ local function receive_message_bytes(self)
 	if not received_message or not handle_message(self, received_message) then terminate(self, "it sent nonsense") end
 end
 
+-- Sends a request. The callback is called later, while the program waits for events. Requests are handled one after the other.
+-- max_cpu_ms: The CPU time of all threads that the request may take, or the elapsed time if the system doesn't provide the CPU time.
+-- Waiting for a slow disk doesn't count, but the process is also killed if it neither computes nor reads for 30 seconds. If it's killed,
+-- all pending requests fail. The time before the process is ready doesn't count.
 function SandboxedProcess:send_request(numbers, text, max_cpu_ms, callback)
 	--: is(callback, SandboxResponseCallback)
 	--: returns()
@@ -171,20 +165,27 @@ function SandboxedProcess:send_request(numbers, text, max_cpu_ms, callback)
 	if #self.pending_requests == 1 then send_next_request(self) end
 end
 
+-- Fills destination with the bytes from this offset (0-based). Returns false if the shared memory is shorter, or if the process has ended.
+-- The content is untrusted, and can change while a request is running.
 function SandboxedProcess:read_from_shared_memory(offset, destination)
 	--: is(destination, memories.Bytes)
 	--: returns(Boolean)
 	return not self.end_error_message and self.process_handle.read_shared_memory(offset, destination)
 end
 
+-- Returns the CPU time used so far, or 0 if it's unknown or the process has ended. On Linux, in steps of 10 ms.
 function SandboxedProcess:get_cpu_ms() return self.end_error_message and 0 or (self.process_handle.get_progress()) or 0 end
 
+-- Returns why the process has ended, or nil while it runs.
 function SandboxedProcess:get_error_message() return self.end_error_message end
 
+-- Returns whether all restrictions of the newest systems are active, such as Landlock on Linux. false until the process is ready.
 function SandboxedProcess:is_fully_sandboxed() return self.is_fully_enforced end
 
+-- Kills the process. Pending requests fail.
 function SandboxedProcess:close() terminate(self, "it was closed") end
 
+-- Returns start(options), which returns a SandboxedProcess, or nil and the error.
 return function(dependencies)
 	--: is(dependencies, ProcessStarterDependencies)
 	local function start_sandboxed_process(options)
@@ -192,7 +193,7 @@ return function(dependencies)
 		--: returns(Optional(SandboxedProcess), Optional(String))
 		local process_handle, error_message = dependencies.start_process(options)
 		if not process_handle then return nil, error_message end
-		-- heard: of a message that isn't whole yet. is_leaving: it closed the connection, and its end is waited for. why: it's no longer there.
+		-- received_bytes: The start of a message that isn't complete yet.
 		local self = setmetatable({ dependencies = dependencies, process_handle = process_handle, received_bytes = "", pending_requests = {}, is_ready = false, is_fully_enforced = false, is_waiting_for_exit = false, end_error_message = nil,
 			check_time_limits = function() end, allowed_cpu_ms = 0, time_limit_started_at_ms = 0, last_activity_at_ms = 0, current_cpu_ms = 0, initial_cpu_ms = 0, read_byte_count = 0 }, SandboxedProcess)
 		--: is(self.pending_requests, List(PendingRequest))
