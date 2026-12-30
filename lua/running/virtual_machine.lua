@@ -45,7 +45,7 @@ return function(tools, conversation, own_process)
 			--: returns()
 			look(steps, function(trouble)
 				--: is(trouble, results.ErrorResult)
-				if trouble.is == "not now" and trouble.error_message ~= "it doesn't answer" then return next_("ended") end
+				if trouble.discriminator == "not now" and trouble.error_message ~= "it doesn't answer" then return next_("ended") end
 				fail(trouble)
 			end, function(state)
 				if conversation.number() ~= number then return fail(results.failed("the connection was lost, and this could be another machine by now")) end
@@ -94,7 +94,7 @@ return function(tools, conversation, own_process)
 			return { cancel = function()
 				if is_over then return end
 				steps.operation.cancel()
-				tell(was_asked and { is = "unclear", error_message = "it was asked to end, and may still do so" } or { is = "stopped" })
+				tell(was_asked and { discriminator = "unclear", error_message = "it was asked to end, and may still do so" } or { discriminator = "stopped" })
 			end }
 		end
 
@@ -135,7 +135,7 @@ return function(tools, conversation, own_process)
 		local steps = results.create_operation_sequence()
 		look(steps, function(trouble)
 			-- Nobody listens there: it has ended, or was never begun.
-			if trouble.is == "not now" and trouble.error_message ~= "it doesn't answer" then return told(results.success({})) end
+			if trouble.discriminator == "not now" and trouble.error_message ~= "it doesn't answer" then return told(results.success({})) end
 			told(trouble)
 		end, function(state)
 			if state == "ended" then return told(results.success({})) end

@@ -89,9 +89,9 @@ local function start(origin)
 	local kept, person = keeping.new(nil), persons.new(support.style(16).fonts, 1, false)
 	local view = connecting.new({ hosted_site = handing, access_description = "Whoever is connected can see and change your songs.", copy = function(text) copied[#copied + 1] = text end,
 		timers = kept:timers(), memory = support.memory })
-	local look = looks.sheet({ page = { layout = { kind = "down", gap_rem = 0.5 } }, scan = { layout = { kind = "down", gap_rem = 0.5 } }, device = { layout = { kind = "across", gap_rem = 0.5 } } })
+	local look = looks.sheet({ page = { layout = { discriminator = "down", gap_rem = 0.5 } }, scan = { layout = { discriminator = "down", gap_rem = 0.5 } }, device = { layout = { discriminator = "across", gap_rem = 0.5 } } })
 	local function page()
-		local group = { kind = "group", key = "all", children = view:create_elements(look) }
+		local group = { discriminator = "group", key = "all", children = view:create_elements(look) }
 		--: is(group, things.Group)
 		local all = { title = "Connect a device", style_sheet = look, top = {}, main = group }
 		--: is(all, things.Page)
@@ -155,7 +155,7 @@ local function says(t, id)
 	--: returns(String)
 	for path, node in pairs(t.ui.hub.by_path) do
 		local el = node.el
-		if path:find(id .. "/about", 1, true) and el.kind == "text" then return el.text end
+		if path:find(id .. "/about", 1, true) and el.discriminator == "text" then return el.text end
 	end
 	return ""
 end

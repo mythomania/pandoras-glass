@@ -18,10 +18,10 @@ return function(options, kind)
 	--: is(kind, Kind)
 	local tools, beginning = options.event_loop, BEGINNINGS[kind] or ""
 	return one_content({ tools = tools, name = kind, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got) if got.is == "done" then told(results.success(got.value == beginning)) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got) if got.discriminator == "done" then told(results.success(got.value == beginning)) else told(got) end end)
 	end, look = function(steps, file, fail, next_)
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = #beginning }, function(got)
-			if got.is ~= "done" then return fail(got) end
+			if got.discriminator ~= "done" then return fail(got) end
 			if got.value ~= beginning then return fail(results.failed("it isn't " .. kind .. " data")) end
 			local stream = entries(tools, function() return options.libarchive.read(file, nil, { "raw" }, { kind }) end)
 			next_({ size_bytes = nil, changed_at_unix_seconds = nil, properties = {}, start = function()

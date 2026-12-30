@@ -88,13 +88,13 @@ function M.saver(options)
 		local channels = how.channels or sounds.channels_of(track.sound)
 		local total, at = floor(film.seconds * rate + 0.5), -1
 		local size, quality = total * channels * 4, how.quality
-		local most = quality.is == "at most" and quality.bytes or math.huge
+		local most = quality.discriminator == "at most" and quality.bytes or math.huge
 		if size > 2 ^ 32 - 2 ^ 16 or size + 60 > most then return results.deliver_later(tools, told, results.failed("it would be larger than " .. (size + 60 > most and "wanted" or "a WAV file can be"))) end
 		local losses, steps = saving.losses_of_film(how), results.steps_with_progress()
 		for name in pairs(film.about) do if not INFO[name] then losses[#losses + 1] = { lost_item_description = name, reason = "it can't be written into WAV" } end end
 		local function finish(result)
 			--: is(result, results.Result(files.File))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end
 		--: is(finish, results.ResultCallback(files.File))
@@ -107,7 +107,7 @@ function M.saver(options)
 			if at >= total then return give(nil, nil) end
 			local count = min(total - at, SECONDS * rate)
 			steps.set_current_operation(mixing.mix({ tools = tools, memory = options.memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
-				if result.is ~= "done" then return give(nil, result) end
+				if result.discriminator ~= "done" then return give(nil, result) end
 				at = at + count
 				steps.report_progress({ completed_count = at / rate, total = film.seconds, unit = "seconds" })
 				give(result.value.values:bytes():text(0, count * channels * 4), nil)
@@ -158,7 +158,7 @@ local function files_size(steps, file, fail, next_)
 	--: is(next_, Function({ Number }, {}))
 	--: returns()
 	steps.set_current_operation(files.find_size(file, function(found)
-		if found.is ~= "done" then return fail(found) end
+		if found.discriminator ~= "done" then return fail(found) end
 		next_(found.value)
 	end))
 end
@@ -174,9 +174,9 @@ local function find(steps, file, fail, next_)
 	--: is(form, Optional(String))
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return fail({ is = "stopped" }) end
+		if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = 4096 }, function(part)
-			if part.is ~= "done" then return fail(part) end
+			if part.discriminator ~= "done" then return fail(part) end
 			local name, size = part.value:sub(1, 4), read_number(part.value, 5, 4)
 			if #part.value < 8 then return fail(results.failed("there are no samples in it")) end
 			if name == "fmt " then form = part.value:sub(9, 8 + size) end
@@ -196,7 +196,7 @@ local function find(steps, file, fail, next_)
 		end))
 	end
 	steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 12 }, function(part)
-		if part.is ~= "done" then return fail(part) end
+		if part.discriminator ~= "done" then return fail(part) end
 		if part.value:sub(1, 4) ~= "RIFF" or part.value:sub(9, 12) ~= "WAVE" then return fail(results.failed("this is no WAV file")) end
 		go_on()
 	end))
@@ -229,7 +229,7 @@ local function copy(form, ranges, to, told)
 		local current = range
 		local count = min(PIECE, current.count - at)
 		steps.set_current_operation(current.file.read_part({ from_byte = current.from + at, count_bytes = count }, function(part)
-			if part.is ~= "done" then return give(nil, part) end
+			if part.discriminator ~= "done" then return give(nil, part) end
 			if #part.value ~= count then return give(nil, results.failed("a file is shorter than expected")) end
 			at, done = at + count, done + count
 			steps.report_progress({ completed_count = done, total = size, unit = "bytes" })
@@ -255,7 +255,7 @@ function M.cutter(tools)
 			local to = max(from, min(found.count, math.ceil(to_seconds * found.rate - 1e-6)))
 			if from == to then return told(results.failed("there's nothing between these times")) end
 			steps.set_current_operation(copy(found.form, { { file = file, from = found.from + from * found.block, count = (to - from) * found.block } }, wanted.to, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local cut = { file = result.value, from_seconds = from / found.rate, to_seconds = to / found.rate } --: is(cut, saving.Cut)
 				told(results.with_losses(cut, nothing))
 			end))
@@ -278,7 +278,7 @@ function M.cutter(tools)
 				end)
 			end
 			steps.set_current_operation(copy(known or "", ranges, wanted.to, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				told(results.with_losses(result.value, nothing))
 			end))
 		end

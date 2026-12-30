@@ -35,11 +35,11 @@ return function(options)
 		local started, why = options.program:run(yt_dlp.itself.call(list), { directory = options.place, environment = options.environment }, { output = hear, on_stderr = function(bytes)
 			said = (said .. bytes):sub(-2000)
 		end, on_exit = function(ending)
-			if is_stopped then return told({ is = "stopped" }) end
+			if is_stopped then return told({ discriminator = "stopped" }) end
 			if ending.code == 0 then return told(results.success_without_value) end
 			local problem = said:match("ERROR: ([^\n]*)") or said
 			-- What it says of a network that isn't there, a site that is busy or doesn't answer.
-			if problem:find("HTTP Error 5%d%d") or problem:find("HTTP Error 429") or problem:find("Unable to download") and (problem:find("refused") or problem:find("timed out") or problem:find("resolve")) then return told({ is = "not now", error_message = problem }) end
+			if problem:find("HTTP Error 5%d%d") or problem:find("HTTP Error 429") or problem:find("Unable to download") and (problem:find("refused") or problem:find("timed out") or problem:find("resolve")) then return told({ discriminator = "not now", error_message = problem }) end
 			told(results.failed(problem))
 		end })
 		if not started then return results.deliver_later(tools, told, results.failed(why or "")) end
@@ -55,7 +55,7 @@ return function(options)
 		local output = {}
 		--: is(output, List(String))
 		return run(arguments, function(bytes) output[#output + 1] = bytes end, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local worked, value = pcall(function() return json.read(table.concat(output)) end)
 			if not worked then value = nil end
 			local fields = value ~= nil and schema.fields(value) or nil
@@ -87,8 +87,8 @@ return function(options)
 				--: returns()
 				steps.set_current_operation(results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.is ~= "done" then return told(outcome) end
-					for _, one in ipairs(listed.value) do 						if one.is == "file" and one.name == name then
+					if listed.discriminator ~= "done" then return told(outcome) end
+					for _, one in ipairs(listed.value) do 						if one.discriminator == "file" and one.name == name then
 							local remove = one.remove
 							if remove then return remove(function() told(outcome) end) end
 						else continue end
@@ -96,12 +96,12 @@ return function(options)
 					told(outcome)
 				end))
 			end
-			if result.is ~= "done" then return clean(result) end
+			if result.discriminator ~= "done" then return clean(result) end
 			steps.set_current_operation(folders.get_entry(options.folder, name, function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local file = found.value
-				if file.is ~= "file" then return told(results.failed("yt-dlp wrote no file")) end
-				steps.set_current_operation(folders.add_copy(file.file, place, function(copied) if copied.is == "done" then clean(results.success(copied.value.value)) else clean(copied) end end))
+				if file.discriminator ~= "file" then return told(results.failed("yt-dlp wrote no file")) end
+				steps.set_current_operation(folders.add_copy(file.file, place, function(copied) if copied.discriminator == "done" then clean(results.success(copied.value.value)) else clean(copied) end end))
 			end))
 		end))
 		return steps.operation
@@ -118,7 +118,7 @@ return function(options)
 		if item then arguments[2] = yt_dlp.itself.playlist_items(("%d"):format(item)) end
 		arguments[#arguments + 1] = yt_dlp.itself.text(address)
 		return ask(arguments, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local own = schema.fields((schema.items(result.value.entries) or {})[1]) or result.value
 			local media = {}
 			--: is(media, List(feeds.Medium))
@@ -131,7 +131,7 @@ return function(options)
 				-- Without what it's made of it can't be told; these are what sites have for hearing alone.
 				local is_sound = one.vcodec == "none" and one.acodec ~= "none" or ending == "mp3" or ending == "m4a" or ending == "ogg" or ending == "opus" or ending == "flac"
 				local is_picture = one.vcodec == "none" and one.acodec == "none"
-				media[#media + 1] = { is = is_picture and "other" or is_sound and "sound" or "film", label = schema.text(one.format_note) or schema.text(one.format) or id, content_type = (is_sound and "audio/" or "video/") .. ending,
+				media[#media + 1] = { discriminator = is_picture and "other" or is_sound and "sound" or "film", label = schema.text(one.format_note) or schema.text(one.format) or id, content_type = (is_sound and "audio/" or "video/") .. ending,
 					size_bytes = schema.number(one.filesize) or schema.number(one.filesize_approx), seconds = schema.number(own.duration), height_pixels = schema.number(one.height),
 					save = function(place, told_it) return save(schema.text(own.webpage_url) or address, id, ending:gsub("%W", ""), place, told_it) end }
 			end
@@ -143,10 +143,10 @@ return function(options)
 		--: is(told, results.ResultCallback(Read))
 		--: returns(Running)
 		return ask({ yt_dlp.itself.dump_single_json(), yt_dlp.itself.flat_playlist(), yt_dlp.itself.text(options.address) }, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local all = result.value
 			local made = { about = { title = schema.text(all.title) or "", text = schema.text(all.description) or "", page_address = schema.text(all.webpage_url) or options.address }, entries = {} } --: is(made, Read)
-			local alone = { is = "object", fields = all } --: is(alone, Json)
+			local alone = { discriminator = "object", fields = all } --: is(alone, Json)
 			local distinct = keys.new()
 			for i, one in ipairs(schema.items(all.entries) or { alone }) do
 				local own = schema.fields(one)
@@ -168,11 +168,11 @@ return function(options)
 	local function entries(told)
 		--: is(told, results.ResultCallback(List(feeds.Entry)))
 		--: returns(Running)
-		return read(function(result) if result.is == "done" then told(results.success(result.value.entries)) else told(result) end end)
+		return read(function(result) if result.discriminator == "done" then told(results.success(result.value.entries)) else told(result) end end)
 	end
 	return { read_about = function(told)
-		return read(function(result) if result.is == "done" then told(results.success(result.value.about)) else told(result) end end)
+		return read(function(result) if result.discriminator == "done" then told(results.success(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
-		return read(function(result) if result.is == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
+		return read(function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
 	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

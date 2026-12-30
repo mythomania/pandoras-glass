@@ -155,7 +155,7 @@ function M.new(o)
 		--: is(program, Extensible); is(told, Function({ Optional(There), String }, {}))
 		--: returns()
 		o.listed_extensions.look_at(program, function(found)
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			told(found.value.value, "")
 		end)
 	end
@@ -196,13 +196,13 @@ function M.new(o)
 					local old = change.replaced_extensions
 					if not after then
 						change.replaced_extensions = saved
-						return told((result.is == "done" and "" or results.error_message_from_result(result) .. ". ") .. "What is installed now isn't known: " .. why_not, true)
+						return told((result.discriminator == "done" and "" or results.error_message_from_result(result) .. ". ") .. "What is installed now isn't known: " .. why_not, true)
 					end
 					local replaced, came = {}, {} --: is(replaced, List(ReplacedExtension)); is(came, List(String))
 					for _, one in ipairs(saved) do
 						local now = find(after, one.replaced_id)
 						-- The same version can have been installed from another file, with other content.
-						local is_over = one.replaced_id == id and does == "install" and result.is == "done"
+						local is_over = one.replaced_id == id and does == "install" and result.discriminator == "done"
 						if is_over or not now or now.extension_version ~= one.replaced_version then replaced[#replaced + 1] = one else drop(one.replaced_package) end
 					end
 					for _, one in ipairs(after.extensions) do if not find(before, one.extension_id) then came[#came + 1] = one.extension_id end end
@@ -211,7 +211,7 @@ function M.new(o)
 						change.replaced_extensions, change.came_ids, change.version_after = replaced, came, now and now.extension_version
 						for _, one in ipairs(old) do drop(one.replaced_package) end
 					end
-					if result.is ~= "done" then return told(results.error_message_from_result(result), is_different) end
+					if result.discriminator ~= "done" then return told(results.error_message_from_result(result), is_different) end
 					local wanted = change.package_version
 					local is_right = does == "uninstall" and not now or does == "update" and is_different or does == "install" and now ~= nil and (wanted == nil or now.extension_version == wanted)
 					if is_right then return told(nil, true) end
@@ -237,7 +237,7 @@ function M.new(o)
 				local path, no_path = new_path(one.extension_id, version, program.file_ending or "package")
 				if not path then return fail(no_path or "the app's own folder can't be written to") end
 				pack(one, path, function(packed)
-					if packed.is ~= "done" then
+					if packed.discriminator ~= "done" then
 						drop(path)
 						return fail("the installed version can't be kept for undo: " .. results.error_message_from_result(packed))
 					end
@@ -295,7 +295,7 @@ function M.new(o)
 						return take_away(failed)
 					end
 					remove(one, function(result)
-						if result.is ~= "done" then failed[#failed + 1], reason = one, results.error_message_from_result(result) else end
+						if result.discriminator ~= "done" then failed[#failed + 1], reason = one, results.error_message_from_result(result) else end
 						next_one(i + 1)
 					end)
 				end
@@ -313,7 +313,7 @@ function M.new(o)
 				-- What somebody has installed again by now stays.
 				if one.replaced_id ~= id and find(there, one.replaced_id) then return put_back(i + 1) end
 				install(one.replaced_package, function(result)
-					if result.is ~= "done" then return finish(results.error_message_from_result(result)) end
+					if result.discriminator ~= "done" then return finish(results.error_message_from_result(result)) end
 					put_back(i + 1)
 				end)
 			end
@@ -332,12 +332,12 @@ function M.new(o)
 		local function kept()
 			--: returns(Json)
 			local replaced, came = {}, {} --: is(replaced, List(Json)); is(came, List(Json))
-			for i, one in ipairs(own.replaced_extensions) do replaced[i] = { is = "object", fields = { id = one.replaced_id, version = one.replaced_version, package = one.replaced_package } } end
+			for i, one in ipairs(own.replaced_extensions) do replaced[i] = { discriminator = "object", fields = { id = one.replaced_id, version = one.replaced_version, package = one.replaced_package } } end
 			for i, one in ipairs(own.came_ids) do came[i] = one end
-			local fields = { is = KIND, text = own.change_words, does = own.change_does, program = own.changed_program, id = own.changed_id, replaced = { is = "list", items = replaced }, came = { is = "list", items = came } }
+			local fields = { is = KIND, text = own.change_words, does = own.change_does, program = own.changed_program, id = own.changed_id, replaced = { discriminator = "list", items = replaced }, came = { discriminator = "list", items = came } }
 			--: is(fields, Map(String, Json))
 			fields.package, fields.version, fields.after = own.from_package, own.package_version, own.version_after
-			return { is = "object", fields = fields }
+			return { discriminator = "object", fields = fields }
 		end
 		local change = { text = own.change_words, kept = kept, back = function(told) backward(own, function(why) told(why and sentence(why)) end) end,
 			forth = function(told) forward(own, function(why) told(why and sentence(why)) end) end } --: is(change, way.Change)
@@ -374,7 +374,7 @@ function M.new(o)
 		if not path then return refuse(why or "the app's own folder can't be written to") end
 		-- The copy is what is installed: it's what the person was shown, whatever happens to the file, and redo needs it.
 		o.copy_package(file, path, function(copied)
-			if copied.is ~= "done" then
+			if copied.discriminator ~= "done" then
 				drop(path)
 				return refuse("the file can't be copied: " .. results.error_message_from_result(copied))
 			end
@@ -384,7 +384,7 @@ function M.new(o)
 		end)
 	end, uninstall_from = function(program, extension, done) change_there(program, extension, "uninstall", done) end, update_in = function(program, extension, done) change_there(program, extension, "update", done) end,
 		change_again = function(data)
-			if type(data) ~= "table" or data.is ~= "object" or data.fields.is ~= KIND then return nil end
+			if type(data) ~= "table" or data.discriminator ~= "object" or data.fields.is ~= KIND then return nil end
 			local worked, value = pcall(function()
 				local f = data.fields
 				local function text(value)

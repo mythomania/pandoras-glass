@@ -16,7 +16,7 @@
 --       whether it has ended. An impl never says "went well" or "running" of what it only supposes
 --     why: for people, nil if there is nothing to say
 --
--- What nobody can tell is told as that, and never as if all were well: whoever asks has to handle each `is`.
+-- What nobody can tell is told as that, and never as if all were well: whoever asks has to handle each `discriminator`.
 --   tasks.find_failures(tools, task, told) -> a Running: tells a Verdict on the runs since the last one that went well:
 --     "went well": that was the last one, but for one that is under way
 --     "failed": failures: those that failed or were cut short, the newest first. unknown: those in between of which nobody knows, or that still go on although another has begun
@@ -44,13 +44,13 @@ M.MOST_DUE = 1000
 --: NotingEnds = { is_noted = Boolean, plan_change = Function({ Boolean, results.ResultCallback(plans.Plan) }, { Running }) }
 --: Task = { name = String, about = Optional(String), times = String, makes_up_for_missed = Boolean, list_due = results.ReadOnly(Function({ Span, results.ResultCallback(List(Number)) }, { Running })), list_runs = Optional(results.ReadOnly(Function({ results.ResultCallback(History) }, { Running }))), run_now = Function({ results.ResultCallback(Nothing) }, { Running }), holding = Optional(Holding), noting_ends = Optional(NotingEnds) }
 --: Tasks = { list = results.ReadOnly(Function({ results.ResultCallback(List(Task)) }, { Running })) }
---: WentWell = { is = "went well", last = Run }
---: Failed = { is = "failed", failures = List(Run), unknown = List(Run) }
---: Unknown = { is = "unknown", runs = List(Run) }
+--: WentWell = { discriminator = "went well", last = Run }
+--: Failed = { discriminator = "failed", failures = List(Run), unknown = List(Run) }
+--: Unknown = { discriminator = "unknown", runs = List(Run) }
 --: Verdict = OneOf(WentWell, Failed, Unknown)
---: NoneMissed = { is = "none missed", count_due = Number }
---: SomeMissed = { is = "missed", due = List(Number), unknown = List(Number) }
---: MissedUnknown = { is = "unknown", due = List(Number) }
+--: NoneMissed = { discriminator = "none missed", count_due = Number }
+--: SomeMissed = { discriminator = "missed", due = List(Number), unknown = List(Number) }
+--: MissedUnknown = { discriminator = "unknown", due = List(Number) }
 --: Missed = OneOf(NoneMissed, SomeMissed, MissedUnknown)
 
 -- All of a span, however often it's due.
@@ -67,7 +67,7 @@ local function list_all_due(steps, task, span, fail, next_)
 		--: returns()
 		steps.set_current_operation(task.list_due({ from_unix_seconds = from, to_unix_seconds = span.to_unix_seconds }, function(due)
 			--: is(due, results.Result(List(Number)))
-			if due.is ~= "done" then return fail(due) end
+			if due.discriminator ~= "done" then return fail(due) end
 			for _, at in ipairs(due.value) do all[#all + 1] = at end
 			local last = due.value[M.MOST_DUE]
 			if last and last < span.to_unix_seconds then part(last + 1) else next_(all) end
@@ -87,7 +87,7 @@ function M.find_missed(task, span, slack_seconds, told)
 		if not list_runs then return told(results.failed("nobody keeps when this ran")) end
 		steps.set_current_operation(list_runs(function(history)
 			--: is(history, results.Result(History))
-			if history.is ~= "done" then return told(history) end
+			if history.discriminator ~= "done" then return told(history) end
 			local missed, unknown, begins, count, next_run = {}, {}, {}, 0, 1
 			--: is(missed, List(Number)); is(unknown, List(Number)); is(begins, List(Number))
 			for _, run in ipairs(history.value.runs) do begins[#begins + 1] = run.began_at_unix_seconds end
@@ -108,9 +108,9 @@ function M.find_missed(task, span, slack_seconds, told)
 					if since and at >= since then missed[#missed + 1] = at else unknown[#unknown + 1] = at end
 				end
 			end
-			local verdict = { is = "none missed", count_due = count } --: is(verdict, Missed)
-			if #missed > 0 then verdict = { is = "missed", due = missed, unknown = unknown }
-			elseif #unknown > 0 then verdict = { is = "unknown", due = unknown } end
+			local verdict = { discriminator = "none missed", count_due = count } --: is(verdict, Missed)
+			if #missed > 0 then verdict = { discriminator = "missed", due = missed, unknown = unknown }
+			elseif #unknown > 0 then verdict = { discriminator = "unknown", due = unknown } end
 			told(results.success(verdict))
 		end))
 	end)
@@ -126,7 +126,7 @@ function M.find_failures(tools, task, told)
 	if not list_runs then return results.deliver_later(tools, told, results.failed("nobody keeps when this ran")) end
 	return list_runs(function(history)
 		--: is(history, results.Result(History))
-		if history.is ~= "done" then return told(history) end
+		if history.discriminator ~= "done" then return told(history) end
 		local failures, unknown, under_way, last = {}, {}, nil, nil
 		--: is(failures, List(Run)); is(unknown, List(Run)); is(under_way, Optional(Run)); is(last, Optional(Run))
 		for i, run in ipairs(history.value.runs) do
@@ -138,10 +138,10 @@ function M.find_failures(tools, task, told)
 			elseif run.became == "running" and i == 1 then under_way = run
 			else unknown[#unknown + 1] = run end
 		end
-		local verdict = { is = "unknown", runs = unknown } --: is(verdict, Verdict)
-		if #failures > 0 then verdict = { is = "failed", failures = failures, unknown = unknown }
-		elseif #unknown == 0 and last then verdict = { is = "went well", last = last }
-		elseif #unknown == 0 and under_way then verdict = { is = "unknown", runs = { under_way } } end
+		local verdict = { discriminator = "unknown", runs = unknown } --: is(verdict, Verdict)
+		if #failures > 0 then verdict = { discriminator = "failed", failures = failures, unknown = unknown }
+		elseif #unknown == 0 and last then verdict = { discriminator = "went well", last = last }
+		elseif #unknown == 0 and under_way then verdict = { discriminator = "unknown", runs = { under_way } } end
 		told(results.success(verdict))
 	end)
 end

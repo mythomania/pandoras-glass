@@ -14,8 +14,8 @@ local M = {}
 
 --: SeenLink = { text = String, address = String, relation = String }
 --: Pair = { name = String, value = String, is_hidden = Boolean }
---: FormPart = { is = "field", field = pages.Field }
---: Fixed = { is = "fixed", pair = Pair }
+--: FormPart = { discriminator = "field", field = pages.Field }
+--: Fixed = { discriminator = "fixed", pair = Pair }
 -- at: by which of these a browser finds it again: the number of the form, in the order of the page
 --: SeenForm = { at = Number, name = String, button = String, method = String, address = addresses.Address, media = String, fields = List(pages.Field), parts = List(OneOf(FormPart, Fixed)) }
 --: Seen = { title = String, language = String, text = String, links = List(SeenLink), feeds = List(pages.Feed), facts = List(facts_of.StructuredDataItem), forms = List(SeenForm) }
@@ -39,13 +39,13 @@ local function form_of(element, base, labels, at)
 	local function add(field)
 		--: is(field, pages.Field)
 		--: returns()
-		fields[#fields + 1], parts[#parts + 1] = field, { is = "field", field = field }
+		fields[#fields + 1], parts[#parts + 1] = field, { discriminator = "field", field = field }
 	end
 	local function add_hidden(name, value)
 		--: is(name, String)
 		--: is(value, String)
 		--: returns()
-		parts[#parts + 1] = { is = "fixed", pair = { name = name, value = value, is_hidden = true } }
+		parts[#parts + 1] = { discriminator = "fixed", pair = { name = name, value = value, is_hidden = true } }
 	end
 	local function look(inner, label)
 		--: is(inner, xml.Element)
@@ -60,7 +60,7 @@ local function form_of(element, base, labels, at)
 			end
 			if said.disabled then return false end
 			local text = labels[said.id or ""] or (label ~= "" and label) or said["aria-label"] or said.placeholder or ""
-			local field = { is = "text", name = name, label = text, value = said.value or "", choices = {}, can_be_several = false, is_required = said.required ~= nil, is_chosen = false } --: is(field, pages.Field)
+			local field = { discriminator = "text", name = name, label = text, value = said.value or "", choices = {}, can_be_several = false, is_required = said.required ~= nil, is_chosen = false } --: is(field, pages.Field)
 			if one.name == "button" and kind ~= "button" and kind ~= "reset" or one.name == "input" and (kind == "submit" or kind == "image") then
 				-- The first is what somebody presses with the enter key.
 				if not button then
@@ -69,10 +69,10 @@ local function form_of(element, base, labels, at)
 				end
 			elseif one.name == "textarea" then
 				local node = one.nodes[1]
-				field.value = node and node.is == "text" and node.text or ""
+				field.value = node and node.discriminator == "text" and node.text or ""
 				if name ~= "" then add(field) end
 			elseif one.name == "select" then
-				field.is, field.can_be_several, field.value = "choice", said.multiple ~= nil, ""
+				field.discriminator, field.can_be_several, field.value = "choice", said.multiple ~= nil, ""
 				local first = nil
 				--: is(first, Optional(String))
 				html.visit_elements(one, function(option)
@@ -92,7 +92,7 @@ local function form_of(element, base, labels, at)
 				elseif kind == "radio" then
 					local known = radios[name]
 					local all = known or field
-					if not known then all.is, all.value, all.label = "choice", "", around end
+					if not known then all.discriminator, all.value, all.label = "choice", "", around end
 					all.choices[#all.choices + 1] = { text = text, value = said.value or "on" }
 					if said.checked then all.value, all.is_chosen = said.value or "on", true end
 					if not known then
@@ -100,7 +100,7 @@ local function form_of(element, base, labels, at)
 						add(all)
 					end
 				else
-					field.is = kind == "password" and "secret" or kind == "checkbox" and "yes or no" or kind == "file" and "file" or "text"
+					field.discriminator = kind == "password" and "secret" or kind == "checkbox" and "yes or no" or kind == "file" and "file" or "text"
 					if kind == "checkbox" then field.value, field.is_chosen = said.value or "on", said.checked ~= nil end
 					add(field)
 				end
@@ -155,24 +155,24 @@ function M.create_form_data(form, answers)
 		--: is(own, Optional(pages.Field))
 		for _, field in ipairs(form.fields) do if field == one.field then own = field end end
 		if not own then return nil, ("%q isn't a field of this form"):format(one.field.name) end
-		if own.is == "file" then return nil, "uploading files isn't supported" end
+		if own.discriminator == "file" then return nil, "uploading files isn't supported" end
 		if #one.values > 1 and not own.can_be_several then return nil, ("only one answer fits %q"):format(own.name) end
 		for _, value in ipairs(one.values) do
-			local is_fine = own.is == "text" or own.is == "secret" or own.is == "yes or no" and value == own.value
+			local is_fine = own.discriminator == "text" or own.discriminator == "secret" or own.discriminator == "yes or no" and value == own.value
 			for _, choice in ipairs(own.choices) do is_fine = is_fine or choice.value == value end
 			if not is_fine then return nil, ("%q can't be chosen for %q"):format(value, own.name) end
 		end
 		given[own] = one.values
 	end
 	for _, part in ipairs(form.parts) do
-		if part.is == "fixed" then
+		if part.discriminator == "fixed" then
 			all[#all + 1] = part.pair
 			continue
 		end
 		local one = part.field
 		local values = given[one]
 		if not values then
-			local has_some = one.is == "text" or one.is == "secret" or one.is_chosen
+			local has_some = one.discriminator == "text" or one.discriminator == "secret" or one.is_chosen
 			values = has_some and { one.value } or {}
 		end
 		if one.is_required and #(values[1] or "") == 0 then return nil, ("%q has to be filled in"):format(one.label ~= "" and one.label or one.name) end

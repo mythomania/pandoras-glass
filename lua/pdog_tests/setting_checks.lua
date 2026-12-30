@@ -48,7 +48,7 @@ function CHECKS.what_counts_more(world, own, eq)
 end
 
 function CHECKS.what_is_not_there(world, own, eq)
-	eq(world.ask(function(told) return settings.get_setting(own.settings, "nothing.like.this", told) end).is, "failed")
+	eq(world.ask(function(told) return settings.get_setting(own.settings, "nothing.like.this", told) end).discriminator, "failed")
 	local setting = find(world, own)
 	setting.find_state(function() end).cancel()
 end

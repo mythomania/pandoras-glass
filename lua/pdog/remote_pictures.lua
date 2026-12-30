@@ -97,7 +97,7 @@ function M.new(o)
 			return is_fine
 		end })
 		return visitor.fetch(goal, LARGEST, function(result)
-			if result.is == "done" then told(result.value.content, nil) else told(nil, no or result.is ~= "stopped" and result.error_message or "It was stopped.") end
+			if result.discriminator == "done" then told(result.value.content, nil) else told(nil, no or result.discriminator ~= "stopped" and result.error_message or "It was stopped.") end
 		end)
 	end
 

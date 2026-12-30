@@ -118,7 +118,7 @@ local function reading(read, kind, make)
 		--: is(told, Function({ results.ErrorResult }, {})); is(next_, Function({ Map(String, String), List(String) }, {}))
 		--: returns(Running)
 		return read(function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local whole = split(result.value, kind)
 			if not whole then return told(results.failed(not_whole(kind))) end
 			next_(cards_in(whole, kind))
@@ -184,7 +184,7 @@ function M.of(options)
 		--: returns(results.ResultCallback(String))
 		return function(result)
 			--: is(result, results.Result(String))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local whole = split(result.value, kind)
 			told(results.success(make(uid, whole and cards_in(whole, kind)[uid] or "")))
 		end
@@ -194,7 +194,7 @@ function M.of(options)
 		--: is(text, String)
 		--: returns(Card)
 		return { key = uid, text = text, replace = function(new, told) return change(uid, text, new, tell(uid, told)) end,
-			remove = function(told) return change(uid, text, nil, function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end) end }
+			remove = function(told) return change(uid, text, nil, function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end) end }
 	end
 
 	local own = reading(file.read, kind, make)
@@ -202,9 +202,9 @@ function M.of(options)
 	own.list_changes = function(known, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(options.folder.find_one(options.name, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local placed = found.value
-			local token = placed and placed.is == "file" and changes.stamp(placed.file, options.unix_time()) or ""
+			local token = placed and placed.discriminator == "file" and changes.stamp(placed.file, options.unix_time()) or ""
 			if token ~= "" and token == known.token then
 				local none = changes.none(false) --: is(none, changes.ChangeSet(Card))
 				none.token = token
@@ -212,7 +212,7 @@ function M.of(options)
 			end
 			steps.set_current_operation(compare(known, function(new)
 				-- What was written in between comes the next time.
-				if new.is ~= "done" then return told(new) end
+				if new.discriminator ~= "done" then return told(new) end
 				new.value.token = token
 				told(new)
 			end))

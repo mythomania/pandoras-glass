@@ -27,7 +27,7 @@ return function(o)
 			reading = false
 			-- If the list can't be read, the one from before stays.
 			local found = nil --: is(found, Optional(List(applications.Application)))
-			if listed.is == "done" then found, trouble = listed.value.value, nil else trouble = "the desktop's menu can't be read: " .. results.error_message_from_result(listed) end
+			if listed.discriminator == "done" then found, trouble = listed.value.value, nil else trouble = "the desktop's menu can't be read: " .. results.error_message_from_result(listed) end
 			if found then
 				local new = by_pieces.new() --: is(new, by_pieces.TrigramIndex(applications.Application))
 				for _, one in ipairs(found) do
@@ -59,7 +59,7 @@ return function(o)
 				for i, one in ipairs(own and own.find(parts) or {}) do
 					local item = { key = one.key, label = one.name, secondary_text = (one.description ~= "" and one.description .. " · " or "") .. "App", run = function()
 						one.start(function(started)
-							local why = started.is ~= "done" and results.error_message_from_result(started) or nil
+							local why = started.discriminator ~= "done" and results.error_message_from_result(started) or nil
 							if why then o.say("Can't start “" .. one.name .. "”: " .. why) end
 						end)
 					end } --: is(item, palettes.Item)

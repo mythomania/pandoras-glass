@@ -106,7 +106,7 @@ function M.serialize_placement(place)
 	--: returns(Json)
 	local fields = { screen = place.screen, about = place.about, screen_w = place.screen_w, screen_h = place.screen_h, x = place.x, y = place.y, w = place.w, h = place.h, shows = place.shows, workspace = place.workspace,
 		floats = place.floats, is_sticky = place.is_sticky, desktop = place.desktop } --: is(fields, Map(String, Json))
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function M.read(from)

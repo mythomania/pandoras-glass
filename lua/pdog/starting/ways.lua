@@ -159,8 +159,8 @@ return function(o)
 		if not path then return give(nil) end
 		disk.at(path).find_one(name, function(found)
 			--: is(found, results.Result(Optional(folders.Entry)))
-			local entry = found.is == "done" and found.value or nil
-			give(entry and entry.is == "file" and entry.file or nil)
+			local entry = found.discriminator == "done" and found.value or nil
+			give(entry and entry.discriminator == "file" and entry.file or nil)
 		end)
 	end, indexed = function(at, wanted, told)
 		local path = on_disk.path_of(at)
@@ -169,7 +169,7 @@ return function(o)
 		local paths, stamps, now = {}, {}, sys.unix_time()
 		for i, one in ipairs(wanted) do paths[i], stamps[i] = one.name, stamp_of(one.version_tag, now) end
 		place.index.look_up(place.below, paths, read_names, function(known)
-			if known.is ~= "done" then return told(nil) end
+			if known.discriminator ~= "done" then return told(nil) end
 			local found = {}
 			for i, one in ipairs(known.value) do if stamps[i] ~= "" and one.stamp == stamps[i] then found[i] = one.properties end end
 			told(found)

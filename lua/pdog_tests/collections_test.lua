@@ -9,7 +9,7 @@ local support = ...
 local IMPLS, CHECKS = {}, {}
 
 local ODD, ODD_VALUE = "odd name (é)=<1>", "a \"b\" 'c' \\ and not (d) / é 100% #x"
-local function text(name, value) return { is = "text", name = name, text = value } end
+local function text(name, value) return { discriminator = "text", name = name, text = value } end
 local function namer()
 	local count = 0
 	return function()
@@ -65,18 +65,18 @@ end
 local function shown(properties)
 	local all = {}
 	for _, one in ipairs(properties) do
-		all[#all + 1] = one.name .. "=" .. one.is .. ":" .. tostring(one.text or one.number or one.unix_seconds or one.is_true)
+		all[#all + 1] = one.name .. "=" .. one.discriminator .. ":" .. tostring(one.text or one.number or one.unix_seconds or one.is_true)
 	end
 	table.sort(all)
 	return table.concat(all, ", ")
 end
 local function properties(world, file) return shown(world.value(file.list_properties)) end
-local function is(name, value) return { is = "text is", name = name, text = value } end
+local function is(name, value) return { discriminator = "text is", name = name, text = value } end
 local function tagged(value) return is("tag", value) end
-local function has(name) return { is = "has", name = name } end
-local function no(condition) return { is = "not", condition = condition } end
-local function any(...) return { is = "any of", conditions = { ... } } end
-local function from_to(name, from, to) return { is = "number from to", name = name, min_number = from, max_number = to } end
+local function has(name) return { discriminator = "has", name = name } end
+local function no(condition) return { discriminator = "not", condition = condition } end
+local function any(...) return { discriminator = "any of", conditions = { ... } } end
+local function from_to(name, from, to) return { discriminator = "number from to", name = name, min_number = from, max_number = to } end
 local RED, ANN = property.tag("red"), text("artist", "Ann")
 local ALL = {}
 
@@ -93,8 +93,8 @@ function CHECKS.each_kind_of_query_finds_the_same(world, own, eq)
 		{ { has("artist") }, "one three two" }, { { has("nothing has this") }, "" }, { { has("Artist") }, "" },
 		-- As whoever looks for it means it.
 		{ { is("artist", "ann") }, "one three" }, { { is("artist", "Bob") }, "" }, { { is("nothing has this", "x") }, "" },
-		{ { { is = "text has", name = "artist", text = "B ANN" } }, "two" }, { { { is = "text has", name = "tag", text = "sky" } }, "one" }, { property.conditions_from_search_text("ann"), "one three two" }, { property.conditions_from_search_text("ann sky"), "one" },
-		{ { { is = "text has", text = "ann" }, tagged("red"), no(has("mood")) }, "one" },
+		{ { { discriminator = "text has", name = "artist", text = "B ANN" } }, "two" }, { { { discriminator = "text has", name = "tag", text = "sky" } }, "one" }, { property.conditions_from_search_text("ann"), "one three two" }, { property.conditions_from_search_text("ann sky"), "one" },
+		{ { { discriminator = "text has", text = "ann" }, tagged("red"), no(has("mood")) }, "one" },
 		{ { has(ODD) }, "three" }, { { is(ODD, ODD_VALUE) }, "three" }, { { is(ODD, "a") }, "" },
 		{ { no(tagged("red")) }, "four three" }, { { no(is("artist", "ann")) }, "four two" }, { { no(has("nothing has this")) }, "four one three two" }, { { no(no(is("artist", "ann"))) }, "one three" },
 		{ { tagged("red"), is("artist", "ann") }, "one" }, { { tagged("red"), tagged("blue sky") }, "one" }, { { tagged("red"), has(ODD) }, "" }, { { no(has("tag")), no(is("artist", "ann")) }, "four" },
@@ -154,9 +154,9 @@ function CHECKS.taking_a_tag_away_leaves_the_file_and_deleting_it_does_not(world
 	world.value(file.delete_everywhere)
 	eq(contents(world, collection, ALL), "two")
 	eq(contents(world, own.again(), { tagged("red") }), "two")
-	eq(world.ask(file.read).is, "failed")
-	eq(world.ask(function(told) return file.set_property(RED, told) end).is, "failed")
-	eq(world.ask(file.list_properties).is, "failed")
+	eq(world.ask(file.read).discriminator, "failed")
+	eq(world.ask(function(told) return file.set_property(RED, told) end).discriminator, "failed")
+	eq(world.ask(file.list_properties).discriminator, "failed")
 	-- What comes to its place has nothing of it.
 	eq(properties(world, add(world, own, "again", {})), "")
 	if own.place then
@@ -167,26 +167,26 @@ end
 
 function CHECKS.values_are_kept_or_refused(world, own, eq)
 	local collection = own.collection
-	local VALUES = { { { is = "number", name = "year", number = 2014.5 }, from_to("year", 2014.5, 2014.5), from_to("year", 2015) },
-		{ { is = "time", name = "at", unix_seconds = 1700000000 }, { is = "time from before", name = "at", from_unix_seconds = 1700000000, before_unix_seconds = 1700000001 },
-			{ is = "time from before", name = "at", before_unix_seconds = 1700000000 } },
-		{ { is = "yes or no", name = "good", is_true = false }, { is = "is so", name = "good", is_true = false }, { is = "is so", name = "good", is_true = true } } }
+	local VALUES = { { { discriminator = "number", name = "year", number = 2014.5 }, from_to("year", 2014.5, 2014.5), from_to("year", 2015) },
+		{ { discriminator = "time", name = "at", unix_seconds = 1700000000 }, { discriminator = "time from before", name = "at", from_unix_seconds = 1700000000, before_unix_seconds = 1700000001 },
+			{ discriminator = "time from before", name = "at", before_unix_seconds = 1700000000 } },
+		{ { discriminator = "yes or no", name = "good", is_true = false }, { discriminator = "is so", name = "good", is_true = false }, { discriminator = "is so", name = "good", is_true = true } } }
 	local file = add(world, own, "one", {})
 	for _, one in ipairs(VALUES) do
 		local this_property = one[1]
 		local set = world.ask(function(told) return file.set_property(this_property, told) end)
 		local added = world.ask(function(told) return collection.add_file({ content = this_property.name, properties = { this_property } }, told) end)
-		if own.keeps[this_property.is] then
-			eq(set.is, "done")
-			eq(added.is, "done")
+		if own.keeps[this_property.discriminator] then
+			eq(set.discriminator, "done")
+			eq(added.discriminator, "done")
 			eq(#find(world, collection, { one[2] }), 2)
 			eq(#find(world, collection, { has(this_property.name) }), 2)
 			eq(#find(world, collection, { one[3] }), 0)
 			eq(shown(world.value(added.value.list_properties)), shown({ this_property }))
 		else
 			for _, result in ipairs({ set, added }) do
-				eq(result.is, "failed")
-				assert(result.error_message:find(this_property.is, 1, true), result.error_message)
+				eq(result.discriminator, "failed")
+				assert(result.error_message:find(this_property.discriminator, 1, true), result.error_message)
 			end
 			-- Nothing is half there.
 			eq(contents(world, collection, ALL), "one")
@@ -201,14 +201,14 @@ function CHECKS.values_are_kept_or_refused(world, own, eq)
 	world.value(function(told) return file.remove_property(ANN, told) end)
 	eq(contents(world, collection, { has("artist") }), "one")
 	local twice = world.ask(function(told) return collection.add_file({ content = "twice", properties = { text("mood", "calm"), text("mood", "old") } }, told) end)
-	eq(twice.is, "failed")
+	eq(twice.discriminator, "failed")
 	eq(contents(world, collection, { is("mood", "old") }), "")
 	eq(contents(world, collection, { is("mood", "calm") }), "")
 	world.value(function(told) return file.set_property(text("mood", "calm"), told) end)
 	-- What is there already.
 	world.value(function(told) return file.add_another_property(text("mood", "calm"), told) end)
 	local another = world.ask(function(told) return file.add_another_property(text("mood", "new"), told) end)
-	eq(another.is, "failed")
+	eq(another.discriminator, "failed")
 	world.value(function(told) return file.set_property(text("mood", "newer"), told) end)
 	world.value(function(told) return file.remove_property(text("artist", ODD_VALUE), told) end)
 	eq(contents(world, collection, { is("mood", "newer"), no(is("mood", "calm")), no(is("mood", "new")), no(has("artist")) }), "one")
@@ -241,15 +241,15 @@ function CHECKS.somebody_else_changes_it_in_between(world, own, eq)
 	-- A File is of the content that it was told with, and one that somebody else replaced can't be replaced unseen. What was said about it stays.
 	local now = world.value(function(told) return theirs.replace("somebody else's words", told) end)
 	eq(theirs.is_same_as(now), true)
-	eq(world.ask(function(told) return file.replace("mine", told) end).is, "failed")
-	eq(world.ask(function(told) return file.read_part({ from_byte = 0, count_bytes = 3 }, told) end).is, "failed")
+	eq(world.ask(function(told) return file.replace("mine", told) end).discriminator, "failed")
+	eq(world.ask(function(told) return file.read_part({ from_byte = 0, count_bytes = 3 }, told) end).discriminator, "failed")
 	eq(contents(world, collection, { has("mood") }), "somebody else's words")
 	eq(properties(world, now), "artist=text:Ann, mood=text:calm")
 	-- And one that they deleted.
 	world.value(now.delete_everywhere)
 	eq(contents(world, collection, ALL), "")
-	eq(world.ask(function(told) return file.set_property(RED, told) end).is, "failed")
-	eq(world.ask(function(told) return file.replace("mine", told) end).is, "failed")
+	eq(world.ask(function(told) return file.set_property(RED, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return file.replace("mine", told) end).discriminator, "failed")
 	eq(contents(world, collection, ALL), "")
 end
 
@@ -259,7 +259,7 @@ function CHECKS.several_changes_at_once_are_all_kept(world, own, eq)
 	for _, one in ipairs({ RED, ANN, text("mood", "calm"), property.tag("blue") }) do
 		file.add_another_property(one, function(result)
 			count = count + 1
-			if result.is ~= "done" then problem = result.why or result.is end
+			if result.discriminator ~= "done" then problem = result.error_message or result.discriminator end
 		end)
 	end
 	world.run(function() return count == 4 end)
@@ -308,7 +308,7 @@ function CHECKS.what_is_gone_is_not_an_empty_answer(world, own, eq)
 	for _, start in ipairs({ function(done) return collection.find_items({ tagged("red") }, done) end, function(done) return collection.find_items({}, done) end, function(done) return file.set_property(property.tag("blue"), done) end,
 		file.list_properties, function(done) return collection.add_file({ content = "two", properties = {} }, done) end }) do
 		local result = world.ask(start)
-		assert(result.is == "failed" or result.is == "not now", result.is)
+		assert(result.discriminator == "failed" or result.discriminator == "not now", result.discriminator)
 	end
 end
 
@@ -331,16 +331,16 @@ only("on_a_disk_properties_are_extended_attributes", "of_a_disk", function(world
 	assert(support.files.set_attribute(own.place.path .. "/below/further/deep", "xdg.tags", "a,b"))
 	-- As Dolphin writes them.
 	eq(contents(world, own.collection, { tagged("a"), tagged("b") }), "deep")
-	eq(world.ask(function(told) return file.set_property(text("artist", ""), told) end).is, "failed")
+	eq(world.ask(function(told) return file.set_property(text("artist", ""), told) end).discriminator, "failed")
 	-- More than a disk takes, which it says itself.
-	eq(world.ask(function(told) return file.set_property(text("artist", ("x"):rep(70000)), told) end).is, "failed")
+	eq(world.ask(function(told) return file.set_property(text("artist", ("x"):rep(70000)), told) end).discriminator, "failed")
 	eq(properties(world, file):find("artist=text:a", 1, true) ~= nil, true)
 end)
 only("our_store_has_only_the_fields_that_it_was_told_of", "in_our_store", function(world, own, eq)
 	local file = add(world, own, "one", {})
-	for _, one in ipairs({ text("unknown", "x"), text("year", "2014"), { is = "number", name = "artist", number = 1 }, property.tag("") }) do
-		eq(world.ask(function(told) return file.set_property(one, told) end).is, "failed")
-		eq(world.ask(function(told) return own.collection.add_file({ content = "two", properties = { one } }, told) end).is, "failed")
+	for _, one in ipairs({ text("unknown", "x"), text("year", "2014"), { discriminator = "number", name = "artist", number = 1 }, property.tag("") }) do
+		eq(world.ask(function(told) return file.set_property(one, told) end).discriminator, "failed")
+		eq(world.ask(function(told) return own.collection.add_file({ content = "two", properties = { one } }, told) end).discriminator, "failed")
 	end
 	eq(contents(world, own.collection, ALL), "one")
 end)

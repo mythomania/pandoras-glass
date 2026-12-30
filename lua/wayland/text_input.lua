@@ -64,7 +64,7 @@ end
 
 local function no_event()
 	--: returns(Event)
-	return { type = "ime", preedit = nil, commit = nil, delete = nil }
+	return { discriminator = "ime", preedit = nil, commit = nil, delete = nil }
 end
 
 local function nothing_sent()

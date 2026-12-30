@@ -71,10 +71,10 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 		body = function(piece) pieces[#pieces + 1] = piece end, on_upload_progress = nil, on_ended = function(ending)
 			if is_over then return end
 			is_over = true
-			if ending.is == "unreachable" then return fail({ is = "not now", error_message = ending.error_message, again_in_ms = nil }) end
-			if ending.is ~= "whole" then return fail({ is = "unclear", error_message = ending.error_message }) end
+			if ending.discriminator == "unreachable" then return fail({ discriminator = "not now", error_message = ending.error_message, again_in_ms = nil }) end
+			if ending.discriminator ~= "whole" then return fail({ discriminator = "unclear", error_message = ending.error_message }) end
 			local text = table.concat(pieces)
-			if status == 429 or status == 503 then return fail({ is = "not now", error_message = why_not(status, text), again_in_ms = nil }) end
+			if status == 429 or status == 503 then return fail({ discriminator = "not now", error_message = why_not(status, text), again_in_ms = nil }) end
 			if status ~= 200 then return fail(results.failed(why_not(status, text))) end
 			next_(schema.fields((json.read(text))) or {})
 		end })
@@ -82,7 +82,7 @@ local function send(tools, reach, topic, steps, method, target, body, fail, next
 		if is_over then return end
 		is_over = true
 		stop()
-		fail({ is = "unclear", error_message = "it was stopped on the way" })
+		fail({ discriminator = "unclear", error_message = "it was stopped on the way" })
 	end })
 end
 
@@ -105,14 +105,14 @@ function M.notifier(tools, reach, topic)
 		local fields = { topic = topic.name, message = is_short and notification.title or notification.text, priority = PRIORITIES[notification.urgency] or 3 }
 		--: is(fields, schema.Fields)
 		if not is_short then fields.title = notification.title end
-		send(tools, reach, topic, steps, "POST", topic.path .. "/", json.write({ is = "object", fields = fields }), told, function(answer)
+		send(tools, reach, topic, steps, "POST", topic.path .. "/", json.write({ discriminator = "object", fields = fields }), told, function(answer)
 			local id = schema.text(answer.id) or ""
-			local reaction = { is = "handed on", withdraw_notification = function(done)
+			local reaction = { discriminator = "handed on", withdraw_notification = function(done)
 				local own = results.create_operation_sequence()
 				send(tools, reach, topic, own, "DELETE", target_of(topic, "/" .. http.escape(id)), "", done, function() done(results.success_without_value) end)
 				return own.operation
 			end } --: is(reaction, notifiers.HandedOn)
-			told({ is = "done", value = reaction })
+			told({ discriminator = "done", value = reaction })
 		end)
 		return steps.operation
 	end }
@@ -152,8 +152,8 @@ function M.notices(tools, reach, topic)
 			if event ~= "message" then
 				if not before then return end
 				known[which] = nil
-				if event == "message_delete" then return steady.on_event({ is = "taken back", notice = before }) end
-				return steady.on_event({ is = "seen elsewhere", notice = before })
+				if event == "message_delete" then return steady.on_event({ discriminator = "taken back", notice = before }) end
+				return steady.on_event({ discriminator = "seen elsewhere", notice = before })
 			end
 			local priority = schema.number(fields.priority) or 3
 			local title, message = schema.text(fields.title), schema.text(fields.message) or ""
@@ -165,7 +165,7 @@ function M.notices(tools, reach, topic)
 				end, is_same_as = function(other) return ids[other] == which end }
 			--: is(notice, notices.Notice)
 			ids[notice], known[which] = which, notice
-			if before then steady.on_event({ is = "changed", notice = notice }) else steady.on_event({ is = "came", notice = notice }) end
+			if before then steady.on_event({ discriminator = "changed", notice = notice }) else steady.on_event({ discriminator = "came", notice = notice }) end
 		end
 		local again = function() end
 		again = function()

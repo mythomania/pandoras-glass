@@ -114,13 +114,13 @@ function M.create_style_tracker(own)
 			local from_byte = active[look]
 			if from_byte and not looks[look] then
 				active[look] = nil
-				if own.length() > from_byte then own.marks[#own.marks + 1] = { is = "look", from_byte = from_byte, to_byte = own.length(), text_style = look } end
+				if own.length() > from_byte then own.marks[#own.marks + 1] = { discriminator = "look", from_byte = from_byte, to_byte = own.length(), text_style = look } end
 			end
 		end
 		local code = active.code
 		if code and not looks.code then
 			active.code = nil
-			if own.length() > code then own.marks[#own.marks + 1] = { is = "code", from_byte = code, to_byte = own.length() } end
+			if own.length() > code then own.marks[#own.marks + 1] = { discriminator = "code", from_byte = code, to_byte = own.length() } end
 		end
 		for one in pairs(looks) do active[one] = active[one] or own.length() end
 	end
@@ -269,14 +269,14 @@ local function new_text(language, reading, block, place, change, losses)
 	end
 	for _, mark in ipairs(block.marks) do
 		local is_whole = mark.from_byte >= from_byte and mark.to_byte <= to_byte and mark.from_byte < mark.to_byte
-		local is_plain = mark.is == "look" or mark.is == "code" or mark.is == "link"
+		local is_plain = mark.discriminator == "look" or mark.discriminator == "code" or mark.discriminator == "link"
 		if is_plain and is_whole and (mark.from_byte > from_byte or text == "") then
 			local at = reading.marks[mark]
 			if at then
 				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.inner_from, text = "" }
 				edits[#edits + 1] = { part_index = at.part, source_start_byte = at.inner_to, source_end_byte = at.source_end_byte, text = "" }
 			end
-			if text ~= "" then losses[#losses + 1] = { lost_item_description = mark.is == "look" and "that something is " .. mark.text_style or "the " .. mark.is, content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "the new text looks like the first letter that it replaced" } end
+			if text ~= "" then losses[#losses + 1] = { lost_item_description = mark.discriminator == "look" and "that something is " .. mark.text_style or "the " .. mark.discriminator, content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "the new text looks like the first letter that it replaced" } end
 		end
 	end
 	return edits, nil
@@ -320,17 +320,17 @@ function M.apply(parts, edits)
 end
 
 -- What a block with a text says, to compare it with what is read.
---: Said = { is = String, text = String, marks = Optional(Number), block = Optional(TextBlock) }
+--: Said = { discriminator = String, text = String, marks = Optional(Number), block = Optional(TextBlock) }
 local function kind_of(block)
 	--: is(block, TextBlock)
 	--: returns(String)
-	if block.is == "heading" then return "heading " .. block.level end
-	return block.is
+	if block.discriminator == "heading" then return "heading " .. block.level end
+	return block.discriminator
 end
 local function said(block)
 	--: is(block, TextBlock)
 	--: returns(Said)
-	return { is = kind_of(block), text = block.text, marks = #block.marks, block = nil }
+	return { discriminator = kind_of(block), text = block.text, marks = #block.marks, block = nil }
 end
 
 -- What a change makes of the text of one block.
@@ -348,7 +348,7 @@ local function difference(expected, reading)
 		at = at + 1
 		if not own then return ("text %d would be gone"):format(i) end
 		if own.text ~= one.text then return ("text %d would say something else"):format(i) end
-		if kind_of(own) ~= one.is then return ("text %d would be a %s instead of a %s"):format(i, kind_of(own), one.is) end
+		if kind_of(own) ~= one.discriminator then return ("text %d would be a %s instead of a %s"):format(i, kind_of(own), one.discriminator) end
 		if one.marks and one.marks ~= #own.marks then return ("text %d would look different"):format(i) end
 	end
 	local more = texts[at]
@@ -359,8 +359,8 @@ end
 local function same_mark(a, b)
 	--: is(a, Mark); is(b, Mark)
 	--: returns(Boolean)
-	if a.is ~= b.is then return false end
-	if a.is == "look" and b.is == "look" then return a.text_style == b.text_style else return true end
+	if a.discriminator ~= b.discriminator then return false end
+	if a.discriminator == "look" and b.discriminator == "look" then return a.text_style == b.text_style else return true end
 end
 
 function M.document(tools, format, language, held)
@@ -403,7 +403,7 @@ function M.document(tools, format, language, held)
 		local function one_change(change)
 			--: is(change, documents.Change)
 			--: returns(Optional(String))
-			if change.is == "new text" then
+			if change.discriminator == "new text" then
 				local block = change.block
 				local place, problem = reading.texts[block], documents.problem_of_span(block, change.from_byte, change.to_byte)
 				if not place then return foreign end
@@ -417,7 +417,7 @@ function M.document(tools, format, language, held)
 				local why = take(new_text(language, reading, block, place, change, losses))
 				turn(block, change.from_byte, change.to_byte, change.text)
 				return why
-			elseif change.is == "marking" then
+			elseif change.discriminator == "marking" then
 				local block, mark = change.block, change.mark
 				local place, problem = reading.texts[block], documents.problem_of_span(block, mark.from_byte, mark.to_byte)
 				if not place then return foreign end
@@ -427,12 +427,12 @@ function M.document(tools, format, language, held)
 				local noted = documents.noted(mark)
 				if #noted > 0 then extra[block] = noted end
 				return take(language.mark(parts, block, place, mark, reading))
-			elseif change.is == "removal" then
+			elseif change.discriminator == "removal" then
 				local at = reading.blocks_at[change.block]
 				if not at then return "this block isn't in this document, or it can't be taken out of what it's in" end
 				for _, one in ipairs(documents.texts({ change.block })) do gone[one] = true end
 				return take({ { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = "" } }, nil)
-			elseif change.is == "addition" then
+			elseif change.discriminator == "addition" then
 				local after = change.after
 				local at = reading.begin_at
 				if after then at = reading.blocks_at[after] end
@@ -446,13 +446,13 @@ function M.document(tools, format, language, held)
 				local place = reading.texts[block]
 				if not place or not has(block, mark) then return foreign end
 				is_marked[block] = true
-				if change.is == "unmarking" then
+				if change.discriminator == "unmarking" then
 					unmarked[#unmarked + 1] = change
 					for _, one in ipairs(documents.noted(mark)) do gone[one] = true end
 					return take(language.unmark(parts, block, place, mark, reading, true))
 				end
-				if mark.is ~= "insertion" and mark.is ~= "deletion" then return "only an insertion or a deletion can be accepted or rejected" end
-				local is_kept = (mark.is == "insertion") == (change.is == "acceptance")
+				if mark.discriminator ~= "insertion" and mark.discriminator ~= "deletion" then return "only an insertion or a deletion can be accepted or rejected" end
+				local is_kept = (mark.discriminator == "insertion") == (change.discriminator == "acceptance")
 				if not is_kept then turn(block, mark.from_byte, mark.to_byte, "") end
 				return take(language.unmark(parts, block, place, mark, reading, is_kept))
 			end
@@ -482,7 +482,7 @@ function M.document(tools, format, language, held)
 						local text, list = own.text, turned[own] or {}
 						table.sort(list, function(a, b) return a.from_byte > b.from_byte end)
 						for _, one in ipairs(list) do text = text:sub(1, one.from_byte) .. one.text .. text:sub(one.to_byte + 1) end
-						expected[#expected + 1] = { is = kind_of(own), text = text, marks = not is_marked[own] and #own.marks or nil, block = own }
+						expected[#expected + 1] = { discriminator = kind_of(own), text = text, marks = not is_marked[own] and #own.marks or nil, block = own }
 						-- A new note stands among those of this text where its place is; which one that is matters only if there are others.
 						local new = extra[own]
 						local note_at = nil
@@ -493,7 +493,7 @@ function M.document(tools, format, language, held)
 								expect(new)
 								new = nil
 							end
-							if mark.is == "note" then walk(mark.blocks) else continue end
+							if mark.discriminator == "note" then walk(mark.blocks) else continue end
 						end
 						if new then expect(new) end
 					end
@@ -544,7 +544,7 @@ function M.document(tools, format, language, held)
 			end
 		end
 		return held.pack(new_parts, changed, function(packed)
-			if packed.is ~= "done" then return told(packed) end
+			if packed.discriminator ~= "done" then return told(packed) end
 			told(results.with_losses(M.document(tools, format, language, { content = packed.value, part_texts = new_parts, parsed_document = again, pack = held.pack, finish = held.finish, is_text = held.is_text }), losses))
 		end)
 	end
@@ -599,7 +599,7 @@ function M.find_link_targets(reading, place_of)
 	for _, those in pairs(ends) do table.sort(those, function(a, b) return a.to < b.to end) end
 	for _, block in ipairs(blocks) do for _, mark in ipairs(block.marks) do
 		local from = reading.texts[block]
-		if mark.is ~= "link" or not from or mark.address:find("^%a[%w+.-]*:") then continue end
+		if mark.discriminator ~= "link" or not from or mark.address:find("^%a[%w+.-]*:") then continue end
 		local part, name = place_of(from.part, mark.address)
 		local ids = part and reading.ids[part]
 		local at = name and ids and ids[name] or not name and 0 or nil

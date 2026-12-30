@@ -289,9 +289,9 @@ function M.view(options, told)
 		end
 		evaluate(M.script(what, value), function(text)
 			local found = text and read(text)
-			if found ~= nil then tell({ is = "done", value = found }) else tell(results.failed("the page didn't answer")) end
+			if found ~= nil then tell({ discriminator = "done", value = found }) else tell(results.failed("the page didn't answer")) end
 		end)
-		return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+		return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 	end
 
 	local function found_in(text)
@@ -335,7 +335,7 @@ function M.view(options, told)
 						done()
 					end)
 				end)
-				return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+				return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 			end,
 			press = function(spoken)
 				if is_over then return end
@@ -380,7 +380,7 @@ function M.view(options, told)
 		loading[request] = load(address, function(result)
 			loading[request] = nil
 			if is_over then return end
-			if result.is == "done" then return request.answer(result.value.content, result.value.media_type) end
+			if result.discriminator == "done" then return request.answer(result.value.content, result.value.media_type) end
 			request.answer(nil, "")
 			missed(address)
 		end)
@@ -391,7 +391,7 @@ function M.view(options, told)
 			is_ready = true
 			ask("ready", "", function(text)
 				local missing = text and json.read(text)
-				if type(missing) ~= "table" or missing.is ~= "list" then return end
+				if type(missing) ~= "table" or missing.discriminator ~= "list" then return end
 				for _, one in ipairs(missing.items) do if type(one) == "string" then missed(one) end end
 			end)
 		end,
@@ -413,7 +413,7 @@ function M.view(options, told)
 			if is_over or view then return end
 			finish()
 			hands.stop()
-			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 end
 

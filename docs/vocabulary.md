@@ -53,7 +53,7 @@ use the general term. If two types have the same field with the same meaning, de
 | `unsupported` | not implemented for this input | "isn't done here", "can't be told" |
 | `invalid` | doesn't conform to the format | "isn't as it should be", "wrong" |
 
-Applying `discriminator` to every union, not only to errors, is a conclusion of the LLM. It would also change the JSON that is sent to the web page.
+`discriminator` applies to every union, not only to errors. The messages between the app and its web pages have it too. Files, settings and the messages of keeper processes keep the names that they were first written with.
 
 ## Words with several meanings
 

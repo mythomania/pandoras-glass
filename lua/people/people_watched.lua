@@ -8,9 +8,9 @@ local watching = require("watching")
 --: Person = { key = String, name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), read_picture = Optional(Function({ results.ResultCallback(people.Picture) }, { results.Operation })), change = Optional(Function({ people.PersonChanges, results.ResultCallback(people.Person) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(people.MailAddress)), phone_numbers = Optional(List(people.PhoneNumber)), postal_addresses = Optional(List(people.PostalAddress)), links = Optional(List(String)), birthday = Optional(people.Birthday), is_without_birthday = Optional(Boolean), notes = Optional(watching.Content), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
 --: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(people.MailAddress), phone_numbers = List(people.PhoneNumber), postal_addresses = List(people.PostalAddress), links = List(String), birthday = Optional(people.Birthday), notes = watching.Content, labels = List(String), picture = Optional(Picture) }
---: PersonAdded = { is = "added", person = Person }
---: PersonChanged = { is = "changed", person = Person }
---: PersonRemoved = { is = "removed", person = Person }
+--: PersonAdded = { discriminator = "added", person = Person }
+--: PersonChanged = { discriminator = "changed", person = Person }
+--: PersonRemoved = { discriminator = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
 --: Person_read_picture = { does = "people.Person.read_picture", on = Person, result = Optional(results.Result(Picture)) }
 --: Person_change = { does = "people.Person.change", on = Person, given = PersonChanges, result = Optional(results.Result(Person)) }
@@ -213,19 +213,19 @@ function kinds.PersonAdded(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.PersonAdded)
 		--: returns(PersonAdded)
-		local own = { is = "added", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonAdded)
+		local own = { discriminator = "added", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonAdded)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, people.PersonAdded)
 		--: returns(people.PersonAdded)
-		return { is = "added", person = kinds.Person(watcher).unwrap(value.person) }
+		return { discriminator = "added", person = kinds.Person(watcher).unwrap(value.person) }
 	end
 	local function wrap(value)
 		--: is(value, people.PersonAdded)
 		--: returns(people.PersonAdded)
 		return {
-			is = "added",
+			discriminator = "added",
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
@@ -249,19 +249,19 @@ function kinds.PersonChanged(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.PersonChanged)
 		--: returns(PersonChanged)
-		local own = { is = "changed", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonChanged)
+		local own = { discriminator = "changed", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonChanged)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, people.PersonChanged)
 		--: returns(people.PersonChanged)
-		return { is = "changed", person = kinds.Person(watcher).unwrap(value.person) }
+		return { discriminator = "changed", person = kinds.Person(watcher).unwrap(value.person) }
 	end
 	local function wrap(value)
 		--: is(value, people.PersonChanged)
 		--: returns(people.PersonChanged)
 		return {
-			is = "changed",
+			discriminator = "changed",
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
@@ -285,19 +285,19 @@ function kinds.PersonRemoved(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.PersonRemoved)
 		--: returns(PersonRemoved)
-		local own = { is = "removed", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonRemoved)
+		local own = { discriminator = "removed", person = kinds.Person(watcher).create_observed_value(value.person) } --: is(own, PersonRemoved)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, people.PersonRemoved)
 		--: returns(people.PersonRemoved)
-		return { is = "removed", person = kinds.Person(watcher).unwrap(value.person) }
+		return { discriminator = "removed", person = kinds.Person(watcher).unwrap(value.person) }
 	end
 	local function wrap(value)
 		--: is(value, people.PersonRemoved)
 		--: returns(people.PersonRemoved)
 		return {
-			is = "removed",
+			discriminator = "removed",
 			person = kinds.Person(watcher).wrap(value.person),
 		}
 	end
@@ -321,22 +321,22 @@ function kinds.PersonHappening(watcher)
 	local function create_observed_value(value)
 		--: is(value, people.PersonHappening)
 		--: returns(PersonHappening)
-		if value.is == "added" then return kinds.PersonAdded(watcher).create_observed_value(value)
-		elseif value.is == "changed" then return kinds.PersonChanged(watcher).create_observed_value(value)
+		if value.discriminator == "added" then return kinds.PersonAdded(watcher).create_observed_value(value)
+		elseif value.discriminator == "changed" then return kinds.PersonChanged(watcher).create_observed_value(value)
 		else return kinds.PersonRemoved(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, people.PersonHappening)
 		--: returns(people.PersonHappening)
-		if value.is == "added" then return kinds.PersonAdded(watcher).unwrap(value)
-		elseif value.is == "changed" then return kinds.PersonChanged(watcher).unwrap(value)
+		if value.discriminator == "added" then return kinds.PersonAdded(watcher).unwrap(value)
+		elseif value.discriminator == "changed" then return kinds.PersonChanged(watcher).unwrap(value)
 		else return kinds.PersonRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, people.PersonHappening)
 		--: returns(people.PersonHappening)
-		if value.is == "added" then return kinds.PersonAdded(watcher).wrap(value)
-		elseif value.is == "changed" then return kinds.PersonChanged(watcher).wrap(value)
+		if value.discriminator == "added" then return kinds.PersonAdded(watcher).wrap(value)
+		elseif value.discriminator == "changed" then return kinds.PersonChanged(watcher).wrap(value)
 		else return kinds.PersonRemoved(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -344,16 +344,16 @@ end
 function texts.PersonHappening(value)
 	--: is(value, PersonHappening)
 	--: returns(String)
-		if value.is == "added" then return texts.PersonAdded(value)
-		elseif value.is == "changed" then return texts.PersonChanged(value)
+		if value.discriminator == "added" then return texts.PersonAdded(value)
+		elseif value.discriminator == "changed" then return texts.PersonChanged(value)
 		else return texts.PersonRemoved(value) end
 end
 function walks.PersonHappening(value, visitor)
 	--: is(value, PersonHappening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "added" then walks.PersonAdded(value, visitor)
-		elseif value.is == "changed" then walks.PersonChanged(value, visitor)
+		if value.discriminator == "added" then walks.PersonAdded(value, visitor)
+		elseif value.discriminator == "changed" then walks.PersonChanged(value, visitor)
 		else walks.PersonRemoved(value, visitor) end
 end
 

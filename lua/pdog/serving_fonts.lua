@@ -92,7 +92,7 @@ function M.new(o)
 			local path = o.path_of(file)
 			if steps.is_stopped() then
 				over()
-				return lost({ is = "stopped" })
+				return lost({ discriminator = "stopped" })
 			end
 			if not path then return fail("it can't be read here") end
 			o.reader.open(path, function(font, why)

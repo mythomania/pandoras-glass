@@ -125,8 +125,8 @@ function M.new(o)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(in_parts(file, function(part)
 			-- Without metadata, the file can still be found by its name.
-			if part.is == "failed" then return told(results.success(nil)) end
-			if part.is ~= "done" then return told(part) end
+			if part.discriminator == "failed" then return told(results.success(nil)) end
+			if part.discriminator ~= "done" then return told(part) end
 			local s = part.value
 			if s and packed and packed.begins(s:sub(1, 4096)) then return steps.set_current_operation(read_packed(packed)) end
 			if not s then return told(results.success(nil)) end

@@ -131,9 +131,9 @@ function M.new(files, view)
 		--: is(stand_in, String); is(marks, Map(String, StandInMarks))
 		--: returns(Boolean)
 		local fields = {} --: is(fields, Map(String, json.Json))
-		for name, one in pairs(marks) do fields[name] = { is = "list", items = { one.folder_mark or "", one.stand_in_mark or "", one.coming_mark or "" } } end
+		for name, one in pairs(marks) do fields[name] = { discriminator = "list", items = { one.folder_mark or "", one.stand_in_mark or "", one.coming_mark or "" } } end
 		-- A name can be any bytes. It isn't to be there half, but it needs no waiting for a disk.
-		return files.replace_file(stand_in .. "/" .. NOTE, json.write_any({ is = "object", fields = fields }), true) == true
+		return files.replace_file(stand_in .. "/" .. NOTE, json.write_any({ discriminator = "object", fields = fields }), true) == true
 	end
 	local function read_marks(stand_in)
 		--: is(stand_in, String)
@@ -267,7 +267,7 @@ function M.new(files, view)
 		if not trouble and is_another then
 			local fields = {} --: is(fields, Map(String, json.Json))
 			for from, to in pairs(renamed) do fields[from] = to end
-			local ok, why = files.replace_file(folder .. "/" .. RENAMED, json.write_any({ is = "object", fields = fields }))
+			local ok, why = files.replace_file(folder .. "/" .. RENAMED, json.write_any({ discriminator = "object", fields = fields }))
 			if not ok then trouble = why or "it can't be written" end
 		end
 		if trouble then return nil, trouble end

@@ -25,7 +25,7 @@ return function(options)
 		--: is(start, Start)
 		--: is(told, results.ResultCallback(games.Play))
 		local program, why, refusal = options.open(start.path)
-		if not program then return results.deliver_later(tools, told, refusal == "not_now" and { is = "not now", error_message = why or "" } or results.failed(why or "")) end
+		if not program then return results.deliver_later(tools, told, refusal == "not_now" and { discriminator = "not now", error_message = why or "" } or results.failed(why or "")) end
 		local list, said, ending, is_told, waiting = {}, "", nil, false, {}
 		--: is(list, List(command_words.Argument)); is(ending, Optional(commands.ProcessResult)); is(waiting, List(Told))
 		for i, one in ipairs(start.words) do list[i] = command_words.raw(one) end
@@ -69,7 +69,7 @@ return function(options)
 			if not is_told then
 				is_told = true
 				local result = how_it_ended(own)
-				if result.is == "failed" then told(result) else told(results.success(play)) end
+				if result.discriminator == "failed" then told(result) else told(results.success(play)) end
 			end
 		end })
 		if not started then return results.deliver_later(tools, told, results.failed(problem or "")) end

@@ -75,7 +75,7 @@ function M.new(around, above, told)
 		reach.find_resource(thing.in_folder(reach, folder, M.VAULT), function(there)
 			--: is(there, results.Result(reaching.Found))
 			if is_closed then return end
-			if there.is == "done" then return found_root(folder, count, true) end
+			if there.discriminator == "done" then return found_root(folder, count, true) end
 			local outer = above(folder)
 			if not outer or count >= HIGHEST then return found_root(first, 0, false) end
 			look_above(outer, count + 1, first)
@@ -121,7 +121,7 @@ function M.new(around, above, told)
 						local folder, own_name = thing.split_entry_address(at)
 						if folder then around.follow(folder, own_name, look) end
 					end
-					if there.is ~= "done" then return fail("The file doesn't exist.") end
+					if there.discriminator ~= "done" then return fail("The file doesn't exist.") end
 					local new = thing.read(around.types, there.value.type_name, there.value.value)
 					if not new then return fail("Can't read this file.") end
 					one.thing = new

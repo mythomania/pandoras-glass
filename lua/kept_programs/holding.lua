@@ -89,7 +89,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 			said = (said .. bytes):sub(-MOST_SAID)
 		end, on_exit = function(ending)
 			if unread > 0 and not trouble then trouble = "it ended in the middle of a message" end
-			ended = { is = "ended", exit_status = ending.code, ended_by_signal = ending.signal, end_reason = trouble, stderr_tail = said, was_asked = was_asked }
+			ended = { discriminator = "ended", exit_status = ending.code, ended_by_signal = ending.signal, end_reason = trouble, stderr_tail = said, was_asked = was_asked }
 			run, is_full = nil, false
 			tell_all()
 			local all = waiting
@@ -114,16 +114,16 @@ local function begin(tools, unix_time, commands, most, new, removed)
 				if not message then
 					if not reader or reader.has_lost_track() then
 						finish()
-						return follower.on_event({ is = "lost track" })
+						return follower.on_event({ discriminator = "lost track" })
 					end
 					if not has_begun then
 						has_begun = true
-						follower.on_event({ is = "up to now", last_by_us = log.last_written(), lost_messages = log.lost_count(), is_ended_by_then = ended ~= nil })
+						follower.on_event({ discriminator = "up to now", last_by_us = log.last_written(), lost_messages = log.lost_count(), is_ended_by_then = ended ~= nil })
 					end
 					if is_over then return end
 					if was_full ~= is_full then
 						was_full = is_full
-						follower.on_event({ is = "full", has_to_wait = is_full, kept_until = last_number })
+						follower.on_event({ discriminator = "full", has_to_wait = is_full, kept_until = last_number })
 					end
 					local ending = ended
 					if ending and not is_over then
@@ -153,7 +153,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		if not to or was_asked then return results.deliver_later(tools, told, results.failed("the program has ended")) end
 		if log.last_written() ~= writing.heard_number then return results.deliver_later(tools, told, kept_programs.others_wrote()) end
 		local text = writing.written_text
-		if to:get_buffered_byte_count() > most then return results.deliver_later(tools, told, { is = "not now", error_message = "the program doesn't read what it's sent" }) end
+		if to:get_buffered_byte_count() > most then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program doesn't read what it's sent" }) end
 		if new.message_framing == "lines" then
 			if text:find("\n", 1, true) then return results.deliver_later(tools, told, results.failed("a message can't have several lines")) end
 			text = text .. "\n"
@@ -172,7 +172,7 @@ local function begin(tools, unix_time, commands, most, new, removed)
 		look_at_size()
 		tell_all()
 		if refused then return results.deliver_later(tools, told, results.failed(refused)) end
-		local fullness = { is = "full", has_to_wait = is_full, kept_until = last_number } --: is(fullness, kept_programs.Fullness)
+		local fullness = { discriminator = "full", has_to_wait = is_full, kept_until = last_number } --: is(fullness, kept_programs.Fullness)
 		return results.deliver_later(tools, told, results.success(fullness))
 	end, end_program = function(patience_ms, told)
 		local to = run

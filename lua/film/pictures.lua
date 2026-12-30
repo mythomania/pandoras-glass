@@ -40,7 +40,7 @@ local THREADS = 4
 
 --: Kept = { frame = ffmpeg.AVFrame, at = Number }
 --: Goal = { mode = String, tick = Number, width = Number, height = Number, takes_planes = Boolean, tries = Number }
---: Found = { tick = Number, length = Number, is = OneOf("opaque", "alpha", "planes", "none"), format = Number, size = Number }
+--: Found = { tick = Number, length = Number, discriminator = OneOf("opaque", "alpha", "planes", "none"), format = Number, size = Number }
 
 local Pictures = {}
 Pictures.__index = Pictures
@@ -291,12 +291,12 @@ function Pictures:go_on(is_late)
 	end
 	local found = answer_in(kept, goal)
 	local one = kept[found]
-	if not one then return { tick = 0, length = 0, is = "none", format = 0, size = 0 } end
+	if not one then return { tick = 0, length = 0, discriminator = "none", format = 0, size = 0 } end
 	local frame = taken(self, found)
 	local is, format, size = show(self, frame, goal)
 	self.f.av_frame_free(frame)
 	local after, duration = kept[found + 1], self.track:length_of(one.frame)
-	return { tick = one.at, length = after and after.at - one.at or duration > 0 and duration or -1, is = is, format = format, size = size }
+	return { tick = one.at, length = after and after.at - one.at or duration > 0 and duration or -1, discriminator = is, format = format, size = size }
 end
 
 local function pictures(sys, track, write, words)

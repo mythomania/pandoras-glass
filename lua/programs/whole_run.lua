@@ -33,9 +33,9 @@ function M.run(runner, steps, call, how, fail, next_)
 		output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
 			local code = ending.code
 			if code then return next_({ code = code, output = table.concat(output), stderr_text = table.concat(said) }) end
-			if how.has_side_effects then return fail({ is = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
-			if ending.stopped then return fail({ is = "stopped" }) end
-			fail({ is = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
+			if how.has_side_effects then return fail({ discriminator = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
+			if ending.stopped then return fail({ discriminator = "stopped" }) end
+			fail({ discriminator = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
 		end })
 	if own then
 		local run = own
@@ -43,7 +43,7 @@ function M.run(runner, steps, call, how, fail, next_)
 	end
 	local reason = why or "it can't be started"
 	runner.event_loop.schedule(function()
-		if refusal == "not_now" then fail({ is = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
+		if refusal == "not_now" then fail({ discriminator = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.event_loop.now_ms())
 end
 
@@ -58,7 +58,7 @@ function M.expect(runner, steps, call, how, fail, next_)
 	M.run(runner, steps, call, how, fail, function(whole)
 		if whole.code == 0 then return next_(whole) end
 		local text = M.plain(whole.stderr_text:find("%S") and whole.stderr_text or whole.output)
-		if runner.is_busy_message(text) then return fail({ is = "not now", error_message = text, again_in_ms = nil }) end
+		if runner.is_busy_message(text) then return fail({ discriminator = "not now", error_message = text, again_in_ms = nil }) end
 		fail(results.failed(text ~= "" and text or ("%s ended with %d"):format(runner.program.name, whole.code)))
 	end)
 end

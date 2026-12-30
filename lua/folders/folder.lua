@@ -8,7 +8,7 @@
 --     add_same_file(placed, told): gives a file of this storage another place (a hard link)
 --     add_link(link, told): leads_to: relative to this folder, or to the outermost one if it starts with "/". The target needn't exist
 --     follow_changes(follower): the names of direct entries that were added, changed or removed. One change can be reported several times, and temporary names of a Writing can appear
---   Entry, distinguished by `is`; a snapshot:
+--   Entry, distinguished by `discriminator`; a snapshot:
 --     Operations on an entry apply to exactly what was returned, and fail with "NAME has changed since it was loaded" if something else has its name now. Files must also have the same content. This
 --       also holds for entries that were found, added or followed. Looking up the name again before an operation loses this protection
 --     told_by: distinguishes this entry from others that may take its place, for code that only has the values, such as a page. "": the server provides nothing to tell them apart, and
@@ -54,15 +54,15 @@ local M = {}
 --: EntryDestination = { folder = Folder, name = String }
 --: NewPlaceOfFile = { file = files.File, name = String }
 --: NewFileWriting = results.Writing(PlacedFile)
---: PlacedFile = { is = "file", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), file = files.File, is_same_place = Function({ PlacedFile }, { Boolean }), count_places = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))), rename = Optional(Function({ String, results.ResultCallback(PlacedFile) }, { Running })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(PlacedFile) }, { Running })), make_separate = Optional(results.Idempotent(Function({ results.ResultCallback(PlacedFile) }, { Running }))) }
+--: PlacedFile = { discriminator = "file", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), file = files.File, is_same_place = Function({ PlacedFile }, { Boolean }), count_places = Optional(Number), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))), rename = Optional(Function({ String, results.ResultCallback(PlacedFile) }, { Running })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(PlacedFile) }, { Running })), make_separate = Optional(results.Idempotent(Function({ results.ResultCallback(PlacedFile) }, { Running }))) }
 --: Folder = { list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.ResultCallback(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.ResultCallback(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
 -- For moving many files at once, as in folders.on_disk's move_all.
 --: ToMove = { name = String, version_tag = String, to_name = String }
 --: MovedItem = { name = String, version_tag = String }
---: Subfolder = { is = "folder", is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Running })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Running })), list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.ResultCallback(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.ResultCallback(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
+--: Subfolder = { discriminator = "folder", is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, name = results.Key(String), is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Running })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Running })), list = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), add_file = Optional(Function({ NewFile, results.ResultCallback(PlacedFile) }, { Running })), add_file_in_pieces = Optional(Function({ ComingFile, results.ResultCallback(NewFileWriting) }, { Running })), add_same_file = Optional(Function({ NewPlaceOfFile, results.ResultCallback(PlacedFile) }, { Running })), add_folder = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Running })), add_link = Optional(Function({ NewLink, results.ResultCallback(Link) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(String) }, { Running }))) }
 --: extends(Subfolder, Folder)
---: Link = { is = "link", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), link_target = String, remove = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
---: OtherEntry = { is = "other", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
+--: Link = { discriminator = "link", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), link_target = String, remove = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+--: OtherEntry = { discriminator = "other", is_hidden = Optional(Boolean), entity_tag = String, name = results.Key(String), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: Entry = OneOf(PlacedFile, Subfolder, Link, OtherEntry)
 -- The fields that only a Subfolder has.
 --: SubfolderOnlyFields = { is_hidden = Optional(Boolean), changed_at_unix_seconds = Optional(Number), entity_tag = String, is_same_as = Function({ Subfolder }, { Boolean }), is_same_place = Function({ Subfolder }, { Boolean }), remove_if_empty = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), rename = Optional(Function({ String, results.ResultCallback(Subfolder) }, { Running })), move_to = Optional(Function({ EntryDestination, results.ResultCallback(Subfolder) }, { Running })) }
@@ -79,7 +79,7 @@ function M.subfolder(name, folder, own)
 	--: is(folder, Folder)
 	--: is(own, SubfolderOnlyFields)
 	--: returns(Subfolder)
-	return { is = "folder", is_hidden = own.is_hidden, changed_at_unix_seconds = own.changed_at_unix_seconds, entity_tag = own.entity_tag, name = name, is_same_as = own.is_same_as, is_same_place = own.is_same_place, remove_if_empty = own.remove_if_empty, rename = own.rename, move_to = own.move_to,
+	return { discriminator = "folder", is_hidden = own.is_hidden, changed_at_unix_seconds = own.changed_at_unix_seconds, entity_tag = own.entity_tag, name = name, is_same_as = own.is_same_as, is_same_place = own.is_same_place, remove_if_empty = own.remove_if_empty, rename = own.rename, move_to = own.move_to,
 		list = folder.list, find_one = folder.find_one, add_file = folder.add_file, add_file_in_pieces = folder.add_file_in_pieces, add_same_file = folder.add_same_file, add_folder = folder.add_folder, add_link = folder.add_link,
 		follow_changes = folder.follow_changes }
 end
@@ -106,7 +106,7 @@ function M.get_entry(folder, name, told)
 	--: is(told, results.ResultCallback(Entry))
 	--: returns(Running)
 	return folder.find_one(name, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local one = found.value
 		told(one and results.success(one) or results.failed(name .. " doesn't exist"))
 	end)
@@ -130,7 +130,7 @@ local function add_what_is_known(steps, from, to, next_)
 		local at, set = from.changed_at_unix_seconds, to.set_changed_at
 		if not at or not set then return next_(losses) end
 		steps.set_current_operation(set(at, function(changed)
-			if changed.is == "done" then return next_(losses) end
+			if changed.discriminator == "done" then return next_(losses) end
 			lose("the modification time", results.error_message_from_result(changed))
 			next_(losses)
 		end))
@@ -143,7 +143,7 @@ local function add_what_is_known(steps, from, to, next_)
 			return add_time()
 		end
 		steps.set_current_operation(set(true, function(changed)
-			if changed.is == "done" then return add_time() end
+			if changed.discriminator == "done" then return add_time() end
 			lose("the executable permission", results.error_message_from_result(changed))
 			add_time()
 		end))
@@ -151,7 +151,7 @@ local function add_what_is_known(steps, from, to, next_)
 	local list_properties = from.list_properties
 	if not list_properties then return add_program() end
 	steps.set_current_operation(list_properties(function(listed)
-		if listed.is ~= "done" then
+		if listed.discriminator ~= "done" then
 			lose("its properties", results.error_message_from_result(listed))
 			return add_program()
 		end
@@ -172,7 +172,7 @@ local function add_what_is_known(steps, from, to, next_)
 				return go_on()
 			end
 			steps.set_current_operation(add(this_property, function(added)
-				if added.is == "done" then return go_on() end
+				if added.discriminator == "done" then return go_on() end
 				lose("the property " .. name, results.error_message_from_result(added))
 				go_on()
 			end))
@@ -189,14 +189,14 @@ function M.add_copy(file, place, told)
 	local steps, folder, name = results.steps_with_progress(), place.folder, place.name
 	local function there(result)
 		--: is(result, results.Result(PlacedFile))
-		if result.is ~= "done" then return told(result) end
+		if result.discriminator ~= "done" then return told(result) end
 		add_what_is_known(steps, file, result.value.file, function(losses)
 			-- Read again, so that it includes the metadata.
 			steps.set_current_operation(M.get_entry(folder, name, function(found)
 				--: is(found, results.Result(Entry))
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local copy = found.value
-				if copy.is ~= "file" or copy.file.size_bytes ~= result.value.file.size_bytes then return told(results.failed(name .. " has changed since it was loaded")) end
+				if copy.discriminator ~= "file" or copy.file.size_bytes ~= result.value.file.size_bytes then return told(results.failed(name .. " has changed since it was loaded")) end
 				told(results.with_losses(copy, losses))
 			end))
 		end)
@@ -210,7 +210,7 @@ function M.add_copy(file, place, told)
 		steps.set_current_operation(writing)
 	elseif add_file then
 		steps.set_current_operation(file.read(function(content)
-			if content.is ~= "done" then return told(content) end
+			if content.discriminator ~= "done" then return told(content) end
 			steps.set_current_operation(add_file({ name = name, content = content.value }, there))
 		end))
 	else steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 1 }, function() told(results.failed(NOTHING_ADDED)) end)) end
@@ -224,13 +224,13 @@ function M.move_by_copying(placed, place, told)
 	--: returns(Running)
 	local steps = results.steps_with_progress()
 	local copying = M.add_copy(placed.file, place, function(copied)
-		if copied.is ~= "done" then return told(copied) end
+		if copied.discriminator ~= "done" then return told(copied) end
 		local remove = placed.remove
 		if not remove then return told(results.failed(placed.name .. " was copied, but the original can't be removed")) end
 		steps.set_current_operation(remove(function(removed)
-			if removed.is == "done" then return told(copied) end
+			if removed.discriminator == "done" then return told(copied) end
 			local why = placed.name .. " was copied, but the original wasn't removed: " .. results.error_message_from_result(removed)
-			if removed.is == "unclear" then told({ is = "unclear", error_message = why }) else told(results.failed(why)) end
+			if removed.discriminator == "unclear" then told({ discriminator = "unclear", error_message = why }) else told(results.failed(why)) end
 		end))
 	end)
 	local follow = copying.follow_progress
@@ -263,7 +263,7 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 			--: is(part_told, results.ResultCallback(String))
 			--: returns(Running)
 			return file.read_part(range, function(part)
-				if part.is == "done" and bytes + range.from_byte + #part.value > limit then return part_told(results.failed(("it contains more than %.0f bytes"):format(limit))) end
+				if part.discriminator == "done" and bytes + range.from_byte + #part.value > limit then return part_told(results.failed(("it contains more than %.0f bytes"):format(limit))) end
 				part_told(part)
 			end)
 		end
@@ -280,26 +280,26 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 		--: returns()
 		steps.set_current_operation(results.list_all(from.list, function(listed)
 			--: is(listed, results.Result(List(Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local left = listed.value
 			local function go_on()
 				--: returns()
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				local entry = table.remove(left)
 				if not entry then return next_() end
 				local name = entry.name
-				if entry.is == "folder" then
+				if entry.discriminator == "folder" then
 					local add_folder = to.add_folder
 					if not add_folder then return told(results.failed(NOTHING_ADDED)) end
 					steps.set_current_operation(add_folder(name, function(made)
-						if made.is ~= "done" then return told(made) end
+						if made.discriminator ~= "done" then return told(made) end
 						copy(entry, made.value, path .. name .. "/", go_on)
 					end))
-				elseif entry.is == "file" then
+				elseif entry.discriminator == "file" then
 					steps.set_current_operation(M.add_copy(limited(entry.file), { folder = to, name = name }, function(copied)
 						-- Of thousands of files, which one it was.
-						if copied.is == "failed" then return told(results.failed(path .. name .. ": " .. copied.error_message)) end
-						if copied.is ~= "done" then return told(copied) end
+						if copied.discriminator == "failed" then return told(results.failed(path .. name .. ": " .. copied.error_message)) end
+						if copied.discriminator ~= "done" then return told(copied) end
 						count = count + 1
 						bytes = bytes + (copied.value.value.file.size_bytes or 0)
 						if (entry.count_places or 1) > 1 then lose(path .. name .. ": its hard links", "each was copied as a separate file") end
@@ -307,14 +307,14 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 						steps.report_progress({ completed_count = count, total = nil, unit = "files" })
 						go_on()
 					end))
-				elseif entry.is == "link" then
+				elseif entry.discriminator == "link" then
 					local add_link = to.add_link
 					if not add_link or M.leads_out(path, entry.link_target) then
 						lose(path .. name, add_link and "it points outside of the copied folder" or "links aren't supported there")
 						return go_on()
 					end
 					steps.set_current_operation(add_link({ name = name, link_target = entry.link_target }, function(added)
-						if added.is ~= "done" then return told(added) end
+						if added.discriminator ~= "done" then return told(added) end
 						go_on()
 					end))
 				else
@@ -328,10 +328,10 @@ function M.copy_folder(from_folder, place, most_bytes, told)
 	local add_outermost = place.folder.add_folder
 	steps.set_current_operation(from_folder.list(function(first)
 		--: is(first, results.Result(results.ListPage(Entry)))
-		if first.is ~= "done" then return told(first) end
+		if first.discriminator ~= "done" then return told(first) end
 		if not add_outermost then return told(results.failed(NOTHING_ADDED)) end
 		steps.set_current_operation(add_outermost(place.name, function(made)
-			if made.is ~= "done" then return told(made) end
+			if made.discriminator ~= "done" then return told(made) end
 			copy(from_folder, made.value, "", function() told(results.with_losses(made.value, losses)) end)
 		end))
 	end))
@@ -345,20 +345,20 @@ function M.remove_with_contents(subfolder, told)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(results.list_all(subfolder.list, function(listed)
 		--: is(listed, results.Result(List(Entry)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local left = listed.value
 		local function remove_next(result)
 			--: is(result, results.Result(Nothing))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local entry = table.remove(left)
 			local remove = nil
 			--: is(remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
 			if not entry then
 				remove = subfolder.remove_if_empty
 				if remove then return steps.set_current_operation(remove(told)) end
-			elseif entry.is == "folder" then return steps.set_current_operation(M.remove_with_contents(entry, remove_next))
-			elseif entry.is == "file" then remove = entry.remove
-			elseif entry.is == "link" then remove = entry.remove
+			elseif entry.discriminator == "folder" then return steps.set_current_operation(M.remove_with_contents(entry, remove_next))
+			elseif entry.discriminator == "file" then remove = entry.remove
+			elseif entry.discriminator == "link" then remove = entry.remove
 			else remove = entry.remove end
 			if not remove then return told(results.failed("nothing can be removed there")) end
 			steps.set_current_operation(remove(remove_next))
@@ -376,7 +376,7 @@ function M.find_seen(folder, name, seen, told)
 	--: is(told, results.ResultCallback(Entry))
 	--: returns(Running)
 	return M.get_entry(folder, name, function(found)
-		if found.is == "done" and seen and found.value.entity_tag ~= seen then return told(results.failed(name .. " has changed since it was loaded")) end
+		if found.discriminator == "done" and seen and found.value.entity_tag ~= seen then return told(results.failed(name .. " has changed since it was loaded")) end
 		told(found)
 	end)
 end
@@ -389,12 +389,12 @@ function M.remove_at(folder, name, seen, told)
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(M.find_seen(folder, name, seen, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local entry, remove = found.value, nil
 		--: is(remove, Optional(Function({ results.ResultCallback(Nothing) }, { Running })))
-		if entry.is == "folder" then return steps.set_current_operation(M.remove_with_contents(entry, told))
-		elseif entry.is == "file" then remove = entry.remove
-		elseif entry.is == "link" then remove = entry.remove
+		if entry.discriminator == "folder" then return steps.set_current_operation(M.remove_with_contents(entry, told))
+		elseif entry.discriminator == "file" then remove = entry.remove
+		elseif entry.discriminator == "link" then remove = entry.remove
 		else remove = entry.remove end
 		if not remove then return told(results.failed("nothing can be removed there")) end
 		steps.set_current_operation(remove(told))

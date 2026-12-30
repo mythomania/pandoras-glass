@@ -75,7 +75,7 @@ local function json_of(numbers)
 	--: returns(Json)
 	local out = {} --: is(out, Map(String, Json))
 	for tag, one in pairs(numbers) do out[tag] = one end
-	return { is = "object", fields = out }
+	return { discriminator = "object", fields = out }
 end
 
 function M.new(opener, installing)
@@ -86,7 +86,7 @@ function M.new(opener, installing)
 		--: returns()
 		if kinds.category_id_from_file_name(around.resource.name) ~= "font" then return told(nil) end
 		local noted, saved = changes.new(), around.saved_state
-		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, Json))
+		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, Json))
 		-- axes, features: what differs from the defaults of the face.
 		local opened, face, index, names, axes, features = nil, nil, 1, {}, numbers_of(before.axes), numbers_of(before.features)
 		--: is(opened, Optional(Opened)); is(face, Optional(faces.Face)); is(index, Number); is(names, List(String)); is(axes, Map(String, Number)); is(features, Map(String, Number))
@@ -175,7 +175,7 @@ function M.new(opener, installing)
 			noted:read("")
 			local choices = {} --: is(choices, List(choosers.Choice))
 			for i = 1, opened and opened.faces or 0 do choices[i] = { id = ("%d"):format(i), label = names[i] or ("Face %d"):format(i), is_checked = i == index } end
-			return { { label = "", is = "one", choices = choices } }
+			return { { label = "", discriminator = "one", choices = choices } }
 		end, pick = function(id) 
 			for i = 1, opened and opened.faces or 0 do if id == ("%d"):format(i) then return pick_face(i) end end
 		end } --: is(face_chooser, choosers.Chooser)
@@ -189,7 +189,7 @@ function M.new(opener, installing)
 			local choices, own = {}, face --: is(choices, List(choosers.Choice))
 			local now = own and style_now(own)
 			for i, style in ipairs(own and own.styles or {}) do choices[i] = { id = ("%d"):format(i), label = style.name, is_checked = i == now } end
-			return { { label = "", is = "one", choices = choices } }
+			return { { label = "", discriminator = "one", choices = choices } }
 		end, pick = function(id)
 			local own = face
 			local style = nil --: is(style, Optional(faces.Style))
@@ -219,7 +219,7 @@ function M.new(opener, installing)
 				local value = features[one.tag]
 				choices[#choices + 1] = { id = one.tag, label = one.label, secondary_text = one.tag, is_checked = value == nil and one.is_usual or value == 1 }
 			end
-			return { { label = "", is = "any", choices = choices } }
+			return { { label = "", discriminator = "any", choices = choices } }
 		end, pick = function(id)
 			local new = {} --: is(new, Map(String, Number))
 			for tag, value in pairs(features) do new[tag] = value end
@@ -245,11 +245,11 @@ function M.new(opener, installing)
 			local kept = change.kept
 			local new = { text = text, stop = change.stop, brought = change.brought, kept = kept and function()
 				local all = kept()
-				if type(all) ~= "table" or all.is ~= "object" then return all end
+				if type(all) ~= "table" or all.discriminator ~= "object" then return all end
 				local fields = {} --: is(fields, Map(String, json.Json))
 				for name, value in pairs(all.fields) do fields[name] = value end
 				fields.text = text
-				return { is = "object", fields = fields, order = all.order }
+				return { discriminator = "object", fields = fields, order = all.order }
 			end or nil, back = then_look(change.back), forth = then_look(change.forth) } --: is(new, way.Change)
 			return new
 		end
@@ -318,22 +318,22 @@ function M.new(opener, installing)
 				local sheet, own = around.get_theme("font", around.resource).font_file, face
 				local top = {} --: is(top, List(things.PageElement))
 				if own then
-					top[#top + 1] = { kind = "heading", key = "name", text = name_of(own) }
-					top[#top + 1] = { kind = "text", key = "about", style_rule = sheet.about, text = about(own) }
+					top[#top + 1] = { discriminator = "heading", key = "name", text = name_of(own) }
+					top[#top + 1] = { discriminator = "text", key = "about", style_rule = sheet.about, text = about(own) }
 					for _, pair in ipairs({ { "Designer", own.designer }, { "License", own.license ~= "" and own.license or own.license_url } }) do
-						if pair[2] ~= "" then top[#top + 1] = { kind = "text", key = pair[1], style_rule = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
+						if pair[2] ~= "" then top[#top + 1] = { discriminator = "text", key = pair[1], style_rule = sheet.about, text = pair[1] .. ": " .. brief(pair[2]) } end
 					end
 					local now, to = installed, installing
 					if now and to then
 						local other = now.other
 						local where = now.own and "Installed: " .. to.shown(now.own) or other and (now.is_other_same and "Installed for all users: " or "Installed from another file: ") .. to.shown(other) or nil
-						if where then top[#top + 1] = { kind = "text", key = "installed", style_rule = sheet.about, text = where } end
-						if can_install() then top[#top + 1] = { kind = "group", key = "buttons", style_rule = sheet.buttons, children = { { kind = "button", key = "install", text = "Install…", style_rule = sheet.choice, press = install } } }
-						elseif can_uninstall() then top[#top + 1] = { kind = "group", key = "buttons", style_rule = sheet.buttons, children = { { kind = "button", key = "uninstall", text = "Uninstall…", style_rule = sheet.choice, press = uninstall } } } end
+						if where then top[#top + 1] = { discriminator = "text", key = "installed", style_rule = sheet.about, text = where } end
+						if can_install() then top[#top + 1] = { discriminator = "group", key = "buttons", style_rule = sheet.buttons, children = { { discriminator = "button", key = "install", text = "Install…", style_rule = sheet.choice, press = install } } }
+						elseif can_uninstall() then top[#top + 1] = { discriminator = "group", key = "buttons", style_rule = sheet.buttons, children = { { discriminator = "button", key = "uninstall", text = "Uninstall…", style_rule = sheet.choice, press = uninstall } } } end
 					end
-					top[#top + 1] = { kind = "field", key = "sample", label = "Sample text", field = field }
+					top[#top + 1] = { discriminator = "field", key = "sample", label = "Sample text", field = field }
 				end
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { kind = "document", key = "font", document = "font", label = own and name_of(own) or around.resource.name } }
+				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "font", document = "font", label = own and name_of(own) or around.resource.name } }
 			end, documents = function() return new.font_preview end, size = function(w, h) return math.min(WIDE, w or WIDE), math.min(HIGH, h or HIGH) end, get_status_message = function()
 				local trouble = new.font_preview:get_error_message() or face and face.is_incomplete and "the file is incomplete" or nil
 				return trouble and "Can't show all of this font: " .. trouble .. "." or nil
@@ -344,7 +344,7 @@ function M.new(opener, installing)
 				if own and #own.styles > 1 then out[#out + 1] = style_chooser end
 				if own and #features_of.list_selectable_features(own.features) > 0 then out[#out + 1] = feature_chooser end
 				return out
-			end, serialize_state = function() return { is = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
+			end, serialize_state = function() return { discriminator = "object", fields = { face = index, axes = json_of(axes), features = json_of(features) } } end, actions = function()
 				noted:read("")
 				local out = {} --: is(out, List(invoking.Action))
 				if can_install() then out[#out + 1] = { id = "install_font", required_parameters = {}, run = function(_, context)

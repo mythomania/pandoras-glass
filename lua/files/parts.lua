@@ -30,7 +30,7 @@ return function(options)
 		end, size_bytes = part.count_bytes, changed_at_unix_seconds = nil, is_program = nil, unpacks_before_bytes = before and before + part.from_byte, data_losses_on_change = {}, read = function() error("it's set below") end, read_part = function(range, told)
 			local count = math.max(0, math.min(range.count_bytes, part.count_bytes - range.from_byte))
 			return outer.read_part({ from_byte = part.from_byte + (count > 0 and range.from_byte or 0), count_bytes = count }, function(got)
-				if got.is == "done" and #got.value ~= count then told(results.failed("the file is shorter than expected")) else told(got) end
+				if got.discriminator == "done" and #got.value ~= count then told(results.failed("the file is shorter than expected")) else told(got) end
 			end)
 		end, list_properties = function(told) return results.deliver_later(tools, told, results.success(part.properties)) end } --: is(file, files.File)
 		file.read = function(told) return files.read_whole(file, told) end
@@ -41,7 +41,7 @@ return function(options)
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(files.find_size(file, function(size)
-			if size.is ~= "done" then return told(size) end
+			if size.discriminator ~= "done" then return told(size) end
 			options.list(steps, file, size.value, told, function(listing)
 				local all = {}
 				--: is(all, List(files.File))
@@ -56,7 +56,7 @@ return function(options)
 				--: is(loses, List(results.DataLoss))
 				for _, one in ipairs(file.data_losses_on_change) do loses[#loses + 1] = one end
 				for _, one in ipairs(listing.loses_if_changed) do loses[#loses + 1] = one end
-				told(results.success({ is = "files", collection = collection, problems = listing.problems, loses_if_changed = loses }))
+				told(results.success({ discriminator = "files", collection = collection, problems = listing.problems, loses_if_changed = loses }))
 			end)
 		end))
 		return steps.operation

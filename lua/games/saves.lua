@@ -29,8 +29,8 @@ local function check(tools, steps, entry, fail, next_)
 	end
 	if not list_plays then return go_on() end
 	steps.set_current_operation(list_plays(function(plays)
-		if plays.is ~= "done" then return fail(plays) end
-		if #plays.value > 0 then return fail({ is = "not now", error_message = "the game is running" }) end
+		if plays.discriminator ~= "done" then return fail(plays) end
+		if #plays.value > 0 then return fail({ discriminator = "not now", error_message = "the game is running" }) end
 		go_on()
 	end))
 end
@@ -45,17 +45,17 @@ local function copy_all(steps, from, to, fail, next_)
 	--: returns()
 	steps.set_current_operation(results.list_all(from.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return fail(listed) end
+		if listed.discriminator ~= "done" then return fail(listed) end
 		local at = 0
 		local function next_one()
 			--: returns()
 			at = at + 1
 			local one = listed.value[at]
 			if not one then return next_() end
-			if one.is == "file" then steps.set_current_operation(folders.add_copy(one.file, { folder = to, name = one.name }, function(result) if result.is == "done" then next_one() else fail(result) end end))
-			elseif one.is == "folder" then
+			if one.discriminator == "file" then steps.set_current_operation(folders.add_copy(one.file, { folder = to, name = one.name }, function(result) if result.discriminator == "done" then next_one() else fail(result) end end))
+			elseif one.discriminator == "folder" then
 				steps.set_current_operation(folders.copy_folder(one, { folder = to, name = one.name }, nil, function(result)
-					if result.is ~= "done" then return fail(result) end
+					if result.discriminator ~= "done" then return fail(result) end
 					if #result.value.losses > 0 then return fail(results.failed("something in " .. one.name .. " can't be copied")) end
 					next_one()
 				end))
@@ -78,7 +78,7 @@ local function back_up(tools, steps, entry, backups, name, fail, next_)
 		local add_folder = backups.add_folder
 		if not add_folder then return fail(results.failed("nothing can be added to the backups")) end
 		steps.set_current_operation(add_folder(name, function(added)
-			if added.is ~= "done" then return fail(added) end
+			if added.discriminator ~= "done" then return fail(added) end
 			copy_all(steps, saves, added.value, fail, function() next_(saves, added.value) end)
 		end))
 	end)
@@ -113,15 +113,15 @@ function M.restore(tools, entry, backup, backups, name, told)
 		--: is(broke_off, Fail)
 		steps.set_current_operation(results.list_all(saves.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local at = 0
 			local function next_one(result)
 				--: is(result, results.Result(results.NoValue))
-				if result.is ~= "done" then return broke_off(result) end
+				if result.discriminator ~= "done" then return broke_off(result) end
 				at = at + 1
 				local one = listed.value[at]
 				if not one then return copy_all(steps, backup, saves, broke_off, function() told(results.success(copy)) end) end
-				if one.is == "folder" then return steps.set_current_operation(folders.remove_with_contents(one, next_one)) end
+				if one.discriminator == "folder" then return steps.set_current_operation(folders.remove_with_contents(one, next_one)) end
 				local remove = one.remove
 				if remove then steps.set_current_operation(remove(next_one)) else next_one(results.failed(one.name .. " can't be removed")) end
 			end

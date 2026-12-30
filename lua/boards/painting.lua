@@ -108,7 +108,7 @@ function M.address(item)
 	--: is(item, Item)
 	--: returns(Optional(String), Boolean)
 	local what, link = item.content, item.metadata.link
-	if what.is == "file" then return what.address, true elseif what.is == "address" then return what.address ~= "" and what.address or nil, false else return link, false end
+	if what.discriminator == "file" then return what.address, true elseif what.discriminator == "address" then return what.address ~= "" and what.address or nil, false else return link, false end
 end
 
 -- Which are seen -------------------------------------------------------------------------------------------
@@ -137,7 +137,7 @@ function M.visible(board, area, scale, moved)
 	local groups, others, least, right, bottom = {}, {}, 0.5 / scale, area.x + area.w, area.y + area.h --: is(groups, List(Item)); is(others, List(Item))
 	local ids, dx, dy = moved and moved.ids, moved and moved.dx or 0, moved and moved.dy or 0
 	for _, one in ipairs(board.items) do
-		local at, kind = one.rectangle, one.content.is
+		local at, kind = one.rectangle, one.content.discriminator
 		local beside, x, y = kind == "line" and BESIDE_LINE or BESIDE, at.x, at.y
 		if ids and ids[one.id] then x, y = x + dx, y + dy end
 		-- However it's turned.
@@ -153,7 +153,7 @@ local function size_of(item)
 	--: is(item, Item)
 	--: returns(Number)
 	local what = item.content
-	return item.style.text_size or (what.is == "file" or what.is == "group" or what.is == "address" or what.is == "unknown" or what.is == "text" and what.is_markdown) and SMALL or TEXT
+	return item.style.text_size or (what.discriminator == "file" or what.discriminator == "group" or what.discriminator == "address" or what.discriminator == "unknown" or what.discriminator == "text" and what.is_markdown) and SMALL or TEXT
 end
 
 function M.is_text_too_small(item, scale)
@@ -445,7 +445,7 @@ function M.get_item_resources(item, sources)
 	--: is(item, Item); is(sources, Sources)
 	--: returns(Optional(FilePreview), Optional(paints.Image), String)
 	local what, address = item.content, nil --: is(address, Optional(String))
-	if what.is == "file" then return sources.file(what.address), nil, "" elseif what.is == "picture" then address = what.address else return nil, nil, "" end
+	if what.discriminator == "file" then return sources.file(what.address), nil, "" elseif what.discriminator == "picture" then address = what.address else return nil, nil, "" end
 	if not address then return nil, nil, "" end
 	local image, why = sources.picture(address)
 	return nil, image, why
@@ -456,21 +456,21 @@ function M.item(pen, item, colors, sources, is_far)
 	--: returns()
 	local what, look, place = item.content, item.style, item.rectangle
 	local box, color = { x = place.x, y = place.y, w = place.width, h = place.height }, M.color(look.color, colors) --: is(box, Box)
-	if what.is == "text" then
+	if what.discriminator == "text" then
 		if what.is_markdown then
 			card(pen, box, item, colors)
 			return markdown(pen, what.text, box, colors.ink, is_far)
 		end
 		write(pen, { text = what.text, size = look.text_size or TEXT, align = look.align or "left", is_wrapped = what.is_wrapped, is_middle = false, is_cut = false, is_bare = true }, box, color or colors.ink, is_far)
-	elseif what.is == "shape" then
+	elseif what.discriminator == "shape" then
 		shape(pen, item, what.shape, box, colors)
 		local text = what.text
 		if not text or text == "" then return end
 		-- The largest box in it.
 		local by = what.shape == "ellipse" and 0.146 or what.shape == "diamond" and 0.25 or 0
 		write(pen, { text = text, size = look.text_size or TEXT, align = look.align or "center", is_wrapped = true, is_middle = true, is_cut = false, is_bare = M.color(look.fill, colors) == nil }, inside(box, box.w * by + EDGE, box.h * by + EDGE), color or colors.ink, is_far)
-	elseif what.is == "line" then line(pen, item, what, colors, is_far)
-	elseif what.is == "stroke" then
+	elseif what.discriminator == "line" then line(pen, item, what, colors, is_far)
+	elseif what.discriminator == "stroke" then
 		local points, wide = changing.get_absolute_points(item), (look.line_width or WIDE) * (what.is_free and PEN or 1)
 		if look.is_rounded and not what.is_free then points = curved(points) end
 		local first, last, fill = points[1], points[#points], M.color(look.fill, colors)
@@ -481,16 +481,16 @@ function M.item(pen, item, colors, sources, is_far)
 			points[#points + 1] = beside
 		end
 		stroke(pen, points, wide, color or colors.ink, look.dash)
-	elseif what.is == "group" then
+	elseif what.discriminator == "group" then
 		-- A frame of Excalidraw is only a line.
 		if color and not look.line_width then pen.shape("rectangle", box, CARD_ROUND, thinner(color, 0.08)) end
 		pen.border("rectangle", box, CARD_ROUND, 1.5, color or colors.line)
 		write(pen, { text = what.text, size = SMALL, align = "left", is_wrapped = false, is_middle = false, is_cut = false, is_bare = true }, { x = box.x, y = box.y - SMALL * 1.6, w = box.w, h = SMALL * 1.4 }, color or colors.muted_color, is_far)
-	elseif what.is == "file" then file(pen, item, box, colors, sources.file(what.address), is_far)
-	elseif what.is == "address" then
+	elseif what.discriminator == "file" then file(pen, item, box, colors, sources.file(what.address), is_far)
+	elseif what.discriminator == "address" then
 		card(pen, box, item, colors)
 		note(pen, what.address, inside(box, CARD_EDGE, CARD_EDGE), colors.ink, is_far, true)
-	elseif what.is == "picture" then
+	elseif what.discriminator == "picture" then
 		local image, why = nil, "The image isn't in the file." --: is(image, Optional(paints.Image)); is(why, String)
 		if what.address then image, why = sources.picture(what.address) end
 		local crop = what.crop

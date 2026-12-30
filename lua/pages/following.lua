@@ -34,7 +34,7 @@ function M.html(tools)
 		--: is(content, String); is(told, results.ResultCallback(Read))
 		local text, why = html.decoded(content, nil)
 		if not text then return results.deliver_later(tools, told, results.failed(why or "its character encoding is unknown")) end
-		local read = { source = { is = "page", html = text }, losses = {} }
+		local read = { source = { discriminator = "page", html = text }, losses = {} }
 		--: is(read, Read)
 		return results.deliver_later(tools, told, results.success(read))
 	end
@@ -47,8 +47,8 @@ function M.document(reader, format)
 		--: is(content, String); is(told, results.ResultCallback(Read))
 		return reader.read({ content = content, format = format }, function(result)
 			--: is(result, results.Result(results.WithDataLosses(documents.Document)))
-			if result.is ~= "done" then return told(result) end
-			local read = { source = { is = "document", document = result.value.value }, losses = result.value.losses }
+			if result.discriminator ~= "done" then return told(result) end
+			local read = { source = { discriminator = "document", document = result.value.value }, losses = result.value.losses }
 			--: is(read, Read)
 			told(results.success(read))
 		end)
@@ -61,7 +61,7 @@ local function read_at_most(file, most_bytes, told)
 	--: returns(results.Operation)
 	return file.read_part({ from_byte = 0, count_bytes = most_bytes + 1 }, function(result)
 		--: is(result, results.Result(results.Content(String)))
-		if result.is == "done" then if #result.value > most_bytes then return told(results.failed("it's too large to show")) end else end
+		if result.discriminator == "done" then if #result.value > most_bytes then return told(results.failed("it's too large to show")) end else end
 		told(result)
 	end)
 end
@@ -91,18 +91,18 @@ local function read(self)
 	end
 	steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
 		--: is(found, results.Result(folders.Entry))
-		if found.is ~= "done" then return ended(results.error_message_from_result(found)) end
+		if found.discriminator ~= "done" then return ended(results.error_message_from_result(found)) end
 		local entry = found.value
-		if entry.is ~= "file" then return ended(options.name .. " isn't a file") end
+		if entry.discriminator ~= "file" then return ended(options.name .. " isn't a file") end
 		if self.is_closed then return ended(nil) end
 		steps.set_current_operation(read_at_most(entry.file, options.most_bytes, function(result)
 			--: is(result, results.Result(results.Content(String)))
-			if result.is ~= "done" then return ended(results.error_message_from_result(result)) end
+			if result.discriminator ~= "done" then return ended(results.error_message_from_result(result)) end
 			if self.is_closed or self.is_due or result.value == self.content then return ended(nil) end
 			local content = result.value
 			steps.set_current_operation(options.read(content, function(made)
 				--: is(made, results.Result(Read))
-				if made.is ~= "done" then return ended(results.error_message_from_result(made)) end
+				if made.discriminator ~= "done" then return ended(results.error_message_from_result(made)) end
 				if self.is_closed then return ended(nil) end
 				local is_newer = self.content ~= nil
 				self.content, self.lost = content, made.value.losses
@@ -184,10 +184,10 @@ function M.create_folder_loader(tools, folder, most_bytes)
 			--: returns()
 			steps.set_current_operation(folders.get_entry(place, names[i] or "", function(found)
 				--: is(found, results.Result(folders.Entry))
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
-				if entry.is == "folder" and i < #names then return go(entry, i + 1) end
-				if entry.is ~= "file" or i < #names then return told(results.failed(wanted.address .. " isn't a file")) end
+				if entry.discriminator == "folder" and i < #names then return go(entry, i + 1) end
+				if entry.discriminator ~= "file" or i < #names then return told(results.failed(wanted.address .. " isn't a file")) end
 				steps.set_current_operation(read_at_most(entry.file, most_bytes, told))
 			end))
 		end

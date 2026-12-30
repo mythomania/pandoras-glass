@@ -57,13 +57,13 @@ local function what_of(place)
 	--: is(place, schema.Fields)
 	--: returns(boards.ItemContent)
 	local kind = text_in(place, "type") or ""
-	if kind == "text" then return { is = "text", text = text_in(place, "text") or "", is_markdown = true, is_wrapped = true }
+	if kind == "text" then return { discriminator = "text", text = text_in(place, "text") or "", is_markdown = true, is_wrapped = true }
 	elseif kind == "file" then
 		local part = text_in(place, "subpath")
-		return { is = "file", address = text_in(place, "file") or "", subpath = part and part:gsub("^#", "") }
-	elseif kind == "link" then return { is = "address", address = text_in(place, "url") or "" }
-	elseif kind == "group" then return { is = "group", text = text_in(place, "label") or "" }
-	else return { is = "unknown", name = kind } end
+		return { discriminator = "file", address = text_in(place, "file") or "", subpath = part and part:gsub("^#", "") }
+	elseif kind == "link" then return { discriminator = "address", address = text_in(place, "url") or "" }
+	elseif kind == "group" then return { discriminator = "group", text = text_in(place, "label") or "" }
+	else return { discriminator = "unknown", name = kind } end
 end
 
 local SIDES = { "top", "right", "bottom", "left" } --: is(SIDES, List(String))
@@ -83,7 +83,7 @@ local function fields_of(item, by_id)
 	local color = item.style.color
 	for i, one in ipairs(COLORS) do if color == one then color = tostring(i) break end end
 	if color then fields.color = color end
-	if what.is == "line" then
+	if what.discriminator == "line" then
 		local points = changing.get_absolute_points(item)
 		local function add(name, own, point)
 			--: is(name, String); is(own, boards.LineEnd); is(point, Optional(Point))
@@ -109,16 +109,16 @@ local function fields_of(item, by_id)
 	end
 	if place.turned_radians ~= 0 then return nil, "JSON Canvas has no rotation" end
 	fields.x, fields.y, fields.width, fields.height = whole(place.x), whole(place.y), whole(place.width), whole(place.height)
-	if what.is == "text" then fields.type, fields.text = "text", what.text
-	elseif what.is == "file" then
+	if what.discriminator == "text" then fields.type, fields.text = "text", what.text
+	elseif what.discriminator == "file" then
 		fields.type, fields.file = "file", what.address
 		if what.subpath then fields.subpath = "#" .. what.subpath end
-	elseif what.is == "address" then fields.type, fields.url = "link", what.address
-	elseif what.is == "group" then
+	elseif what.discriminator == "address" then fields.type, fields.url = "link", what.address
+	elseif what.discriminator == "group" then
 		fields.type = "group"
 		if what.text ~= "" then fields.label = what.text end
-	elseif what.is == "unknown" then fields.type = what.name
-	else return nil, ("JSON Canvas has no %s"):format(what.is) end
+	elseif what.discriminator == "unknown" then fields.type = what.name
+	else return nil, ("JSON Canvas has no %s"):format(what.discriminator) end
 	return fields, nil
 end
 
@@ -164,7 +164,7 @@ local function read_all(content, pause)
 		if from_side then start = side_of(from.rectangle, from_side) end
 		if to_side then stop = side_of(to.rectangle, to_side) end
 		local at, points = changing.boxed({ start, stop })
-		local own = { id = id, rectangle = at, style = look_in(place), metadata = no_belongs(), content = { is = "line", relative_points = points, source_end = { connected_item_id = from.id, has_arrow = text_in(place, "fromEnd") == "arrow", is_aimed = not from_side },
+		local own = { id = id, rectangle = at, style = look_in(place), metadata = no_belongs(), content = { discriminator = "line", relative_points = points, source_end = { connected_item_id = from.id, has_arrow = text_in(place, "fromEnd") == "arrow", is_aimed = not from_side },
 			target_end = { connected_item_id = to.id, has_arrow = text_in(place, "toEnd") ~= "none", is_aimed = not to_side }, text = text_in(place, "label"), is_square = false } } --: is(own, Item)
 		lines[#lines + 1], by_id[id], edges[id] = own, own, number
 	end
@@ -201,7 +201,7 @@ local function write_over(was, content, board, pause)
 		if not number then set.id = one.id end
 		local wanted = { number = number, set = set, gone = gone } --: is(wanted, json_items.Wanted)
 		if number and one.id:find(NAMELESS, 1, true) == 1 then nameless[#nameless + 1], has_nameless = { id = one.id, wanted = wanted }, true end
-		local is_line = one.content.is == "line"
+		local is_line = one.content.discriminator == "line"
 		if is_line then edges[#edges + 1] = wanted else nodes[#nodes + 1] = wanted end
 	end
 	local function written()

@@ -42,16 +42,16 @@ return function(options)
 		local kind = fields[name]
 		if kind == "text" then
 			local text = thing.text(name)
-			return text and { is = "text", name = name, text = text }
+			return text and { discriminator = "text", name = name, text = text }
 		elseif kind == "yes or no" then
 			local flag = thing.flag(name)
 			if flag == nil then return nil end
-			return { is = "yes or no", name = name, is_true = flag }
+			return { discriminator = "yes or no", name = name, is_true = flag }
 		elseif not kind then return nil end
 		local number = thing.number(name)
 		if not number then return nil end
-		if kind == "time" then return { is = "time", name = name, unix_seconds = number } end
-		return { is = "number", name = name, number = number }
+		if kind == "time" then return { discriminator = "time", name = name, unix_seconds = number } end
+		return { discriminator = "number", name = name, number = number }
 	end
 	local function properties_of(thing)
 		--: is(thing, stores.StoredObject)
@@ -73,10 +73,10 @@ return function(options)
 		--: returns(Optional(stores.Plain), Optional(String))
 		local kind = fields[this_property.name]
 		if not kind then return nil, "files there can't have the property " .. this_property.name end
-		if this_property.is ~= kind then return nil, this_property.name .. " is a " .. kind .. " there, not a " .. this_property.is end
-		if this_property.is == "text" then return this_property.text
-		elseif this_property.is == "number" then return this_property.number
-		elseif this_property.is == "time" then return this_property.unix_seconds
+		if this_property.discriminator ~= kind then return nil, this_property.name .. " is a " .. kind .. " there, not a " .. this_property.discriminator end
+		if this_property.discriminator == "text" then return this_property.text
+		elseif this_property.discriminator == "number" then return this_property.number
+		elseif this_property.discriminator == "time" then return this_property.unix_seconds
 		else return this_property.is_true end
 	end
 	-- Why files can't have it, or nil.
@@ -87,7 +87,7 @@ return function(options)
 			local _, why = plain_of(this_property)
 			return why
 		end
-		if this_property.is ~= "text" or this_property.text == "" then return "a tag has to be a non-empty text" end
+		if this_property.discriminator ~= "text" or this_property.text == "" then return "a tag has to be a non-empty text" end
 		return nil
 	end
 	-- Within a change.
@@ -96,7 +96,7 @@ return function(options)
 		--: is(this_property, property.Property)
 		--: returns()
 		if this_property.name == TAG then
-			if this_property.is ~= "text" then return end
+			if this_property.discriminator ~= "text" then return end
 			local tag = store.named(options.tag_kind .. " " .. this_property.text)
 			if tag.is_deleted() then tag.restore() end
 			if tag.text("title") ~= this_property.text then
@@ -192,7 +192,7 @@ return function(options)
 				local now = value_of(thing, this_property.name)
 				if now and not is_only and not named_texts.is_same(now, this_property) then return "files there can only have one property called " .. this_property.name end
 				put(thing, this_property)
-				if this_property.name == TAG and is_only then take_tags(thing, function(title) return this_property.is == "text" and title ~= this_property.text end) end
+				if this_property.name == TAG and is_only then take_tags(thing, function(title) return this_property.discriminator == "text" and title ~= this_property.text end) end
 				return nil
 			end, told)
 		end
@@ -233,7 +233,7 @@ return function(options)
 			remove_property = function(this_property, told)
 				return changing("removed " .. this_property.name, function(thing)
 					if this_property.name == TAG then
-						take_tags(thing, function(title) return this_property.is == "text" and title == this_property.text end)
+						take_tags(thing, function(title) return this_property.discriminator == "text" and title == this_property.text end)
 						return nil
 					end
 					local now = value_of(thing, this_property.name)
@@ -297,7 +297,7 @@ return function(options)
 		for i, query in ipairs(queries) do lists[i] = store.find_objects(query) end
 		local function look()
 			--: returns()
-			if steps.is_stopped() then return stopped({ is = "stopped" }) end
+			if steps.is_stopped() then return stopped({ discriminator = "stopped" }) end
 			for _, list in ipairs(lists) do if not list.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end end
 			local all, seen, first = {}, {}, lists[1]
 			--: is(all, List(String)); is(seen, Set(String))
@@ -317,8 +317,8 @@ return function(options)
 		--: is(asked, List(property.Condition)); is(of_tag, Optional(OneOf(property.TextContains, property.TextEquals)))
 		-- The store is asked for no fewer than fit, and what it tells is looked at. It has the tags as things of their own, and takes a number for a time as well, so "not" would leave some out.
 		for _, one in ipairs(conditions) do
-			if one.is == "not" or one.is == "any of" then continue
-			elseif one.is == "text has" or one.is == "text is" then
+			if one.discriminator == "not" or one.discriminator == "any of" then continue
+			elseif one.discriminator == "text has" or one.discriminator == "text is" then
 				if one.name and one.name ~= TAG then asked[#asked + 1] = one elseif not of_tag or one.name and not of_tag.name then of_tag = one end
 			else if one.name and one.name ~= TAG then asked[#asked + 1] = one end end
 		end
@@ -343,8 +343,8 @@ return function(options)
 			return steps.operation
 		end
 		local title = property.names.title
-		local called = { is = "text has", name = title, text = wanted.text } --: is(called, property.Condition)
-		if wanted.is == "text is" then called = { is = "text is", name = title, text = wanted.text } else end
+		local called = { discriminator = "text has", name = title, text = wanted.text } --: is(called, property.Condition)
+		if wanted.discriminator == "text is" then called = { discriminator = "text is", name = title, text = wanted.text } else end
 		ids_of(steps, { { object_type = options.tag_kind, conditions = { called } } }, told, function(tags)
 			if #tags > MOST_TAGS then return go_on({ query_with(nil, nil) }) end
 			local queries = {}

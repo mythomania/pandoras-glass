@@ -57,7 +57,7 @@ function M.new(around, id, fill_behind)
 			if not image then return end
 			local edges = filling.is_nine(mode) and filling.insets(insets or of.insets, of.width, of.height) or nil
 			now[name] = image
-			new[#new + 1] = { kind = "picture", picture = name, mode = mode, scale = scale, size = { of.width * times, of.height * times }, insets = edges }
+			new[#new + 1] = { discriminator = "picture", picture = name, mode = mode, scale = scale, size = { of.width * times, of.height * times }, insets = edges }
 			text = ("%s%s %s %s %s %s"):format(text, name, mode, tostring(scale), tostring(of.width), tostring(of.height))
 			for _, edge in ipairs(edges or {}) do text = text .. " " .. tostring(edge) end
 			text = text .. "\n"
@@ -93,7 +93,7 @@ function M.new(around, id, fill_behind)
 		look_behind(behind == "picture" and around.get_theme(id, around.resource).background or nil)
 		-- One unit, so that there's never anything to scroll.
 		if filled then w, h = 1, 1 end
-		return { title = name, style_sheet = around.get_theme(id, around.resource).picture(behind, around.tried_background()), top = {}, main = { kind = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, background_images = fills_of(filled), plane = plane, overlay = over, marks = marks, press = around.click } }
+		return { title = name, style_sheet = around.get_theme(id, around.resource).picture(behind, around.tried_background()), top = {}, main = { discriminator = "plane", key = "picture", label = name, w = w, h = h, picture = not filled and "picture" or nil, background_images = fills_of(filled), plane = plane, overlay = over, marks = marks, press = around.click } }
 	end }
 end
 

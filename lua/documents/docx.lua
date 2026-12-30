@@ -206,7 +206,7 @@ local function read(parts)
 			if kind == "HYPERLINK" then
 				local anchor = rest:match('\\l%s+"([^"]*)"')
 				local address = rest:match('^"([^"]*)"') or not anchor and rest:match("^(%S+)") or ""
-				return mark({ is = "link", from_byte = from_byte, to_byte = to_byte, address = address .. (anchor and "#" .. anchor or ""), title = rest:match('\\o%s+"([^"]*)"') })
+				return mark({ discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address .. (anchor and "#" .. anchor or ""), title = rest:match('\\o%s+"([^"]*)"') })
 			end
 			local cited = {}
 			--: is(cited, List(documents.Cited))
@@ -223,8 +223,8 @@ local function read(parts)
 					cited[#cited + 1] = { key = (type(key) == "string" or type(key) == "number") and tostring(key) or "?", prefix = schema.text(item.prefix) or "", suffix = (locator and "p. " .. locator or "") .. (schema.text(item.suffix) or "") }
 				end
 			end
-			if #cited > 0 then return mark({ is = "citation", from_byte = from_byte, to_byte = to_byte, cited = cited }) end
-			mark({ is = "unknown", from_byte = from_byte, to_byte = to_byte, description = "field " .. (kind or "") })
+			if #cited > 0 then return mark({ discriminator = "citation", from_byte = from_byte, to_byte = to_byte, cited = cited }) end
+			mark({ discriminator = "unknown", from_byte = from_byte, to_byte = to_byte, description = "field " .. (kind or "") })
 		end
 
 		-- How the text here has to be written: "" if it can't be, or where the properties of its run are and how it is in it.
@@ -273,7 +273,7 @@ local function read(parts)
 					for _, field in ipairs(fields) do is_hidden = is_hidden or not field.is_result end
 					if not is_hidden then
 						for _, node in ipairs(one.nodes) do
-							if node.is == "text" then
+							if node.discriminator == "text" then
 								tags.decoded(text, node.start_byte, node.end_byte, false, function(said, from, to, is_exact) own.add(said, from, to, is_exact, run_of(element_, one.name)) end)
 							else continue end
 						end
@@ -300,7 +300,7 @@ local function read(parts)
 						local inner = {}
 						--: is(inner, List(Block))
 						go(note.part, note.element, inner)
-						local mark = { is = "note", from_byte = from_byte, to_byte = from_byte, blocks = inner }
+						local mark = { discriminator = "note", from_byte = from_byte, to_byte = from_byte, blocks = inner }
 						--: is(mark, Mark)
 						own.mark(mark, element_.start_byte, element_.end_byte, element_.end_byte, element_.end_byte)
 						reading.goes_with[mark] = { { part = note.part, source_start_byte = note.element.start_byte, inner_from = note.element.start_byte, inner_to = note.element.end_byte, source_end_byte = note.element.end_byte } }
@@ -320,12 +320,12 @@ local function read(parts)
 					end
 					look(one)
 					if is_rule then is_line = true
-					elseif address == "" then own.mark({ is = "unknown", from_byte = from_byte, to_byte = from_byte, description = one.name }, element_.start_byte, element_.end_byte, element_.end_byte, element_.end_byte)
+					elseif address == "" then own.mark({ discriminator = "unknown", from_byte = from_byte, to_byte = from_byte, description = one.name }, element_.start_byte, element_.end_byte, element_.end_byte, element_.end_byte)
 					else
 						own.add(said or "", one.start_byte, one.end_byte, false, "picture")
-						own.mark({ is = "picture", from_byte = from_byte, to_byte = own.length(), address = address, title = nil }, element_.start_byte, element_.end_byte, element_.end_byte, element_.end_byte)
+						own.mark({ discriminator = "picture", from_byte = from_byte, to_byte = own.length(), address = address, title = nil }, element_.start_byte, element_.end_byte, element_.end_byte, element_.end_byte)
 					end
-				elseif one.name == "sym" then own.mark({ is = "unknown", from_byte = from_byte, to_byte = from_byte, description = "a letter of the font " .. (tags.attribute(one, "font") or "") }, one.start_byte, one.end_byte, one.end_byte, one.end_byte) end
+				elseif one.name == "sym" then own.mark({ discriminator = "unknown", from_byte = from_byte, to_byte = from_byte, description = "a letter of the font " .. (tags.attribute(one, "font") or "") }, one.start_byte, one.end_byte, one.end_byte, one.end_byte) end
 			end
 		end
 
@@ -344,13 +344,13 @@ local function read(parts)
 				elseif one.name == "hyperlink" then
 					local anchor, address = tags.attribute(one, "anchor"), links[tags.attribute(one, "id") or ""] or ""
 					if go then go(one, {}) end
-					mark({ is = "link", from_byte = from_byte, to_byte = own.length(), address = address .. (anchor and "#" .. anchor or ""), title = tags.attribute(one, "tooltip") })
+					mark({ discriminator = "link", from_byte = from_byte, to_byte = own.length(), address = address .. (anchor and "#" .. anchor or ""), title = tags.attribute(one, "tooltip") })
 				elseif one.name == "ins" or one.name == "moveTo" then
 					if go then go(one, {}) end
-					mark({ is = "insertion", from_byte = from_byte, to_byte = own.length(), by = tags.attribute(one, "author"), at_unix_seconds = dates.read(tags.attribute(one, "date") or "") })
+					mark({ discriminator = "insertion", from_byte = from_byte, to_byte = own.length(), by = tags.attribute(one, "author"), at_unix_seconds = dates.read(tags.attribute(one, "date") or "") })
 				elseif one.name == "del" or one.name == "moveFrom" then
 					if go then go(one, {}) end
-					mark({ is = "deletion", from_byte = from_byte, to_byte = own.length(), by = tags.attribute(one, "author"), at_unix_seconds = dates.read(tags.attribute(one, "date") or "") })
+					mark({ discriminator = "deletion", from_byte = from_byte, to_byte = own.length(), by = tags.attribute(one, "author"), at_unix_seconds = dates.read(tags.attribute(one, "date") or "") })
 				elseif one.name == "fldSimple" then
 					local field = { code = tags.attribute(one, "instr") or "", is_result = true, from_byte = from_byte, from = one.start_byte, inner_from = one.inner_from }
 					--: is(field, Field)
@@ -360,7 +360,7 @@ local function read(parts)
 					end_field(field, one.inner_to, one.end_byte)
 				elseif one.name == "oMath" or one.name == "oMathPara" then
 					own.add(tags.plain(text, one, false), one.start_byte, one.end_byte, false, "formula")
-					mark({ is = "formula", from_byte = from_byte, to_byte = own.length(), notation = "Office", source = text:sub(one.start_byte + 1, one.end_byte), is_display = one.name == "oMathPara" })
+					mark({ discriminator = "formula", from_byte = from_byte, to_byte = own.length(), notation = "Office", source = text:sub(one.start_byte + 1, one.end_byte), is_display = one.name == "oMathPara" })
 				elseif one.name == "commentRangeStart" then
 					local id = tags.attribute(one, "id") or ""
 					comment_from[id], begun[id] = one, from_byte
@@ -368,7 +368,7 @@ local function read(parts)
 					local id = tags.attribute(one, "id") or ""
 					local comment, start = comments[id], comment_from[id]
 					if comment and start then
-						local what = { is = "comment", from_byte = begun[id] or from_byte, to_byte = from_byte, author_name = tags.attribute(comment, "author"), text = tags.plain(parts[COMMENTS] or "", comment, false) }
+						local what = { discriminator = "comment", from_byte = begun[id] or from_byte, to_byte = from_byte, author_name = tags.attribute(comment, "author"), text = tags.plain(parts[COMMENTS] or "", comment, false) }
 						--: is(what, Mark)
 						own.mark(what, start.start_byte, start.end_byte, one.start_byte, one.end_byte)
 						local places = { { part = COMMENTS, source_start_byte = comment.start_byte, inner_from = comment.start_byte, inner_to = comment.end_byte, source_end_byte = comment.end_byte } }
@@ -396,7 +396,7 @@ local function read(parts)
 		-- A field can go on in the next paragraph, as a table of contents does.
 		for i = #fields, 1, -1 do
 			local field = fields[i]
-			if field then own.marks[#own.marks + 1] = { is = "unknown", from_byte = field.from_byte, to_byte = own.length(), description = "field " .. (field.code:match("%S+") or "") } end
+			if field then own.marks[#own.marks + 1] = { discriminator = "unknown", from_byte = field.from_byte, to_byte = own.length(), description = "field " .. (field.code:match("%S+") or "") } end
 		end
 
 		local style_name = (from_styles(style, function(one) return one.name end) or ""):lower()
@@ -409,16 +409,16 @@ local function read(parts)
 		local heading = level and level < 9 and level + 1 or from_styles(style, function(one) return one.level end)
 		if style_name == "title" then heading = 1 end
 		if list == "0" or heading then list = nil end
-		if is_line and own.length() == 0 then return { block = { is = "line" }, list = nil, level = 0, is_quote = false } end
-		local block = { is = "paragraph", text = own.text(), marks = own.marks }
+		if is_line and own.length() == 0 then return { block = { discriminator = "line" }, list = nil, level = 0, is_quote = false } end
+		local block = { discriminator = "paragraph", text = own.text(), marks = own.marks }
 		--: is(block, TextBlock)
-		if heading then block = { is = "heading", text = own.text(), marks = own.marks, level = heading, name = name }
+		if heading then block = { discriminator = "heading", text = own.text(), marks = own.marks, level = heading, name = name }
 		elseif style_name == "source code" or style_name == "html preformatted" or style_name == "preformatted text" or style_name == "code" then
 			-- All of it is code already.
 			local marks = {}
 			--: is(marks, List(Mark))
-			for _, one in ipairs(own.marks) do if one.is == "code" then continue else marks[#marks + 1] = one end end
-			block = { is = "code", text = own.text(), marks = marks, language = nil }
+			for _, one in ipairs(own.marks) do if one.discriminator == "code" then continue else marks[#marks + 1] = one end end
+			block = { discriminator = "code", text = own.text(), marks = marks, language = nil }
 		end
 		reading.texts[block] = own.place("text", not element.is_single and element.inner_to or nil, "")
 		local is_quote = style_name == "block text" or style_name == "quote" or style_name == "intense quote" or style_name == "quotations" or style_name == "block quotation"
@@ -454,7 +454,7 @@ local function read(parts)
 						if not last or last.level < own.level then
 							local levels = bullets[id] or {}
 							local kind = levels[tostring(own.level)]
-							local list = { is = "list", items = {}, is_numbered = kind ~= nil and kind.is_numbered, first_number = kind and kind.first or 1 }
+							local list = { discriminator = "list", items = {}, is_numbered = kind ~= nil and kind.is_numbered, first_number = kind and kind.first or 1 }
 							--: is(list, documents.ListBlock)
 							local above = last and last.list.items[#last.list.items]
 							if above then above.blocks[#above.blocks + 1] = list else out[#out + 1] = list end
@@ -472,12 +472,12 @@ local function read(parts)
 						open = {}
 						if own.is_quote then
 							local known = quote and out[quote]
-							if known and known.is == "quote" then
+							if known and known.discriminator == "quote" then
 								local whole = reading.blocks_at[known]
 								if whole then whole.source_end_byte = one.end_byte end
 								known.blocks[#known.blocks + 1] = own.block
 							else
-								local new = { is = "quote", blocks = { own.block } } --: is(new, documents.Quote)
+								local new = { discriminator = "quote", blocks = { own.block } } --: is(new, documents.Quote)
 								local whole = { part = number, source_start_byte = one.start_byte, source_end_byte = one.end_byte, line_prefix = "" } --: is(whole, source.BlockPlace)
 								quote = #out + 1
 								out[quote], reading.blocks_at[new] = new, whole
@@ -526,7 +526,7 @@ local function read(parts)
 						end
 					end
 					rows_in(one)
-					local block = { is = "table", rows = rows }
+					local block = { discriminator = "table", rows = rows }
 					--: is(block, Block)
 					out[#out + 1] = block
 					reading.blocks_at[block] = at
@@ -534,7 +534,7 @@ local function read(parts)
 					local inner = child(one, "sdtContent")
 					if inner then one_by_one(inner) end
 				elseif one.name == "ins" or one.name == "customXml" then one_by_one(one)
-				elseif one.name == "altChunk" then out[#out + 1] = { is = "unknown", description = "an embedded document" } end
+				elseif one.name == "altChunk" then out[#out + 1] = { discriminator = "unknown", description = "an embedded document" } end
 			end
 		end
 		one_by_one(element)
@@ -691,7 +691,7 @@ local function runs_of(block)
 	for _, mark in ipairs(block.marks) do
 		cut(mark.from_byte)
 		cut(mark.to_byte)
-		if mark.is ~= "look" and mark.is ~= "code" and mark.is ~= "link" then return nil, mark.is .. ": this can only be added once the text is there" end
+		if mark.discriminator ~= "look" and mark.discriminator ~= "code" and mark.discriminator ~= "link" then return nil, mark.discriminator .. ": this can only be added once the text is there" end
 	end
 	table.sort(cuts)
 	local out = {}
@@ -702,7 +702,7 @@ local function runs_of(block)
 		--: is(address, Optional(String))
 		for _, mark in ipairs(block.marks) do
 			if mark.from_byte <= from and mark.to_byte >= to then
-				if mark.is == "look" then properties = properties_with(properties, mark.text_style, true) elseif mark.is == "code" then properties = properties_with(properties, "code", true) elseif mark.is == "link" then address = mark.address else continue end
+				if mark.discriminator == "look" then properties = properties_with(properties, mark.text_style, true) elseif mark.discriminator == "code" then properties = properties_with(properties, "code", true) elseif mark.discriminator == "link" then address = mark.address else continue end
 			end
 		end
 		local run = "<w:r>" .. properties .. in_run(block.text:sub(from + 1, to)) .. "</w:r>"
@@ -722,22 +722,22 @@ local function blocks_written(parts, blocks, properties)
 			local text, why = runs_of(own)
 			if not text then return nil, why end
 			local its = properties
-			if own.is == "heading" then
+			if own.discriminator == "heading" then
 				local id = style_named(parts, "heading " .. own.level)
 				its = (id and '<w:pStyle w:val="' .. plain(id) .. '"/>' or "") .. '<w:outlineLvl w:val="' .. own.level - 1 .. '"/>'
-			elseif own.is == "code" then
+			elseif own.discriminator == "code" then
 				local id = style_named(parts, "source code") or style_named(parts, "html preformatted") or style_named(parts, "preformatted text")
 				if not id then return nil, "this document has no style for code" end
 				its = '<w:pStyle w:val="' .. plain(id) .. '"/>'
 			else its = properties end
 			out[#out + 1] = "<w:p>" .. (its ~= "" and "<w:pPr>" .. its .. "</w:pPr>" or "") .. text .. "</w:p>"
-		elseif block.is == "quote" then
+		elseif block.discriminator == "quote" then
 			local id = style_named(parts, "quote") or style_named(parts, "block text") or style_named(parts, "quotations")
 			if not id then return nil, "this document has no style for quotes" end
 			local text, why = blocks_written(parts, block.blocks, '<w:pStyle w:val="' .. plain(id) .. '"/>')
 			if not text then return nil, why end
 			out[#out + 1] = text
-		elseif block.is == "table" then
+		elseif block.discriminator == "table" then
 			local columns = 0
 			for _, row in ipairs(block.rows) do columns = math.max(columns, #row) end
 			out[#out + 1] = '<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/></w:tblPr><w:tblGrid>' .. ('<w:gridCol w:w="2400"/>'):rep(columns) .. "</w:tblGrid>"
@@ -753,7 +753,7 @@ local function blocks_written(parts, blocks, properties)
 				out[#out + 1] = "</w:tr>"
 			end
 			out[#out + 1] = "</w:tbl>"
-		elseif block.is == "list" then
+		elseif block.discriminator == "list" then
 			-- One that the document has already, as each has its own numbers.
 			local tree, reading = tags.read(parts[NUMBERING] or "", false, false), nil
 			--: is(reading, Optional(String))
@@ -771,7 +771,7 @@ local function blocks_written(parts, blocks, properties)
 				if not text then return nil, why end
 				out[#out + 1] = text
 			end
-		else return nil, block.is .. ": this isn't written here" end
+		else return nil, block.discriminator .. ": this isn't written here" end
 	end
 	return table.concat(out), nil
 end
@@ -802,8 +802,8 @@ local function language_of()
 		return in_text(text, how), nil
 	end, fresh = function(text) return "<w:r>" .. in_run(text) .. "</w:r>", nil end, mark = function(parts, _, place, mark)
 		local from_byte, to_byte = mark.from_byte, mark.to_byte
-		if mark.is == "look" or mark.is == "code" then
-			local look = mark.is == "look" and mark.text_style or "code"
+		if mark.discriminator == "look" or mark.discriminator == "code" then
+			local look = mark.discriminator == "look" and mark.text_style or "code"
 			local ranges, edits = ranges_of(parts, place, from_byte, to_byte), {}
 			--: is(edits, List(Edit))
 			if not ranges or #ranges == 0 then return nil, "a part of this is calculated, or isn't text" end
@@ -812,10 +812,10 @@ local function language_of()
 				edits[#edits + 1] = { part_index = range.part, source_start_byte = range.to, source_end_byte = range.to, text = ends(range) .. begins(range, range.properties), kind = "run" }
 			end
 			return edits, nil
-		elseif mark.is == "link" then return wrapped(parts, place, from_byte, to_byte, '<w:fldSimple w:instr=" HYPERLINK &quot;' .. plain(mark.address:gsub('"', "%%22")) .. '&quot; ">', "</w:fldSimple>", false, "")
-		elseif mark.is == "insertion" then return wrapped(parts, place, from_byte, to_byte, '<w:ins w:id="' .. free_number(parts, 'w:id="(%d+)"') .. '"' .. person(mark.by, mark.at_unix_seconds) .. ">", "</w:ins>", false, "")
-		elseif mark.is == "deletion" then return wrapped(parts, place, from_byte, to_byte, '<w:del w:id="' .. free_number(parts, 'w:id="(%d+)"') .. '"' .. person(mark.by, mark.at_unix_seconds) .. ">", "</w:del>", true, "")
-		elseif mark.is == "note" then
+		elseif mark.discriminator == "link" then return wrapped(parts, place, from_byte, to_byte, '<w:fldSimple w:instr=" HYPERLINK &quot;' .. plain(mark.address:gsub('"', "%%22")) .. '&quot; ">', "</w:fldSimple>", false, "")
+		elseif mark.discriminator == "insertion" then return wrapped(parts, place, from_byte, to_byte, '<w:ins w:id="' .. free_number(parts, 'w:id="(%d+)"') .. '"' .. person(mark.by, mark.at_unix_seconds) .. ">", "</w:ins>", false, "")
+		elseif mark.discriminator == "deletion" then return wrapped(parts, place, from_byte, to_byte, '<w:del w:id="' .. free_number(parts, 'w:id="(%d+)"') .. '"' .. person(mark.by, mark.at_unix_seconds) .. ">", "</w:del>", true, "")
+		elseif mark.discriminator == "note" then
 			if from_byte < to_byte then return nil, "a note is at a place, and not on a text" end
 			local number = free_number(parts, 'w:id="(%d+)"')
 			local text, why = blocks_written(parts, mark.blocks, "")
@@ -829,7 +829,7 @@ local function language_of()
 			edits[#edits + 1] = { part_index = NOTES, source_start_byte = ends_at - 1, source_end_byte = ends_at - 1, text = '<w:footnote w:id="' .. number .. '">' .. text .. "</w:footnote>" }
 			introduced(parts, NOTES, edits)
 			return edits, nil
-		elseif mark.is == "comment" then
+		elseif mark.discriminator == "comment" then
 			if from_byte == to_byte then return nil, "a comment here is on a text, and not only at a place" end
 			local number = free_number(parts, 'w:id="(%d+)"')
 			local edits, why = put_at(parts, place, from_byte, '<w:commentRangeStart w:id="' .. number .. '"/>')
@@ -842,13 +842,13 @@ local function language_of()
 			edits[#edits + 1] = added
 			introduced(parts, COMMENTS, edits)
 			return edits, nil
-		elseif mark.is == "formula" then
+		elseif mark.discriminator == "formula" then
 			if mark.notation ~= "Office" then return nil, "Word has its own notation for formulas" end
 			return put_at(parts, place, from_byte, mark.source)
-		else return nil, mark.is .. ": this can't be added here" end
+		else return nil, mark.discriminator .. ": this can't be added here" end
 	end, unmark = function(parts, block, place, mark, reading, has_text_kept)
-		if mark.is == "look" or mark.is == "code" then
-			local look = mark.is == "look" and mark.text_style or "code"
+		if mark.discriminator == "look" or mark.discriminator == "code" then
+			local look = mark.discriminator == "look" and mark.text_style or "code"
 			local ranges, edits = ranges_of(parts, place, mark.from_byte, mark.to_byte), {}
 			--: is(edits, List(Edit))
 			if not ranges or #ranges == 0 then return nil, "a part of this is calculated, or isn't text" end
@@ -860,12 +860,12 @@ local function language_of()
 			return edits, nil
 		end
 		local at = reading.marks[mark]
-		if mark.is == "picture" and at and has_text_kept then
+		if mark.discriminator == "picture" and at and has_text_kept then
 			return { { part_index = at.part, source_start_byte = at.source_start_byte, source_end_byte = at.source_end_byte, text = "<w:r>" .. in_run(block.text:sub(mark.from_byte + 1, mark.to_byte)) .. "</w:r>" } }, nil
 		end
 		local edits, why = source.unwrapped(parts, block, place, mark, reading, has_text_kept)
 		if not edits then return nil, why end
-		local is_deletion = mark.is == "deletion"
+		local is_deletion = mark.discriminator == "deletion"
 		if is_deletion and at and has_text_kept then
 			-- What isn't deleted any more is a usual text.
 			local text, from = parts[at.part] or "", at.inner_from + 1
@@ -927,7 +927,7 @@ function M.reader(tools)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(archives.open(tools, original.content, function(opened)
-			if opened.is ~= "done" then return told(opened) end
+			if opened.discriminator ~= "done" then return told(opened) end
 			local archive = opened.value
 			local paths, parts = { [LINKS] = "", [TYPES] = "[Content_Types].xml" }, {}
 			--: is(paths, Map(Number, String)); is(parts, List(String))
@@ -980,7 +980,7 @@ function M.reader(tools)
 						return read_next(number + 1)
 					end
 					steps.set_current_operation(archive.read(path, function(text)
-						if text.is ~= "done" then return told(text) end
+						if text.discriminator ~= "done" then return told(text) end
 						parts[number] = text.value
 						if number == LINKS then
 							local tree = tags.read(text.value, false, false)
@@ -997,7 +997,7 @@ function M.reader(tools)
 				paths[BODY], paths[LINKS], paths[ABOUT] = document_path, folder .. "_rels/" .. (document_path:match("[^/]*$") or "") .. ".rels", "docProps/core.xml"
 				if not archive.files[paths[LINKS] or ""] then return read_next(BODY) end
 				steps.set_current_operation(archive.read(paths[LINKS] or "", function(text)
-					if text.is ~= "done" then return told(text) end
+					if text.discriminator ~= "done" then return told(text) end
 					local tree = tags.read(text.value, false, false)
 					local top = tree and children(tree, nil)[1]
 					for _, one in ipairs(top and children(top, nil) or {}) do
@@ -1008,7 +1008,7 @@ function M.reader(tools)
 				end))
 			end
 			steps.set_current_operation(archive.read("_rels/.rels", function(text)
-				if text.is ~= "done" then return told(results.failed("it isn't a Word document")) end
+				if text.discriminator ~= "done" then return told(results.failed("it isn't a Word document")) end
 				local tree = tags.read(text.value, false, false)
 				local top = tree and children(tree, nil)[1]
 				for _, one in ipairs(top and children(top, nil) or {}) do

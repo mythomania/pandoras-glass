@@ -26,7 +26,7 @@ local EFFECTS = { GET = "none", HEAD = "none", PUT = "once", DELETE = "once", PO
 local function repeated(of)
 	--: is(of, types.Type)
 	--: returns(types.Type)
-	return { is = "list", element_type = of }
+	return { discriminator = "list", element_type = of }
 end
 
 -- { "$ref": "File" } means a schema by its id, and "any" nothing at all. Draft 3 has "required" in each property.
@@ -69,7 +69,7 @@ function M.read(document)
 				local own_type = parameter.repeated == true and repeated(type_) or type_
 				fields[#fields + 1] = { name = name, data_type = own_type, is_required = parameter.required == true, description = text_of(parameter.description), default_value = parameter.default }
 				local is_path = parameter.location == "path"
-				places[#places + 1] = { field = name, name = name, is = is_path and "path" or "query", style = is_path and "simple" or "form", is_exploded = not is_path }
+				places[#places + 1] = { field = name, name = name, discriminator = is_path and "path" or "query", style = is_path and "simple" or "form", is_exploded = not is_path }
 			end
 		end
 		local method = text_of(own.httpMethod) or "GET"
@@ -81,21 +81,21 @@ function M.read(document)
 			fields[#fields + 1] = { name = "body", data_type = type_, is_required = true }
 			route.body = { field = "body", media = "application/json", type = type_ }
 		end
-		local gives = { is = "null" }
+		local gives = { discriminator = "null" }
 		--: is(gives, types.Type)
 		if own.response ~= nil then gives = reader.read_type(own.response or false, id .. " response") end
 		-- With alt=media, the content itself comes.
 		route.answers = { { status = "2XX", media = "application/json", type = gives, headers = {} } }
 		if own.supportsMediaDownload == true then
-			route.answers[2] = { status = "2XX", media = "*/*", type = { is = "bytes" }, headers = {} }
-			gives = { is = "either", types = { gives, { is = "bytes" } } }
+			route.answers[2] = { status = "2XX", media = "*/*", type = { discriminator = "bytes" }, headers = {} }
+			gives = { discriminator = "either", types = { gives, { discriminator = "bytes" } } }
 		end
 		if items_of(own.scopes) then route.keys = { { "oauth2" } } end
 		if own.supportsMediaUpload == true then gaps[#gaps + 1] = { place = id, what = "a file can be uploaded with it, which isn't read" } end
 		local parameters = fields_of(own.parameters) or NONE
 		if parameters.pageToken ~= nil then route.paging = { given = "pageToken", found = "nextPageToken" } end
 		list[id] = route
-		operations[#operations + 1] = { name = id, about = text_of(own.description) or "", takes = { is = "record", fields = fields, additional_fields_type = nil }, gives = gives, effect = EFFECTS[method] or "unknown",
+		operations[#operations + 1] = { name = id, about = text_of(own.description) or "", takes = { discriminator = "record", fields = fields, additional_fields_type = nil }, gives = gives, effect = EFFECTS[method] or "unknown",
 			is_in_parts = own.supportsMediaDownload == true, is_old = own.deprecated == true }
 	end
 	local function collect(own)
@@ -111,7 +111,7 @@ function M.read(document)
 	collect(top)
 	reader.finish()
 	return { service_description = { name = text_of(top.title) or text_of(top.name) or "", description = text_of(top.description) or "", operations = operations, names = reader.names, gaps = gaps }, routes = list,
-		base = (text_of(top.rootUrl) or "") .. (text_of(top.servicePath) or ""), keys = { oauth2 = { name = "oauth2", is = "bearer", called = "", about = "an access token" } } }
+		base = (text_of(top.rootUrl) or "") .. (text_of(top.servicePath) or ""), keys = { oauth2 = { name = "oauth2", discriminator = "bearer", called = "", about = "an access token" } } }
 end
 
 return M

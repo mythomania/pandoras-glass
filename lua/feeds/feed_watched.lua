@@ -135,7 +135,7 @@ function kinds.Medium(watcher)
 		local kept = {} --: is(kept, List(feed.Medium))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = value.is,
+			discriminator = value.discriminator,
 			label = value.label,
 			content_type = value.content_type,
 			size_bytes = value.size_bytes,
@@ -158,7 +158,7 @@ end
 function texts.Medium(value)
 	--: is(value, feed.Medium)
 	--: returns(String)
-	return watching.fields("Medium", watching.field("is", texts.MediumType(value.is)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)) .. watching.field("height_pixels", watching.optional_text(watching.number_text)(value.height_pixels)))
+	return watching.fields("Medium", watching.field("discriminator", texts.MediumType(value.discriminator)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("content_type", watching.quoted(value.content_type)) .. watching.field("size_bytes", watching.optional_text(watching.number_text)(value.size_bytes)) .. watching.field("seconds", watching.optional_text(watching.number_text)(value.seconds)) .. watching.field("height_pixels", watching.optional_text(watching.number_text)(value.height_pixels)))
 end
 function walks.Medium(value, visitor)
 	--: is(value, feed.Medium)

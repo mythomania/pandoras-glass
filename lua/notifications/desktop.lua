@@ -60,7 +60,7 @@ return function(tools, service, program_name)
 			local function lost(problem)
 				--: is(problem, Optional(problems.Problem))
 				--: returns()
-				finish({ is = "unclear", error_message = problem and problem.text or "the outcome is unknown" })
+				finish({ discriminator = "unclear", error_message = problem and problem.text or "the outcome is unknown" })
 			end
 			-- It can be chosen or closed before the answer with its number is here.
 			local function once_known(f)
@@ -72,7 +72,7 @@ return function(tools, service, program_name)
 				if not signal then return lost(problem) end
 				once_known(function()
 					if signal.id ~= id then return end
-					if signal.actionKey == WHOLE then chosen = { is = "opened" } else chosen = { is = "chosen", answer_index = tonumber(signal.actionKey) or 0 } end
+					if signal.actionKey == WHOLE then chosen = { discriminator = "opened" } else chosen = { discriminator = "chosen", answer_index = tonumber(signal.actionKey) or 0 } end
 					-- Some stay on the screen after that, but the person has decided.
 					finish(results.success(chosen))
 				end)
@@ -81,8 +81,8 @@ return function(tools, service, program_name)
 				if not signal then return lost(problem) end
 				once_known(function()
 					if signal.id ~= id then return end
-					if signal.reason == EXPIRED then return finish({ is = "done", value = { is = "expired" } }) end
-					if signal.reason == DISMISSED then return finish({ is = "done", value = { is = "dismissed" } }) end
+					if signal.reason == EXPIRED then return finish({ discriminator = "done", value = { discriminator = "expired" } }) end
+					if signal.reason == DISMISSED then return finish({ discriminator = "done", value = { discriminator = "dismissed" } }) end
 					lost(nil)
 				end)
 			end)
@@ -91,7 +91,7 @@ return function(tools, service, program_name)
 				--: is(own, Number)
 				--: returns()
 				made.call.CloseNotification(object, own, OPTIONS, function() end)
-				finish({ is = "stopped" })
+				finish({ discriminator = "stopped" })
 			end
 			local actions = {} --: is(actions, List(String))
 			if can.actions then

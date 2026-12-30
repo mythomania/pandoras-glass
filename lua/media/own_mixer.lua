@@ -106,9 +106,9 @@ return function(tools, memory)
 		--: is(step, mixing.Step)
 		--: is(pause, Function({}, {}))
 		--: returns(Samples)
-		if step.is == "resampled" then return resampled(step, pause)
-		elseif step.is == "filtered" then return filtered(step, pause)
-		elseif step.is == "tone" then
+		if step.discriminator == "resampled" then return resampled(step, pause)
+		elseif step.discriminator == "filtered" then return filtered(step, pause)
+		elseif step.discriminator == "tone" then
 			local out, turn = mixing.new(memory, step.samples_per_second, 1, step.count), step.hz / step.samples_per_second
 			for n = 0, step.count - 1 do
 				-- Only what is after the point matters, and stays exact for hours.
@@ -117,7 +117,7 @@ return function(tools, memory)
 				if n % ROW == 0 then pause() end
 			end
 			return out
-		elseif step.is == "noise" then
+		elseif step.discriminator == "noise" then
 			local out, state = mixing.new(memory, step.samples_per_second, 1, step.count), step.seed % 2147483646 + 1
 			-- Park and Miller, "Random number generators: good ones are hard to find", 1988: no number is larger than 2^53.
 			local function next_one()
@@ -133,7 +133,7 @@ return function(tools, memory)
 				if n % ROW == 0 then pause() end
 			end
 			return out
-		elseif step.is == "louder" then
+		elseif step.discriminator == "louder" then
 			local old = step.samples
 			local out = mixing.new(memory, old.samples_per_second, old.channels, old.count)
 			for n = 0, old.count - 1 do
@@ -142,7 +142,7 @@ return function(tools, memory)
 				if n % ROW == 0 then pause() end
 			end
 			return out
-		elseif step.is == "mixed" then
+		elseif step.discriminator == "mixed" then
 			local first = step.all[1]
 			if not first then error("there is nothing to mix", 0) end
 			local out = mixing.new(memory, first.samples_per_second, first.channels, first.count)
@@ -153,7 +153,7 @@ return function(tools, memory)
 				end
 			end
 			return out
-		elseif step.is == "rearranged" then
+		elseif step.discriminator == "rearranged" then
 			local old = step.samples
 			local out = mixing.new(memory, old.samples_per_second, #step.channels, old.count)
 			for channel, row in ipairs(step.channels) do

@@ -31,9 +31,9 @@ local M = {}
 --: Options = { path = String, uri = String, user = Optional(String) }
 --: Done = Function({ Optional(services.Connection), Optional(String) }, {})
 
-local NONE, NULL = {}, { is = "null" }
+local NONE, NULL = {}, { discriminator = "null" }
 --: is(NONE, Fields); is(NULL, Json)
-local TEXT = { is = "text" }
+local TEXT = { discriminator = "text" }
 --: is(TEXT, Type)
 
 -- "1setOf (type2 keyword | name(MAX))"
@@ -126,7 +126,7 @@ local function type_of(registry, name, attribute)
 	local function whole(kind)
 		--: is(kind, Kind)
 		--: returns(Type)
-		return { is = "number", is_integer = true, min_value = kind.least, max_value = kind.most }
+		return { discriminator = "number", is_integer = true, min_value = kind.least, max_value = kind.most }
 	end
 	local has_text = false
 	for _, kind in ipairs(attribute.kinds) do
@@ -135,35 +135,35 @@ local function type_of(registry, name, attribute)
 			if not has_text then list[#list + 1] = TEXT end
 			has_text = true
 		elseif called == "integer" then list[#list + 1] = whole(kind)
-		elseif called == "boolean" then list[#list + 1] = { is = "boolean" }
+		elseif called == "boolean" then list[#list + 1] = { discriminator = "boolean" }
 		elseif called == "enum" then
 			local choices = {}
 			--: is(choices, List(String))
 			for _, one in pairs(enum_of(registry, name) or {}) do choices[#choices + 1] = one end
 			table.sort(choices)
-			if #choices > 0 then list[#list + 1] = { is = "text", choices = choices } end
+			if #choices > 0 then list[#list + 1] = { discriminator = "text", choices = choices } end
 			-- A printer can have its own.
-			list[#list + 1] = { is = "number", is_integer = true }
-		elseif called == "rangeOfInteger" then list[#list + 1] = { is = "record", fields = { { name = "from", data_type = whole(kind), is_required = true }, { name = "to", data_type = whole(kind), is_required = true } }, additional_fields_type = nil }
+			list[#list + 1] = { discriminator = "number", is_integer = true }
+		elseif called == "rangeOfInteger" then list[#list + 1] = { discriminator = "record", fields = { { name = "from", data_type = whole(kind), is_required = true }, { name = "to", data_type = whole(kind), is_required = true } }, additional_fields_type = nil }
 		elseif called == "resolution" then
-			local number = { is = "number", is_integer = true }
+			local number = { discriminator = "number", is_integer = true }
 			--: is(number, Type)
-			list[#list + 1] = { is = "record", fields = { { name = "x", data_type = number, is_required = true }, { name = "y", data_type = number, is_required = true }, { name = "per", data_type = { is = "text", choices = { "inch", "cm" } }, is_required = true } }, additional_fields_type = nil }
-		elseif called == "dateTime" then list[#list + 1] = { is = "text", format = "date-time" }
-		elseif called == "octetString" then list[#list + 1] = { is = "bytes" }
+			list[#list + 1] = { discriminator = "record", fields = { { name = "x", data_type = number, is_required = true }, { name = "y", data_type = number, is_required = true }, { name = "per", data_type = { discriminator = "text", choices = { "inch", "cm" } }, is_required = true } }, additional_fields_type = nil }
+		elseif called == "dateTime" then list[#list + 1] = { discriminator = "text", format = "date-time" }
+		elseif called == "octetString" then list[#list + 1] = { discriminator = "bytes" }
 		elseif called == "collection" then
 			local fields = {}
 			--: is(fields, List(types.Field))
 			for member, own in pairs(attribute.members) do fields[#fields + 1] = { name = member, data_type = type_of(registry, member, own), is_required = false } end
 			table.sort(fields, function(x, y) return x.name < y.name end)
-			list[#list + 1] = { is = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }
-		elseif called == "no-value" or called == "unknown" then list[#list + 1] = { is = "null" }
+			list[#list + 1] = { discriminator = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }
+		elseif called == "no-value" or called == "unknown" then list[#list + 1] = { discriminator = "null" }
 		else list[#list + 1] = types.anything("a syntax that isn't known: " .. called) end
 	end
-	local several = { is = "either", types = list }
+	local several = { discriminator = "either", types = list }
 	--: is(several, Type)
 	local own = #list > 1 and several or list[1] or types.anything("no syntax")
-	if attribute.is_many then return { is = "list", element_type = own } end
+	if attribute.is_many then return { discriminator = "list", element_type = own } end
 	return own
 end
 
@@ -195,7 +195,7 @@ local function encode(registry, name, attribute, value)
 		local usual = type(value) == "number" and "integer" or type(value) == "boolean" and "boolean" or type(value) == "string" and "keyword" or "collection"
 		kinds = { { name = usual, least = nil, most = nil } }
 	end
-	local record, is_null = schema.fields(value), type(value) == "table" and value.is == "null"
+	local record, is_null = schema.fields(value), type(value) == "table" and value.discriminator == "null"
 	for _, kind in ipairs(kinds) do
 		local called = kind.name
 		if is_null then
@@ -277,8 +277,8 @@ local function value_at(self, tag, name, length, attribute)
 		local names = enum_of(self.registry, name)
 		return names and names[whole(1)] or whole(1)
 	elseif tag == tags.boolean then return bytes == "\1"
-	elseif tag == tags.rangeOfInteger then return { is = "object", fields = { from = whole(1), to = whole(5) } }
-	elseif tag == tags.resolution then return { is = "object", fields = { x = whole(1), y = whole(5), per = bytes:byte(9) == 4 and "cm" or "inch" } }
+	elseif tag == tags.rangeOfInteger then return { discriminator = "object", fields = { from = whole(1), to = whole(5) } }
+	elseif tag == tags.resolution then return { discriminator = "object", fields = { x = whole(1), y = whole(5), per = bytes:byte(9) == 4 and "cm" or "inch" } }
 	elseif tag == tags.dateTime and #bytes >= 11 then
 		local function at_(i)
 			--: is(i, Number)
@@ -313,11 +313,11 @@ local function value_at(self, tag, name, length, attribute)
 				if items then items[#items + 1] = value
 				elseif before ~= nil or own and own.is_many then
 					local new = before ~= nil and { before, value } or { value } --: is(new, List(Json))
-					lists[key], fields[key] = new, { is = "list", items = new }
+					lists[key], fields[key] = new, { discriminator = "list", items = new }
 				else fields[key] = value end
 			end
 		end
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	elseif tag < 0x20 then return NULL end
 	return bytes
 end
@@ -379,7 +379,7 @@ function M.parse(registry, text)
 				if items then items[#items + 1] = value
 				elseif is_more and before ~= nil or own and own.is_many and tag >= 0x20 then
 					local new = is_more and before ~= nil and { before, value } or { value } --: is(new, List(Json))
-					lists[name], now[name] = new, { is = "list", items = new }
+					lists[name], now[name] = new, { discriminator = "list", items = new }
 				else lists[name], now[name] = nil, value end
 			end
 		end
@@ -387,7 +387,7 @@ function M.parse(registry, text)
 	local out = {} --: is(out, Map(String, List(Json)))
 	for name, list in pairs(groups) do
 		local all = {} --: is(all, List(Json))
-		for i, fields in ipairs(list) do all[i] = { is = "object", fields = fields } end
+		for i, fields in ipairs(list) do all[i] = { discriminator = "object", fields = fields } end
 		out[name] = all
 	end
 	return status, out
@@ -424,16 +424,16 @@ local function describe(registry, can)
 				local narrowed = nil
 				--: is(narrowed, Optional(Type))
 				local from, to = (limits or NONE).from, (limits or NONE).to
-				if #texts > 0 and attribute.kinds[1] and (attribute.kinds[1].name == "keyword" or attribute.kinds[1].name == "enum") then narrowed = { is = "text", choices = texts }
-				elseif narrow and type(from) == "number" and type(to) == "number" then narrowed = { is = "number", is_integer = true, min_value = from, max_value = to } end
+				if #texts > 0 and attribute.kinds[1] and (attribute.kinds[1].name == "keyword" or attribute.kinds[1].name == "enum") then narrowed = { discriminator = "text", choices = texts }
+				elseif narrow and type(from) == "number" and type(to) == "number" then narrowed = { discriminator = "number", is_integer = true, min_value = from, max_value = to } end
 				local whole = narrowed and attribute.is_many
-				local listed = { is = "list", element_type = narrowed or type_ }
+				local listed = { discriminator = "list", element_type = narrowed or type_ }
 				--: is(listed, Type)
 				fields[#fields + 1] = { name = name, data_type = whole and listed or narrowed or type_, is_required = false, default_value = narrow and own[name .. "-default"] or nil }
 			end
 		end
 		table.sort(fields, function(a, b) return a.name < b.name end)
-		return { is = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }
+		return { discriminator = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }
 	end
 	local names, numbers, operations = {}, {}, {}
 	--: is(names, types.Names); is(numbers, Map(String, Number)); is(operations, List(services.Operation))
@@ -453,14 +453,14 @@ local function describe(registry, can)
 					end
 				end
 			end
-			names[group] = { is = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }
-			local of = { is = "named", name = group }
+			names[group] = { discriminator = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }
+			local of = { discriminator = "named", name = group }
 			--: is(of, Type)
-			gives[#gives + 1] = { name = group, data_type = { is = "list", element_type = of }, is_required = false }
+			gives[#gives + 1] = { name = group, data_type = { discriminator = "list", element_type = of }, is_required = false }
 		end
 	end
 	table.sort(gives, function(a, b) return a.name < b.name end)
-	names["Answer"] = { is = "record", fields = gives, additional_fields_type = types.anything("") }
+	names["Answer"] = { discriminator = "record", fields = gives, additional_fields_type = types.anything("") }
 	local supported = {}
 	--: is(supported, Set(String))
 	for _, one in ipairs(schema.items(own["operations-supported"]) or {}) do if type(one) == "string" then supported[one] = true end end
@@ -476,13 +476,13 @@ local function describe(registry, can)
 			local fields = {}
 			--: is(fields, List(types.Field))
 			for _, field in ipairs(base) do fields[#fields + 1] = field end
-			if HAS_JOB[name] then fields[#fields + 1] = { name = "job-attributes", data_type = { is = "named", name = "Job" }, is_required = false } end
-			if HAS_SUBSCRIPTION[name] then fields[#fields + 1] = { name = "subscription-attributes", data_type = { is = "named", name = "Subscription" }, is_required = false } end
-			if HAS_DOCUMENT[name] then fields[#fields + 1] = { name = "document", data_type = { is = "bytes" }, is_required = true } end
+			if HAS_JOB[name] then fields[#fields + 1] = { name = "job-attributes", data_type = { discriminator = "named", name = "Job" }, is_required = false } end
+			if HAS_SUBSCRIPTION[name] then fields[#fields + 1] = { name = "subscription-attributes", data_type = { discriminator = "named", name = "Subscription" }, is_required = false } end
+			if HAS_DOCUMENT[name] then fields[#fields + 1] = { name = "document", data_type = { discriminator = "bytes" }, is_required = true } end
 			numbers[name] = number
 			local effect = (name:find("^Get%-") or name:find("^Validate%-")) and "none" or (name:find("^Cancel%-") or name:find("^Set%-")) and "once" or name:find("^Print%-") and "each" or "unknown"
 			--: is(effect, OneOf("none", "once", "each", "unknown"))
-			operations[#operations + 1] = { name = name, about = "", takes = { is = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }, gives = { is = "named", name = "Answer" }, effect = effect, is_in_parts = false, is_old = false }
+			operations[#operations + 1] = { name = name, about = "", takes = { discriminator = "record", fields = fields, additional_fields_type = types.anything("a printer can have more") }, gives = { discriminator = "named", name = "Answer" }, effect = effect, is_in_parts = false, is_old = false }
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
@@ -545,9 +545,9 @@ function M.connect(tools, reach, registry, options, done)
 	--: is(options, Options)
 	--: is(done, Done)
 	--: returns(Function({}, {}))
-	local BYTES = { is = "bytes" }
+	local BYTES = { discriminator = "bytes" }
 	--: is(BYTES, Type)
-	local inner = { name = "", description = "", operations = { { name = "ask", about = "", takes = { is = "record", fields = { { name = "body", data_type = BYTES, is_required = true } }, additional_fields_type = nil }, gives = BYTES, effect = "unknown", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
+	local inner = { name = "", description = "", operations = { { name = "ask", about = "", takes = { discriminator = "record", fields = { { name = "body", data_type = BYTES, is_required = true } }, additional_fields_type = nil }, gives = BYTES, effect = "unknown", is_in_parts = false, is_old = false } }, names = {}, gaps = {} }
 	--: is(inner, services.Service)
 	local below = routes.connect(tools, reach, inner, { ask = { method = "POST", path = options.path, places = {}, body = { field = "body", media = "application/ipp", type = BYTES },
 		answers = { { status = "2XX", media = "application/ipp", type = BYTES, headers = {} } }, keys = {}, headers = {} } }, { base = "", headers = {} })
@@ -558,34 +558,34 @@ function M.connect(tools, reach, registry, options, done)
 		--: returns(services.Call)
 		local worked, text_or_why = pcall(function() return M.request(registry, number, options, arguments) end)
 		if not worked then
-			tools.schedule(function() hearing.on_ended({ is = "wrong", problems = { text_or_why } }) end, tools.now_ms())
+			tools.schedule(function() hearing.on_ended({ discriminator = "wrong", problems = { text_or_why } }) end, tools.now_ms())
 			return { cancel = function() end }
 		end
 		return below.call("ask", { body = text_or_why }, { progress = hearing.progress, on_ended = function(outcome)
-			if outcome.is ~= "answer" then return hearing.on_ended(outcome) end
+			if outcome.discriminator ~= "answer" then return hearing.on_ended(outcome) end
 			local body = outcome.value
 			local status, groups = M.parse(registry, type(body) == "string" and body or "")
-			if not status or not groups then return hearing.on_ended({ is = "broken", error_message = "an answer that isn't IPP" }) end
+			if not status or not groups then return hearing.on_ended({ discriminator = "broken", error_message = "an answer that isn't IPP" }) end
 			local name = registry.statuses[status] or ("0x%04x"):format(status)
 			local fields = { status = name, message = "" }
 			--: is(fields, Fields)
-			for group, list in pairs(groups) do if group ~= "operation-attributes" then fields[group] = { is = "list", items = list } end end
+			for group, list in pairs(groups) do if group ~= "operation-attributes" then fields[group] = { discriminator = "list", items = list } end end
 			local own = groups["operation-attributes"]
 			local message = (schema.fields(own and own[1]) or NONE)["status-message"]
 			if type(message) == "string" then fields.message = message end
-			local value = { is = "object", fields = fields }
+			local value = { discriminator = "object", fields = fields }
 			--: is(value, Json)
-			if status < 0x400 then return hearing.on_ended({ is = "answer", value = value, notes = {} }) end
+			if status < 0x400 then return hearing.on_ended({ discriminator = "answer", value = value, notes = {} }) end
 			local reason = type(message) == "string" and message or name
 			-- The printer is busy or away for a moment, or another job is in its way.
-			if name:find("busy") or name:find("unavailable") or name:find("temporary") or name:find("not%-accepting") then return hearing.on_ended({ is = "not now", error_message = reason, after_ms = nil }) end
-			hearing.on_ended({ is = "refused", code = name, error_message = reason, value = value })
+			if name:find("busy") or name:find("unavailable") or name:find("temporary") or name:find("not%-accepting") then return hearing.on_ended({ discriminator = "not now", error_message = reason, after_ms = nil }) end
+			hearing.on_ended({ discriminator = "refused", code = name, error_message = reason, value = value })
 		end })
 	end
-	local call = ask(0x000B, { ["requested-attributes"] = { is = "list", items = { "all", "media-col-database" } } }, { on_ended = function(outcome)
-		if outcome.is ~= "answer" then
-			local why = outcome.is
-			if outcome.is == "refused" then why = outcome.error_message elseif outcome.is == "not now" then why = outcome.error_message elseif outcome.is == "unclear" then why = outcome.error_message elseif outcome.is == "broken" then why = outcome.error_message else why = "stopped" end
+	local call = ask(0x000B, { ["requested-attributes"] = { discriminator = "list", items = { "all", "media-col-database" } } }, { on_ended = function(outcome)
+		if outcome.discriminator ~= "answer" then
+			local why = outcome.discriminator
+			if outcome.discriminator == "refused" then why = outcome.error_message elseif outcome.discriminator == "not now" then why = outcome.error_message elseif outcome.discriminator == "unclear" then why = outcome.error_message elseif outcome.discriminator == "broken" then why = outcome.error_message else why = "stopped" end
 			return done(nil, why)
 		end
 		local printers = schema.items((schema.fields(outcome.value) or NONE)["printer-attributes"])
@@ -602,8 +602,8 @@ function M.connect(tools, reach, registry, options, done)
 					--: returns()
 					if not is_over then is_over = true hearing.on_ended(own) end
 				end
-				tools.schedule(function() ended({ is = "wrong", problems = problems }) end, tools.now_ms())
-				return { cancel = function() ended({ is = "stopped", was_sent = false }) end }
+				tools.schedule(function() ended({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
+				return { cancel = function() ended({ discriminator = "stopped", was_sent = false }) end }
 			end
 			return ask(numbers[name] or 0, arguments, hearing)
 		end }, nil)

@@ -4,8 +4,8 @@ local results = require("results")
 local watching = require("watching")
 
 --: Place = OneOf("Picture.content", "Question.instructions", "Text.text")
---: Text = { is = "text", text = watching.Content }
---: Picture = { is = "picture", content_type = String, content = watching.Content }
+--: Text = { discriminator = "text", text = watching.Content }
+--: Picture = { discriminator = "picture", content_type = String, content = watching.Content }
 --: MessagePart = OneOf(Text, Picture)
 --: Message = { by = model.Speaker, parts = List(MessagePart) }
 --: Question = { instructions = watching.Content, messages = List(Message), most_tokens = Optional(Number) }
@@ -35,7 +35,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Text)
 		--: returns(Text)
-		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
+		local own = { discriminator = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -52,7 +52,7 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Picture)
 		--: returns(Picture)
-		local own = { is = "picture", content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
+		local own = { discriminator = "picture", content_type = value.content_type, content = watching.content(keeps(watcher, "Picture.content")).create_observed_value(value.content) } --: is(own, Picture)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -80,7 +80,7 @@ function kinds.MessagePart(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.MessagePart)
 		--: returns(MessagePart)
-		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
 		else return kinds.Picture(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -88,7 +88,7 @@ end
 function texts.MessagePart(value)
 	--: is(value, MessagePart)
 	--: returns(String)
-		if value.is == "text" then return texts.Text(value)
+		if value.discriminator == "text" then return texts.Text(value)
 		else return texts.Picture(value) end
 end
 
@@ -154,7 +154,7 @@ function kinds.Piece(watcher)
 	local function create_observed_value(value)
 		--: is(value, model.Piece)
 		--: returns(Piece)
-		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
 		else return kinds.End(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -162,7 +162,7 @@ end
 function texts.Piece(value)
 	--: is(value, Piece)
 	--: returns(String)
-		if value.is == "text" then return texts.Text(value)
+		if value.discriminator == "text" then return texts.Text(value)
 		else return texts.End(value) end
 end
 

@@ -142,7 +142,7 @@ local function in_pixels(cut, em)
 	--: is(cut, looks.Cut)
 	--: is(em, Number)
 	--: returns(looks.Cut)
-	if cut.kind == "round" then return { kind = "round", corner_radius_rem = cut.corner_radius_rem * em } else return cut end
+	if cut.discriminator == "round" then return { discriminator = "round", corner_radius_rem = cut.corner_radius_rem * em } else return cut end
 end
 
 local function as_of(rule, em)
@@ -570,14 +570,14 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 	--: is(ink, Number)
 	--: is(pictures, Function({ String }, { Optional(paints.Image) }))
 	--: returns()
-	if layer.kind == "linear" then
+	if layer.discriminator == "linear" then
 		local x0, y0, x1, y1 = display.line(0, 0, w, h, rad(layer.angle))
-		return list:shape(base, { kind = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops_of(layer.stops, ink), is_repeating = layer.repeats })
-	elseif layer.kind == "radial" then
-		return list:shape(base, { kind = "radial", x = layer.x * w, y = layer.y * h, rx = layer.rx * w, ry = layer.ry * h, color_stops = stops_of(layer.stops, ink),
+		return list:shape(base, { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops_of(layer.stops, ink), is_repeating = layer.repeats })
+	elseif layer.discriminator == "radial" then
+		return list:shape(base, { discriminator = "radial", x = layer.x * w, y = layer.y * h, rx = layer.rx * w, ry = layer.ry * h, color_stops = stops_of(layer.stops, ink),
 			is_repeating = layer.repeats })
-	elseif layer.kind == "conic" then
-		return list:shape(base, { kind = "conic", x = layer.x * w, y = layer.y * h, angle = rad(layer.angle), color_stops = stops_of(layer.stops, ink) })
+	elseif layer.discriminator == "conic" then
+		return list:shape(base, { discriminator = "conic", x = layer.x * w, y = layer.y * h, angle = rad(layer.angle), color_stops = stops_of(layer.stops, ink) })
 	end
 	local image = pictures(layer.picture)
 	if not image then error("nobody handed over the picture " .. layer.picture, 0) end
@@ -591,10 +591,10 @@ local function draw_layer(list, layer, base, w, h, em, ink, pictures)
 			cut[i], sides[i] = floor(inset * (i % 2 == 0 and image.w / own_w or image.h / own_h) + 0.5), inset * scale
 		end
 		for i, side in ipairs(layer.sides or {}) do sides[i] = side * em end
-		return list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = image, x = 0, y = 0, w = w, h = h, nine_slice_insets = cut, nine_slice_border_widths = sides, tiled = mode == "tiled_nine_patch" })
+		return list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = image, x = 0, y = 0, w = w, h = h, nine_slice_insets = cut, nine_slice_border_widths = sides, tiled = mode == "tiled_nine_patch" })
 	end
 	local x, y, wide, high = filling.compute_image_rect(mode, own_w, own_h, w, h, scale)
-	local paint = { kind = "picture", image = image, x = x, y = y, w = wide, h = high, tiled = filling.is_tiled(mode) or nil }
+	local paint = { discriminator = "picture", image = image, x = x, y = y, w = wide, h = high, tiled = filling.is_tiled(mode) or nil }
 	--: is(paint, paints.Paint)
 	if mode ~= "fit" and mode ~= "center" then return list:shape(base, paint) end
 	-- Beside the picture there is nothing, but its paint goes on.
@@ -994,15 +994,15 @@ function M.new(o)
 		--: returns()
 		local apart = ring or worn.rings and (full or worn.full)
 		if worn.plate then
-			table.insert(children, 1, { kind = "drawing", w = 0, h = 0, draw = worn.draw, args = { mask, may, ink.color.value, apart and 1 or 0 } })
+			table.insert(children, 1, { discriminator = "drawing", w = 0, h = 0, draw = worn.draw, args = { mask, may, ink.color.value, apart and 1 or 0 } })
 		end
 		if apart then
-			children[#children + 1] = { kind = "drawing", w = 0, h = 0, draw = worn.ring, args = { mask, may, ink.color.value, ring and 1 or 0 } }
+			children[#children + 1] = { discriminator = "drawing", w = 0, h = 0, draw = worn.ring, args = { mask, may, ink.color.value, ring and 1 or 0 } }
 		end
 		if worn.front then
 			-- Over what in it is a picture of its own as well.
-			children[#children + 1] = { kind = "group", arrange = SAME, last = true, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = worn.over, args = { mask, may, ink.color.value } } } }
+			children[#children + 1] = { discriminator = "group", arrange = SAME, last = true, children = {
+				{ discriminator = "drawing", w = 0, h = 0, draw = worn.over, args = { mask, may, ink.color.value } } } }
 		end
 	end
 
@@ -1022,7 +1022,7 @@ function M.new(o)
 			return box_of(rule, d.names, { em = em, rtl = rtl, plate = worn.plate, overs = above, middle = middle, start = d.start, own = own, mark = d.mark })
 		end)
 		drawings(worn, mask, may, ink, ring, d.children, full)
-		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = d.children, is_merged_with_inner_control = d.one, felt = worn.felt, overlay = d.above,
+		return { discriminator = "group", key = d.key, is = d.is, arrange = arranged, children = d.children, is_merged_with_inner_control = d.one, felt = worn.felt, overlay = d.above,
 			least = now.least or d.least or own and max(own[1] or 0, now.bare), bare = now.bare, clip = rule.max_height_rem and now.clip, as = whole_of(now, d.alone, d.behind), last = d.last }
 	end
 
@@ -1046,7 +1046,7 @@ function M.new(o)
 		--: is(children, List(elements.Element))
 		drawings(worn, mask, may, ink, ring, children, false)
 		children[#children + 1] = d.over
-		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = children, is_merged_with_inner_control = d.one, felt = worn.felt, overlay = d.above,
+		return { discriminator = "group", key = d.key, is = d.is, arrange = arranged, children = children, is_merged_with_inner_control = d.one, felt = worn.felt, overlay = d.above,
 			-- What scrolls can be as narrow as there is room, as in a page.
 			least = now.least or max(own and own[1] or 0, now.bare), bare = now.bare, clip = now.clip, as = whole_of(now, d.alone, nil) }
 	end
@@ -1067,16 +1067,16 @@ function M.new(o)
 		local arranged = known(now, NO_NAMES, "picture " .. d.w .. " " .. d.h, nil, function()
 			return around_picture(now.rule, d.w, d.h, { em = em, rtl = rtl, plate = worn.plate, overs = overs(worn, false, false), middle = false, own = nil })
 		end)
-		local round, children = (now.rule.corner_radius_rem or 0) * em, { { kind = "drawing", w = 0, h = 0, draw = d.draw, args = SHARP } }
+		local round, children = (now.rule.corner_radius_rem or 0) * em, { { discriminator = "drawing", w = 0, h = 0, draw = d.draw, args = SHARP } }
 		--: is(children, List(elements.Element))
 		if round > 0 then
 			local s = sizes_of(now.rule, em, nil)
 			local left, right = max(0, round - (rtl and s.after or s.before)), max(0, round - (rtl and s.before or s.after))
 			local top, bottom = max(0, round - s.top), max(0, round - s.bottom)
-			children[1] = { kind = "drawing", w = 0, h = 0, draw = d.draw, args = { left, top, right, top, right, bottom, left, bottom } }
+			children[1] = { discriminator = "drawing", w = 0, h = 0, draw = d.draw, args = { left, top, right, top, right, bottom, left, bottom } }
 		end
 		drawings(worn, mask, may, ink, false, children, false)
-		return { kind = "group", key = d.key, is = d.is, arrange = arranged, children = children, felt = worn.felt, clip = now.rule.max_height_rem and now.clip, as = now.as,
+		return { discriminator = "group", key = d.key, is = d.is, arrange = arranged, children = children, felt = worn.felt, clip = now.rule.max_height_rem and now.clip, as = now.as,
 			least = now.least or now.bare, bare = now.bare }
 	end
 
@@ -1097,7 +1097,7 @@ function M.new(o)
 		--: is(children, List(elements.Element))
 		drawings(worn, mask, may, ink, false, children, false)
 		local s = sizes_of(now.rule, em, nil)
-		return { kind = "group", arrange = arranged, children = children, felt = worn.felt, as = now.as,
+		return { discriminator = "group", arrange = arranged, children = children, felt = worn.felt, as = now.as,
 			-- It never gets narrower, wherever it stands.
 			least = max(s.least_w, min(s.most_w, size)) }
 	end
@@ -1124,7 +1124,7 @@ function M.new(o)
 		--: is(arranged, elements.LayoutManager)
 		--: returns(elements.Element)
 		drawings(worn, mask, may, ink, false, children, false)
-		return { kind = "group", key = key, arrange = arranged, children = children, felt = worn.felt, as = now_of(worn.rules, mask, em).as }
+		return { discriminator = "group", key = key, arrange = arranged, children = children, felt = worn.felt, as = now_of(worn.rules, mask, em).as }
 	end
 
 	local function text_in(words, ink, key, is, letters)
@@ -1133,7 +1133,7 @@ function M.new(o)
 		--: is(key, Optional(String)); is(letters, Optional(String))
 		--: is(is, Optional(controls.ControlProperties))
 		--: returns(elements.Element)
-		return { kind = "text", key = key, is = is, text = words, style = style_of(ink, letters), color = ink.color.value, halo = ink.halo, wide = true }
+		return { discriminator = "text", key = key, is = is, text = words, style = style_of(ink, letters), color = ink.color.value, halo = ink.halo, wide = true }
 	end
 
 	return { em = em, of = dress_of, wear = wear, met = met, rule = rule_of, box = box, scrolls = scrolls, ink = ink_of, inked = ink_in, style = style_of,

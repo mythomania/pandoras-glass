@@ -7,27 +7,27 @@
 --     premultiplied 0xAARRGGBB
 --   paints:plan(paint, by, where): the parameters, for callers that calculate the rows themselves
 --   paints:plan_planes(paint, by, where, convert): the same for a paint of the kind "planes". convert(w, h) -> all of it as an Image
---     of w x h pixels. Its px aren't read here. Returns a scaled one or, if the picture only has to be copied, { kind = "placed", image, x, y }
+--     of w x h pixels. Its px aren't read here. Returns a scaled one or, if the picture only has to be copied, { discriminator = "placed", image, x, y }
 --
 -- A paint is an immutable table:
---   { kind = "linear", x0, y0, x1, y1, stops, repeats }: from one point to the other
---   { kind = "radial", x, y, rx, ry, stops, repeats }: from the center to the ellipse
---   { kind = "conic", x, y, angle, stops }: around the center, clockwise from angle, where
+--   { discriminator = "linear", x0, y0, x1, y1, color_stops, is_repeating }: from one point to the other
+--   { discriminator = "radial", x, y, rx, ry, color_stops, is_repeating }: from the center to the ellipse
+--   { discriminator = "conic", x, y, angle, color_stops }: around the center, clockwise from angle, where
 --     0 is up
---     stops: { { at, color }, ... }, at: the position from 0 to 1, never decreasing,
---       colors: 0xAARRGGBB; repeats: whether the gradient repeats beyond its ends
---   { kind = "picture", image, x, y, w, h, tiled, cut, sides }: draws image { px, w, h }
+--     color_stops: { { at, color }, ... }, at: the position from 0 to 1, never decreasing,
+--       colors: 0xAARRGGBB; is_repeating: whether the gradient repeats beyond its ends
+--   { discriminator = "picture", image, x, y, w, h, tiled, nine_slice_insets, nine_slice_border_widths }: draws image { px, w, h }
 --     (premultiplied) in this box, and with tiled also in copies on all sides.
---     cut: { top, right, bottom, left }: for nine-slice scaling, the widths of the image's
---     edges in its pixels; sides, in the same order: the widths at which they're drawn.
+--     nine_slice_insets: { top, right, bottom, left }: for nine-slice scaling, the widths of the image's
+--     edges in its pixels; nine_slice_border_widths, in the same order: the widths at which they're drawn.
 --     Corners keep their shape, and the rest is stretched, or with tiled repeated a
 --     whole number of times. Edges without pixels have no width.
 --     scaling (draw.scaling): how it's resampled. Not used if tiled or
---     cut
---   { kind = "steps", of, number, x, y, w, h, seen, scaling }: a picture in steps
+--     nine_slice_insets
+--   { discriminator = "steps", of, number, x, y, w, h, seen, scaling }: a picture in steps
 --     and tiles, see draw.scaled. The needed tiles are only determined when it's
 --     drawn, so zooming doesn't require a new list
---   { kind = "planes", of, next_planes, x, y, w, h, scaling }: a picture of a film as the decoder returned it (draw.planes),
+--   { discriminator = "planes", planes, next_planes, x, y, w, h, scaling }: a picture of a film as the decoder returned it (draw.planes),
 --     opaque. It's converted to a picture of about the size at which it's drawn. next_planes: the one that is likely drawn in its place
 --     next, if it's known, so that a painter can prepare it
 --
@@ -47,21 +47,21 @@ local floor, ceil, min, max, sqrt, atan2, abs, pi = math.floor, math.ceil, math.
 --: local Pixels = memories.UInt32s
 --: Image = { px = Pixels, w = Number, h = Number }
 --: ColorStops = List({ Number, Number })
---: Linear = { kind = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
---: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
---: Conic = { kind = "conic", x = Number, y = Number, angle = Number, color_stops = ColorStops }
---: Picture = { kind = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
+--: Linear = { discriminator = "linear", x0 = Number, y0 = Number, x1 = Number, y1 = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
+--: Radial = { discriminator = "radial", x = Number, y = Number, rx = Number, ry = Number, color_stops = ColorStops, is_repeating = Optional(Boolean) }
+--: Conic = { discriminator = "conic", x = Number, y = Number, angle = Number, color_stops = ColorStops }
+--: Picture = { discriminator = "picture", image = Image, x = Number, y = Number, w = Number, h = Number, tiled = Optional(Boolean), nine_slice_insets = Optional(List(Number)), nine_slice_border_widths = Optional(List(Number)), scaling = Optional(scalings.Scaling) }
 --: local Stepped = scaled.Stepped
---: Film = { kind = "planes", planes = planes.Planes, next_planes = Optional(planes.Planes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
+--: Film = { discriminator = "planes", planes = planes.Planes, next_planes = Optional(planes.Planes), x = Number, y = Number, w = Number, h = Number, scaling = Optional(scalings.Scaling) }
 --: Paint = OneOf(Linear, Radial, Conic, Picture, Stepped, Film)
 -- is_opaque: whether all pixels of the last row are opaque; nil: unknown.
 --: Source = { is_opaque = Optional(Boolean), row = Method({ Number, Pixels, Number, Number }, {}) }
 -- The parameters of rows. across, down: the pieces in both directions, see below. image: already reduced to the size at which
 -- it's drawn, if that is smaller
---: IsLinear = { kind = "linear", t = Table, from = Number, dx = Number, dy = Number, repeats = Boolean }
---: IsRadial = { kind = "radial", t = Table, by = Affine, repeats = Boolean }
---: IsConic = { kind = "conic", t = Table, by = Affine, angle = Number }
---: Laid = { kind = "picture", by = Affine, image = Image, across = List(Piece), down = List(Piece), again = Boolean }
+--: IsLinear = { discriminator = "linear", t = Table, from = Number, dx = Number, dy = Number, repeats = Boolean }
+--: IsRadial = { discriminator = "radial", t = Table, by = Affine, repeats = Boolean }
+--: IsConic = { discriminator = "conic", t = Table, by = Affine, angle = Number }
+--: Laid = { discriminator = "picture", by = Affine, image = Image, across = List(Piece), down = List(Piece), again = Boolean }
 --: local Scaled = scaled.Plan
 --: Plan = OneOf(IsLinear, IsRadial, IsConic, Laid, Scaled)
 --: local Where = scaled.Where
@@ -468,7 +468,7 @@ function Paints:laid(p, by)
 		end
 	end
 	local again = p.tiled and whole or false
-	return { kind = "picture", by = by, image = image, across = across, down = down, again = again }
+	return { discriminator = "picture", by = by, image = image, across = across, down = down, again = again }
 end
 
 local function picture_rows(memory, laid, x0, x1)
@@ -496,11 +496,11 @@ local function of_scaled(p)
 	--: is(p, Picture)
 	--: returns(Optional(scaled.Whole))
 	if not p.scaling or p.tiled or p.nine_slice_insets then return nil end
-	return { kind = "picture", image = p.image, x = p.x, y = p.y, w = p.w, h = p.h, scaling = p.scaling }
+	return { discriminator = "picture", image = p.image, x = p.x, y = p.y, w = p.w, h = p.h, scaling = p.scaling }
 end
 
 -- The converted picture has the size at which it's drawn. x, y: its place, in device pixels
---: Placed = { kind = "placed", image = scaled.Image, x = Number, y = Number }
+--: Placed = { discriminator = "placed", image = scaled.Image, x = Number, y = Number }
 -- The paint with the converted picture, and if that has the size at which it's drawn, its place in device pixels.
 --: Convert = Function({ Number, Number }, { Image })
 local function of_planes(p, by, where, convert)
@@ -520,7 +520,7 @@ local function of_planes(p, by, where, convert)
 		for _, v in ipairs({ x, y, own_w, own_h }) do is_whole = is_whole and abs(v - floor(v + 0.5)) < 1e-6 end
 		if is_whole then w, h, left, top = floor(own_w + 0.5), floor(own_h + 0.5), floor(x + 0.5), floor(y + 0.5) end
 	end
-	return { kind = "picture", image = convert(w, h), x = p.x, y = p.y, w = p.w, h = p.h, scaling = scaling, is_on_card = true }, left, top
+	return { discriminator = "picture", image = convert(w, h), x = p.x, y = p.y, w = p.w, h = p.h, scaling = scaling, is_on_card = true }, left, top
 end
 
 function Paints:plan_planes(p, by, where, convert)
@@ -528,7 +528,7 @@ function Paints:plan_planes(p, by, where, convert)
 	--: is(convert, Convert)
 	--: returns(Optional(OneOf(Scaled, Placed)))
 	local whole, x, y = of_planes(p, by, where, convert)
-	if whole and x and y then return { kind = "placed", image = whole.image, x = x, y = y } end
+	if whole and x and y then return { discriminator = "placed", image = whole.image, x = x, y = y } end
 	return whole and self.scaler:plan(whole, by, where) or nil
 end
 
@@ -552,16 +552,16 @@ function Paints:plan(p, by, where)
 	--: is(by, Affine)
 	--: is(where, Where)
 	--: returns(Optional(Plan))
-	if p.kind == "steps" then return self.scaler:plan(p, by, where) end
-	if p.kind == "planes" then
+	if p.discriminator == "steps" then return self.scaler:plan(p, by, where) end
+	if p.discriminator == "planes" then
 		local film = self:converted(p, by, where)
 		return film and self.scaler:plan(film, by, where) or nil
 	end
-	local whole = p.kind == "picture" and of_scaled(p)
+	local whole = p.discriminator == "picture" and of_scaled(p)
 	if whole then return self.scaler:plan(whole, by, where) end
 	-- The approximate scale from the paint's units to device pixels.
 	local scale = 1 / sqrt(max(1e-12, abs(by.a * by.d - by.b * by.c)))
-	if p.kind == "linear" then
+	if p.discriminator == "linear" then
 		local dx, dy = p.x1 - p.x0, p.y1 - p.y0
 		local long = dx * dx + dy * dy
 		local t = self:table(p, p.color_stops, sqrt(long) * scale)
@@ -569,18 +569,18 @@ function Paints:plan(p, by, where)
 		-- If the length is 0, everything has the last color (Images 3, 3.4.3).
 		if long == 0 then dx, dy, long = 0, 0, 1 end
 		local from = p.x1 == p.x0 and p.y1 == p.y0 and 1e9 or ((by.e - p.x0) * dx + (by.f - p.y0) * dy) / long
-		return { kind = "linear", t = t, from = from, dx = (by.a * dx + by.b * dy) / long, dy = (by.c * dx + by.d * dy) / long,
+		return { discriminator = "linear", t = t, from = from, dx = (by.a * dx + by.b * dy) / long, dy = (by.c * dx + by.d * dy) / long,
 			repeats = p.is_repeating or false }
-	elseif p.kind == "radial" then
+	elseif p.discriminator == "radial" then
 		local rx, ry = max(1e-6, p.rx), max(1e-6, p.ry)
 		local t = self:table(p, p.color_stops, max(rx, ry) * scale)
 		if not t then return nil end
-		return { kind = "radial", t = t, by = { a = by.a / rx, b = by.b / ry, c = by.c / rx, d = by.d / ry, e = (by.e - p.x) / rx,
+		return { discriminator = "radial", t = t, by = { a = by.a / rx, b = by.b / ry, c = by.c / rx, d = by.d / ry, e = (by.e - p.x) / rx,
 			f = (by.f - p.y) / ry }, repeats = p.is_repeating or false }
-	elseif p.kind == "conic" then
+	elseif p.discriminator == "conic" then
 		local t = self:table(p, p.color_stops, 2000)
 		if not t then return nil end
-		return { kind = "conic", t = t, by = { a = by.a, b = by.b, c = by.c, d = by.d, e = by.e - p.x, f = by.f - p.y }, angle = p.angle }
+		return { discriminator = "conic", t = t, by = { a = by.a, b = by.b, c = by.c, d = by.d, e = by.e - p.x, f = by.f - p.y }, angle = p.angle }
 	else
 		if p.w <= 0 or p.h <= 0 or p.image.w <= 0 or p.image.h <= 0 then return nil end
 		return self:laid(p, by)
@@ -592,20 +592,20 @@ function Paints:rows(p, by, where)
 	--: is(by, Affine)
 	--: is(where, Where)
 	--: returns(Optional(Source))
-	if p.kind == "steps" then return self.scaler:rows(p, by, where) end
-	if p.kind == "planes" then
+	if p.discriminator == "steps" then return self.scaler:rows(p, by, where) end
+	if p.discriminator == "planes" then
 		local film = self:converted(p, by, where)
 		return film and self.scaler:rows(film, by, where) or nil
 	end
-	local whole = p.kind == "picture" and of_scaled(p)
+	local whole = p.discriminator == "picture" and of_scaled(p)
 	if whole then return self.scaler:rows(whole, by, where) end
 	local plan = self:plan(p, by, where)
-	if not plan or plan.kind == "scaled" then return nil end
-	if plan.kind == "linear" then 
+	if not plan or plan.discriminator == "scaled" then return nil end
+	if plan.discriminator == "linear" then 
 		return setmetatable({ t = plan.t, from = plan.from, dx = plan.dx, dy = plan.dy, repeats = plan.repeats }, LinearRows)
 	end
-	if plan.kind == "radial" then return setmetatable({ t = plan.t, by = plan.by, repeats = plan.repeats }, RadialRows) end
-	if plan.kind == "conic" then return setmetatable({ t = plan.t, by = plan.by, angle = plan.angle }, ConicRows) end
+	if plan.discriminator == "radial" then return setmetatable({ t = plan.t, by = plan.by, repeats = plan.repeats }, RadialRows) end
+	if plan.discriminator == "conic" then return setmetatable({ t = plan.t, by = plan.by, angle = plan.angle }, ConicRows) end
 	return picture_rows(self.memory, plan, where.x0, where.x1)
 end
 

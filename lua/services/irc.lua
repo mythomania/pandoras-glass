@@ -17,7 +17,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -59,7 +59,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -82,7 +82,7 @@ function M.write_JOIN_gives_item(value)
 	--: is(fields, schema.Fields)
 	fields.reply = M.write_text(value.reply)
 	fields.parameters = M.write_List_of_text(value.parameters)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_JOIN_gives_item(value)
 	--: is(value, Optional(Json))
@@ -102,7 +102,7 @@ function M.write_List_of_JOIN_gives_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_JOIN_gives_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_JOIN_gives_item(value)
 	--: is(value, Optional(Json))
@@ -125,7 +125,7 @@ function M.write_NAMES_gives_item(value)
 	--: is(fields, schema.Fields)
 	fields.reply = M.write_text(value.reply)
 	fields.parameters = M.write_List_of_text(value.parameters)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_NAMES_gives_item(value)
 	--: is(value, Optional(Json))
@@ -145,7 +145,7 @@ function M.write_List_of_NAMES_gives_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_NAMES_gives_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_NAMES_gives_item(value)
 	--: is(value, Optional(Json))
@@ -168,7 +168,7 @@ function M.write_PRIVMSG_gives_item(value)
 	--: is(fields, schema.Fields)
 	fields.reply = M.write_text(value.reply)
 	fields.parameters = M.write_List_of_text(value.parameters)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_PRIVMSG_gives_item(value)
 	--: is(value, Optional(Json))
@@ -188,7 +188,7 @@ function M.write_List_of_PRIVMSG_gives_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_PRIVMSG_gives_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_PRIVMSG_gives_item(value)
 	--: is(value, Optional(Json))
@@ -217,7 +217,7 @@ function M.JOIN(connection, arguments, done, hearing)
 	local v2 = arguments.key
 	if v2 ~= nil then own.key = M.write_List_of_text(v2) end
 	return connection.call("JOIN", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_of_JOIN_gives_item(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_of_JOIN_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -235,7 +235,7 @@ function M.NAMES(connection, arguments, done, hearing)
 	local v2 = arguments.target
 	if v2 ~= nil then own.target = M.write_text(v2) end
 	return connection.call("NAMES", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_of_NAMES_gives_item(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_of_NAMES_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -251,7 +251,7 @@ function M.PRIVMSG(connection, arguments, done, hearing)
 	own.msgtarget = M.write_text(arguments.msgtarget)
 	own["text to be sent"] = M.write_text(arguments["text to be sent"])
 	return connection.call("PRIVMSG", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_of_PRIVMSG_gives_item(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_of_PRIVMSG_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

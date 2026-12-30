@@ -51,8 +51,8 @@ function M.new(o)
 		local function is_wanted(entry, name, levels)
 			--: is(entry, folders.Entry); is(name, String); is(levels, List(left_out.Level))
 			--: returns(Boolean)
-			local is_folder = entry.is == "folder"
-			if not is_folder and entry.is ~= "file" then return false end
+			local is_folder = entry.discriminator == "folder"
+			if not is_folder and entry.discriminator ~= "file" then return false end
 			if ignoring.match_path(exclude, name, is_folder) then
 				skipped.excluded = skipped.excluded + 1
 				return false
@@ -74,12 +74,12 @@ function M.new(o)
 			--: returns(List(folders.Entry))
 			local out, all, read = {}, {}, nil --: is(out, List(folders.Entry)); is(all, List(files.File)); is(read, Optional(Function({ Number, results.ResultCallback(results.Content(String)) }, { results.Operation })))
 			for _, one in ipairs(items) do
-				if one.is == "file" then
+				if one.discriminator == "file" then
 					-- Without list_properties, as no condition here is about any, and asking for them takes as long as reading a small file.
 					local file, i = one.file, #all + 1
 					all[i] = file
 					local only_read = { is_same_as = file.is_same_as, size_bytes = file.size_bytes, data_losses_on_change = file.data_losses_on_change, read = function(told_read) return read and read(i, told_read) or file.read(told_read) end, read_part = file.read_part } --: is(only_read, files.File)
-					out[#out + 1] = { is = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, is_same_place = one.is_same_place }
+					out[#out + 1] = { discriminator = "file", entity_tag = one.entity_tag, name = one.name, file = only_read, is_same_place = one.is_same_place }
 				else out[#out + 1] = one end
 			end
 			read = read_ahead.create_reader(all)
@@ -94,11 +94,11 @@ function M.new(o)
 				--: returns(Told)
 				return function(listed)
 					--: is(listed, results.Result(results.ListPage(folders.Entry)))
-					if listed.is ~= "done" then return told(listed) end
+					if listed.discriminator ~= "done" then return told(listed) end
 					local more, again, items = listed.value.list_more, without, {} --: is(items, List(folders.Entry))
 					for _, one in ipairs(listed.value.items) do
 						if is_wanted(one, from .. one.name, now) then
-							if one.is == "folder" and again then
+							if one.discriminator == "folder" and again then
 								items[#items + 1] = folders.subfolder(one.name, again(one, from .. one.name .. "/", now), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 							else items[#items + 1] = one end
 						end
@@ -155,13 +155,13 @@ function M.new(o)
 			local function not_read(why)
 				--: is(why, results.ErrorResult)
 				--: returns()
-				if why.is == "stopped" then return told(why) end
+				if why.discriminator == "stopped" then return told(why) end
 				skipped.unreadable = skipped.unreadable + 1
 				told(results.success(nil))
 			end
 			local function read_all()
 				own.set_current_operation(file.read(function(read)
-					if read.is ~= "done" then return not_read(read) end
+					if read.discriminator ~= "done" then return not_read(read) end
 					if not text_files.is_text(read.value) then
 						not_text(read.value:sub(1, BEGINS))
 						return told(results.success(nil))
@@ -181,7 +181,7 @@ function M.new(o)
 				--: returns()
 				if at >= size then return told(results.success(nil)) end
 				own.set_current_operation(file.read_part({ from_byte = at, count_bytes = PART }, function(part)
-					if part.is ~= "done" then return not_read(part) end
+					if part.discriminator ~= "done" then return not_read(part) end
 					if part.value == "" then return told(results.success(nil)) end
 					local text = tail .. part.value
 					if wanted.matching.may_contain_match(text) then return read_all() end
@@ -190,7 +190,7 @@ function M.new(o)
 			end
 			if size <= SMALL then read_all() else
 				own.set_current_operation(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
-					if begun.is ~= "done" then return not_read(begun) end
+					if begun.discriminator ~= "done" then return not_read(begun) end
 					if text_files.is_text(text_files.whole_letters(begun.value, BEGINS)) then
 						if size > LARGE then return look(0, "") end
 						return read_all()
@@ -264,7 +264,7 @@ function M.new(o)
 				if not one then return finish() end
 				local entry = one.entry
 				local name = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. entry.name
-				if entry.is ~= "file" or is_changed[root .. "/" .. name] or is_taken[name] then return take(i + 1) end
+				if entry.discriminator ~= "file" or is_changed[root .. "/" .. name] or is_taken[name] then return take(i + 1) end
 				is_taken[name] = true
 				local file = entry.file
 				local function told(_)
@@ -284,8 +284,8 @@ function M.new(o)
 			end
 			local function heard(listed)
 				--: is(listed, results.Result(results.ListPage(folder_finding.FolderSearchResult)))
-				if listed.is == "stopped" then return end
-				if listed.is ~= "done" then
+				if listed.discriminator == "stopped" then return end
+				if listed.discriminator ~= "done" then
 					skipped.unreadable = skipped.unreadable + 1
 					return ended(skipped, false)
 				end
@@ -307,7 +307,7 @@ function M.new(o)
 					--: returns(results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
 					return function(part)
 						--: is(part, results.Result(results.ListPage(folder_finding.FolderSearchResult)))
-						if part.is ~= "done" or from == "" then return told(part) end
+						if part.discriminator ~= "done" or from == "" then return told(part) end
 						local items, more = {}, part.value.list_more --: is(items, List(folder_finding.FolderSearchResult))
 						for i, one in ipairs(part.value.items) do
 							local names = {} --: is(names, List(String))
@@ -328,7 +328,7 @@ function M.new(o)
 				for _, one in ipairs(list) do
 					local entry = one.entry
 					local name = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. entry.name
-					local is_file = entry.is == "file"
+					local is_file = entry.discriminator == "file"
 					if is_file and not ignoring.is_path_or_ancestor_matched(exclude, name, false) and (#include == 0 or ignoring.is_path_or_ancestor_matched(include, name, false)) then names[#names + 1], entries[#entries + 1] = one.folder_names, entry end
 				end
 				for i, entry in ipairs(ahead(entries)) do kept[i] = { entry = entry, folder_names = names[i] or {} } end
@@ -345,7 +345,7 @@ function M.new(o)
 					--: returns(results.ResultCallback(results.ListPage(folder_finding.FolderSearchResult)))
 					return function(part)
 						--: is(part, results.Result(results.ListPage(folder_finding.FolderSearchResult)))
-						if part.is ~= "done" then return told(part) end
+						if part.discriminator ~= "done" then return told(part) end
 						local more = part.value.list_more
 						told(results.list_page_result(narrowed(part.value.items), more and function(told_more) return more(hear(told_more)) end or nil, {}))
 					end
@@ -356,13 +356,13 @@ function M.new(o)
 					if what == "hidden" and not wanted.has_hidden or what == "ignored" and not wanted.has_ignored then continue end
 					left[#left + 1] = function()
 						steps.set_current_operation(index.list_skipped(place.below, what, function(all)
-							if all.is == "stopped" then return end
+							if all.discriminator == "stopped" then return end
 							local found = {} --: is(found, List(folder_finding.FolderSearchResult))
-							for _, one in ipairs(all.is == "done" and all.value or found) do
+							for _, one in ipairs(all.discriminator == "done" and all.value or found) do
 								local about, entry = index.get_skip_reasons(one.entry), one.entry
 								if about:find("hidden", 1, true) and (what ~= "hidden" or not wanted.has_hidden) or about:find("ignored", 1, true) and not wanted.has_ignored then continue end
 								local name = table.concat(one.folder_names, "/") .. (#one.folder_names > 0 and "/" or "") .. entry.name
-								if entry.is ~= "folder" then found[#found + 1] = one
+								if entry.discriminator ~= "folder" then found[#found + 1] = one
 								elseif not ignoring.is_path_or_ancestor_matched(exclude, name, true) then
 									left[#left + 1] = function()
 										if wanted.has_ignored then return go_through(name .. "/", {}) end
@@ -378,8 +378,8 @@ function M.new(o)
 					end
 				end
 				steps.set_current_operation(index.count(function(counted)
-					if counted.is == "stopped" then return end
-					local now = counted.is == "done" and place.below == "" and counted.value or nil
+					if counted.discriminator == "stopped" then return end
+					local now = counted.discriminator == "done" and place.below == "" and counted.value or nil
 					if now then
 						skipped.hidden, skipped.ignored = wanted.has_hidden and 0 or now.hidden, wanted.has_ignored and 0 or now.ignored
 						skipped.binary, skipped.encoded, skipped.large, skipped.unreadable = now.binary, now.encoded, now.too_large_count, now.count_failed
@@ -392,8 +392,8 @@ function M.new(o)
 				-- Without a text that is in every match, the index would only say that all files have to be read.
 				if not place or #conditions == 0 then return go_through("", levels) end
 				steps.set_current_operation(place.index.list_unread(place.below, function(unread)
-					if unread.is == "stopped" then return end
-					local list = unread.is == "done" and unread.value
+					if unread.discriminator == "stopped" then return end
+					local list = unread.discriminator == "done" and unread.value
 					if list then by_index(place, list) else go_through("", levels) end
 				end))
 			end)

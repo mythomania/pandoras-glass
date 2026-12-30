@@ -107,7 +107,7 @@ return function(options, film)
 		painting_now = own.read(min(wanted + 0.5 / rate_of_pictures, film.seconds), function(result)
 			if turn ~= picture_turn or is_closed then return end
 			painting_now, took_ms = nil, tools.now_ms() - asked_ms
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				local next_one = { at = wanted, image = result.value } --: is(next_one, Shown)
 				ahead[#ahead + 1] = next_one
 				failures = 0
@@ -133,7 +133,7 @@ return function(options, film)
 		painting_now = own.read(min(wanted + 0.5 / rate_of_pictures, film.seconds), function(result)
 			if turn ~= picture_turn or is_closed then return end
 			painting_now = nil
-			if result.is == "done" then shown = { at = wanted, image = result.value } else problem = results.error_message_from_result(result) end
+			if result.discriminator == "done" then shown = { at = wanted, image = result.value } else problem = results.error_message_from_result(result) end
 			drag()
 		end)
 	end
@@ -150,8 +150,8 @@ return function(options, film)
 		--: is(track, films.Track)
 		--: returns()
 		local own, own_speed, turn, mixing_now = track.sound, speed, sound_turn, false
-		if own.is == "given" and own.source.samples_per_second <= MOST_RATE and own.source.samples_per_second % 1 == 0 then rate = own.source.samples_per_second else rate = 48000 end
-		local at_speed = { is = "stretched", sound = own, speed = own_speed } --: is(at_speed, sounds.Sound)
+		if own.discriminator == "given" and own.source.samples_per_second <= MOST_RATE and own.source.samples_per_second % 1 == 0 then rate = own.source.samples_per_second else rate = 48000 end
+		local at_speed = { discriminator = "stretched", sound = own, speed = own_speed } --: is(at_speed, sounds.Sound)
 		local sound = own_speed == 1 and own or at_speed
 		local channels, begin = min(2, sounds.channels_of(track.sound)), floor(at / own_speed * rate + 0.5)
 		local total, chunks, asked = floor(film.seconds / own_speed * rate + 0.5), {}, begin
@@ -168,7 +168,7 @@ return function(options, film)
 				if turn ~= sound_turn then return end
 				mixing_now = false
 				local samples = nil --: is(samples, Optional(sounds.Samples))
-				if result.is == "done" then samples = result.value else problem = results.error_message_from_result(result) end
+				if result.discriminator == "done" then samples = result.value else problem = results.error_message_from_result(result) end
 				chunks[#chunks + 1] = { from = from, count = count, samples = samples }
 				want()
 			end)
@@ -214,7 +214,7 @@ return function(options, film)
 			reading = nil
 			-- What can't be read isn't asked for again and again.
 			lines_from, lines_to = now, now + LINES
-			if result.is == "done" then lines = result.value else problem = results.error_message_from_result(result) end
+			if result.discriminator == "done" then lines = result.value else problem = results.error_message_from_result(result) end
 		end)
 	end
 

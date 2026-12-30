@@ -19,8 +19,8 @@ local function kinds(thing)
 	--: is(thing, things.PageElement)
 	--: returns(String)
 	local look = thing.style_rule
-	local name = thing.kind .. " " .. (look and look.name or "")
-	if thing.kind ~= "group" then return name end
+	local name = thing.discriminator .. " " .. (look and look.name or "")
+	if thing.discriminator ~= "group" then return name end
 	local all = {} --: is(all, List(String))
 	for i, one in ipairs(thing.children) do all[i] = kinds(one) end
 	return name .. "(" .. table.concat(all, ",") .. ")"
@@ -35,10 +35,10 @@ local function without_rows(page)
 	--: is(page, things.Page)
 	--: returns(things.Page)
 	local main = page.main --: is(main, things.PageElement)
-	if main.kind ~= "table" then return page end
+	if main.discriminator ~= "table" then return page end
 	local source = main.source
 	local empty = { count = function() return 0 end, key_at = function() return nil end, index_of = function() return nil, false end, name = function(id) return source.name(id) end, is_partially_loaded = source.is_partially_loaded } --: is(empty, controls.Source)
-	local whole = { like = main.like, kind = "table", key = main.key, style_rule = main.style_rule, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, content_key = main.content_key, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
+	local whole = { like = main.like, discriminator = "table", key = main.key, style_rule = main.style_rule, states = main.states, row_look = main.row_look, name = main.name, columns = main.columns, source = empty, content_key = main.content_key, row = main.row, can_drag = main.can_drag, row_states = main.row_states, list = main.list, keys = main.keys, menu = main.menu } --: is(whole, things.Table)
 	return { menu = page.menu, title = page.title, style_sheet = page.style_sheet, top = page.top, main = whole, sidebar = page.sidebar, dialogs = page.dialogs }
 end
 

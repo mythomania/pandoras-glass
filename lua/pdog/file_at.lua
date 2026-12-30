@@ -50,7 +50,7 @@ local function file_of(reach, types, part)
 		--: is(name, String); is(given, Optional(json.Json)); is(told, results.ResultCallback(String))
 		--: returns(results.Operation)
 		return reach.call(at, name, given, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local content = got.value.value
 			if type(content) ~= "string" then return told(results.failed("It has no content.")) end
 			told(results.success(content))
@@ -59,10 +59,10 @@ local function file_of(reach, types, part)
 	local version = value.version
 	local own = { is_same_as = function() return false end, size_bytes = number_of(value.size_bytes), changed_at_unix_seconds = number_of(value.changed_at_unix_seconds), version = type(version) == "string" and version or nil, is_program = nil,
 		unpacks_before_bytes = number_of(value.unpacks_before_bytes), data_losses_on_change = losses_of(value.data_losses_on_change), read = function(told) return bytes("read", nil, told) end,
-		read_part = function(range, told) return bytes("read_part", { is = "object", fields = { from_byte = range.from_byte, count_bytes = range.count_bytes } }, told) end,
+		read_part = function(range, told) return bytes("read_part", { discriminator = "object", fields = { from_byte = range.from_byte, count_bytes = range.count_bytes } }, told) end,
 		replace = part.can.replace and function(content, told)
 			return reach.call(at, "replace", content, function(got)
-				if got.is ~= "done" then return told(got) end
+				if got.discriminator ~= "done" then return told(got) end
 				local new = thing.read(types, part.type_name, got.value.value)
 				if not new then return told(results.failed(OTHER)) end
 				told(results.success(file_of(reach, types, new)))
@@ -80,7 +80,7 @@ function M.find_file_by_relative_path(reach, types, at, names, told)
 	if not to or #names == 0 then return told(results.failed(OTHER)) end
 	for _, name in ipairs(names) do to = thing.in_folder(reach, to, name) end
 	reach.find_resource(to, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local one = thing.read(types, found.value.type_name, found.value.value)
 		local part = one and thing.find_part_of_type(types, one, "files.file.File")
 		if not part then return told(results.failed(OTHER)) end
@@ -95,7 +95,7 @@ function M.new(o)
 		--: is(told, results.ResultCallback(thing.Resource))
 		--: returns(results.Operation)
 		return o.reach.find_resource(o.at(), function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local one = thing.read(o.types, found.value.type_name, found.value.value)
 			local part = one and thing.find_part_of_type(o.types, one, o.shows)
 			if not part then return told(results.failed(OTHER)) end
@@ -104,14 +104,14 @@ function M.new(o)
 	end
 	local function look(told)
 		return find(function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			told(results.success(file_of(o.reach, o.types, found.value)))
 		end)
 	end
 	--: is(look, Look)
 	return { look = look, sign = function(told)
 		return find(function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local part = found.value
 			told(results.success(("%s %s %s"):format(part.versioned_address, tostring(number_of(part.value.size_bytes)), tostring(number_of(part.value.changed_at_unix_seconds)))))
 		end)

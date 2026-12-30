@@ -74,12 +74,12 @@ local function without(told)
 	--: returns(results.ResultCallback(results.ListPage(folders.Entry)))
 	local function hear(listed)
 		--: is(listed, results.Result(results.ListPage(folders.Entry)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local out, more = {}, listed.value.list_more
 		--: is(out, List(folders.Entry))
 		for _, one in ipairs(listed.value.items) do
 			if one.name:sub(1, 1) == "." or one.is_hidden then continue end
-			if one.is == "folder" and seen then
+			if one.discriminator == "folder" and seen then
 				out[#out + 1] = folders.subfolder(one.name, seen(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 			else out[#out + 1] = one end
 		end
@@ -107,13 +107,13 @@ local function only_these(tools, folder, wanted)
 		--: returns(results.ResultCallback(results.ListPage(folders.Entry)))
 		local function hear(listed)
 			--: is(listed, results.Result(results.ListPage(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local out, more = {}, listed.value.list_more --: is(out, List(folders.Entry))
 			for _, one in ipairs(listed.value.items) do
 				local below = wanted.below[one.name]
 				if not below then continue end
-				if below.all or below.is_meant and one.is ~= "folder" then out[#out + 1] = one
-				elseif one.is == "folder" then
+				if below.all or below.is_meant and one.discriminator ~= "folder" then out[#out + 1] = one
+				elseif one.discriminator == "folder" then
 					-- A folder that is meant by itself isn't listed.
 					local empty = { list = function(hear) return results.deliver_later(tools, hear, results.list_page_result({}, nil, {})) end, find_one = one.find_one } --: is(empty, folders.Folder)
 					local inside = next(below.below) and only_these(tools, one, below) or empty
@@ -200,11 +200,11 @@ function M.new(o)
 			--: is(all, List(property.Property))
 			--: returns(Optional(String))
 			for _, wanted in ipairs(conditions) do
-				local name = wanted.is ~= "not" and wanted.is ~= "any of" and wanted.name or nil
+				local name = wanted.discriminator ~= "not" and wanted.discriminator ~= "any of" and wanted.name or nil
 				for _, one in ipairs(all) do
 					if name and one.name ~= name or not property.fits({ one }, { wanted }) then continue end
-					if one.is == "text" then return line_with(one.text, sought[1]) or words_of.line(one.text:sub(1, 200):gsub("[\192-\255]?[\128-\191]*$", "")) end
-					if one.is == "time" then
+					if one.discriminator == "text" then return line_with(one.text, sought[1]) or words_of.line(one.text:sub(1, 200):gsub("[\192-\255]?[\128-\191]*$", "")) end
+					if one.discriminator == "time" then
 						local day = days.date_and_time_from_clock(one.unix_seconds)
 						return ("Taken %04d-%02d-%02d"):format(day.year, day.month, day.day)
 					end
@@ -216,7 +216,7 @@ function M.new(o)
 		if reads then
 			read_properties = { version = reads.version, read = function(file, name, told)
 				return reads.read(file, name, function(read)
-					local all = read.is == "done" and read.value or nil
+					local all = read.discriminator == "done" and read.value or nil
 					if all then lines[file] = line_of(all) end
 					told(read)
 				end)
@@ -229,11 +229,11 @@ function M.new(o)
 			if not size or size > MOST_BYTES then return results.deliver_later(o.tools, told, results.success(nil)) end
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = BEGINS }, function(begun)
-				if begun.is ~= "done" then return told(begun) end
+				if begun.discriminator ~= "done" then return told(begun) end
 				local id = text_files.recognized(begun.value, nil, BEGINS)
 				if not id then return told(results.success(nil)) end
 				steps.set_current_operation(file.read(function(read)
-					if read.is ~= "done" then return told(read) end
+					if read.discriminator ~= "done" then return told(read) end
 					-- What comes later in it can say more.
 					local text = text_files.decoded(read.value, text_files.recognized(read.value, nil, nil) or id)
 					lines[file] = line_with(text, sought[1])
@@ -245,7 +245,7 @@ function M.new(o)
 		--: is(read_text, file_finding.ReadText)
 		-- The words that a name can have. `sought` also has the values that are typed for one property, such as the "x100" of camera:x100, which no name answers for.
 		local plain = {} --: is(plain, List(String))
-		for _, one in ipairs(conditions) do if one.is == "text has" then if not one.name then plain[#plain + 1] = one.text end else continue end end
+		for _, one in ipairs(conditions) do if one.discriminator == "text has" then if not one.name then plain[#plain + 1] = one.text end else continue end end
 		-- Whether some word is about more than names.
 		local has_conditions = #conditions > #plain
 		local reads_all, only_names, is_left_out = reads_what == "all" or has_conditions, reads_what == "names", false --: is(is_left_out, Boolean)
@@ -284,12 +284,12 @@ function M.new(o)
 			--: returns(Optional(Found))
 			local at, places = root.at, { root.name } --: is(at, String); is(places, List(String))
 			for _, name in ipairs(names) do at, places[#places + 1] = thing.in_folder(reach, at, name), name end
-			local type_ = entry.is == "folder" and "folders.folder.Subfolder" or entry.is == "file" and "folders.folder.PlacedFile" or nil
+			local type_ = entry.discriminator == "folder" and "folders.folder.Subfolder" or entry.discriminator == "file" and "folders.folder.PlacedFile" or nil
 			local there = thing.in_folder(reach, at, entry.name)
 			if not type_ or taken[there] then return nil end
 			taken[there] = true
 			local own = { address = there, versioned_address = there, type_name = type_, name = entry.name, value = {}, can = {} } --: is(own, thing.Resource)
-			return { thing = own, places = places, line = entry.is == "file" and lines[entry.file] or nil, rank = rank }
+			return { thing = own, places = places, line = entry.discriminator == "file" and lines[entry.file] or nil, rank = rank }
 		end
 		-- The same of a name that is kept. Whether it's a file or something else that isn't a folder shows when it's opened.
 		local function found_by_name(root, hit, rank)
@@ -319,8 +319,8 @@ function M.new(o)
 				local place = walk.place
 				if place and o.names and not walk.known and place.index.state().has_completed_pass then
 					return steps.set_current_operation(place.index.find_names(place.below, plain, MOST_KEYS, function(listed)
-						if listed.is == "stopped" then return end
-						if listed.is ~= "done" then return next_walk() end
+						if listed.discriminator == "stopped" then return end
+						if listed.discriminator ~= "done" then return next_walk() end
 						local paths, ranks = {}, {} --: is(paths, List(String)); is(ranks, Map(String, Number))
 						for _, path in ipairs(listed.value.keys) do
 							local names = {} --: is(names, List(String))
@@ -331,9 +331,9 @@ function M.new(o)
 						end
 						if #paths == 0 then return next_walk() end
 						steps.set_current_operation(place.index.fetch(place.below, paths, function(fetched)
-							if fetched.is == "stopped" then return end
+							if fetched.discriminator == "stopped" then return end
 							local out = {} --: is(out, List(Found))
-							for _, one in ipairs(fetched.is == "done" and fetched.value or {}) do
+							for _, one in ipairs(fetched.discriminator == "done" and fetched.value or {}) do
 								local path = (#one.folder_names > 0 and table.concat(one.folder_names, "/") .. "/" or "") .. one.entry.name
 								local found = found_of(walk.root, one.entry, one.folder_names, ranks[path] or 3)
 								if found then out[#out + 1] = found end
@@ -368,8 +368,8 @@ function M.new(o)
 				if known and known.is_whole() then return from_known(known) end
 				local function heard_names(told)
 					--: is(told, results.Result(results.ListPage(folder_finding.FolderSearchResult)))
-					if told.is == "stopped" then return end
-					if told.is ~= "done" then return next_walk() end
+					if told.discriminator == "stopped" then return end
+					if told.discriminator ~= "done" then return next_walk() end
 					local out = {} --: is(out, List(Found))
 					for _, one in ipairs(told.value.items) do
 						local rank = rank_of(one.entry.name, one.folder_names, folded)
@@ -400,7 +400,7 @@ function M.new(o)
 				local found, entry = out[at], entries[at]
 				if not found or not entry then return next_() end
 				local word = sought[1]
-				if entry.is ~= "file" or lines[entry.file] or word and entry.name:lower():find(word:lower(), 1, true) then return go_on() end
+				if entry.discriminator ~= "file" or lines[entry.file] or word and entry.name:lower():find(word:lower(), 1, true) then return go_on() end
 				local file = entry.file
 				local function done()
 					found.line = lines[file]
@@ -408,21 +408,21 @@ function M.new(o)
 				end
 				local function by_text()
 					if lines[file] or not word then return done() end
-					steps.set_current_operation(read_text(file, entry.name, function(read) if read.is == "stopped" then return else done() end end))
+					steps.set_current_operation(read_text(file, entry.name, function(read) if read.discriminator == "stopped" then return else done() end end))
 				end
 				if not read_properties then return by_text() end
-				steps.set_current_operation(read_properties.read(file, entry.name, function(read) if read.is == "stopped" then return else by_text() end end))
+				steps.set_current_operation(read_properties.read(file, entry.name, function(read) if read.discriminator == "stopped" then return else by_text() end end))
 			end
 			go_on()
 		end
 		local after_contents = ended
 		local function heard(told)
 			--: is(told, results.Result(results.ListPage(finding.Arrival(folder_finding.FolderSearchResult))))
-			if told.is ~= "done" then return after_contents() end
+			if told.discriminator ~= "done" then return after_contents() end
 			local out, entries = {}, {} --: is(out, List(Found)); is(entries, List(folders.Entry))
 			for _, one in ipairs(told.value.items) do
 				local root = by_name[one.source_name]
-				if one.is == "found" and root then
+				if one.discriminator == "found" and root then
 					local entry = one.item.entry
 					local found = found_of(root, entry, one.item.folder_names, rank_of(entry.name, one.item.folder_names, folded) or 5)
 					if found then entries[#entries + 1], out[#out + 1] = entry, found end

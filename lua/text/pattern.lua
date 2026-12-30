@@ -38,15 +38,15 @@ local MOST_TIMES, MOST_STEPS = 1000, 20000
 --: Match = { start_byte = Number, end_byte = Number, groups = Map(Number, Span) }
 -- Code points from `from` to `to`, both included.
 --: Range = { from = Number, to = Number }
---: Set_ = { is = "set", ranges = List(Range), is_not = Boolean }
---: At = { is = "at", what = String }
---: Several = { is = "several", of = Node, least = Number, most = Number, is_lazy = Boolean }
---: Group = { is = "group", of = Node, number = Number }
---: Row = { is = "row", all = List(Node) }
---: Either = { is = "either", all = List(Node) }
+--: Set_ = { discriminator = "set", ranges = List(Range), is_not = Boolean }
+--: At = { discriminator = "at", what = String }
+--: Several = { discriminator = "several", of = Node, least = Number, most = Number, is_lazy = Boolean }
+--: Group = { discriminator = "group", of = Node, number = Number }
+--: Row = { discriminator = "row", all = List(Node) }
+--: Either = { discriminator = "either", all = List(Node) }
 --: Node = OneOf(Set_, At, Several, Group, Row, Either)
 -- A step of the program. set: takes one code point. at: a condition. split: to x first, then y. save: where a group begins or ends. jump: to x. match
---: Step = { is = String, set = Optional(Set_), what = Optional(String), x = Number, y = Number }
+--: Step = { discriminator = String, set = Optional(Set_), what = Optional(String), x = Number, y = Number }
 --: Pattern = { find = Function({ String, Number, Optional(Number) }, { Optional(Match), Optional(Number), Number }), needs = Optional(String), groups = Number }
 
 function M.prepare_search_text(text, ignores_case)
@@ -210,7 +210,7 @@ local function parse(source, ignores_case)
 				end
 			end
 		end
-		return { is = "set", ranges = ranges, is_not = is_not }
+		return { discriminator = "set", ranges = ranges, is_not = is_not }
 	end
 
 	local either = nil --: is(either, Optional(Function({}, { Node })))
@@ -223,35 +223,35 @@ local function parse(source, ignores_case)
 			if source:sub(at, at + 1) == "?:" then at = at + 2
 			elseif source:sub(at, at) == "?" then fail("“(" .. source:sub(at, at + 1) .. "” isn't supported.")
 			else groups = groups + 1 number = groups end
-			local inner = either and either() or { is = "row", all = {} } --: is(inner, Node)
+			local inner = either and either() or { discriminator = "row", all = {} } --: is(inner, Node)
 			if source:sub(at, at) ~= ")" then fail("Unclosed “(”.") end
 			at = at + 1
 			if number == 0 then return inner end
-			return { is = "group", of = inner, number = number }
+			return { discriminator = "group", of = inner, number = number }
 		elseif sign == "[" then
 			at = at + 1
 			return brackets()
 		elseif sign == "." then
 			at = at + 1
-			return { is = "set", ranges = { range(10, 10), range(13, 13) }, is_not = true }
+			return { discriminator = "set", ranges = { range(10, 10), range(13, 13) }, is_not = true }
 		elseif sign == "^" or sign == "$" then
 			at = at + 1
-			return { is = "at", what = sign }
+			return { discriminator = "at", what = sign }
 		elseif sign == "\\" then
 			at = at + 1
 			local edge = source:match("^[bB]", at)
 			if edge then
 				at = at + 1
-				return { is = "at", what = edge }
+				return { discriminator = "at", what = edge }
 			end
 			local class, point = escaped()
-			return { is = "set", ranges = class or { range(lowered(point), lowered(point)) }, is_not = false }
+			return { discriminator = "set", ranges = class or { range(lowered(point), lowered(point)) }, is_not = false }
 		elseif sign == "*" or sign == "+" or sign == "?" then
 			fail("Nothing to repeat before “" .. sign .. "”.")
 		end
 		local point, size = point_at(source, at)
 		at = at + max(1, size)
-		return { is = "set", ranges = { range(lowered(point or 0), lowered(point or 0)) }, is_not = false }
+		return { discriminator = "set", ranges = { range(lowered(point or 0), lowered(point or 0)) }, is_not = false }
 	end
 	local function row()
 		--: returns(Node)
@@ -272,17 +272,17 @@ local function parse(source, ignores_case)
 					end
 				end
 				if not least or not most then break end
-				local kind = one.is --: is(kind, String)
+				local kind = one.discriminator --: is(kind, String)
 				if kind == "at" or kind == "several" then fail("Nothing to repeat before “" .. sign .. "”.") end
 				at = at + size
 				local is_lazy = source:sub(at, at) == "?"
 				if is_lazy then at = at + 1 end
-				one = { is = "several", of = one, least = least, most = most, is_lazy = is_lazy }
+				one = { discriminator = "several", of = one, least = least, most = most, is_lazy = is_lazy }
 			end
 			all[#all + 1] = one
 		end
 		if #all == 1 and all[1] then return all[1] end
-		return { is = "row", all = all }
+		return { discriminator = "row", all = all }
 	end
 	either = function()
 		local first = row()
@@ -292,7 +292,7 @@ local function parse(source, ignores_case)
 			at = at + 1
 			all[#all + 1] = row()
 		end
-		return { is = "either", all = all }
+		return { discriminator = "either", all = all }
 	end
 	local out = either()
 	if not wrong and at <= #source then fail("Unmatched “)”.") end
@@ -306,18 +306,18 @@ local function compile(node, steps)
 	local function add(is_)
 		--: is(is_, String)
 		--: returns(Step)
-		local new = { is = is_, set = nil, what = nil, x = 0, y = 0 } --: is(new, Step)
+		local new = { discriminator = is_, set = nil, what = nil, x = 0, y = 0 } --: is(new, Step)
 		steps[#steps + 1] = new
 		return new
 	end
-	if node.is == "set" then add("set").set = node
-	elseif node.is == "at" then add("at").what = node.what
-	elseif node.is == "group" then
+	if node.discriminator == "set" then add("set").set = node
+	elseif node.discriminator == "at" then add("at").what = node.what
+	elseif node.discriminator == "group" then
 		add("save").x = node.number * 2
 		compile(node.of, steps)
 		add("save").x = node.number * 2 + 1
-	elseif node.is == "row" then for _, one in ipairs(node.all) do compile(one, steps) end
-	elseif node.is == "either" then
+	elseif node.discriminator == "row" then for _, one in ipairs(node.all) do compile(one, steps) end
+	elseif node.discriminator == "either" then
 		local jumps = {} --: is(jumps, List(Step))
 		for i, one in ipairs(node.all) do
 			if i < #node.all then
@@ -358,10 +358,10 @@ end
 local function text_of(node)
 	--: is(node, Node)
 	--: returns(Optional(String))
-	if node.is == "set" then
+	if node.discriminator == "set" then
 		local one = node.ranges[1]
 		return one and #node.ranges == 1 and not node.is_not and one.from == one.to and utf8.char(one.from) or nil
-	elseif node.is == "group" then return text_of(node.of) end
+	elseif node.discriminator == "group" then return text_of(node.of) end
 	return nil
 end
 -- The longest text that has to be in each match, as far as that is easy to see.
@@ -369,11 +369,11 @@ local function needed(node)
 	--: is(node, Node)
 	--: returns(String)
 	local best, now = "", ""
-	for _, one in ipairs(node.is == "row" and node.all or { node }) do
+	for _, one in ipairs(node.discriminator == "row" and node.all or { node }) do
 		local text = text_of(one)
 		if text then now = now .. text else
 			now = ""
-			local inner = (one.is == "group" or one.is == "several" and one.least > 0) and needed(one.of) or ""
+			local inner = (one.discriminator == "group" or one.discriminator == "several" and one.least > 0) and needed(one.of) or ""
 			if #inner > #best then best = inner end
 		end
 		if #now > #best then best = now end
@@ -392,10 +392,10 @@ local function beginnings(steps)
 		if step and not seen[at] then
 			seen[at] = true
 			local set = step.set
-			if step.is == "match" or step.is == "at" then return nil
-			elseif step.is == "split" then open[#open + 1], open[#open + 2] = step.x, step.y
-			elseif step.is == "jump" then open[#open + 1] = step.x
-			elseif step.is == "save" then open[#open + 1] = at + 1
+			if step.discriminator == "match" or step.discriminator == "at" then return nil
+			elseif step.discriminator == "split" then open[#open + 1], open[#open + 2] = step.x, step.y
+			elseif step.discriminator == "jump" then open[#open + 1] = step.x
+			elseif step.discriminator == "save" then open[#open + 1] = at + 1
 			elseif set then
 				for byte = 0, 127 do if holds(set.ranges, byte) ~= set.is_not then bytes[byte] = true end end
 				local is_beyond = set.is_not
@@ -425,7 +425,7 @@ function M.new(source, ignores_case)
 	local steps = {} --: is(steps, List(Step))
 	compile(node, steps)
 	if #steps > MOST_STEPS then return nil, "The pattern is too complex." end
-	steps[#steps + 1] = { is = "match", set = nil, what = nil, x = 0, y = 0 }
+	steps[#steps + 1] = { discriminator = "match", set = nil, what = nil, x = 0, y = 0 }
 	local begins, needs, count = beginnings(steps), needed(node), #steps
 
 	-- By place and step of the text that was searched last, where it split before. That didn't lead to a match, or it would have been forgotten.
@@ -453,7 +453,7 @@ function M.new(source, ignores_case)
 				local step, fails = steps[pc], false
 				work = work + 1
 				if not step then return nil, nil, work end
-				local is_, set = step.is, step.set
+				local is_, set = step.discriminator, step.set
 				if set then
 					local point, size = point_at(text, at)
 					if point and holds(set.ranges, point) ~= set.is_not then pc, at = pc + 1, at + size else fails = true end

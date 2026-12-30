@@ -67,16 +67,16 @@ local function value_of(text)
 	--: returns(settings.Value)
 	local number = text:find("^%-?%d+$") and tonumber(text)
 	-- Beyond that a Number isn't exact.
-	if number and number > -2 ^ 53 and number < 2 ^ 53 then return { is = "number", number = number } end
-	return { is = "text", text = text }
+	if number and number > -2 ^ 53 and number < 2 ^ 53 then return { discriminator = "number", number = number } end
+	return { discriminator = "text", text = text }
 end
 local function written(value)
 	--: is(value, settings.Value)
 	--: returns(String)
-	if value.is == "number" then return ("%.17g"):format(value.number)
-	elseif value.is == "yes or no" then return value.yes and "1" or "0"
-	elseif value.is == "text" then return value.text
-	elseif value.is == "texts" then return table.concat(value.texts, " ")
+	if value.discriminator == "number" then return ("%.17g"):format(value.number)
+	elseif value.discriminator == "yes or no" then return value.yes and "1" or "0"
+	elseif value.discriminator == "text" then return value.text
+	elseif value.discriminator == "texts" then return table.concat(value.texts, " ")
 	else return value.written end
 end
 -- Several numbers are separated by a tab when they are read, and by anything when they are written.
@@ -119,7 +119,7 @@ return function(options)
 			end
 			steps.set_current_operation(results.list_all(directory.folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local left = listed.value
 				local function next_file()
 					--: returns()
@@ -127,16 +127,16 @@ return function(options)
 					if not entry then return next_directory() end
 					if by_name[entry.name] or not entry.name:find("%.conf$") then return next_file() end
 					by_name[entry.name] = true
-					if entry.is == "link" then
+					if entry.discriminator == "link" then
 						-- One to /dev/null turns off the file of that name below.
 						local text = directory.read_linked(entry.name) or ""
 						found[#found + 1] = { name = entry.name, file = nil, directory = directory, text = text, lines = lines_of(text) }
 						return next_file()
-					elseif entry.is ~= "file" then return next_file() end
+					elseif entry.discriminator ~= "file" then return next_file() end
 					local file = entry
 					steps.set_current_operation(file.file.read(function(result)
 						--: is(result, results.Result(String))
-						if result.is ~= "done" then return fail(result) end
+						if result.discriminator ~= "done" then return fail(result) end
 						found[#found + 1] = { name = file.name, file = file.file, directory = directory, text = result.value, lines = lines_of(result.value) }
 						next_file()
 					end))
@@ -185,8 +185,8 @@ return function(options)
 		local file = own and own.file
 		if own and not file then return fail(results.failed(options.own_file .. " is a link: something else looks after it")) end
 		local replace, add_file = file and file.replace, directory.folder.add_file
-		if file and replace then steps.set_current_operation(replace(text, function(result) if result.is == "done" then next_() else fail(result) end end))
-		elseif not file and add_file then steps.set_current_operation(add_file({ name = options.own_file, content = text }, function(result) if result.is == "done" then next_() else fail(result) end end))
+		if file and replace then steps.set_current_operation(replace(text, function(result) if result.discriminator == "done" then next_() else fail(result) end end))
+		elseif not file and add_file then steps.set_current_operation(add_file({ name = options.own_file, content = text }, function(result) if result.discriminator == "done" then next_() else fail(result) end end))
 		else fail(results.failed(options.own_file .. " can't be written here")) end
 	end
 
@@ -228,7 +228,7 @@ return function(options)
 			end)
 			return steps.operation
 		end
-		return { name = name, about = nil, allowed = { is = "anything" }, follow = nil, reset = forget, find_state = function(told)
+		return { name = name, about = nil, allowed = { discriminator = "anything" }, follow = nil, reset = forget, find_state = function(told)
 			--: is(told, results.ResultCallback(settings.State))
 			local steps = results.create_operation_sequence()
 			read(steps, told, function(files)
@@ -266,7 +266,7 @@ return function(options)
 					write(steps, files, name, path, text, function(trouble)
 						if not before then return told(trouble) end
 						-- All or nothing.
-						tell_kernel(steps, below, before, function() told({ is = "unclear", error_message = "the kernel has it, but it couldn't be kept for the next start: " .. results.error_message_from_result(trouble) }) end, function() told(trouble) end)
+						tell_kernel(steps, below, before, function() told({ discriminator = "unclear", error_message = "the kernel has it, but it couldn't be kept for the next start: " .. results.error_message_from_result(trouble) }) end, function() told(trouble) end)
 					end, function() told(settings.create_change_result("now", is_overruled(files, true))) end)
 				end)
 			end)

@@ -6,7 +6,7 @@ local watching = require("watching")
 --: Place = OneOf("Look.link", "Notified.text", "Notified.title", "Paste.text", "PictureData.bytes", "Screen.directory", "Screen.title", "Stretch.text", "WantsToCopy.text")
 --: Look = { is_bold = Boolean, is_faint = Boolean, is_italic = Boolean, underline = terminal.Underline, is_blinking = Boolean, is_inverse = Boolean, is_hidden = Boolean, is_struck = Boolean, is_overlined = Boolean, text_color = Optional(terminal.Color), back_color = Optional(terminal.Color), underline_color = Optional(terminal.Color), link = Optional(watching.Content) }
 --: Stretch = { text = watching.Content, column = Number, cells_per_character = Number, is_one_character = Boolean, look = Look }
---: Character = { is = "character" }
+--: Character = { discriminator = "character" }
 --: Key = OneOf(Character, terminal.Named)
 --: Press = { key = Key, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean, has_super = Boolean }
 --: PictureData = { kind = terminal.PictureKind, width = Number, height = Number, bytes = watching.Content }
@@ -14,9 +14,9 @@ local watching = require("watching")
 --: Row = { stretches = List(Stretch), shown_columns = Number, goes_on = Boolean, marks = List(terminal.Mark), pictures = List(Picture) }
 --: Line = { stretches = List(Stretch), columns = Number, marks = List(terminal.Mark) }
 --: Screen = { columns = Number, rows = List(Row), cursor = Optional(terminal.Cursor), title = watching.Content, directory = watching.Content, is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = terminal.ChangedColors, waits_for = Optional(terminal.Awaited), progress = Optional(terminal.Progress), ending = Optional(terminal.ExitStatus) }
---: Seen = { is = "seen", screen = Screen }
---: Notified = { is = "notified", title = watching.Content, text = watching.Content }
---: WantsToCopy = { is = "wants to copy", text = watching.Content }
+--: Seen = { discriminator = "seen", screen = Screen }
+--: Notified = { discriminator = "notified", title = watching.Content, text = watching.Content }
+--: WantsToCopy = { discriminator = "wants to copy", text = watching.Content }
 --: Happening = OneOf(Seen, terminal.Rang, Notified, terminal.CommandEnded, WantsToCopy)
 --: Typed = {  }
 --: Paste = { text = watching.Content, may_run_lines = Boolean }
@@ -87,7 +87,7 @@ end
 function texts.Color(value)
 	--: is(value, terminal.Color)
 	--: returns(String)
-		if value.is == "numbered" then return texts.Numbered(value)
+		if value.discriminator == "numbered" then return texts.Numbered(value)
 		else return texts.Exact(value) end
 end
 
@@ -138,7 +138,7 @@ end
 function texts.Mark(value)
 	--: is(value, terminal.Mark)
 	--: returns(String)
-	return watching.fields("Mark", watching.field("is", texts.MarkKind(value.is)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("exit_code", watching.optional_text(watching.number_text)(value.exit_code)))
+	return watching.fields("Mark", watching.field("discriminator", texts.MarkKind(value.discriminator)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("exit_code", watching.optional_text(watching.number_text)(value.exit_code)))
 end
 
 function kinds.Part(_)
@@ -186,7 +186,7 @@ function kinds.Character(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Character)
 		--: returns(Character)
-		local own = { is = "character" } --: is(own, Character)
+		local own = { discriminator = "character" } --: is(own, Character)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -214,7 +214,7 @@ function kinds.Key(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Key)
 		--: returns(Key)
-		if value.is == "character" then return kinds.Character(watcher).create_observed_value(value)
+		if value.discriminator == "character" then return kinds.Character(watcher).create_observed_value(value)
 		else return kinds.Named(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -222,7 +222,7 @@ end
 function texts.Key(value)
 	--: is(value, Key)
 	--: returns(String)
-		if value.is == "character" then return texts.Character(value)
+		if value.discriminator == "character" then return texts.Character(value)
 		else return texts.Named(value) end
 end
 
@@ -273,7 +273,7 @@ end
 function texts.Point(value)
 	--: is(value, terminal.Point)
 	--: returns(String)
-	return watching.fields("Point", watching.field("is", texts.PointKind(value.is)) .. watching.field("button", watching.optional_text(texts.Button)(value.button)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("row", watching.number_text(value.row)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("has_shift", watching.boolean_text(value.has_shift)) .. watching.field("has_ctrl", watching.boolean_text(value.has_ctrl)) .. watching.field("has_alt", watching.boolean_text(value.has_alt)))
+	return watching.fields("Point", watching.field("discriminator", texts.PointKind(value.discriminator)) .. watching.field("button", watching.optional_text(texts.Button)(value.button)) .. watching.field("column", watching.number_text(value.column)) .. watching.field("row", watching.number_text(value.row)) .. watching.field("x", watching.number_text(value.x)) .. watching.field("y", watching.number_text(value.y)) .. watching.field("has_shift", watching.boolean_text(value.has_shift)) .. watching.field("has_ctrl", watching.boolean_text(value.has_ctrl)) .. watching.field("has_alt", watching.boolean_text(value.has_alt)))
 end
 
 function kinds.Size(_)
@@ -429,8 +429,8 @@ end
 function texts.ExitStatus(value)
 	--: is(value, terminal.ExitStatus)
 	--: returns(String)
-		if value.is == "returned" then return texts.Returned(value)
-		elseif value.is == "was ended" then return texts.WasEnded(value)
+		if value.discriminator == "returned" then return texts.Returned(value)
+		elseif value.discriminator == "was ended" then return texts.WasEnded(value)
 		else return texts.EndUnclear(value) end
 end
 
@@ -512,7 +512,7 @@ function kinds.Seen(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Seen)
 		--: returns(Seen)
-		local own = { is = "seen", screen = kinds.Screen(watcher).create_observed_value(value.screen) } --: is(own, Seen)
+		local own = { discriminator = "seen", screen = kinds.Screen(watcher).create_observed_value(value.screen) } --: is(own, Seen)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -540,7 +540,7 @@ function kinds.Notified(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Notified)
 		--: returns(Notified)
-		local own = { is = "notified", title = watching.content(keeps(watcher, "Notified.title")).create_observed_value(value.title), text = watching.content(keeps(watcher, "Notified.text")).create_observed_value(value.text) } --: is(own, Notified)
+		local own = { discriminator = "notified", title = watching.content(keeps(watcher, "Notified.title")).create_observed_value(value.title), text = watching.content(keeps(watcher, "Notified.text")).create_observed_value(value.text) } --: is(own, Notified)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -568,7 +568,7 @@ function kinds.WantsToCopy(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.WantsToCopy)
 		--: returns(WantsToCopy)
-		local own = { is = "wants to copy", text = watching.content(keeps(watcher, "WantsToCopy.text")).create_observed_value(value.text) } --: is(own, WantsToCopy)
+		local own = { discriminator = "wants to copy", text = watching.content(keeps(watcher, "WantsToCopy.text")).create_observed_value(value.text) } --: is(own, WantsToCopy)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -596,10 +596,10 @@ function kinds.Happening(watcher)
 	local function create_observed_value(value)
 		--: is(value, terminal.Happening)
 		--: returns(Happening)
-		if value.is == "seen" then return kinds.Seen(watcher).create_observed_value(value)
-		elseif value.is == "rang" then return kinds.Rang(watcher).create_observed_value(value)
-		elseif value.is == "notified" then return kinds.Notified(watcher).create_observed_value(value)
-		elseif value.is == "command ended" then return kinds.CommandEnded(watcher).create_observed_value(value)
+		if value.discriminator == "seen" then return kinds.Seen(watcher).create_observed_value(value)
+		elseif value.discriminator == "rang" then return kinds.Rang(watcher).create_observed_value(value)
+		elseif value.discriminator == "notified" then return kinds.Notified(watcher).create_observed_value(value)
+		elseif value.discriminator == "command ended" then return kinds.CommandEnded(watcher).create_observed_value(value)
 		else return kinds.WantsToCopy(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -607,10 +607,10 @@ end
 function texts.Happening(value)
 	--: is(value, Happening)
 	--: returns(String)
-		if value.is == "seen" then return texts.Seen(value)
-		elseif value.is == "rang" then return texts.Rang(value)
-		elseif value.is == "notified" then return texts.Notified(value)
-		elseif value.is == "command ended" then return texts.CommandEnded(value)
+		if value.discriminator == "seen" then return texts.Seen(value)
+		elseif value.discriminator == "rang" then return texts.Rang(value)
+		elseif value.discriminator == "notified" then return texts.Notified(value)
+		elseif value.discriminator == "command ended" then return texts.CommandEnded(value)
 		else return texts.WantsToCopy(value) end
 end
 

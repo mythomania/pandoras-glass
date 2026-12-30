@@ -25,7 +25,7 @@ local function start(set)
 	local person = { rtl = false, style = function() return style end } --: is(person, elements.Person)
 	local sheet = looks.sheet({ page = { fill = looks.color("paper", 0xffffffff), color = looks.color("ink", 0xff000000) } })
 	local t = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, clock = clock, w = 1200, h = 600,
-		root = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, top = { { kind = "text", key = "status", text = own:status() } }, main = own:main(), sidebar = own:create_side_panel() } end }) })
+		root = shown.new({ person = person, ui_state = kept, page = function() return { title = "Rename", style_sheet = sheet, top = { { discriminator = "text", key = "status", text = own:status() } }, main = own:main(), sidebar = own:create_side_panel() } end }) })
 	return t, own
 end
 

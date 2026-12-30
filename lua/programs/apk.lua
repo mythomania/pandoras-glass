@@ -73,7 +73,7 @@ return function(options)
 		whole_run.expect(runner, steps, call_of(query.call(call), false), { has_side_effects = false, network = true }, fail, function(whole)
 			-- apk only warns that it couldn't read a repository, and goes on as if there were nothing in it.
 			local missing = whole.stderr_text:match("WARNING: ([%a ]*opening [^\n]*)")
-			if missing then return fail({ is = "not now", error_message = missing, again_in_ms = nil }) end
+			if missing then return fail({ discriminator = "not now", error_message = missing, again_in_ms = nil }) end
 			local value, why = json.read(whole.output)
 			local list = schema.items(value)
 			if not list then return fail(results.failed(why or "apk told something else than a list")) end
@@ -98,13 +98,13 @@ return function(options)
 		--: returns()
 		steps.set_current_operation(results.list_all(options.settings.list, function(result)
 			--: is(result, results.Result(List(folders.Entry)))
-			if result.is ~= "done" then return fail(result) end
+			if result.discriminator ~= "done" then return fail(result) end
 			for _, one in ipairs(result.value) do
-				if one.is == "file" and one.name == "world" then
+				if one.discriminator == "file" and one.name == "world" then
 					local file = one.file
 					return steps.set_current_operation(file.read(function(read)
 						--: is(read, results.Result(String))
-						if read.is ~= "done" then return fail(read) end
+						if read.discriminator ~= "done" then return fail(read) end
 						local all = {} --: is(all, List(String))
 						-- "!name" is what may not be installed.
 						for own in read.value:gmatch("%S+") do all[#all + 1] = own:match("^[^!<>=~@][^<>=~@]*") end
@@ -128,7 +128,7 @@ return function(options)
 			whole_run.expect(runner, steps, call_of(own, true), { has_side_effects = false, network = true }, fail, function(whole)
 				-- apk only warns that it couldn't read a repository, and goes on as if there were nothing in it.
 				local missing = whole.stderr_text:match("WARNING: ([%a ]*opening [^\n]*)")
-				if missing and own.arguments[1] ~= "del" then return fail({ is = "not now", error_message = missing, again_in_ms = nil }) end
+				if missing and own.arguments[1] ~= "del" then return fail({ discriminator = "not now", error_message = missing, again_in_ms = nil }) end
 				local changes, lines, wanted = {}, {}, {}
 				--: is(changes, List(plans.Change)); is(lines, List(String)); is(wanted, List(apk.OfApkQuery))
 				local is_said, is_asked_for = false, false
@@ -140,14 +140,14 @@ return function(options)
 						lines[#lines + 1] = line
 						local from, to = versions:match("^(.-) %-> (.*)$")
 						if kind == "adds" then to = versions elseif kind == "removes" then from = versions end
-						changes[#changes + 1] = { is = kind, label = name, previous_value = from, new_value = to, waits_for_restart = false }
+						changes[#changes + 1] = { discriminator = kind, label = name, previous_value = from, new_value = to, waits_for_restart = false }
 						if kind ~= "removes" then wanted[#wanted + 1] = apk.query.text(name) end
 						is_said = is_said or name == asks
 					end
 				end
 				if asks and not is_said then
 					local is_added = own.arguments[1] == "add"
-					if is_added ~= is_asked_for then changes[#changes + 1] = { is = "changes", label = asks, previous_value = is_added and "there for others" or "asked for", new_value = is_added and "asked for" or "there for others", waits_for_restart = false } end
+					if is_added ~= is_asked_for then changes[#changes + 1] = { discriminator = "changes", label = asks, previous_value = is_added and "there for others" or "asked for", new_value = is_added and "asked for" or "there for others", waits_for_restart = false } end
 				end
 				local printed = table.concat(lines, "\n")
 				if #wanted == 0 then return next_({ changes = changes, printed = printed, asked_for = asked_for, download_bytes = 0 }) end

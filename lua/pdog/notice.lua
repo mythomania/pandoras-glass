@@ -41,14 +41,14 @@ function M.open(o, text, clicked)
 			local seen = o.seen()
 			return seen.line, seen.corner_radii_px.window
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = function()
-			return { title = "Pandora's Glass", style_sheet = o.seen().unknown, top = {}, main = { kind = "button", key = "go", text = text, press = function()
+			return { title = "Pandora's Glass", style_sheet = o.seen().unknown, top = {}, main = { discriminator = "button", key = "go", text = text, press = function()
 				if clicked then clicked() end
 				finish()
 			end } }
 		end, pictures = function() return nil end }),
 		create_extension = function()
 			return { event = function(e)
-				if e.type ~= "key" then return false end
+				if e.discriminator ~= "key" then return false end
 				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
 				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
 			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }

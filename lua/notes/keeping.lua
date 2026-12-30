@@ -43,16 +43,16 @@ local M = {}
 --: RawLink = { block = Optional(documents.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, address = String, from_source = Number, to_source = Number }
 -- block: nil: the note itself is the task. from_source, to_source: the line or the lines that say what it is. can_finish: nil if whoever does it has to do more than that, such as making the next one
 --: RawTask = { block = Optional(documents.Block), title = String, due = Optional(tasks.DueDateOrTime), priority = Optional(tasks.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), comes_back = Boolean, can_finish = Boolean, from_source = Number, to_source = Number }
---: Doing = OneOf({ is = "finish" }, { is = "reopen" }, { is = "remove" }, { is = "change", changes = tasks.TaskChanges })
+--: Doing = OneOf({ discriminator = "finish" }, { discriminator = "reopen" }, { discriminator = "remove" }, { discriminator = "change", changes = tasks.TaskChanges })
 --: Read = { title = String, properties = List(property.Property), day = Optional(days.Day), document = documents.Document, reading = source.ParsedDocument, links = List(RawLink), sayings = List(notebooks.Saying), tasks = List(RawTask), board = Optional(boards.File) }
 --: Head = { key = String, content = String, read = Read }
 --: Index = { heads = List(Head), by_key = Map(String, Head), called = Map(String, List(Head)), files = Map(String, Boolean), files_called = Map(String, List(String)), of_day = Map(String, Head), places = Map(String, Number), leading = Optional(Map(String, List(Leading))) }
 --: Leading = { head = Head, number = Number }
---: MeansNote = { is = "note", key = String, part = Optional(String) }
---: MeansFile = { is = "file", key = String }
---: MeansAddress = { is = "address", address = String }
---: MeansNothing = { is = "nothing yet", title = String }
---: MeansUnknown = { is = "unknown", why = String }
+--: MeansNote = { discriminator = "note", key = String, part = Optional(String) }
+--: MeansFile = { discriminator = "file", key = String }
+--: MeansAddress = { discriminator = "address", address = String }
+--: MeansNothing = { discriminator = "nothing yet", title = String }
+--: MeansUnknown = { discriminator = "unknown", why = String }
 --: Meaning = OneOf(MeansNote, MeansFile, MeansAddress, MeansNothing, MeansUnknown)
 --: Placed = { key = Optional(String), content = String }
 --: NewText = { title = Optional(String), day = Optional(days.Day), text = String, properties = List(property.Property), board = Optional(String) }
@@ -129,7 +129,7 @@ local function put_links(notation, index, leading, head)
 	--: returns()
 	for i, link in ipairs(head.read.links) do
 		local meaning = notation.meaning(index, head.key, link.address)
-		if meaning.is == "note" then
+		if meaning.discriminator == "note" then
 			local own = leading[meaning.key] or {}
 			own[#own + 1], leading[meaning.key] = { head = head, number = i }, own
 		else continue end
@@ -178,7 +178,7 @@ function M.instead(notation, index, was, head)
 		put_links(notation, new, now, head)
 		for _, link in ipairs(was.read.links) do
 			local meaning = notation.meaning(index, was.key, link.address)
-			if meaning.is == "note" then now[meaning.key] = now[meaning.key] or {} else continue end
+			if meaning.discriminator == "note" then now[meaning.key] = now[meaning.key] or {} else continue end
 		end
 		for key, own in pairs(now) do
 			for _, one in ipairs(known[key] or {}) do if one.head ~= was then own[#own + 1] = one end end

@@ -31,7 +31,7 @@ local function number_of(one, name)
 	--: returns(Optional(Number))
 	local own, file = one.value[name], one.value.file
 	if own == nil and type(file) == "table" then
-		if file.is == "object" then own = file.fields[name] else own = nil end
+		if file.discriminator == "object" then own = file.fields[name] else own = nil end
 	end
 	return type(own) == "number" and own or nil
 end
@@ -90,7 +90,7 @@ function M.snapshot_from_items(all, with_hidden)
 		if not with_hidden and thing.is_hidden(one) then continue end
 		local n = #names + 1
 		names[#names + 1], marks[#marks + 1], seen[#seen + 1], index[one.name] = one.name, one.versioned_address, one, n
-		if one.value.is == "folder" then is_folder[n] = true end
+		if one.value.discriminator == "folder" then is_folder[n] = true end
 		sizes[n], times[n] = number_of(one, "size_bytes"), number_of(one, "changed_at_unix_seconds")
 	end
 	local function own(name)

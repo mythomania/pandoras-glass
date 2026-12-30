@@ -15,90 +15,90 @@ local M = {}
 
 --: local Whole = wire.Integer64
 --: local Descriptor = libc.Descriptor
---: NumberValue = { type = "number", number = Number }
---: WholeValue = { type = "whole", whole = Whole }
---: TextValue = { type = "text", text = String }
---: FlagValue = { type = "flag", flag = Boolean }
---: BytesValue = { type = "bytes", bytes = String }
---: HandleValue = { type = "handle", handle = Descriptor }
---: ItemsValue = { type = "items", items = List(Value) }
---: Variant = { type = "variant", signature = String, value = Value }
+--: NumberValue = { discriminator = "number", number = Number }
+--: WholeValue = { discriminator = "whole", whole = Whole }
+--: TextValue = { discriminator = "text", text = String }
+--: FlagValue = { discriminator = "flag", flag = Boolean }
+--: BytesValue = { discriminator = "bytes", bytes = String }
+--: HandleValue = { discriminator = "handle", handle = Descriptor }
+--: ItemsValue = { discriminator = "items", items = List(Value) }
+--: Variant = { discriminator = "variant", signature = String, value = Value }
 --: Value = OneOf(NumberValue, WholeValue, TextValue, FlagValue, BytesValue, HandleValue, ItemsValue, Variant)
 
 function M.number(n)
 	--: is(n, Number)
 	--: returns(NumberValue)
-	return { type = "number", number = n }
+	return { discriminator = "number", number = n }
 end
 function M.integer64(n)
 	--: is(n, Whole)
 	--: returns(WholeValue)
-	return { type = "whole", whole = n }
+	return { discriminator = "whole", whole = n }
 end
 function M.text(s)
 	--: is(s, String)
 	--: returns(TextValue)
-	return { type = "text", text = s }
+	return { discriminator = "text", text = s }
 end
 function M.flag(b)
 	--: is(b, Boolean)
 	--: returns(FlagValue)
-	return { type = "flag", flag = b }
+	return { discriminator = "flag", flag = b }
 end
 function M.bytes(s)
 	--: is(s, String)
 	--: returns(BytesValue)
-	return { type = "bytes", bytes = s }
+	return { discriminator = "bytes", bytes = s }
 end
 function M.handle(fd)
 	--: is(fd, Descriptor)
 	--: returns(HandleValue)
-	return { type = "handle", handle = fd }
+	return { discriminator = "handle", handle = fd }
 end
 function M.items(list)
 	--: is(list, List(Value))
 	--: returns(ItemsValue)
-	return { type = "items", items = list }
+	return { discriminator = "items", items = list }
 end
 function M.variant(signature, value)
 	--: is(signature, String); is(value, Value)
 	--: returns(Variant)
-	return { type = "variant", signature = signature, value = value }
+	return { discriminator = "variant", signature = signature, value = value }
 end
 
 function M.as_number(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(Number))
-	return v and v.type == "number" and v.number or nil
+	return v and v.discriminator == "number" and v.number or nil
 end
 function M.as_whole(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(Whole))
 	if not v then return nil end
-	if v.type == "whole" then return v.whole end
-	if v.type == "number" then return v.number end
+	if v.discriminator == "whole" then return v.whole end
+	if v.discriminator == "number" then return v.number end
 	return nil
 end
 function M.as_text(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(String))
-	return v and v.type == "text" and v.text or nil
+	return v and v.discriminator == "text" and v.text or nil
 end
 function M.as_flag(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(Boolean))
-	if v and v.type == "flag" then return v.flag end
+	if v and v.discriminator == "flag" then return v.flag end
 	return nil
 end
 function M.as_bytes(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(String))
-	return v and v.type == "bytes" and v.bytes or nil
+	return v and v.discriminator == "bytes" and v.bytes or nil
 end
 function M.as_items(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(List(Value)))
-	return v and v.type == "items" and v.items or nil
+	return v and v.discriminator == "items" and v.items or nil
 end
 
 function M.find_value(variants, key)
@@ -163,7 +163,7 @@ local function write_value(to, wanted, value)
 	--: is(value, Value)
 	--: returns()
 	local code = wanted.code
-	if value.type == "number" then
+	if value.discriminator == "number" then
 		local number = value.number
 		if code == "y" then return to:y(number) end
 		if code == "n" then return to:n(number) end
@@ -173,22 +173,22 @@ local function write_value(to, wanted, value)
 		if code == "d" then return to:d(number) end
 		if code == "x" then return to:x(number) end
 		if code == "t" then return to:t(number) end
-	elseif value.type == "whole" then
+	elseif value.discriminator == "whole" then
 		if code == "x" then return to:x(value.whole) end
 		if code == "t" then return to:t(value.whole) end
-	elseif value.type == "text" then
+	elseif value.discriminator == "text" then
 		if code == "s" then return to:s(value.text) end
 		if code == "o" then return to:o(value.text) end
 		if code == "g" then return to:g(value.text) end
-	elseif value.type == "flag" then
+	elseif value.discriminator == "flag" then
 		if code == "b" then return to:b(value.flag) end
-	elseif value.type == "handle" then
+	elseif value.discriminator == "handle" then
 		if code == "h" then return to:h(value.handle) end
-	elseif value.type == "bytes" then
+	elseif value.discriminator == "bytes" then
 		if wanted.text == "ay" then return to:ay(value.bytes) end
-	elseif value.type == "variant" then
+	elseif value.discriminator == "variant" then
 		if code == "v" then return M.write_variant(to, value) end
-	elseif value.type == "items" then
+	elseif value.discriminator == "items" then
 		local items = value.items
 		local item = wanted.of[1]
 		if code == "a" and item then
@@ -203,7 +203,7 @@ local function write_value(to, wanted, value)
 			return
 		end
 	end
-	error(("a value of the kind %s can't be sent as %s"):format(value.type, wanted.text), 0)
+	error(("a value of the kind %s can't be sent as %s"):format(value.discriminator, wanted.text), 0)
 end
 M.write = write_value
 

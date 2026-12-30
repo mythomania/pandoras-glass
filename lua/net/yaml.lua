@@ -20,7 +20,7 @@ function M.read(text)
 		local _, lines = text:sub(1, one.byte_offset):gsub("\n", "")
 		return nil, "line " .. lines + 1 .. ": " .. one.error_message
 	end
-	if not top or text:find("^%s*$") then return { is = "null" } end
+	if not top or text:find("^%s*$") then return { discriminator = "null" } end
 	return M.value(top)
 end
 
@@ -36,18 +36,18 @@ function M.value(top)
 		if node.node_type == "record" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for _, one in ipairs(node.items) do fields[one.entry.name or ""] = value(one) end
-			return { is = "object", fields = fields }
+			return { discriminator = "object", fields = fields }
 		elseif node.node_type == "list" then
 			local items = {} --: is(items, List(Json))
 			for i, one in ipairs(node.items) do items[i] = value(one) end
-			return { is = "list", items = items }
+			return { discriminator = "list", items = items }
 		elseif node.node_type == "yes or no" then return node.value:lower() == "true"
 		elseif node.node_type == "number" then
 			local octal, n = node.value:match("^0o([0-7]+)$"), tonumber((node.value:gsub("^%+", "")))
 			if octal then n = tonumber(octal, 8) end
 			-- JSON has neither infinity nor what isn't a number.
 			return n and n < math.huge and n > -math.huge and n or node.value
-		elseif node.node_type == "nothing" then return { is = "null" } end
+		elseif node.node_type == "nothing" then return { discriminator = "null" } end
 		return node.value
 	end
 	value = function(node)
@@ -55,7 +55,7 @@ function M.value(top)
 		--: returns(Json)
 		if node.node_type == "same" then
 			local other = node.alias_target
-			if not other then return { is = "null" } end
+			if not other then return { discriminator = "null" } end
 			local known = made[other]
 			if known == nil then
 				known = value(other)

@@ -14,7 +14,7 @@ local values = require("apart.values")
 
 --: local Running = results.Operation
 -- seconds: the modification time, in Unix time. mode: Unix permissions. same_as: the path of the entry that this is a hard link to
---: Entry = { path = String, is = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), seconds = Optional(Number), mode = Number, leads_to = Optional(String), same_as = Optional(String), is_encrypted = Boolean }
+--: Entry = { path = String, discriminator = OneOf("file", "folder", "link", "other"), size_bytes = Optional(Number), seconds = Optional(Number), mode = Number, leads_to = Optional(String), same_as = Optional(String), is_encrypted = Boolean }
 --: Got = List(values.Value)
 --: Next = { entry = Optional(Entry) }
 --: Archive = { next_entry = Function({ results.ResultCallback(Next) }, { Running }), read = Function({ results.ResultCallback(String) }, { Running }), close = Function({}, {}), is_closed = Function({}, { Boolean }) }
@@ -29,16 +29,16 @@ local function names(list)
 	local items = {}
 	--: is(items, List(values.Value))
 	for i, one in ipairs(list) do items[i] = one end
-	return { kind = "items", items = items }
+	return { discriminator = "items", items = items }
 end
 
 local function entry_of(value)
 	--: is(value, Optional(values.Value))
 	--: returns(Optional(Entry))
-	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "fields" then return nil end
 	local fields = value.fields
 	local path, is, size, seconds, mode, leads_to, same_as = fields.path, fields.is, fields.size, fields.seconds, fields.mode, fields.leads_to, fields.same_as
-	return { path = type(path) == "string" and path or "", is = is == "file" and "file" or is == "folder" and "folder" or is == "link" and "link" or "other", size_bytes = type(size) == "number" and size >= 0 and size or nil,
+	return { path = type(path) == "string" and path or "", discriminator = is == "file" and "file" or is == "folder" and "folder" or is == "link" and "link" or "other", size_bytes = type(size) == "number" and size >= 0 and size or nil,
 		seconds = type(seconds) == "number" and seconds or nil, mode = type(mode) == "number" and mode or 0, leads_to = type(leads_to) == "string" and leads_to or nil, same_as = type(same_as) == "string" and same_as or nil,
 		is_encrypted = fields.is_encrypted == true }
 end
@@ -66,9 +66,9 @@ return function(tools, start)
 			library:call(name, given, function(got, why)
 				if why then
 					close()
-					if is_stopped then return told({ is = "stopped" }) end
+					if is_stopped then return told({ discriminator = "stopped" }) end
 					-- The process can have been killed for other reasons, so the file isn't necessarily broken.
-					if why.discriminator == "gone" then return told({ is = "not now", error_message = "the process that unpacks it ended unexpectedly: " .. why.text }) end
+					if why.discriminator == "gone" then return told({ discriminator = "not now", error_message = "the process that unpacks it ended unexpectedly: " .. why.text }) end
 					return told(results.failed(why.discriminator == "missing" and "libarchive wasn't found: " .. why.text or "it's damaged or in an unsupported format: " .. why.text))
 				end
 				tools.schedule(function() if uses == own then close() end end, tools.now_ms() + IDLE_MS)
@@ -91,8 +91,8 @@ return function(tools, start)
 		--: returns(results.ResultCallback(Got))
 		return function(result)
 			--: is(result, results.Result(Got))
-			if result.is == "done" then return told(results.success(take(result.value))) end
-			told(result.is == "failed" and trouble() or result)
+			if result.discriminator == "done" then return told(results.success(take(result.value))) end
+			told(result.discriminator == "failed" and trouble() or result)
 		end
 	end
 	local function text(got)
@@ -130,7 +130,7 @@ return function(tools, start)
 			local steps = results.create_operation_sequence()
 			local function heard(result)
 				--: is(result, results.Result(Got))
-				if result.is ~= "done" then return told(trouble or result) end
+				if result.discriminator ~= "done" then return told(trouble or result) end
 				is_open = true
 				steps.set_current_operation(go_on())
 			end
@@ -139,7 +139,7 @@ return function(tools, start)
 			local hearer = library:later_hearer(function(given, answer)
 				local from, count = given[1], given[2]
 				file.read_part({ from_byte = type(from) == "number" and from or 0, count_bytes = type(count) == "number" and count or 0 }, function(got)
-					if got.is == "done" then return answer(got.value) end
+					if got.discriminator == "done" then return answer(got.value) end
 					trouble = trouble or got
 					answer(values.NONE)
 				end)
@@ -166,7 +166,7 @@ return function(tools, start)
 			if is_open then return own.call(name, given, made(told, text, none)) end
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(own.call("write", { filter }, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				is_open = true
 				steps.set_current_operation(own.call(name, given, made(told, text, none)))
 			end))

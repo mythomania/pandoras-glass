@@ -118,13 +118,13 @@ function kinds.Given(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Given)
 		--: returns(sounds.Given)
-		return { is = "given", source = kinds.SoundSource(watcher).unwrap(value.source) }
+		return { discriminator = "given", source = kinds.SoundSource(watcher).unwrap(value.source) }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Given)
 		--: returns(sounds.Given)
 		return {
-			is = "given",
+			discriminator = "given",
 			source = kinds.SoundSource(watcher).wrap(value.source),
 		}
 	end
@@ -181,13 +181,13 @@ function kinds.Louder(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Louder)
 		--: returns(sounds.Louder)
-		return { is = "louder", sound = kinds.Sound(watcher).unwrap(value.sound), times = value.times }
+		return { discriminator = "louder", sound = kinds.Sound(watcher).unwrap(value.sound), times = value.times }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Louder)
 		--: returns(sounds.Louder)
 		return {
-			is = "louder",
+			discriminator = "louder",
 			sound = kinds.Sound(watcher).wrap(value.sound),
 			times = value.times,
 		}
@@ -212,13 +212,13 @@ function kinds.Mixed(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Mixed)
 		--: returns(sounds.Mixed)
-		return { is = "mixed", sounds = watching.list(kinds.Sound(watcher)).unwrap(value.sounds) }
+		return { discriminator = "mixed", sounds = watching.list(kinds.Sound(watcher)).unwrap(value.sounds) }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Mixed)
 		--: returns(sounds.Mixed)
 		return {
-			is = "mixed",
+			discriminator = "mixed",
 			sounds = watching.list(kinds.Sound(watcher)).wrap(value.sounds),
 		}
 	end
@@ -253,13 +253,13 @@ function kinds.Filtered(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Filtered)
 		--: returns(sounds.Filtered)
-		return { is = "filtered", sound = kinds.Sound(watcher).unwrap(value.sound), kept = value.kept, hz = value.hz }
+		return { discriminator = "filtered", sound = kinds.Sound(watcher).unwrap(value.sound), kept = value.kept, hz = value.hz }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Filtered)
 		--: returns(sounds.Filtered)
 		return {
-			is = "filtered",
+			discriminator = "filtered",
 			sound = kinds.Sound(watcher).wrap(value.sound),
 			kept = value.kept,
 			hz = value.hz,
@@ -285,13 +285,13 @@ function kinds.InTime(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.InTime)
 		--: returns(sounds.InTime)
-		return { is = "in time", sound = kinds.Sound(watcher).unwrap(value.sound), from_seconds = value.from_seconds, speed = value.speed }
+		return { discriminator = "in time", sound = kinds.Sound(watcher).unwrap(value.sound), from_seconds = value.from_seconds, speed = value.speed }
 	end
 	local function wrap(value)
 		--: is(value, sounds.InTime)
 		--: returns(sounds.InTime)
 		return {
-			is = "in time",
+			discriminator = "in time",
 			sound = kinds.Sound(watcher).wrap(value.sound),
 			from_seconds = value.from_seconds,
 			speed = value.speed,
@@ -317,13 +317,13 @@ function kinds.Stretched(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Stretched)
 		--: returns(sounds.Stretched)
-		return { is = "stretched", sound = kinds.Sound(watcher).unwrap(value.sound), speed = value.speed }
+		return { discriminator = "stretched", sound = kinds.Sound(watcher).unwrap(value.sound), speed = value.speed }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Stretched)
 		--: returns(sounds.Stretched)
 		return {
-			is = "stretched",
+			discriminator = "stretched",
 			sound = kinds.Sound(watcher).wrap(value.sound),
 			speed = value.speed,
 		}
@@ -378,13 +378,13 @@ function kinds.Sequence(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Sequence)
 		--: returns(sounds.Sequence)
-		return { is = "sequence", parts = watching.list(kinds.Part(watcher)).unwrap(value.parts) }
+		return { discriminator = "sequence", parts = watching.list(kinds.Part(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Sequence)
 		--: returns(sounds.Sequence)
 		return {
-			is = "sequence",
+			discriminator = "sequence",
 			parts = watching.list(kinds.Part(watcher)).wrap(value.parts),
 		}
 	end
@@ -408,13 +408,13 @@ function kinds.Rearranged(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Rearranged)
 		--: returns(sounds.Rearranged)
-		return { is = "rearranged", sound = kinds.Sound(watcher).unwrap(value.sound), channels = value.channels }
+		return { discriminator = "rearranged", sound = kinds.Sound(watcher).unwrap(value.sound), channels = value.channels }
 	end
 	local function wrap(value)
 		--: is(value, sounds.Rearranged)
 		--: returns(sounds.Rearranged)
 		return {
-			is = "rearranged",
+			discriminator = "rearranged",
 			sound = kinds.Sound(watcher).wrap(value.sound),
 			channels = value.channels,
 		}
@@ -439,31 +439,31 @@ function kinds.Sound(watcher)
 	local function unwrap(value)
 		--: is(value, sounds.Sound)
 		--: returns(sounds.Sound)
-		if value.is == "given" then return kinds.Given(watcher).unwrap(value)
-		elseif value.is == "silence" then return kinds.Silence(watcher).unwrap(value)
-		elseif value.is == "tone" then return kinds.Tone(watcher).unwrap(value)
-		elseif value.is == "noise" then return kinds.Noise(watcher).unwrap(value)
-		elseif value.is == "louder" then return kinds.Louder(watcher).unwrap(value)
-		elseif value.is == "mixed" then return kinds.Mixed(watcher).unwrap(value)
-		elseif value.is == "filtered" then return kinds.Filtered(watcher).unwrap(value)
-		elseif value.is == "in time" then return kinds.InTime(watcher).unwrap(value)
-		elseif value.is == "stretched" then return kinds.Stretched(watcher).unwrap(value)
-		elseif value.is == "sequence" then return kinds.Sequence(watcher).unwrap(value)
+		if value.discriminator == "given" then return kinds.Given(watcher).unwrap(value)
+		elseif value.discriminator == "silence" then return kinds.Silence(watcher).unwrap(value)
+		elseif value.discriminator == "tone" then return kinds.Tone(watcher).unwrap(value)
+		elseif value.discriminator == "noise" then return kinds.Noise(watcher).unwrap(value)
+		elseif value.discriminator == "louder" then return kinds.Louder(watcher).unwrap(value)
+		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).unwrap(value)
+		elseif value.discriminator == "filtered" then return kinds.Filtered(watcher).unwrap(value)
+		elseif value.discriminator == "in time" then return kinds.InTime(watcher).unwrap(value)
+		elseif value.discriminator == "stretched" then return kinds.Stretched(watcher).unwrap(value)
+		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).unwrap(value)
 		else return kinds.Rearranged(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, sounds.Sound)
 		--: returns(sounds.Sound)
-		if value.is == "given" then return kinds.Given(watcher).wrap(value)
-		elseif value.is == "silence" then return kinds.Silence(watcher).wrap(value)
-		elseif value.is == "tone" then return kinds.Tone(watcher).wrap(value)
-		elseif value.is == "noise" then return kinds.Noise(watcher).wrap(value)
-		elseif value.is == "louder" then return kinds.Louder(watcher).wrap(value)
-		elseif value.is == "mixed" then return kinds.Mixed(watcher).wrap(value)
-		elseif value.is == "filtered" then return kinds.Filtered(watcher).wrap(value)
-		elseif value.is == "in time" then return kinds.InTime(watcher).wrap(value)
-		elseif value.is == "stretched" then return kinds.Stretched(watcher).wrap(value)
-		elseif value.is == "sequence" then return kinds.Sequence(watcher).wrap(value)
+		if value.discriminator == "given" then return kinds.Given(watcher).wrap(value)
+		elseif value.discriminator == "silence" then return kinds.Silence(watcher).wrap(value)
+		elseif value.discriminator == "tone" then return kinds.Tone(watcher).wrap(value)
+		elseif value.discriminator == "noise" then return kinds.Noise(watcher).wrap(value)
+		elseif value.discriminator == "louder" then return kinds.Louder(watcher).wrap(value)
+		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).wrap(value)
+		elseif value.discriminator == "filtered" then return kinds.Filtered(watcher).wrap(value)
+		elseif value.discriminator == "in time" then return kinds.InTime(watcher).wrap(value)
+		elseif value.discriminator == "stretched" then return kinds.Stretched(watcher).wrap(value)
+		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).wrap(value)
 		else return kinds.Rearranged(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -471,32 +471,32 @@ end
 function texts.Sound(value)
 	--: is(value, sounds.Sound)
 	--: returns(String)
-		if value.is == "given" then return texts.Given(value)
-		elseif value.is == "silence" then return texts.Silence(value)
-		elseif value.is == "tone" then return texts.Tone(value)
-		elseif value.is == "noise" then return texts.Noise(value)
-		elseif value.is == "louder" then return texts.Louder(value)
-		elseif value.is == "mixed" then return texts.Mixed(value)
-		elseif value.is == "filtered" then return texts.Filtered(value)
-		elseif value.is == "in time" then return texts.InTime(value)
-		elseif value.is == "stretched" then return texts.Stretched(value)
-		elseif value.is == "sequence" then return texts.Sequence(value)
+		if value.discriminator == "given" then return texts.Given(value)
+		elseif value.discriminator == "silence" then return texts.Silence(value)
+		elseif value.discriminator == "tone" then return texts.Tone(value)
+		elseif value.discriminator == "noise" then return texts.Noise(value)
+		elseif value.discriminator == "louder" then return texts.Louder(value)
+		elseif value.discriminator == "mixed" then return texts.Mixed(value)
+		elseif value.discriminator == "filtered" then return texts.Filtered(value)
+		elseif value.discriminator == "in time" then return texts.InTime(value)
+		elseif value.discriminator == "stretched" then return texts.Stretched(value)
+		elseif value.discriminator == "sequence" then return texts.Sequence(value)
 		else return texts.Rearranged(value) end
 end
 function walks.Sound(value, visitor)
 	--: is(value, sounds.Sound)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "given" then walks.Given(value, visitor)
-		elseif value.is == "silence" then return
-		elseif value.is == "tone" then return
-		elseif value.is == "noise" then return
-		elseif value.is == "louder" then walks.Louder(value, visitor)
-		elseif value.is == "mixed" then walks.Mixed(value, visitor)
-		elseif value.is == "filtered" then walks.Filtered(value, visitor)
-		elseif value.is == "in time" then walks.InTime(value, visitor)
-		elseif value.is == "stretched" then walks.Stretched(value, visitor)
-		elseif value.is == "sequence" then walks.Sequence(value, visitor)
+		if value.discriminator == "given" then walks.Given(value, visitor)
+		elseif value.discriminator == "silence" then return
+		elseif value.discriminator == "tone" then return
+		elseif value.discriminator == "noise" then return
+		elseif value.discriminator == "louder" then walks.Louder(value, visitor)
+		elseif value.discriminator == "mixed" then walks.Mixed(value, visitor)
+		elseif value.discriminator == "filtered" then walks.Filtered(value, visitor)
+		elseif value.discriminator == "in time" then walks.InTime(value, visitor)
+		elseif value.discriminator == "stretched" then walks.Stretched(value, visitor)
+		elseif value.discriminator == "sequence" then walks.Sequence(value, visitor)
 		else walks.Rearranged(value, visitor) end
 end
 

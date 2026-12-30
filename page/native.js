@@ -63,17 +63,17 @@ export const native = {
 			tokened.close();
 		});
 		return (/** @type {{ node: HTMLElement, thing: PageElement }[]} */ all) => {
-			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.kind === "field" && thing.display_options ? [{ node, field: thing.field, shows: thing.display_options, numbers: thing.numbers === true }] : []));
+			edited.update(all.flatMap(({ node, thing }) => node instanceof HTMLTextAreaElement && thing.discriminator === "field" && thing.display_options ? [{ node, field: thing.field, shows: thing.display_options, numbers: thing.numbers === true }] : []));
 			colored.update(all.flatMap(({ node, thing }) => {
-				const coloring = node instanceof HTMLInputElement ? undefined : thing.kind === "field" ? thing.field.coloring : thing.kind === "text" ? thing.coloring : undefined;
+				const coloring = node instanceof HTMLInputElement ? undefined : thing.discriminator === "field" ? thing.field.coloring : thing.discriminator === "text" ? thing.coloring : undefined;
 				return coloring ? [{ node, coloring }] : [];
 			}));
 			tokened.update(all.flatMap(({ node, thing }) => {
-				const tokens = thing.kind === "field" ? thing.field.tokens : undefined;
+				const tokens = thing.discriminator === "field" ? thing.field.tokens : undefined;
 				return tokens && (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) ? [{ node, tokens }] : [];
 			}));
 			helped.update(all.flatMap(({ node, thing }) => {
-				const helping = node instanceof HTMLTextAreaElement && thing.kind === "field" ? thing.field.help : undefined;
+				const helping = node instanceof HTMLTextAreaElement && thing.discriminator === "field" ? thing.field.help : undefined;
 				return helping ? [{ node: /** @type {HTMLTextAreaElement} */ (node), helping }] : [];
 			}));
 		};

@@ -77,7 +77,7 @@ function M.new(o)
 		local listed_at = tools.unix_time()
 		steps.set_current_operation(results.list_all(list, function(all)
 			--: is(all, results.Result(List(folders.Entry)))
-			if all.is ~= "done" then return next_(all.is == "failed" and path ~= "") end
+			if all.discriminator ~= "done" then return next_(all.discriminator == "failed" and path ~= "") end
 			local entries = all.value
 			local names, is_folder, lines, starts, at, inner = {}, {}, { "" }, {}, 2, {}
 			--: is(names, List(String)); is(is_folder, Set(Number)); is(lines, List(String)); is(starts, List(Number)); is(inner, List(folders.Subfolder))
@@ -98,8 +98,8 @@ function M.new(o)
 					end
 					local folded = texts.fold(entry.name)
 					names[i], lines[i + 1], starts[i], at = entry.name, folded, at, at + #folded + 1
-					if entry.is == "folder" then is_folder[i], inner[#inner + 1] = true, entry
-					elseif entry.is == "file" and titled then
+					if entry.discriminator == "folder" then is_folder[i], inner[#inner + 1] = true, entry
+					elseif entry.discriminator == "file" and titled then
 						local file, rel = entry.file, before .. entry.name
 						titles[i] = titled.of(rel)
 						if titled.reads(rel) then
@@ -119,8 +119,8 @@ function M.new(o)
 				local one = to_read[k]
 				if not one or not titled then return finish() end
 				steps.set_current_operation(one.file.read(function(read)
-					if read.is == "stopped" then return next_(false) end
-					if read.is == "done" then titles[one.at] = titled.read(one.path, read.value) else versions[one.at] = nil end
+					if read.discriminator == "stopped" then return next_(false) end
+					if read.discriminator == "done" then titles[one.at] = titled.read(one.path, read.value) else versions[one.at] = nil end
 					read_next(k + 1)
 				end))
 			end

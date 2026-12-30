@@ -42,7 +42,7 @@ return function(o)
 		end })
 		running = libraries.fetch({ visitor = visitor, saving = o.saving, dependencies = o.tools, library = library }, function(result)
 			running = nil
-			trouble = result.is ~= "done" and result.is ~= "stopped" and (no or results.error_message_from_result(result)) or nil
+			trouble = result.discriminator ~= "done" and result.discriminator ~= "stopped" and (no or results.error_message_from_result(result)) or nil
 			noted:record_change("")
 		end)
 		noted:record_change("")

@@ -33,10 +33,10 @@ local function rules_in(steps, folder, name, told)
 	--: is(steps, results.OperationSequence); is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(ignoring.Rules), String }, {}))
 	--: returns()
 	steps.set_current_operation(folder.find_one(name, function(found)
-		local entry = found.is == "done" and found.value or nil
-		if not entry or entry.is ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil, "") end
+		local entry = found.discriminator == "done" and found.value or nil
+		if not entry or entry.discriminator ~= "file" or (entry.file.size_bytes or 0) > MOST_RULES then return told(nil, "") end
 		steps.set_current_operation(entry.file.read(function(read)
-			if read.is ~= "done" then return told(nil, "") end
+			if read.discriminator ~= "done" then return told(nil, "") end
 			told(ignoring.parse(read.value), read.value)
 		end))
 	end))
@@ -51,7 +51,7 @@ function M.read_parent_rules(folder_at, path, told)
 		--: returns()
 		local folder = folder_at(at == "" and "/" or at)
 		steps.set_current_operation(folder.find_one(".git", function(found)
-			local is_top = found.is == "done" and found.value ~= nil
+			local is_top = found.discriminator == "done" and found.value ~= nil
 			local function up()
 				if is_top then
 					return rules_in(steps, folder_at(at .. "/.git/info"), "exclude", function(rules, text)
@@ -118,12 +118,12 @@ function M.noted(o)
 	local function entry_of(one, from, levels)
 		--: is(one, folders.Entry); is(from, String); is(levels, List(Level))
 		--: returns(folders.Entry)
-		local name, is_folder, reason, again = from .. one.name, one.is == "folder", "", wrapped
+		local name, is_folder, reason, again = from .. one.name, one.discriminator == "folder", "", wrapped
 		if M.is_hidden(one) then reason = "hidden" end
 		if M.is_ignored(levels, name, is_folder) then reason = reason .. "ignored" end
 		if reason == "" and not is_folder and ignoring.match_path(o.private, name, false) then reason = "private" end
 		local out = one
-		if one.is == "folder" and again then
+		if one.discriminator == "folder" and again then
 			out = folders.subfolder(one.name, reason ~= "" and none or again(one, name .. "/", levels), { is_hidden = one.is_hidden, changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place })
 		else out = one end
 		if reason ~= "" then reasons[out] = reason end
@@ -150,7 +150,7 @@ function M.noted(o)
 			--: returns(Told)
 			return function(listed)
 				--: is(listed, results.Result(results.ListPage(folders.Entry)))
-				if listed.is ~= "done" then return told(listed) end
+				if listed.discriminator ~= "done" then return told(listed) end
 				local out, more = {}, listed.value.list_more --: is(out, List(folders.Entry))
 				for i, one in ipairs(listed.value.items) do out[i] = entry_of(one, from, now) end
 				local list_more = nil --: is(list_more, Optional(Function({ Told }, { results.Operation })))
@@ -166,7 +166,7 @@ function M.noted(o)
 			local steps = results.create_operation_sequence()
 			with_levels(steps, function(now)
 				steps.set_current_operation(folder.find_one(name, function(found)
-					if found.is ~= "done" then return told(found) end
+					if found.discriminator ~= "done" then return told(found) end
 					local one = found.value
 					told(results.success(one and entry_of(one, from, now)))
 				end))
@@ -193,11 +193,11 @@ function M.create_filtered_folder(tools, folder_at, path)
 		--: returns(Told)
 		return function(listed)
 			--: is(listed, results.Result(results.ListPage(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local out, more, again = {}, listed.value.list_more, wrapped --: is(out, List(folders.Entry))
 			for _, one in ipairs(listed.value.items) do
 				if own.about(one) ~= "" then continue end
-				if one.is == "folder" and again then out[#out + 1] = folders.subfolder(one.name, again(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place }) else out[#out + 1] = one end
+				if one.discriminator == "folder" and again then out[#out + 1] = folders.subfolder(one.name, again(one), { changed_at_unix_seconds = one.changed_at_unix_seconds, entity_tag = one.entity_tag, is_same_as = one.is_same_as, is_same_place = one.is_same_place }) else out[#out + 1] = one end
 			end
 			told(results.list_page_result(out, more and function(told_more) return more(hear(told_more)) end or nil, listed.value.losses))
 		end

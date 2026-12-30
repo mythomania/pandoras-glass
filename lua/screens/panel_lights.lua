@@ -28,7 +28,7 @@ function M.lights(tools, look, listen, change)
 			--: returns(results.Operation)
 			return look(function(found)
 				--: is(found, results.Result(List(Panel)))
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				for _, one in ipairs(found.value) do if one.name == panel.name then return told(results.success(one.level / one.max_level)) end end
 				told(results.failed("it no longer exists"))
 			end)
@@ -47,7 +47,7 @@ function M.lights(tools, look, listen, change)
 		--: is(told, results.ResultCallback(List(lights.ScreenLight)))
 		return look(function(found)
 			--: is(found, results.Result(List(Panel)))
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local all = {} --: is(all, List(lights.ScreenLight))
 			for i, panel in ipairs(found.value) do all[i] = light_of(panel) end
 			told(results.success(all))

@@ -29,15 +29,15 @@ local M = {}
 -- is_fixed: as wide on the screen whatever the transforms are
 --: Stroke = { paint = Paint, width = Number, cap = String, join = String, limit = Number, dashes = List(Number), offset = Number, is_fixed = Boolean }
 -- box: of what `objectBoundingBox` means, which is the whole text for a part of one
---: Shape = { is = "shape", path = Path, box = Box, ink = Box, fill = Optional(Paint), is_even_odd = Boolean, stroke = Optional(Stroke), is_stroke_first = Boolean }
---: Image = { is = "image", address = String, x = Number, y = Number, w = Number, h = Number, box = Box, ink = Box, is_sharp = Boolean }
+--: Shape = { discriminator = "shape", path = Path, box = Box, ink = Box, fill = Optional(Paint), is_even_odd = Boolean, stroke = Optional(Stroke), is_stroke_first = Boolean }
+--: Image = { discriminator = "image", address = String, x = Number, y = Number, w = Number, h = Number, box = Box, ink = Box, is_sharp = Boolean }
 --: Clip = { is_box = Boolean, transform = Affine, nodes = List(Node), clip = Optional(Clip) }
 --: Mask = { is_box = Boolean, is_content_box = Boolean, is_alpha = Boolean, x = Number, y = Number, w = Number, h = Number, nodes = List(Node), clip = Optional(Clip), mask = Optional(Mask) }
 -- One step of a filter: its name, its attributes, what says the color, and the elements in it
 --: Primitive = { name = String, attributes = Map(String, String), style = Style, parts = List({ name = String, attributes = Map(String, String) }) }
 --: Filter = { is_box = Boolean, is_content_box = Boolean, x = Number, y = Number, w = Number, h = Number, steps = List(Primitive) }
 -- box, ink: in its own units, before `transform`. frame: what is outside of it isn't shown
---: Group = { is = "group", transform = Affine, nodes = List(Node), opacity = Number, blend = String, is_isolated = Boolean, clip = Optional(Clip), mask = Optional(Mask), filters = List(Filter), frame = Optional(Box), box = Optional(Box), ink = Optional(Box) }
+--: Group = { discriminator = "group", transform = Affine, nodes = List(Node), opacity = Number, blend = String, is_isolated = Boolean, clip = Optional(Clip), mask = Optional(Mask), filters = List(Filter), frame = Optional(Box), box = Optional(Box), ink = Optional(Box) }
 --: Node = OneOf(Group, Shape, Image)
 -- view: takes its units to pixels
 --: Scene = { width = Number, height = Number, group = Group, texts = List(String), pictures = List(String), lacks = List(String) }
@@ -77,7 +77,7 @@ local function elements_of(element)
 	--: returns(List(Element))
 	local out = {} --: is(out, List(Element))
 	for _, node in ipairs(element.nodes) do
-		if node.is == "element" then out[#out + 1] = node else end
+		if node.discriminator == "element" then out[#out + 1] = node else end
 	end
 	return out
 end
@@ -534,7 +534,7 @@ function M.read(root, shaped, images)
 		local rule = own["fill-rule"]
 		if around.is_clip then rule = own["clip-rule"] end
 		new_node()
-		local out = { is = "shape", path = path, box = box or { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }, ink = { x0 = x0 - far, y0 = y0 - far, x1 = x1 + far, y1 = y1 + far }, fill = fill, is_even_odd = rule == "evenodd",
+		local out = { discriminator = "shape", path = path, box = box or { x0 = x0, y0 = y0, x1 = x1, y1 = y1 }, ink = { x0 = x0 - far, y0 = y0 - far, x1 = x1 + far, y1 = y1 + far }, fill = fill, is_even_odd = rule == "evenodd",
 			stroke = stroke, is_stroke_first = is_stroke_first(own) } --: is(out, Shape)
 		return out
 	end
@@ -544,12 +544,12 @@ function M.read(root, shaped, images)
 		--: returns(Group)
 		local box, ink = nil, nil --: is(box, Optional(Box)); is(ink, Optional(Box))
 		for _, node in ipairs(nodes) do
-			if node.is == "group" then
+			if node.discriminator == "group" then
 				local its_box, its_ink = mapped(node.transform, node.box), mapped(node.transform, node.ink)
 				box, ink = joined(box, its_box), joined(ink, its_ink)
 			else box, ink = joined(box, node.box), joined(ink, node.ink) end
 		end
-		local out = { is = "group", transform = transform, nodes = nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = box, ink = ink } --: is(out, Group)
+		local out = { discriminator = "group", transform = transform, nodes = nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = box, ink = ink } --: is(out, Group)
 		return out
 	end
 	local function add_group(out, group)
@@ -642,7 +642,7 @@ function M.read(root, shaped, images)
 		local by, can_leave = fitted({ x = 0, y = 0, w = size.w, h = size.h, keep = element.attributes.preserveAspectRatio or "" }, w, h)
 		local box = { x0 = 0, y0 = 0, x1 = size.w, y1 = size.h } --: is(box, Box)
 		new_node()
-		local image = { is = "image", address = address, x = 0, y = 0, w = size.w, h = size.h, box = box, ink = box, is_sharp = own["image-rendering"] == "pixelated" or own["image-rendering"] == "crisp-edges" } --: is(image, Image)
+		local image = { discriminator = "image", address = address, x = 0, y = 0, w = size.w, h = size.h, box = box, ink = box, is_sharp = own["image-rendering"] == "pixelated" or own["image-rendering"] == "crisp-edges" } --: is(image, Image)
 		local group = group_of({ image }, affine.multiply({ a = 1, b = 0, c = 0, d = 1, e = x, f = y }, by))
 		if can_leave then
 			local back = paths.inverse(by)

@@ -29,7 +29,7 @@ end
 local function is_nothing(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Boolean)
-	return value == nil or type(value) == "table" and value.is == "null"
+	return value == nil or type(value) == "table" and value.discriminator == "null"
 end
 
 -- Whether something in it is marked: true, or an object or list with a true in it.
@@ -120,7 +120,7 @@ return function(options)
 			local function told_(result)
 				--: is(result, results.Result(plans.Plan))
 				--: returns()
-				if result.is == "done" then return told_plan(result) end
+				if result.discriminator == "done" then return told_plan(result) end
 				forget(file)
 				told_plan(result)
 			end
@@ -147,7 +147,7 @@ return function(options)
 						local kind = "changes" --: is(kind, plans.ChangeKind)
 						if does.create and does.delete then kind = "replaces" elseif does.create then kind = "adds" elseif does.delete then kind = "removes" end
 						if does.forget then to = "no longer looked after" end
-						changes[#changes + 1] = { is = kind, label = what, previous_value = from, new_value = to, waits_for_restart = false }
+						changes[#changes + 1] = { discriminator = kind, label = what, previous_value = from, new_value = to, waits_for_restart = false }
 						if is_resource and does.delete then losses[#losses + 1] = { lost_item_description = what, reason = does.create and "it's deleted and created again" or "it's deleted" } end
 					end
 					for _, one in ipairs(schema.items(top.resource_changes) or {}) do

@@ -35,7 +35,7 @@ function M.new(reader_of, arrived)
 		known[key], count = new, count + 1
 		reader.read(text, function(result)
 			--: is(result, results.Result(syntax.Syntax))
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				-- One that stopped at a mistake has nothing to color.
 				if #result.value.tree.nodes == 0 then return end
 				new.tree = result.value.tree

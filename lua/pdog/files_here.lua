@@ -58,10 +58,10 @@ return function(o)
 			local name = names[i]
 			if not name then return next_(nil, from) end
 			steps.set_current_operation(folders.get_entry(from, name, function(found)
-				if found.is ~= "done" then return fail(results.error_message_from_result(found)) end
+				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				if not names[i + 1] then return next_(entry, from) end
-				if entry.is ~= "folder" then return fail("“" .. name .. "” isn't a folder.") end
+				if entry.discriminator ~= "folder" then return fail("“" .. name .. "” isn't a folder.") end
 				go_on(entry, i + 1)
 			end))
 		end
@@ -81,9 +81,9 @@ return function(o)
 			if steps.is_stopped() then return fail("it was stopped") end
 			steps.set_current_operation(results.list_all(from.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(results.error_message_from_result(listed)) end
+				if listed.discriminator ~= "done" then return fail(results.error_message_from_result(listed)) end
 				for _, entry in ipairs(listed.value) do
-					if entry.is == "folder" then waiting[#waiting + 1] = entry elseif entry.is == "file" then total = total + (entry.file.size_bytes or 0) else continue end
+					if entry.discriminator == "folder" then waiting[#waiting + 1] = entry elseif entry.discriminator == "file" then total = total + (entry.file.size_bytes or 0) else continue end
 				end
 				go_on()
 			end))
@@ -110,12 +110,12 @@ return function(o)
 			return false
 		end
 		steps.set_current_operation(o.open_inside({ path = inside.path, within = inside.within }, function(opened)
-			if opened.is ~= "done" then return fail(results.error_message_from_result(opened)) end
+			if opened.discriminator ~= "done" then return fail(results.error_message_from_result(opened)) end
 			find_below(steps, opened.value, inside.names, fail, function(entry, around)
-				if entry and entry.is == "file" then
+				if entry and entry.discriminator == "file" then
 					if not fits(entry.file.size_bytes or 0) then return end
 					local copying = folders.add_copy(entry.file, { folder = target, name = name }, function(copied)
-						if copied.is ~= "done" then return fail(results.error_message_from_result(copied)) end
+						if copied.discriminator ~= "done" then return fail(results.error_message_from_result(copied)) end
 						told(nil, copied.value.losses, nil)
 					end)
 					local follow = copying.follow_progress
@@ -124,7 +124,7 @@ return function(o)
 				end
 				local from = around --: is(from, folders.Folder)
 				if entry then
-					if entry.is ~= "folder" then return fail("Only files and folders can be copied.") end
+					if entry.discriminator ~= "folder" then return fail("Only files and folders can be copied.") end
 					from = entry
 				end
 				measure(steps, from, fail, function(bytes)
@@ -135,16 +135,16 @@ return function(o)
 						--: is(why, String)
 						--: returns()
 						folders.get_entry(target, part, function(found)
-							if found.is ~= "done" or found.value.is ~= "folder" then return told(why, {}, part) end
-							folders.remove_with_contents(found.value, function(removed) told(why, {}, removed.is ~= "done" and part or nil) end)
+							if found.discriminator ~= "done" or found.value.discriminator ~= "folder" then return told(why, {}, part) end
+							folders.remove_with_contents(found.value, function(removed) told(why, {}, removed.discriminator ~= "done" and part or nil) end)
 						end)
 					end
 					local copying = folders.copy_folder(from, { folder = target, name = part }, room, function(copied)
-						if copied.is ~= "done" then return discard(results.error_message_from_result(copied)) end
+						if copied.discriminator ~= "done" then return discard(results.error_message_from_result(copied)) end
 						local rename = copied.value.value.rename
 						if not rename then return discard("It can't be renamed there.") end
 						steps.set_current_operation(rename(name, function(renamed)
-							if renamed.is ~= "done" then return discard(results.error_message_from_result(renamed)) end
+							if renamed.discriminator ~= "done" then return discard(results.error_message_from_result(renamed)) end
 							told(nil, copied.value.losses, nil)
 						end))
 					end)
@@ -176,11 +176,11 @@ return function(o)
 		local steps = results.steps_with_progress()
 		local seen = thing.find_entity_tag(one)
 		steps.set_current_operation(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
-			if found.is ~= "done" then return told(results.error_message_from_result(found), {}, nil) end
+			if found.discriminator ~= "done" then return told(results.error_message_from_result(found), {}, nil) end
 			local entry, place = found.value, { folder = o.folder(to), name = name } --: is(place, folders.EntryDestination)
-			if entry.is ~= "folder" and entry.is ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
-			if entry.is == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.", {}, nil) end
-			local running = o.copy(entry, place, function(copied) told(copied.is ~= "done" and results.error_message_from_result(copied) or nil, copied.is == "done" and copied.value.losses or {}, not takes and entry.is == "folder" and name .. ".part" or nil) end, takes)
+			if entry.discriminator ~= "folder" and entry.discriminator ~= "file" then return told(takes and "Only files and folders can be moved to another file system." or "Only files and folders can be copied.", {}, nil) end
+			if entry.discriminator == "folder" and (to .. "/"):sub(1, #path + 1) == path .. "/" then return told(takes and "A folder can't be moved into itself." or "A folder can't be copied into itself.", {}, nil) end
+			local running = o.copy(entry, place, function(copied) told(copied.discriminator ~= "done" and results.error_message_from_result(copied) or nil, copied.discriminator == "done" and copied.value.losses or {}, not takes and entry.discriminator == "folder" and name .. ".part" or nil) end, takes)
 			if not running then return told("Can't be copied.", {}, nil) end
 			local follow = running.follow_progress
 			if follow then follow(steps.report_progress) end
@@ -208,13 +208,13 @@ return function(o)
 			local add = o.folder(to).add_file_in_pieces
 			if not add then return fail("Files can't be added there.") end
 			steps.set_current_operation(add({ name = name, size_bytes = nil }, function(begun)
-				if begun.is ~= "done" then return fail(results.error_message_from_result(begun)) end
+				if begun.discriminator ~= "done" then return fail(results.error_message_from_result(begun)) end
 				local writing = begun.value
 				local running = packing.write(writer, items, total, writing.write, function(written)
 					-- Not as one of the steps, which may have been stopped.
-					if written.is ~= "done" then return writing.cancel(function() told(written.is == "stopped" and "it was stopped" or results.error_message_from_result(written), {}, nil) end) end
+					if written.discriminator ~= "done" then return writing.cancel(function() told(written.discriminator == "stopped" and "it was stopped" or results.error_message_from_result(written), {}, nil) end) end
 					steps.set_current_operation(writing.finish(function(finished)
-						if finished.is ~= "done" then return told(results.error_message_from_result(finished), {}, nil) end
+						if finished.discriminator ~= "done" then return told(results.error_message_from_result(finished), {}, nil) end
 						told(nil, written.value, nil)
 					end))
 				end)
@@ -237,11 +237,11 @@ return function(o)
 			taken[own_name] = true
 			local seen = thing.find_entity_tag(one)
 			steps.set_current_operation(folders.find_seen(o.folder(parent == "" and "/" or parent), own_name, seen ~= "" and seen or nil, function(found)
-				if found.is ~= "done" then return fail(results.error_message_from_result(found)) end
+				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				items[#items + 1] = { path = own_name, entry = entry }
-				if entry.is == "file" then total = total + (entry.file.size_bytes or 0) else end
-				if entry.is ~= "folder" then return find(i + 1) end
+				if entry.discriminator == "file" then total = total + (entry.file.size_bytes or 0) else end
+				if entry.discriminator ~= "folder" then return find(i + 1) end
 				measure(steps, entry, fail, function(bytes)
 					total = total + bytes
 					find(i + 1)

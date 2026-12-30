@@ -51,7 +51,7 @@ local way = require("pdog.way")
 -- in units of the plane. is_moved: it's a drag by now. over: the key of the tile that would take it. by_keys: it's being connected with the keys, and the pointer has no
 -- part in it.
 --: Held = {
---:   is = OneOf("tile", "line"),
+--:   discriminator = OneOf("tile", "line"),
 --:   key = String,
 --:   is_from = Boolean,
 --:   x = Number,
@@ -172,7 +172,7 @@ end
 local function read_identity(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(connection_keeper.Identity))
-	local f = type(value) == "table" and value.is == "object" and value.fields or nil
+	local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 	local gives, kind, application = f and f.is_source, f and f.endpoint_type, f and f.application
 	if not f or type(gives) ~= "boolean" or type(kind) ~= "string" or type(application) ~= "string" then return nil end
 	local about, file, icon, said = f.stream_description, f.program_file, f.icon_name, f.last_stream_description
@@ -193,14 +193,14 @@ local function write_identity(one)
 	--: returns(Json)
 	local fields = { is_source = one.is_source, endpoint_type = one.endpoint_type, application = one.application } --: is(fields, Map(String, Json))
 	fields.stream_description, fields.program_file, fields.icon_name, fields.last_stream_description = one.stream_description, one.program_file, one.icon_name, one.last_stream_description
-	local out = { is = "object", fields = fields } --: is(out, Json)
+	local out = { discriminator = "object", fields = fields } --: is(out, Json)
 	return out
 end
 
 local function read_kept(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(connection_keeper.SavedConnection))
-	local f = type(value) == "table" and value.is == "object" and value.fields or nil
+	local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 	local from, to = f and read_identity(f.source), f and read_identity(f.destination)
 	if not from or not to then return nil end
 	local kept = { source = from, destination = to } --: is(kept, connection_keeper.SavedConnection)
@@ -212,9 +212,9 @@ local function read_graph(value, kept)
 	--: is(value, Json); is(kept, Optional(Json))
 	--: returns(sound_connections.Graph)
 	local graph = { things = {}, lines = {}, remembered = {} } --: is(graph, sound_connections.Graph)
-	if type(value) ~= "table" or value.is ~= "object" then return graph end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return graph end
 	for _, one in ipairs(values.is_list(value.fields.endpoints) and values.items(value.fields.endpoints) or {}) do
-		local f = type(one) == "table" and one.is == "object" and one.fields or nil
+		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local key, gives, kind, name, is_busy = f and f.key, f and f.is_source, f and f.endpoint_type, f and f.name, f and f.is_active
 		if f and type(key) == "string" and type(gives) == "boolean" and type(kind) == "string" and type(name) == "string" and type(is_busy) == "boolean" then
 			local about, icon, process, id, file, other = f.stream_description, f.icon_name, f.process_number, f.application_id, f.program_file, f.other_side
@@ -224,15 +224,15 @@ local function read_graph(value, kept)
 		end
 	end
 	for _, one in ipairs(values.is_list(value.fields.lines) and values.items(value.fields.lines) or {}) do
-		local f = type(one) == "table" and one.is == "object" and one.fields or nil
+		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local from, to, is_busy, made_by = f and f.source_key, f and f.destination_key, f and f.is_active, f and f.created_by
 		if type(from) == "string" and type(to) == "string" and type(is_busy) == "boolean" and type(made_by) == "string" then
 			graph.lines[#graph.lines + 1] = { from = from, to = to, is_busy = is_busy, made_by = made_by }
 		end
 	end
-	local remembered = type(kept) == "table" and kept.is == "object" and kept.fields.remembered or nil
+	local remembered = type(kept) == "table" and kept.discriminator == "object" and kept.fields.remembered or nil
 	for _, one in ipairs(values.is_list(remembered) and values.items(remembered) or {}) do
-		local f = type(one) == "table" and one.is == "object" and one.fields or nil
+		local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local from, to = f and read_identity(f.source), f and read_identity(f.destination)
 		if f and from and to then graph.remembered[#graph.remembered + 1] = { source = from, destination = to, from_keys = read_keys(f.from_keys), to_keys = read_keys(f.to_keys) } end
 	end
@@ -256,7 +256,7 @@ return function(o, of)
 		-- Where the keeper's graph is: the address of a thing's field (web.carried).
 		local graph_at = at .. "/graph"
 		local saved = around.saved_state
-		local shows_everything = type(saved) == "table" and saved.is == "object" and saved.fields.shows_everything == true
+		local shows_everything = type(saved) == "table" and saved.discriminator == "object" and saved.fields.shows_everything == true
 		local graph, trouble, is_closed, is_told = nil, nil, false, false --: is(graph, Optional(sound_connections.Graph)); is(trouble, Optional(String))
 		local laid = sound_connections.layout_graph({ things = {}, lines = {}, kept = {} }, {}, {})
 		local order = {} --: is(order, List(String))
@@ -315,13 +315,13 @@ return function(o, of)
 			stop_levels()
 			if #keys == 0 then return end
 			followed = sign
-			local given = { is = "object", fields = { keys = { is = "list", items = keys } } } --: is(given, Json)
+			local given = { discriminator = "object", fields = { keys = { discriminator = "list", items = keys } } } --: is(given, Json)
 			following_levels = reach.follow(reach.create_call_address(graph_at, "levels", given), "follow", function(event)
-				if is_closed or event.is ~= "heard" or followed ~= sign then return end
+				if is_closed or event.discriminator ~= "heard" or followed ~= sign then return end
 				local heard = json.read_any(event.value)
-				local all = type(heard) == "table" and heard.is == "object" and heard.fields.levels or nil
+				local all = type(heard) == "table" and heard.discriminator == "object" and heard.fields.levels or nil
 				for _, one in ipairs(values.is_list(all) and values.items(all) or {}) do
-					local f = type(one) == "table" and one.is == "object" and one.fields or nil
+					local f = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 					local key, peak = f and f.key, f and f.peak
 					if type(key) == "string" and type(peak) == "number" then peaks[key] = max(0, min(1, peak)) end
 				end
@@ -425,7 +425,7 @@ return function(o, of)
 			--: returns()
 			reach.call(at, "read_connections", nil, function(kept_now)
 				if is_closed then return end
-				took(read_graph(looked, kept_now.is == "done" and kept_now.value.value or nil))
+				took(read_graph(looked, kept_now.discriminator == "done" and kept_now.value.value or nil))
 				tell()
 			end)
 		end
@@ -436,7 +436,7 @@ return function(o, of)
 				local chosen = first
 				if chosen and not is_told then
 					local now, why = nil, "no longer there" --: is(now, Optional(sound_connections.Graph))
-					if result.is == "done" then now = read_graph(result.value.value, nil) else why = results.error_message_from_result(result):gsub("%.$", "") end
+					if result.discriminator == "done" then now = read_graph(result.value.value, nil) else why = results.error_message_from_result(result):gsub("%.$", "") end
 					local is_there = false
 					for _, one in ipairs(now and now.things or {}) do is_there = is_there or one.key == chosen end
 					if not now or not is_there then
@@ -453,8 +453,8 @@ return function(o, of)
 						choice:activate(tile)
 					end
 					-- It is done: there is a graph.
-					if result.is == "done" then look_kept(result.value.value) else end
-				elseif result.is == "done" then
+					if result.discriminator == "done" then look_kept(result.value.value) else end
+				elseif result.discriminator == "done" then
 					-- Taken once the keeper answered: where a tile is depends on what is remembered, and a tile keeps its place.
 					look_kept(result.value.value)
 					return
@@ -481,7 +481,7 @@ return function(o, of)
 			--: is(name, String); is(given, Json); is(told_, Function({ Optional(String), Optional(Json) }, {}))
 			--: returns()
 			reach.call((name == "connect" or name == "disconnect") and graph_at or at, name, given, function(result)
-				if result.is == "done" then return told_(nil, result.value.value) end
+				if result.discriminator == "done" then return told_(nil, result.value.value) end
 				told_((results.error_message_from_result(result):gsub("%.$", "")), nil)
 			end)
 		end
@@ -496,7 +496,7 @@ return function(o, of)
 				--: returns()
 				calls[#calls + 1] = function(go)
 					if verb == "disconnect" then keeps[ends.from], keeps[ends.to] = true, true end
-					ask(verb, { is = "object", fields = { source_key = ends.from, destination_key = ends.to } }, function(why)
+					ask(verb, { discriminator = "object", fields = { source_key = ends.from, destination_key = ends.to } }, function(why)
 						go(why and ("Can't %s “%s” %s “%s”: %s."):format(verb, ends.from_name, verb == "connect" and "to" or "from", ends.to_name, why) or nil)
 					end)
 				end
@@ -506,7 +506,7 @@ return function(o, of)
 				--: is(kept, connection_keeper.SavedConnection); is(name, String)
 				--: returns()
 				calls[#calls + 1] = function(go)
-					ask(name, { is = "object", fields = { source = write_identity(kept.source), destination = write_identity(kept.destination) } }, function(why)
+					ask(name, { discriminator = "object", fields = { source = write_identity(kept.source), destination = write_identity(kept.destination) } }, function(why)
 						go(why and ("Can't %s the connection: %s."):format(name == "forget" and "forget" or "remember", why) or nil)
 					end)
 				end
@@ -518,9 +518,9 @@ return function(o, of)
 					change(one, "connect")
 					if is_first then
 						calls[#calls + 1] = function(go)
-							ask("remember", { is = "object", fields = { source_key = one.from, destination_key = one.to } }, function(why, value)
+							ask("remember", { discriminator = "object", fields = { source_key = one.from, destination_key = one.to } }, function(why, value)
 								if why then return go(("Can't remember the connection: %s."):format(why)) end
-								local f = type(value) == "table" and value.is == "object" and value.fields or nil
+								local f = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 								local kept = f and read_kept(f.kept)
 								if f and kept and f.is_new == true then step.remembered[#step.remembered + 1] = kept end
 								go(nil)
@@ -602,7 +602,7 @@ return function(o, of)
 		local function takes(tile, now)
 			--: is(tile, Tile); is(now, Held)
 			--: returns(Boolean)
-			if now.is == "tile" then
+			if now.discriminator == "tile" then
 				local from = laid.by_key[now.key]
 				return from ~= nil and from ~= tile and (sound_connections.can_connect(from, tile) or sound_connections.can_connect(tile, from))
 			end
@@ -765,7 +765,7 @@ return function(o, of)
 					local line = one and (laid.line_by_key["line\n" .. tile.key .. "\n" .. one.key] or laid.line_by_key["line\n" .. one.key .. "\n" .. tile.key])
 					if one and (not line or #line.pairs == 0) then first = one end
 				end
-				local new = { is = "tile", key = tile.key, is_from = false, x = 0, y = 0, now_x = 0, now_y = 0, is_moved = true, over = nil, by_keys = true } --: is(new, Held)
+				local new = { discriminator = "tile", key = tile.key, is_from = false, x = 0, y = 0, now_x = 0, now_y = 0, is_moved = true, over = nil, by_keys = true } --: is(new, Held)
 				aim(new, tile, first)
 				held, uses_keys = new, true
 				changed()
@@ -801,7 +801,7 @@ return function(o, of)
 				choice:select_only({ key })
 				choice:activate(key)
 			end
-			held = { is = tile and "tile" or "line", key = key, is_from = along < END, x = at_.x, y = at_.y, now_x = at_.x, now_y = at_.y, is_moved = false, over = nil, by_keys = false }
+			held = { discriminator = tile and "tile" or "line", key = key, is_from = along < END, x = at_.x, y = at_.y, now_x = at_.x, now_y = at_.y, is_moved = false, over = nil, by_keys = false }
 			-- The middle of a line holds neither end.
 			if line and along >= END and along <= 1 - END then held = nil end
 			changed()
@@ -811,7 +811,7 @@ return function(o, of)
 			held = nil
 			if not now or not now.is_moved then return changed() end
 			local onto = now.over
-			if now.is == "tile" then
+			if now.discriminator == "tile" then
 				local from, to = laid.by_key[now.key], onto and laid.by_key[onto] or nil
 				if from and to then join(from, to) end
 			else
@@ -886,7 +886,7 @@ return function(o, of)
 				local x0, y0, x1, y1 = ends_of(line)
 				if not (x0 and y0 and x1 and y1) then continue end
 				-- The end that is dragged is at the pointer.
-				if holding and holding.is == "line" and holding.key == key then
+				if holding and holding.discriminator == "line" and holding.key == key then
 					if holding.is_from then x0, y0 = holding.now_x, holding.now_y else x1, y1 = holding.now_x, holding.now_y end
 				end
 				local points, long = sound_connections.curve(x0 * scale, y0 * scale, x1 * scale, y1 * scale, POINTS)
@@ -903,7 +903,7 @@ return function(o, of)
 				end
 				-- The line itself is still; one that the session manager made is fainter than one a person made.
 				list_:stroke(points, wide, thin(color, (chosen[key] and 1 or line.made_by == "person" and 0.45 or 0.3) * faint))
-				if #line.remembered > 0 and not (holding and holding.is == "line" and holding.key == key) then
+				if #line.remembered > 0 and not (holding and holding.discriminator == "line" and holding.key == key) then
 					local dot = DOT * scale
 					for _, at_ in ipairs({ { x0 * scale, y0 * scale }, { x1 * scale, y1 * scale } }) do
 						list_:round_rect((at_[1] or 0) - dot / 2, (at_[2] or 0) - dot / 2, dot, dot, dot / 2, thin(color, (chosen[key] and 1 or 0.7) * faint), 0, nil)
@@ -920,7 +920,7 @@ return function(o, of)
 					end
 				end
 			end
-			if holding and holding.is == "tile" then
+			if holding and holding.discriminator == "tile" then
 				local from = laid.by_key[holding.key]
 				if from then
 					-- Of one that gives and takes, the side that the pointer left it on says which.
@@ -938,7 +938,7 @@ return function(o, of)
 				local icon = icons[sign]
 				if icon then
 					local pictured = display.new()
-					pictured:shape({ x = x, y = y, w = side, h = side }, { kind = "picture", image = icon, x = x, y = y, w = side, h = side })
+					pictured:shape({ x = x, y = y, w = side, h = side }, { discriminator = "picture", image = icon, x = x, y = y, w = side, h = side })
 					list_:group(pictured, { solid = faint })
 				else list_:round_rect(x, y, side, side, side / 5, thin(thing.kind == "program" and document.accent or document.pale, 0.35 * faint), 0, nil) end
 			end
@@ -1012,7 +1012,7 @@ return function(o, of)
 			end
 			local why = trouble
 			if why then
-				return { title = "Sound connections", style_sheet = document.sheet, top = {}, main = { kind = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
+				return { title = "Sound connections", style_sheet = document.sheet, top = {}, main = { discriminator = "text", key = "trouble", text = "Can't show sound connections: " .. (why:gsub("%.$", "")) .. "." } }
 			end
 			local chosen = {} --: is(chosen, Set(String))
 			for key in pairs(choice:get_selected_keys()) do chosen[key] = true end
@@ -1042,14 +1042,14 @@ return function(o, of)
 			end
 			over.version = over.version + 1
 			local top = {} --: is(top, List(things.PageElement))
-			if graph and #laid.tiles == 0 then top[1] = { kind = "text", key = "none", text = shows_everything and "No audio devices or apps" or "Nothing is playing or recording" } end
-			return { title = "Sound connections", style_sheet = document.sheet, top = top, main = { kind = "plane", key = "sounds", style_rule = sheet.sound_plane, label = "Sound connections", w = laid.w, h = laid.h, plane = plane, overlay = over, marks = marks, list = list } }
+			if graph and #laid.tiles == 0 then top[1] = { discriminator = "text", key = "none", text = shows_everything and "No audio devices or apps" or "Nothing is playing or recording" } end
+			return { title = "Sound connections", style_sheet = document.sheet, top = top, main = { discriminator = "plane", key = "sounds", style_rule = sheet.sound_plane, label = "Sound connections", w = laid.w, h = laid.h, plane = plane, overlay = over, marks = marks, list = list } }
 		end, size = function(w, h)
 			return max(320, min(w or laid.w, laid.w)), max(160, min(h or laid.h, laid.h))
 		end, zoom = function(by)
 			if by then plane:zoom_by(by) else plane:be_original() end
 		end, serialize_state = function()
-			return { is = "object", fields = { shows_everything = shows_everything } }
+			return { discriminator = "object", fields = { shows_everything = shows_everything } }
 		end, actions = function()
 			noted:read("")
 			local out = {} --: is(out, List(invoking.Action))
@@ -1096,7 +1096,7 @@ return function(o, of)
 			--: is(event, carried.EncodedSubscriptionEvent)
 			--: returns()
 			if is_closed then return end
-			if event.is == "heard" then look() elseif event.is == "started" and event.can_have_missed_events then look() else return end
+			if event.discriminator == "heard" then look() elseif event.discriminator == "started" and event.can_have_missed_events then look() else return end
 		end
 		local following, following_kept = reach.follow(graph_at, "follow", hear), reach.follow(at, "follow", hear)
 		local close = own.close

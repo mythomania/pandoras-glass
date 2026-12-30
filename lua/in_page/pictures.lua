@@ -110,9 +110,9 @@ function M.new(o)
 		local go = function() end --: is(go, Function({}, {}))
 		go = function()
 			running = call(function(result)
-				if is_over or result.is == "stopped" then return end
-				if result.is == "done" then return told(result.value, nil) end
-				if result.is ~= "not now" then return told(nil, results.error_message_from_result(result)) end
+				if is_over or result.discriminator == "stopped" then return end
+				if result.discriminator == "done" then return told(result.value, nil) end
+				if result.discriminator ~= "not now" then return told(nil, results.error_message_from_result(result)) end
 				timer = browser.setTimeout(function() go() end, result.again_in_ms or wait)
 				wait = math.min(2 * wait, AGAIN_AT_MOST_MS)
 			end)

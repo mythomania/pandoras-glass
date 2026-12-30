@@ -64,16 +64,16 @@ end
 function M.read(written)
 	--: is(written, String)
 	--: returns(settings.Value)
-	if written == "true" or written == "false" then return { is = "yes or no", yes = written == "true" } end
+	if written == "true" or written == "false" then return { discriminator = "yes or no", yes = written == "true" } end
 	-- "uint32 5"; 0x05 is a byte
 	local number = tonumber(written:match("^%l+%d+ (%S+)$") or written:match("^byte (%S+)$") or written)
-	if number then return { is = "number", number = number } end
+	if number then return { discriminator = "number", number = number } end
 	local own, after = read_text(written, 1)
-	if own and after == #written + 1 then return { is = "text", text = own } end
+	if own and after == #written + 1 then return { discriminator = "text", text = own } end
 	local list = written:gsub("^@as ", "")
 	local texts = list:sub(1, 1) == "[" and (list ~= "[]" or written:sub(1, 3) == "@as") and read_texts(list) or nil
-	if texts then return { is = "texts", texts = texts } end
-	return { is = "other", written = written }
+	if texts then return { discriminator = "texts", texts = texts } end
+	return { discriminator = "other", written = written }
 end
 
 local function quoted(text)
@@ -85,10 +85,10 @@ end
 function M.write(value)
 	--: is(value, settings.Value)
 	--: returns(String)
-	if value.is == "yes or no" then return value.yes and "true" or "false"
-	elseif value.is == "number" then return ("%.17g"):format(value.number)
-	elseif value.is == "text" then return quoted(value.text)
-	elseif value.is == "other" then return value.written end
+	if value.discriminator == "yes or no" then return value.yes and "true" or "false"
+	elseif value.discriminator == "number" then return ("%.17g"):format(value.number)
+	elseif value.discriminator == "text" then return quoted(value.text)
+	elseif value.discriminator == "other" then return value.written end
 	local all = {} --: is(all, List(String))
 	for i, one in ipairs(value.texts) do all[i] = quoted(one) end
 	return "[" .. table.concat(all, ", ") .. "]"

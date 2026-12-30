@@ -7,17 +7,17 @@ local repository = require("pdog.conventions")
 
 local in_lua = require("annotated_lua.javascript.tests.in_lua")
 
-local WAITS = '{ is = "waiting" }'
+local WAITS = '{ discriminator = "waiting" }'
 -- { type of songs.f, what the message has to contain, other types before it, is_checker }; no message: it can be handed out.
 -- is_checker: such a type is refused anywhere
 local CASES = {
-	{ "Function({ String }, { Got })", nil, "Got = OneOf({ is = \"here\", n = Number }, " .. WAITS .. ")" },
+	{ "Function({ String }, { Got })", nil, "Got = OneOf({ discriminator = \"here\", n = Number }, " .. WAITS .. ")" },
 	{ "Function({ String }, {})" },
-	{ "Function({ String, Function({ Ended }, {}) }, {})", nil, 'Ended = OneOf({ is = "done" }, { is = "refused", why = String }, { is = "unknown" })' },
+	{ "Function({ String, Function({ Ended }, {}) }, {})", nil, 'Ended = OneOf({ discriminator = "done" }, { discriminator = "refused", why = String }, { discriminator = "unknown" })' },
 	{ "Function({ Function({ Number }, {}) }, {})" },
 	{ "Function({}, { Number })", "has no case" },
-	{ "Function({}, { Got })", "has no case", "Got = OneOf({ is = \"here\" }, { is = \"gone\" })" },
-	{ "Function({}, { Got, Number })", "only return one value", "Got = OneOf({ is = \"here\" }, " .. WAITS .. ")" },
+	{ "Function({}, { Got })", "has no case", "Got = OneOf({ discriminator = \"here\" }, { discriminator = \"gone\" })" },
+	{ "Function({}, { Got, Number })", "only return one value", "Got = OneOf({ discriminator = \"here\" }, " .. WAITS .. ")" },
 	{ "Function({ Function({ Number }, {}) }, { Number })", "with a callback" },
 	{ "Function({ Function({ Number, Number }, {}) }, {})", "exactly one value" },
 	{ "Function({ Function({ Number }, { Number }) }, {})", "exactly one value" },
@@ -33,9 +33,9 @@ local CASES = {
 	{ "Function({ Outer }, {})", "no name of its own", "Outer = { inner = { id = String } }" },
 	{ "Function({ Function({ { id = String } }, {}) }, {})", "no name of its own" },
 	{ "Function({ List({ id = String }) }, {})", "no name of its own" },
-	{ "Function({ Outer }, {})", nil, "Outer = { is = OneOf(\"a\", \"b\"), n = Optional(Number), inside = List(Outer) }" },
+	{ "Function({ Outer }, {})", nil, "Outer = { discriminator = OneOf(\"a\", \"b\"), n = Optional(Number), inside = List(Outer) }" },
 	{ "Function({ Point }, {})", "tuple", "Point = { Number, Number }" },
-	{ "Function({ String }, { Got(Song) })", nil, "Song = { id = String }\n--: function Got(T) return OneOf({ is = \"here\", of = Many(T) }, "
+	{ "Function({ String }, { Got(Song) })", nil, "Song = { id = String }\n--: function Got(T) return OneOf({ discriminator = \"here\", of = Many(T) }, "
 		.. WAITS .. ") end\n--: function Many(T) return { all = List(T), next = Optional(Many(T)) } end" },
 	{ "Function({ Many(Function({}, {})) }, {})", "contains a function", "function Many(T) return { all = List(T) } end" },
 	{ "String", "neither a function nor a record" },
@@ -49,7 +49,7 @@ local READ = {
 	{ "Map(String, Number)", { "[]", '[["a",1]]' }, { '["a",1]', '[["a","1"]]', '[["a"]]', '{"a":1}' } },
 	{ "Set(Number)", { "[]", "[1,2]" }, { '["1"]', "1" } },
 	{ "Optional(Boolean)", { "true", "false", "null" }, { "1", '"true"' } },
-	{ 'OneOf({ is = "x", n = Number }, { is = "y" })', { '{"is":"x","n":1}', '{"is":"y"}' }, { '{"is":"x"}', '{"is":"y","n":1}', '{"is":"z"}', '"x"', "{}" } },
+	{ 'OneOf({ discriminator = "x", n = Number }, { discriminator = "y" })', { '{"discriminator":"x","n":1}', '{"discriminator":"y"}' }, { '{"discriminator":"x"}', '{"discriminator":"y","n":1}', '{"discriminator":"z"}', '"x"', "{}" } },
 }
 
 local failures, count = {}, #CASES
@@ -120,10 +120,10 @@ for _, case in ipairs(READ) do
 end
 -- Keys in order, as the computer sends a value only if its text is another one.
 count = count + 1
-local counted = made_of("local M = {}\n--: Got = OneOf({ is = \"here\", by = Map(String, List(Number)), all = Set(Number) }, " .. WAITS .. ")\n--: Songs = { f = Function({}, { Got }) }\n--: Handed = { songs = Songs }\nreturn M\n",
-	function() return { is = "here", by = { b = { 1, 2 }, a = {}, c = { 3 } }, all = { [3] = true, [1] = true, [2] = true } } end)
+local counted = made_of("local M = {}\n--: Got = OneOf({ discriminator = \"here\", by = Map(String, List(Number)), all = Set(Number) }, " .. WAITS .. ")\n--: Songs = { f = Function({}, { Got }) }\n--: Handed = { songs = Songs }\nreturn M\n",
+	function() return { discriminator = "here", by = { b = { 1, 2 }, a = {}, c = { 3 } }, all = { [3] = true, [1] = true, [2] = true } } end)
 local text = counted.prepare({})()
-if text ~= '{"all":[1,2,3],"by":[["a",[]],["b",[1,2]],["c",[3]]],"is":"here"}' then
+if text ~= '{"all":[1,2,3],"by":[["a",[]],["b",[1,2]],["c",[3]]],"discriminator":"here"}' then
 	failures[#failures + 1] = "written as " .. tostring(text)
 end
 for _, failure in ipairs(failures) do

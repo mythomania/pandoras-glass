@@ -81,7 +81,7 @@ return function(o)
 	end)
 	if not stop then o.log("Can't ask for passwords of servers: " .. tostring(trouble)) end
 	local made = remotes.new({ dependencies = tools, read = sftp.service(assert((sys.files.read_file(o.root .. "/data/net/sftp.packets")))), on_server_state_changed = function(server)
-		if remote and remote.state(server).is == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
+		if remote and remote.state(server).discriminator == "there" then for key in pairs(asked_before) do if key:sub(1, #server + 1) == server .. "\0" then asked_before[key] = nil end end end
 		o.changed(server)
 	end, program = function(arguments, token)
 		local all = {} --: is(all, List(String))

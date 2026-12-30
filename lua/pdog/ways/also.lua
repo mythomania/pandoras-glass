@@ -60,7 +60,7 @@ function M.saved_of(around, as)
 	--: is(around, way.ViewerContext); is(as, String)
 	--: returns(Optional(json.Json))
 	local saved = around.saved_state
-	return type(saved) == "table" and saved.is == "object" and saved.fields[as] or nil
+	return type(saved) == "table" and saved.discriminator == "object" and saved.fields[as] or nil
 end
 
 function M.new(inner, o)
@@ -147,7 +147,7 @@ function M.new(inner, o)
 					--: is(one, way.View)
 					--: returns()
 					local out = one.serialize_state()
-					if type(out) == "table" and out.is == "object" then for name, value in pairs(out.fields) do fields[name] = value end else end
+					if type(out) == "table" and out.discriminator == "object" then for name, value in pairs(out.fields) do fields[name] = value end else end
 				end
 				add(first)
 				for _, one in ipairs(offered) do
@@ -157,7 +157,7 @@ function M.new(inner, o)
 				local other = shown
 				if other then fields.as = other.view_id end
 				if went_back then fields.went_back = true end
-				return { is = "object", fields = fields }
+				return { discriminator = "object", fields = fields }
 			end, actions = function()
 				noted:read("")
 				take_tools()
@@ -297,7 +297,7 @@ function M.new(inner, o)
 			show = show_other
 			put(first)
 			local saved = around.saved_state
-			local fields = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(fields, Map(String, json.Json))
+			local fields = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(fields, Map(String, json.Json))
 			went_back = fields.went_back == true
 			for _, one in ipairs(offered) do
 				local first_of = one.is_initial_view
@@ -317,7 +317,7 @@ function M.new(inner, o)
 		inner.open(around, function(view)
 			if not view then return told(nil) end
 			around.begins(function(begins)
-				if begins.is ~= "done" then return told(view) end
+				if begins.discriminator ~= "done" then return told(view) end
 				local offered = {} --: is(offered, List(AlternativeView))
 				local function ask(i)
 					--: is(i, Number)

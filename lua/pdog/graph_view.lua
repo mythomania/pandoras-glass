@@ -338,9 +338,9 @@ function M.new(o)
 			local node, part = line.node, line.part
 			if not part then
 				local children = {} --: is(children, List(things.PageElement))
-				if has_more(node) then children[1] = { kind = "group", key = "mark", style_rule = MARKED, children = { { kind = "text", key = "sign", style_rule = sheet[open[node] and "open" or "closed"] or NONE, text = "" } } } end
-				children[#children + 1] = { kind = "text", key = "said", style_rule = rule_of("said", nil, nil), text = node.title }
-				out[1] = { style_rule = rule_of("name", nil, nil), page_element = { kind = "group", key = "in", style_rule = sheet["in"], children = children } }
+				if has_more(node) then children[1] = { discriminator = "group", key = "mark", style_rule = MARKED, children = { { discriminator = "text", key = "sign", style_rule = sheet[open[node] and "open" or "closed"] or NONE, text = "" } } } end
+				children[#children + 1] = { discriminator = "text", key = "said", style_rule = rule_of("said", nil, nil), text = node.title }
+				out[1] = { style_rule = rule_of("name", nil, nil), page_element = { discriminator = "group", key = "in", style_rule = sheet["in"], children = children } }
 				local about = {} --: is(about, List(String))
 				if node.node_type ~= node.title then about[1] = node.node_type end
 				if node.state then about[#about + 1] = node.state end
@@ -394,9 +394,9 @@ function M.new(o)
 		if colors ~= drawn_with then drawing, large, drawn_with = nil, nil, colors end
 		local now, all = searched, {} --: is(all, List(things.PageElement))
 		for i, one in ipairs(top) do all[i] = one end
-		if graph.omitted_content then all[#all + 1] = { kind = "text", key = "left_out", style_rule = sheet.trouble, text = "Too large to show everything. Left out: " .. graph.omitted_content } end
+		if graph.omitted_content then all[#all + 1] = { discriminator = "text", key = "left_out", style_rule = sheet.trouble, text = "Too large to show everything. Left out: " .. graph.omitted_content } end
 		if now then
-			all[#all + 1] = { kind = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
+			all[#all + 1] = { discriminator = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
 				if how == "enter" then
 					find(now:text())
 					now:ask()
@@ -406,8 +406,8 @@ function M.new(o)
 		end
 		if not row or row_with ~= sheet then row, row_with = row_in(sheet), sheet end
 		local rows = row
-		return { title = o.name, style_sheet = sheet, top = all, main = { kind = "plane", key = "graph", label = o.name, w = graph.w, h = graph.h, picture = "graph", plane = plane, marks = marks, list = list },
-			sidebar = { kind = "group", key = "outline", label = "Nodes", children = { { kind = "table", key = "nodes", style_rule = sheet.table, row_look = sheet.row, name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, source = source, row = rows, list = list } } } }
+		return { title = o.name, style_sheet = sheet, top = all, main = { discriminator = "plane", key = "graph", label = o.name, w = graph.w, h = graph.h, picture = "graph", plane = plane, marks = marks, list = list },
+			sidebar = { discriminator = "group", key = "outline", label = "Nodes", children = { { discriminator = "table", key = "nodes", style_rule = sheet.table, row_look = sheet.row, name = "Nodes", columns = { { name = "Name" }, { name = "Value" } }, source = source, row = rows, list = list } } } }
 	end }
 end
 

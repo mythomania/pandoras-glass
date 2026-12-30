@@ -81,7 +81,7 @@ local function split(is_tight, too_high)
 	end } --: is(own, elements.LayoutManager)
 	return own
 end
-local EMPTY = { kind = "group", arrange = FULL, children = {} } --: is(EMPTY, elements.Element)
+local EMPTY = { discriminator = "group", arrange = FULL, children = {} } --: is(EMPTY, elements.Element)
 
 return function(o)
 	--: is(o, presentations.SidePreviewContext)
@@ -169,7 +169,7 @@ return function(o)
 	local function grown()
 		--: returns(Optional({ w = Number, by = Number }))
 		local kept = options.saved_presentation_state[GREW]
-		if type(kept) == "table" and kept.is == "object" then
+		if type(kept) == "table" and kept.discriminator == "object" then
 			local w, by = kept.fields.w, kept.fields.by
 			if type(w) == "number" and type(by) == "number" then return { w = w, by = by } end
 		else end
@@ -192,7 +192,7 @@ return function(o)
 		window.move_and_resize(function(room)
 			local w = by < 0 and before_w + by or math.max(before_w, math.min(before_w + by, room.w))
 			if w == before_w then return nil end
-			if by > 0 then options.remember(GREW, { is = "object", fields = { w = w, by = w - before_w } }) end
+			if by > 0 then options.remember(GREW, { discriminator = "object", fields = { w = w, by = w - before_w } }) end
 			return { x = by > 0 and math.min(0, math.max(room.x, room.x + room.w - w)) or 0, y = 0, w = w, h = before_h }
 		end, function() end)
 	end
@@ -206,38 +206,38 @@ return function(o)
 		local ask = side.get_width_px() and side.several
 		local several = ask and ask() or nil
 		if not is_whole then several_shown = several end
-		if not several then return { title = "", style_sheet = options.get_theme().unknown, top = {}, main = { kind = "text", key = "says", text = says } } end
+		if not several then return { title = "", style_sheet = options.get_theme().unknown, top = {}, main = { discriminator = "text", key = "says", text = says } } end
 		local look, now = several.look, facts
 		local children = {} --: is(children, List(things.PageElement))
 		local function whole()
 			--: returns(things.Page)
-			local all = { kind = "group", key = "several", style_rule = look.several, children = children } --: is(all, things.PageElement)
-			return { title = "", style_sheet = look, top = is_whole and { all } or {}, main = is_whole and { kind = "text", key = "nothing", text = "" } or all }
+			local all = { discriminator = "group", key = "several", style_rule = look.several, children = children } --: is(all, things.PageElement)
+			return { title = "", style_sheet = look, top = is_whole and { all } or {}, main = is_whole and { discriminator = "text", key = "nothing", text = "" } or all }
 		end
 		if not is_whole and several.count > MOST then children[1] = several.tiles() end
-		local said = { { kind = "text", key = "count", style_rule = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.PageElement))
+		local said = { { discriminator = "text", key = "count", style_rule = look.count, text = json.number(several.count) .. " items" } } --: is(said, List(things.PageElement))
 		-- Until it has stayed the same for a moment, only how many they are is said.
 		if not now or now.count ~= several.count then
-			children[#children + 1] = { kind = "group", key = "facts", style_rule = look.facts, children = said }
+			children[#children + 1] = { discriminator = "group", key = "facts", style_rule = look.facts, children = said }
 			return whole()
 		end
 		local summed = now.summed
-		if summed.kinds ~= "" then said[#said + 1] = { kind = "text", key = "kinds", style_rule = look.kinds, text = summed.kinds } end
+		if summed.kinds ~= "" then said[#said + 1] = { discriminator = "text", key = "kinds", style_rule = look.kinds, text = summed.kinds } end
 		for i, line in ipairs(summed.lines) do
-			said[#said + 1] = { kind = "group", key = "fact " .. i, style_rule = look.fact, children = { { kind = "text", key = "label", style_rule = look.fact_label, text = line.label }, { kind = "text", key = "text", style_rule = look.fact_text, text = line.text } } }
+			said[#said + 1] = { discriminator = "group", key = "fact " .. i, style_rule = look.fact, children = { { discriminator = "text", key = "label", style_rule = look.fact_label, text = line.label }, { discriminator = "text", key = "text", style_rule = look.fact_text, text = line.text } } }
 		end
-		children[#children + 1] = { kind = "group", key = "facts", style_rule = look.facts, children = said }
+		children[#children + 1] = { discriminator = "group", key = "facts", style_rule = look.facts, children = said }
 		local unread = summed.unread
 		if #unread > 0 then
-			children[#children + 1] = { kind = "group", key = "unread", style_rule = look.unread, children = { { kind = "text", key = "count", style_rule = look.fact_label, text = #unread == 1 and "1 file not read" or json.number(#unread) .. " files not read" },
-				{ kind = "button", key = "read", style_rule = look.action, text = "Read all", press = function() several.read(unread) end } } }
+			children[#children + 1] = { discriminator = "group", key = "unread", style_rule = look.unread, children = { { discriminator = "text", key = "count", style_rule = look.fact_label, text = #unread == 1 and "1 file not read" or json.number(#unread) .. " files not read" },
+				{ discriminator = "button", key = "read", style_rule = look.action, text = "Read all", press = function() several.read(unread) end } } }
 		end
 		local buttons = {} --: is(buttons, List(things.PageElement))
 		for i, one in ipairs(now.actions) do
 			local id = one.id
-			buttons[i] = { kind = "button", key = "do " .. id, style_rule = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
+			buttons[i] = { discriminator = "button", key = "do " .. id, style_rule = look.action, states = one.is_destructive and { "destructive" } or nil, text = one.label, press = function() o.run(id) end }
 		end
-		if #buttons > 0 then children[#children + 1] = { kind = "group", key = "actions", style_rule = look.actions, label = "Actions", children = buttons } end
+		if #buttons > 0 then children[#children + 1] = { discriminator = "group", key = "actions", style_rule = look.actions, label = "Actions", children = buttons } end
 		return whole()
 	end
 	-- Below several previews, where all of it has room. Another one than what scrolls, as that is never asked how high it would be.
@@ -270,18 +270,18 @@ return function(o)
 		if count ~= 1 then tell(count == 0 and "Select an item to preview it" or json.number(count) .. " items") end
 		if count > 1 or facts then gather_soon() end
 		local says_part = elements.create_part("says", ground)
-		if #currents == 0 then return { kind = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { says_part } } end
+		if #currents == 0 then return { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { says_part } } end
 		local children = {} --: is(children, List(elements.Element))
 		for i, each in ipairs(currents) do
 			local inside = each.one.element()
 			if #currents == 1 then
 				if each.why then tell(each.why) elseif count == 1 then tell("") end
-				return { kind = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or says_part } }
+				return { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or says_part } }
 			end
-			children[i] = { kind = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or EMPTY } }
+			children[i] = { discriminator = "group", arrange = FULL, clip = { border = 0, corner_radius = 0 }, children = { inside or EMPTY } }
 		end
 		children[#children + 1] = is_tight and says_part or elements.create_part("says_whole", ground_whole)
-		return { kind = "group", arrange = is_tight and TIGHT or NEEDED, children = children }
+		return { discriminator = "group", arrange = is_tight and TIGHT or NEEDED, children = children }
 	end
 	local function width_in(w)
 		--: is(w, Number)
@@ -340,14 +340,14 @@ return function(o)
 			end
 			local children = { content } --: is(children, List(elements.Element))
 			if wide then
-				children[2] = { kind = "group", key = "side_preview_edge", arrange = FULL, is = { role = "separator", name = "Width of the preview", cursor = "col_resize", should_preserve_focus = true, drag = drag }, children = { { kind = "drawing", w = 0, h = 0, draw = line, args = { options.get_theme().colors.line } } } }
+				children[2] = { discriminator = "group", key = "side_preview_edge", arrange = FULL, is = { role = "separator", name = "Width of the preview", cursor = "col_resize", should_preserve_focus = true, drag = drag }, children = { { discriminator = "drawing", w = 0, h = 0, draw = line, args = { options.get_theme().colors.line } } } }
 				children[3] = elements.create_part("side_preview", pane)
 			elseif #currents > 0 or wanted_at ~= "" then
 				wanted, wanted_at = {}, ""
 				if waiting then all_timers:cancel_timer(waiting) end
 				waiting = all_timers:schedule_after(0, follow)
 			end
-			return { kind = "group", arrange = arrange_now(), children = children }
+			return { discriminator = "group", arrange = arrange_now(), children = children }
 		end
 	end
 	local out = nested.route(options, function()

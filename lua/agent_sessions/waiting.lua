@@ -37,7 +37,7 @@ function M.notify(options)
 
 	local function hear_answer(result)
 		--: is(result, results.Result(results.NoValue))
-		if result.is == "done" then return end
+		if result.discriminator == "done" then return end
 		options.hear_trouble("the answer didn't arrive: " .. results.error_message_from_result(result))
 	end
 	--: is(hear_answer, results.ResultCallback(results.NoValue))
@@ -53,14 +53,14 @@ function M.notify(options)
 		--: is(take_back, Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })))
 		steps.set_current_operation(notifier.find_abilities(function(found)
 			if is_gone then return end
-			local can_answer = found.is == "done" and found.value.has_answers
+			local can_answer = found.discriminator == "done" and found.value.has_answers
 			local none = {} --: is(none, List(String))
 			local notification = { title = title, text = text, urgency = "normal", answers = can_answer and answers or none } --: is(notification, notifiers.Notification)
 			steps.set_current_operation(notifier.show_notification(notification, function(result)
-				if result.is == "stopped" then return end
-				if result.is ~= "done" then return options.hear_trouble("nobody was told: " .. results.error_message_from_result(result)) end
+				if result.discriminator == "stopped" then return end
+				if result.discriminator ~= "done" then return options.hear_trouble("nobody was told: " .. results.error_message_from_result(result)) end
 				local reaction = result.value
-				local handed_on, chosen = reaction.is == "handed on" and reaction, reaction.is == "chosen" and reaction
+				local handed_on, chosen = reaction.discriminator == "handed on" and reaction, reaction.discriminator == "chosen" and reaction
 				if handed_on and is_gone then handed_on.withdraw_notification(function() end) end
 				if handed_on then take_back = handed_on.withdraw_notification end
 				if chosen and not is_gone then choose(chosen.answer_index) end
@@ -100,7 +100,7 @@ function M.notify(options)
 		running[#running + 1] = permissions.follow_requests({ started = function() end, interrupted = options.hear_trouble, on_event = function(happening)
 			--: is(happening, sessions.Asking)
 			if is_over then return end
-			if happening.is == "asked" then
+			if happening.discriminator == "asked" then
 				asked[#asked + 1] = { request = happening.request, shown = show_request(happening.request) }
 				return
 			end
@@ -142,8 +142,8 @@ function M.notify(options)
 			shown[key], before[key] = before[key] or make(), nil
 		end
 		local none = {} --: is(none, List(sessions.Wait))
-		for _, wait in ipairs(state.is == "waiting" and state.waits_for or none) do
-			local question, permission = wait.is == "question" and wait, wait.is == "permission" and wait
+		for _, wait in ipairs(state.discriminator == "waiting" and state.waits_for or none) do
+			local question, permission = wait.discriminator == "question" and wait, wait.discriminator == "permission" and wait
 			if question then
 				local texts = { "question" }
 				--: is(texts, List(String))
@@ -155,17 +155,17 @@ function M.notify(options)
 				keep("permission\n" .. text, function() return show(name .. " asks to be allowed", text, {}, function() end) end)
 			end
 		end
-		local ended = state.is == "ended" and state
+		local ended = state.discriminator == "ended" and state
 		if ended and was_working then keep("ended", function() return show(name .. " has ended", ended.why, {}, function() end) end) end
-		local is_idle = state.is == "idle"
+		local is_idle = state.discriminator == "idle"
 		if is_idle and was_working and options.also_when_done then keep("done", function() return show(name .. " is done", "", {}, function() end) end) end
-		was_working = state.is == "working" or state.is == "waiting"
+		was_working = state.discriminator == "working" or state.discriminator == "waiting"
 		for _, one in pairs(before) do one.take_away() end
 	end
 	if follow then
 		running[#running + 1] = follow({ started = function() end, interrupted = options.hear_trouble, on_event = function(happening)
 			--: is(happening, sessions.Happening)
-			local change = happening.is == "state" and happening
+			local change = happening.discriminator == "state" and happening
 			if change and not is_over then hear_state(change.state) end
 		end })
 	end

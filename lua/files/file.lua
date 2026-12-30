@@ -60,7 +60,7 @@ local function finish(steps, writing, told)
 	--: is(told, results.ResultCallback(T))
 	--: returns()
 	steps.set_current_operation(writing.finish(function(result)
-		if result.is == "done" then return told(result) end
+		if result.discriminator == "done" then return told(result) end
 		writing.cancel(function() told(result) end)
 	end))
 end
@@ -74,17 +74,17 @@ function M.write_whole(begin, content, piece_bytes, told)
 	local steps = results.steps_with_progress()
 	steps.set_current_operation(begin(function(begun)
 		--: is(begun, results.Result(results.Writing(T)))
-		if begun.is ~= "done" then return told(begun) end
+		if begun.discriminator ~= "done" then return told(begun) end
 		local writing, at = begun.value, 0
 		local function go_on()
 			--: returns()
 			if steps.is_stopped() then
-				writing.cancel(function() told({ is = "stopped" }) end)
+				writing.cancel(function() told({ discriminator = "stopped" }) end)
 				return
 			end
 			if at >= #content then return finish(steps, writing, told) end
 			steps.set_current_operation(writing.write(content:sub(at + 1, at + piece_bytes), function(result)
-				if result.is ~= "done" then return writing.cancel(function() told(result) end) end
+				if result.discriminator ~= "done" then return writing.cancel(function() told(result) end) end
 				at = math.min(at + piece_bytes, #content)
 				steps.report_progress({ completed_count = at, total = #content, unit = "bytes" })
 				go_on()
@@ -104,16 +104,16 @@ function M.read_in_pieces(file, piece_bytes, take, told)
 	local steps, at, size = results.steps_with_progress(), 0, file.size_bytes
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = piece_bytes }, function(part)
-			if part.is ~= "done" then return told(part) end
+			if part.discriminator ~= "done" then return told(part) end
 			local piece = part.value
 			if piece == "" then
 				if size and at < size then return told(results.failed("the file is shorter than expected")) end
 				return told(results.success_without_value)
 			end
 			steps.set_current_operation(take(piece, function(taken)
-				if taken.is ~= "done" then return told(taken) end
+				if taken.discriminator ~= "done" then return told(taken) end
 				at = at + #piece
 				steps.report_progress({ completed_count = at, total = size, unit = "bytes" })
 				if size and at >= size then return told(results.success_without_value) end
@@ -134,7 +134,7 @@ function M.read_whole(file, told)
 	local function go_on()
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = count, count_bytes = M.PIECE }, function(part)
-			if part.is ~= "done" then return told(part) end
+			if part.discriminator ~= "done" then return told(part) end
 			local piece = part.value
 			pieces[#pieces + 1] = piece
 			count = count + #piece
@@ -142,7 +142,7 @@ function M.read_whole(file, told)
 			if why then return told(results.failed(why)) end
 			steps.report_progress({ completed_count = count, total = file.size_bytes, unit = "bytes" })
 			if #piece < M.PIECE then return told(results.success(table.concat(pieces))) end
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			go_on()
 		end))
 	end
@@ -158,11 +158,11 @@ function M.find_size(file, told)
 	local function go_on()
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = count, count_bytes = size and 1 or M.PIECE }, function(part)
-			if part.is ~= "done" then return told(part) end
+			if part.discriminator ~= "done" then return told(part) end
 			if size then return told(results.success(size)) end
 			count = count + #part.value
 			if #part.value < M.PIECE then return told(results.success(count)) end
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			go_on()
 		end))
 	end
@@ -178,10 +178,10 @@ function M.write_content(from, begin, told)
 	local steps = results.steps_with_progress()
 	steps.set_current_operation(begin(function(begun)
 		--: is(begun, results.Result(results.Writing(T)))
-		if begun.is ~= "done" then return told(begun) end
+		if begun.discriminator ~= "done" then return told(begun) end
 		local writing = begun.value
 		local reading = M.read_in_pieces(from, M.PIECE, writing.write, function(result)
-			if result.is == "done" then return finish(steps, writing, told) end
+			if result.discriminator == "done" then return finish(steps, writing, told) end
 			writing.cancel(function() told(result) end)
 		end)
 		local follow = reading.follow_progress

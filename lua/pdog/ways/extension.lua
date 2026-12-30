@@ -153,7 +153,7 @@ function M.new(here, document, list_at)
 			--: returns()
 			look(function(found)
 				if is_closed then return end
-				if found.is == "done" then
+				if found.discriminator == "done" then
 					local own = found.value
 					local folder = not own.from_file and own.contents_at and disk.path_from_address(own.contents_at) or nil
 					shown, text, is_gone = own, write(own.shown_package, value_of, folder), false
@@ -191,7 +191,7 @@ function M.new(here, document, list_at)
 			end
 			around.resource_client.find_resource(at, function(found)
 				if is_closed then return end
-				if found.is ~= "done" then return around.show_message("The link's target isn't in the extension.") end
+				if found.discriminator ~= "done" then return around.show_message("The link's target isn't in the extension.") end
 				here.show_address(at, names[#names] or "")
 			end)
 		end
@@ -324,7 +324,7 @@ function M.new(here, document, list_at)
 				if is_file then
 					for _, program in ipairs(programs) do
 						known.look_at(program, function(found)
-							troubles[program.program_id] = found.is ~= "done" and results.error_message_from_result(found) or nil
+							troubles[program.program_id] = found.discriminator ~= "done" and results.error_message_from_result(found) or nil
 							if not is_closed then noted:record_change("installed") end
 						end)
 					end
@@ -337,12 +337,12 @@ function M.new(here, document, list_at)
 					local own = page()
 					local top, buttons, sheet = {}, {}, own.style_sheet --: is(top, List(things.PageElement)); is(buttons, List(things.PageElement))
 					if is_file then
-						for _, program in ipairs(programs) do top[#top + 1] = { kind = "text", key = "in " .. program.program_id, style_rule = sheet.path, text = said_of(program) } end
-						if #programs == 0 then top[#top + 1] = { kind = "text", key = "no app", style_rule = sheet.path, text = "No app found that this can be installed in." } end
+						for _, program in ipairs(programs) do top[#top + 1] = { discriminator = "text", key = "in " .. program.program_id, style_rule = sheet.path, text = said_of(program) } end
+						if #programs == 0 then top[#top + 1] = { discriminator = "text", key = "no app", style_rule = sheet.path, text = "No app found that this can be installed in." } end
 						for _, one in ipairs(own_actions()) do
-							buttons[#buttons + 1] = { kind = "button", key = one.id, style_rule = sheet.choice, text = around.label(one.id), press = function() around.run(one.id, { around.resource }) end }
+							buttons[#buttons + 1] = { discriminator = "button", key = one.id, style_rule = sheet.choice, text = around.label(one.id), press = function() around.run(one.id, { around.resource }) end }
 						end
-						if #buttons > 0 then top[#top + 1] = { kind = "group", key = "extension buttons", style_rule = sheet.both, children = buttons } end
+						if #buttons > 0 then top[#top + 1] = { discriminator = "group", key = "extension buttons", style_rule = sheet.both, children = buttons } end
 					end
 					for _, one in ipairs(own.top) do top[#top + 1] = one end
 					return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
@@ -370,11 +370,11 @@ function M.new(here, document, list_at)
 		show(around, function(hear)
 			local at = around.get_address()
 			here.open_package(at, function(opened)
-				if opened.is ~= "done" then return hear(opened) end
+				if opened.discriminator ~= "done" then return hear(opened) end
 				packages.find_inside(opened.value.package_inside, function(found)
-					if found.is ~= "done" then return hear(found) end
+					if found.discriminator ~= "done" then return hear(found) end
 					packages.read(found.value, function(read)
-						if read.is ~= "done" then return hear(read) end
+						if read.discriminator ~= "done" then return hear(read) end
 						local whole_at = disk.inside_at_of(around.resource_client, thing.strip_version(at))
 						local own = { shown_package = read.value, contents_at = whole_at and thing.in_folder(around.resource_client, whole_at, "extension"), from_file = opened.value.package_file } --: is(own, ShownExtension)
 						hear(results.success(own))
@@ -395,13 +395,13 @@ function M.new(here, document, list_at)
 		if place ~= list_at or not key then return told(nil) end
 		show(around, function(hear)
 			known.list_known_rows(function(rows)
-				if rows.is ~= "done" then return hear(rows) end
+				if rows.discriminator ~= "done" then return hear(rows) end
 				local found = known.extension_at(key)
 				local folder = found and found.there_extension.extension_folder
 				if not found then return hear(results.failed("it's no longer installed")) end
 				if not folder then return hear(results.failed("its folder can't be read")) end
 				packages.read(here.open_installed(folder), function(read)
-					if read.is ~= "done" then return hear(read) end
+					if read.discriminator ~= "done" then return hear(read) end
 					local own = { shown_package = read.value, contents_at = here.address_of_path(folder), from_file = nil } --: is(own, ShownExtension)
 					hear(results.success(own))
 				end)

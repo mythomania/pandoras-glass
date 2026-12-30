@@ -245,7 +245,7 @@ function M.serve(options)
 			return { cancel = function()
 				if is_over then return end
 				is_over = true
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end, function(list) options.say(telling.packed(list)) end)
 	end
@@ -282,10 +282,10 @@ function M.file(ask, path, ask_to_search, listen)
 		local question = { path, what }
 		for i, one in ipairs(rest) do question[i + 2] = one end
 		return whom(question, is_urgent, function(answer)
-			if answer.is ~= "done" then return told(answer) end
+			if answer.discriminator ~= "done" then return told(answer) end
 			local own = answer.value
 			if own[1] == "done" then return told(answer) end
-			if own[1] == "again" then return told({ is = "not now", error_message = own[2] or "", again_in_ms = 0 }) end
+			if own[1] == "again" then return told({ discriminator = "not now", error_message = own[2] or "", again_in_ms = 0 }) end
 			told(results.failed(own[2] or ""))
 		end)
 	end
@@ -297,7 +297,7 @@ function M.file(ask, path, ask_to_search, listen)
 	local function nothing(what, rest, told)
 		--: is(what, String); is(rest, List(String)); is(told, results.ResultCallback(Nothing))
 		--: returns(Running)
-		return send(what, rest, false, function(answer) if answer.is == "done" then told(results.success_without_value) else told(answer) end end)
+		return send(what, rest, false, function(answer) if answer.discriminator == "done" then told(results.success_without_value) else told(answer) end end)
 	end
 	-- The keys in an answer, after its first text.
 	local function list(told)
@@ -305,7 +305,7 @@ function M.file(ask, path, ask_to_search, listen)
 		--: returns(results.ResultCallback(List(String)))
 		return function(answer)
 			--: is(answer, results.Result(List(String)))
-			if answer.is ~= "done" then return told(answer) end
+			if answer.discriminator ~= "done" then return told(answer) end
 			local all = {}
 			--: is(all, List(String))
 			for i = 2, #answer.value do all[i - 1] = answer.value[i] end
@@ -317,7 +317,7 @@ function M.file(ask, path, ask_to_search, listen)
 		--: returns(results.ResultCallback(List(String)))
 		return function(answer)
 			--: is(answer, results.Result(List(String)))
-			if answer.is ~= "done" then return told(answer) end
+			if answer.discriminator ~= "done" then return told(answer) end
 			local taker = telling.taker(answer.value, 2)
 			local is_end, looked_at, unread, found = taker.text() == "yes", tonumber(taker.text()), {}, {}
 			--: is(unread, List(filed.Unread)); is(found, List(filed.Found))
@@ -335,7 +335,7 @@ function M.file(ask, path, ask_to_search, listen)
 	end
 	return { kept = function(what, rest, told) return send("kept " .. what, rest, true, list(told)) end, heard = function(hear) if listen then listen(path, hear) end end, begin_pass = function(told)
 		return send("begin", {}, false, function(answer)
-			if answer.is ~= "done" then return told(answer) end
+			if answer.discriminator ~= "done" then return told(answer) end
 			local begun = { token = answer.value[2] or "", is_whole = answer.value[3] == "yes" } --: is(begun, Begun)
 			told(results.success(begun))
 		end)
@@ -354,14 +354,14 @@ function M.file(ask, path, ask_to_search, listen)
 		take_out = function(keys, is_tree, told)
 			local rest = { is_tree and "tree" or "" }
 			for i, key in ipairs(keys) do rest[i + 1] = key end
-			return send("take out", rest, true, function(answer) if answer.is == "done" then told(results.success_without_value) else told(answer) end end)
+			return send("take out", rest, true, function(answer) if answer.discriminator == "done" then told(results.success_without_value) else told(answer) end end)
 		end, end_pass = function(token, is_all, looked_at, told) return nothing("end", { token, is_all and "all" or "", ("%.0f"):format(looked_at) }, told) end,
 		look_up = function(keys, names, told)
 			local rest = { tostring(#keys) } --: is(rest, List(String))
 			for _, key in ipairs(keys) do rest[#rest + 1] = key end
 			for _, name in ipairs(names) do rest[#rest + 1] = name end
 			return send_to(ask_to_search, "look up", rest, true, function(answer)
-				if answer.is ~= "done" then return told(answer) end
+				if answer.discriminator ~= "done" then return told(answer) end
 				local taker, all = telling.taker(answer.value, 2), {} --: is(all, List(filed.IndexedItem))
 				for i = 1, #keys do
 					local stamp = taker.text()
@@ -373,7 +373,7 @@ function M.file(ask, path, ask_to_search, listen)
 		list_unread = function(count, told) return send("unread", { tostring(count) }, false, list(told)) end, list_left = function(count, told) return send_to(ask_to_search, "unread", { tostring(count) }, true, list(told)) end, give_up = function(key, told) return nothing("give up", { key }, told) end,
 		count = function(names, told)
 			return send_to(ask_to_search, "count", names, true, function(answer)
-				if answer.is ~= "done" then return told(answer) end
+				if answer.discriminator ~= "done" then return told(answer) end
 				local own = answer.value
 				local counts = { count = tonumber(own[2]) or 0, count_unread = tonumber(own[3]) or 0, count_failed = tonumber(own[4]) or 0, true_counts_by_name = {} } --: is(counts, Counts)
 				for i, name in ipairs(names) do counts.true_counts_by_name[name] = tonumber(own[i + 4]) or 0 end

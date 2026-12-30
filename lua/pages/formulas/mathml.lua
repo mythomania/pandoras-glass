@@ -289,7 +289,7 @@ function M.find_unsupported_features(element)
 		if one.name == "annotation" or one.name == "annotation-xml" then return end
 		local index, is_token = 0, TOKENS[one.name]
 		for _, node in ipairs(one.nodes) do
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				if own and not is_token and node.text:find("%S") then say("text in <" .. one.name .. ">", one) end
 			else
 				index = index + 1
@@ -311,7 +311,7 @@ function M.read(source)
 		--: returns(Element)
 		local element = trees.element(tag.name, tag.attributes, -1, "math")
 		for _, node in ipairs(tag.nodes) do
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				local parts = {}
 				--: is(parts, List(String))
 				tags.decoded(source, node.start_byte, node.end_byte, true, function(text) parts[#parts + 1] = text end)
@@ -324,7 +324,7 @@ function M.read(source)
 		--: is(tag, Tag)
 		--: returns(Optional(Tag))
 		for _, node in ipairs(tag.nodes) do
-			if node.is == "element" then
+			if node.discriminator == "element" then
 				local one = node.name == "math" and node or find(node)
 				if one then return one end
 			else continue end

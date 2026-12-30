@@ -45,12 +45,12 @@ function M.ask(runner, steps, call, how, fail, next_)
 			local words_said = table.concat(said):gsub("%s+$", "")
 			local code = ending.code
 			if code then
-				if runner.is_busy_message(words_said) then return fail({ is = "not now", error_message = words_said, again_in_ms = nil }) end
+				if runner.is_busy_message(words_said) then return fail({ discriminator = "not now", error_message = words_said, again_in_ms = nil }) end
 				return fail(results.failed(words_said ~= "" and words_said or ("%s ended with %d"):format(runner.program.name, code)))
 			end
-			if how.has_side_effects then return fail({ is = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
-			if ending.stopped then return fail({ is = "stopped" }) end
-			fail({ is = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
+			if how.has_side_effects then return fail({ discriminator = "unclear", error_message = runner.program.name .. " was ended while it changed something" }) end
+			if ending.stopped then return fail({ discriminator = "stopped" }) end
+			fail({ discriminator = "not now", error_message = runner.program.name .. " was ended", again_in_ms = nil })
 		end })
 	if own then
 		local running = own
@@ -62,7 +62,7 @@ function M.ask(runner, steps, call, how, fail, next_)
 	end
 	local reason = why or "it can't be started"
 	runner.event_loop.schedule(function()
-		if refusal == "not_now" then fail({ is = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
+		if refusal == "not_now" then fail({ discriminator = "not now", error_message = reason, again_in_ms = nil }) else fail(results.failed(reason)) end
 	end, runner.event_loop.now_ms())
 end
 
@@ -107,7 +107,7 @@ function M.queued(runner, start, told)
 		if has_begun then return steps.operation.cancel() end
 		if is_over then return end
 		is_over = true
-		runner.event_loop.schedule(function() told({ is = "stopped" }) end, runner.event_loop.now_ms())
+		runner.event_loop.schedule(function() told({ discriminator = "stopped" }) end, runner.event_loop.now_ms())
 	end }
 end
 
@@ -140,7 +140,7 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 		--: returns()
 		steps.set_current_operation(results.list_all(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
+			if listed.discriminator ~= "done" then return fail(listed) end
 			local left = listed.value
 			local function go()
 				--: returns()
@@ -149,7 +149,7 @@ function M.clash(folder, tracked, wanted, steps, fail, next_)
 				local path = prefix .. entry.name
 				local matters = is_inside or places_to_be[path] or on_the_way[path]
 				if not matters then return go() end
-				if entry.is == "folder" then
+				if entry.discriminator == "folder" then
 					return look(entry, path .. "/", is_inside or places_to_be[path] == true, function(found)
 						if found then done(found) else go() end
 					end)

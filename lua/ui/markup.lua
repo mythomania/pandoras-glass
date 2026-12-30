@@ -25,9 +25,9 @@ local M = {}
 
 -- Attributes without a value have "".
 --: Attribute = { String, String }
---: ElementOrigin = OneOf({ is = "thing", page_element = things.PageElement, id_prefix = String }, { is = "item", item = things.Item }, { is = "row", table = things.Table, id = String, id_prefix = String }, { is = "one", choice_element = things.Choose, key = String }, { is = "dialog", dialog = things.Dialog })
---: Element = { kind = "element", tag = String, attributes = List(Attribute), children = List(HtmlNode), element_origin = Optional(ElementOrigin) }
---: Words = { kind = "words", text = String }
+--: ElementOrigin = OneOf({ discriminator = "thing", page_element = things.PageElement, id_prefix = String }, { discriminator = "item", item = things.Item }, { discriminator = "row", table = things.Table, id = String, id_prefix = String }, { discriminator = "one", choice_element = things.Choose, key = String }, { discriminator = "dialog", dialog = things.Dialog })
+--: Element = { discriminator = "element", tag = String, attributes = List(Attribute), children = List(HtmlNode), element_origin = Optional(ElementOrigin) }
+--: Words = { discriminator = "words", text = String }
 --: HtmlNode = OneOf(Element, Words)
 
 -- pictures(name): the program's picture with this name. is_stepped(name): whether that of a plane is available in tiles, which the script puts into a <picture> while scrolling. documents(name): the address of a frame with the document, on the same server (pages.framed). is_drawn(name): the script draws the document (page/drawn.js), so it's a canvas; is_written(name): or fills it with elements, so it's a <div>. rows(table) -> the first and the last row to include; the markup
@@ -77,7 +77,7 @@ end
 local function words(text)
 	--: is(text, String)
 	--: returns(HtmlNode)
-	return { kind = "words", text = text }
+	return { discriminator = "words", text = text }
 end
 
 
@@ -87,7 +87,7 @@ local function element(tag, attributes, children, from)
 	--: is(children, List(HtmlNode))
 	--: is(from, Optional(ElementOrigin))
 	--: returns(HtmlNode)
-	return { kind = "element", tag = tag, attributes = attributes, children = children, element_origin = from }
+	return { discriminator = "element", tag = tag, attributes = attributes, children = children, element_origin = from }
 end
 
 local Attributes = {}
@@ -142,8 +142,8 @@ local function field_of(on, el, id)
 	local all, text = attributes():add("id", id):add("class", class(el.style_rule, el.states)), el.field:text()
 	all:on("readonly", not el.field:can_change())
 	if el.field.is_focus_requested then on.asks = all end
-	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label):add("data-letters", el.letters).list, { words(text) }, { is = "thing", page_element = el, id_prefix = on.before }) end
-	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { is = "thing", page_element = el, id_prefix = on.before })
+	if el.field:has_lines() then return element("textarea", all:add("aria-label", el.label):add("data-letters", el.letters).list, { words(text) }, { discriminator = "thing", page_element = el, id_prefix = on.before }) end
+	local input = element("input", all:add("type", el.search and "search" or "text"):add("aria-label", el.label):add("value", text):add("autocomplete", "off").list, {}, { discriminator = "thing", page_element = el, id_prefix = on.before })
 	return el.search and element("search", {}, { input }) or input
 end
 
@@ -195,7 +195,7 @@ local function menu_of(on, items, name, id, top)
 		-- The first item gets the focus when the menu opens, as in a window.
 		all:on("autofocus", first)
 		first = false
-		local children = { element("button", all.list, written_on(on, one.text, nil, (more or one.checked_state) ~= nil), { is = "item", item = one }) }
+		local children = { element("button", all.list, written_on(on, one.text, nil, (more or one.checked_state) ~= nil), { discriminator = "item", item = one }) }
 		--: is(children, List(HtmlNode))
 		if more and not one.is_disabled then children[2] = menu_of(on, more(), one.text, inner, top) end
 		out[#out + 1] = element("li", { { "role", "none" } }, children)
@@ -348,7 +348,7 @@ local function row_of(on, el, id, index)
 		end
 		all:add("aria-selected", list.list_options.choice:is_key_selected(id) and "true" or "false"):add("tabindex", list.list_options.choice.active == id and "0" or "-1")
 	end
-	return element("tr", all.list, cells, { is = "row", table = el, id = id, id_prefix = before })
+	return element("tr", all.list, cells, { discriminator = "row", table = el, id = id, id_prefix = before })
 end
 
 local function table_of(on, el)
@@ -372,7 +372,7 @@ local function table_of(on, el)
 	local keys = shortcuts(el.keys)
 	-- Tab moves to the active row, or to the whole table if that row isn't in the page.
 	all:add("aria-keyshortcuts", keys ~= "" and keys or nil):add("tabindex", list and (reached and "-1" or "0") or nil)
-	return with_menu(on, element("table", all.list, { element("thead", {}, { element("tr", {}, heads) }), element("tbody", {}, rows) }, { is = "thing", page_element = el, id_prefix = on.before }),
+	return with_menu(on, element("table", all.list, { element("thead", {}, { element("tr", {}, heads) }), element("tbody", {}, rows) }, { discriminator = "thing", page_element = el, id_prefix = on.before }),
 		el.menu, el.name, own)
 end
 
@@ -417,9 +417,9 @@ local function choose_of(on, el, id)
 	if things.is_spread(el, on.look) then
 		for i = 1, source.count() do
 			local key = source.key_at(i)
-			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { is = "one", choice_element = el, key = key }, nil) end
+			if key then children[#children + 1] = check_of(attributes(), nil, source.name(key), key == el.value, el.off, id, key, { discriminator = "one", choice_element = el, key = key }, nil) end
 		end
-		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", page_element = el, id_prefix = on.before })
+		return element("fieldset", all:add("role", "radiogroup"):add("aria-label", el.label):on("disabled", el.off).list, children, { discriminator = "thing", page_element = el, id_prefix = on.before })
 	end
 	-- Otherwise, the browser would select the first option.
 	if not el.value then children[1] = element("option", { { "value", "" }, { "hidden", "" }, { "selected", "" } }, {}) end
@@ -431,7 +431,7 @@ local function choose_of(on, el, id)
 			children[#children + 1] = element("option", key == el.value and { value, { "selected", "" } } or { value }, { words(source.name(key)) })
 		end
 	end
-	return element("select", all:add("aria-label", el.label):on("disabled", el.off).list, children, { is = "thing", page_element = el, id_prefix = on.before })
+	return element("select", all:add("aria-label", el.label):on("disabled", el.off).list, children, { discriminator = "thing", page_element = el, id_prefix = on.before })
 end
 
 local function thing(on, el)
@@ -439,47 +439,47 @@ local function thing(on, el)
 	--: is(el, things.PageElement)
 	--: returns(List(HtmlNode))
 	local id = on.before .. id_of(el.key)
-	local all, from = attributes():add("id", id):add("class", class(el.style_rule, el.states)), { is = "thing", page_element = el, id_prefix = on.before }
+	local all, from = attributes():add("id", id):add("class", class(el.style_rule, el.states)), { discriminator = "thing", page_element = el, id_prefix = on.before }
 	--: is(from, ElementOrigin)
-	if el.kind == "heading" then return { element("h1", all.list, { words(el.text) }, from) }
-	elseif el.kind == "text" then
+	if el.discriminator == "heading" then return { element("h1", all.list, { words(el.text) }, from) }
+	elseif el.discriminator == "text" then
 		local done = el.done
 		if done then
 			all:add("role", "progressbar"):add("aria-label", el.label):add("aria-valuenow", ("%d"):format(math.floor(done * 100))):add("aria-valuetext", el.text)
 		else all:add("role", el.live) end
 		return { element(el.letters == "fixed" and "pre" or "p", all.list, { words(el.text) }, from) }
-	elseif el.kind == "picture" then return { picture_of(on, el.picture, all, el.label, from) }
-	elseif el.kind == "link" then
+	elseif el.discriminator == "picture" then return { picture_of(on, el.picture, all, el.label, from) }
+	elseif el.discriminator == "link" then
 		if not things.is_address(el.target_url) then error("a link can't lead to " .. el.target_url, 0) end
 		return { element("a", all:add("tabindex", on.is_in_list and "-1" or nil):add("href", el.target_url):add("aria-label", el.label ~= el.text and el.label or nil).list, written_on(on, el.text, el.picture, false), from) }
-	elseif el.kind == "button" then
+	elseif el.discriminator == "button" then
 		local keys, items, opens, closes = shortcuts(el.keys), el.menu, el.opens, el.closes
 		all:add("type", "button"):add("tabindex", on.is_in_list and "-1" or nil):on("disabled", el.is_disabled):add("aria-label", el.label ~= el.text and el.label or nil):add("title", el.text == "" and el.label or nil):add("aria-keyshortcuts", keys ~= "" and keys or nil)
 		if items then all:add("aria-haspopup", "menu"):add("popovertarget", "menu:" .. id)
 		elseif opens then all:add("command", "show-modal"):add("commandfor", dialog_id(on.options, opens))
 		elseif closes then all:add("command", "close"):add("commandfor", dialog_id(on.options, closes)) end
 		return with_menu(on, element("button", all.list, written_on(on, el.text, el.picture, items ~= nil), from), items, el.label or el.text, id)
-	elseif el.kind == "range" then
+	elseif el.discriminator == "range" then
 		-- With 100 for all of it, an arrow key goes 1 further in every browser.
 		all:add("type", "range"):add("tabindex", on.is_in_list and "-1" or nil):add("min", "0"):add("max", "100"):add("step", "any"):add("value", ("%d"):format(math.floor(el.value * 100)))
 		-- Its waveform: ui.styles clips the track with --wave and colors it up to --at.
 		local wave = el.waveform
 		if wave and wave.columns then all:add("data-wave", "1"):add("style", "--at: " .. math.floor(el.value * 1000 + 0.5) / 10 .. "%; --wave: " .. M.wave_shape(wave)) end
 		return { element("input", all:add("aria-label", el.label):add("aria-valuetext", el.text):on("disabled", el.off).list, {}, from) }
-	elseif el.kind == "meter" then
+	elseif el.discriminator == "meter" then
 		-- ui.styles fills it up to --at.
 		local share = math.max(0, math.min(1, el.value))
 		all:add("role", "meter"):add("aria-label", el.label):add("aria-valuemin", "0"):add("aria-valuemax", "100"):add("aria-valuenow", ("%d"):format(math.floor(share * 100 + 0.5))):add("aria-valuetext", el.text)
 		return { element("span", all:add("style", "--at: " .. math.floor(share * 1000 + 0.5) / 10 .. "%").list, {}, from) }
-	elseif el.kind == "field" then return { field_of(on, el, id) }
-	elseif el.kind == "check" then
+	elseif el.discriminator == "field" then return { field_of(on, el, id) }
+	elseif el.discriminator == "check" then
 		local states = {}
 		--: is(states, List(String))
 		if el.checked_state == "mixed" then states[1] = "mixed" end
 		for _, state in ipairs(el.states or {}) do states[#states + 1] = state end
 		return { check_of(attributes():add("id", id):add("class", class(el.style_rule, states)), states, el.text, el.checked_state == "true", el.off, nil, nil, from, el.label) }
-	elseif el.kind == "one_of" then return { choose_of(on, el, id) }
-	elseif el.kind == "unfold" then
+	elseif el.discriminator == "one_of" then return { choose_of(on, el, id) }
+	elseif el.discriminator == "unfold" then
 		local children = { element("summary", {}, { element("span", {}, { words(el.text) }) }) }
 		--: is(children, List(HtmlNode))
 		local outer = on.before
@@ -487,7 +487,7 @@ local function thing(on, el)
 		for _, piece in ipairs(on.thing(on, el.inside)) do children[#children + 1] = piece end
 		on.before = outer
 		return { element("details", all:on("open", el.open).list, children, from) }
-	elseif el.kind == "group" then
+	elseif el.discriminator == "group" then
 		local menu, before = el.menu, id .. "/"
 		if el.key == "" then
 			if menu then error("a group with a menu needs a key", 0) end
@@ -495,8 +495,8 @@ local function thing(on, el)
 		end
 		return with_menu(on, element(el.is_navigation and "nav" or "div", all:add("role", (el.label or menu) and not el.is_navigation and "group" or nil):add("aria-label", el.label):add("tabindex", menu and "0" or nil).list,
 			all_of(on, el.children, before), from), menu, el.label or "", id)
-	elseif el.kind == "plane" then return { plane_of(on, el, all, from, id) }
-	elseif el.kind == "document" then
+	elseif el.discriminator == "plane" then return { plane_of(on, el, all, from, id) }
+	elseif el.discriminator == "document" then
 		local documents, is_drawn, is_written = on.options.documents, on.options.is_drawn, on.options.is_written
 		-- One without a label is a picture of what is named beside it.
 		if is_written and is_written(el.document) and el.label == "" then return { element("div", all:add("role", "document"):add("aria-hidden", "true").list, {}, from) } end
@@ -552,7 +552,7 @@ function M.page(page, o)
 	if side then out[#out + 1] = element("aside", {}, all_of(on, { side }, before .. "side:")) end
 	for _, one in ipairs(page.dialogs or {}) do
 		out[#out + 1] = element("dialog", attributes():add("id", dialog_id(o, one.key)):add("class", class(one.style_rule, one.states)):add("aria-label", one.name):on("open", one.open).list,
-			all_of(on, one.children, dialog_id(o, one.key) .. "/"), { is = "dialog", dialog = one })
+			all_of(on, one.children, dialog_id(o, one.key) .. "/"), { discriminator = "dialog", dialog = one })
 	end
 	local asks = on.asks
 	if asks then asks:add("autofocus", "") end

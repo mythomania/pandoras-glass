@@ -11,7 +11,7 @@
 --   finding.at_hand(properties_of) -> an `ask` for by_asking, for properties that are available immediately
 --   finding.look(steps, properties, unread, conditions, fail, next_): checks one thing. next_(whether it matches, loss for a text that couldn't be read, or nil)
 --   finding.changed(findable, change) -> a Findable with change(thing) applied to each result, for example to convert different types to a common one for `all`
---   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.is:
+--   finding.all(tools, sources) -> a Findable of Arrivals. sources: { name, findable } each. Arrival.discriminator:
 --       "found": thing, source_name
 --       "trouble": result: this source failed and won't return more. The others continue
 --     Losses are prefixed with the name of the source. A part is returned as soon as any source has results. list_more waits for the next results, and only requests more from a source once all of its previous results have been returned
@@ -23,8 +23,8 @@ local M = {}
 --: local Running = results.Operation
 --: function SearchableSource(T) return { find_items = results.ReadOnly(Function({ List(property.Condition), results.ResultCallback(results.ListPage(T)) }, { Running })) } end
 --: function Source(T) return { name = String, findable = SearchableSource(T) } end
---: function Found(T) return { is = "found", source_name = String, item = T } end
---: SourceTrouble = { is = "trouble", source_name = String, result = results.ErrorResult }
+--: function Found(T) return { discriminator = "found", source_name = String, item = T } end
+--: SourceTrouble = { discriminator = "trouble", source_name = String, result = results.ErrorResult }
 --: function Arrival(T) return OneOf(Found(T), SourceTrouble) end
 --: function More(T) return Optional(Function({ results.ResultCallback(results.ListPage(T)) }, { Running })) end
 
@@ -40,11 +40,11 @@ function M.check_conditions(steps, properties, unread, conditions, fail, next_)
 	if not first then return next_(fits == true, nil) end
 	local open = first
 	steps.set_current_operation(open.read(function(read)
-		if read.is == "failed" then return next_(false, { lost_item_description = "the " .. open.name .. " of something", content = property.texts(properties, property.names.title)[1], reason = read.error_message }) end
-		if read.is ~= "done" then return fail(read) end
+		if read.discriminator == "failed" then return next_(false, { lost_item_description = "the " .. open.name .. " of something", content = property.texts(properties, property.names.title)[1], reason = read.error_message }) end
+		if read.discriminator ~= "done" then return fail(read) end
 		local now, left, text = {}, {}, read.value
 		--: is(now, List(property.Property)); is(left, List(property.UnreadText))
-		if text then now[1] = { is = "text", name = open.name, text = text } end
+		if text then now[1] = { discriminator = "text", name = open.name, text = text } end
 		for _, one in ipairs(properties) do now[#now + 1] = one end
 		for _, one in ipairs(unread or {}) do if one ~= open then left[#left + 1] = one end end
 		return M.check_conditions(steps, now, left, conditions, fail, next_)
@@ -64,14 +64,14 @@ function M.by_asking(list, ask_for)
 			--: is(tell, results.ResultCallback(results.ListPage(T)))
 			--: returns()
 			steps.set_current_operation(ask(function(part)
-				if part.is ~= "done" then return tell(part) end
+				if part.discriminator ~= "done" then return tell(part) end
 				local some, losses, more, at = {}, {}, part.value.list_more, 0
 				--: is(some, List(T)); is(losses, List(results.DataLoss))
 				for i, one in ipairs(part.value.losses) do losses[i] = one end
 				-- Uses tail calls, because a part can have any number of things.
 				local function next_one()
 					--: returns()
-					if steps.is_stopped() then return tell({ is = "stopped" }) end
+					if steps.is_stopped() then return tell({ discriminator = "stopped" }) end
 					at = at + 1
 					local thing = part.value.items[at]
 					if thing == nil then
@@ -86,7 +86,7 @@ function M.by_asking(list, ask_for)
 					local function fail(result)
 						--: is(result, results.ErrorResult)
 						--: returns()
-						if result.is ~= "failed" then return tell(result) end
+						if result.discriminator ~= "failed" then return tell(result) end
 						losses[#losses + 1] = { lost_item_description = "an item's properties", content = nil, reason = result.error_message }
 						return next_one()
 					end
@@ -129,7 +129,7 @@ function M.map_results(findable, change)
 		--: returns(results.ResultCallback(results.ListPage(T)))
 		return function(part)
 			--: is(part, results.Result(results.ListPage(T)))
-			if part.is ~= "done" then return told(part) end
+			if part.discriminator ~= "done" then return told(part) end
 			local all, more = {}, part.value.list_more
 			--: is(all, List(U))
 			for i, one in ipairs(part.value.items) do all[i] = change(one) end
@@ -161,9 +161,9 @@ function M.combine_sources(tools, sources)
 			asked[i] = how(function(part)
 				count_asked = count_asked - 1
 				asked[i] = nil
-				if part.is == "done" then
+				if part.discriminator == "done" then
 					for _, one in ipairs(part.value.items) do
-						local found = { is = "found", source_name = source.name, item = one } --: is(found, Found(T))
+						local found = { discriminator = "found", source_name = source.name, item = one } --: is(found, Found(T))
 						waiting[#waiting + 1] = found
 					end
 					for _, one in ipairs(part.value.losses) do
@@ -172,7 +172,7 @@ function M.combine_sources(tools, sources)
 					end
 					more[i] = part.value.list_more
 				else
-					local trouble = { is = "trouble", source_name = source.name, result = part } --: is(trouble, SourceTrouble)
+					local trouble = { discriminator = "trouble", source_name = source.name, result = part } --: is(trouble, SourceTrouble)
 					waiting[#waiting + 1] = trouble
 				end
 				tell_later()

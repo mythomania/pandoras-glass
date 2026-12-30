@@ -44,15 +44,15 @@ local WRONG, NOT_LET_IN, AGAIN, OTHER_STAMP, ENDS = 4000, 4001, 4002, 4003, 1001
 -- prepare reads the arguments, with web.values, and gives what then does the call. So an error of prepare is the page's
 -- fault, and one of the call is the thing's.
 -- What a reading's gives is JSON, or nil while it's waiting. It's called again whenever something it read has changed.
---: Reading = { kind = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
+--: Reading = { discriminator = "read", prepare = Function({ List(Json) }, { Function({}, { Optional(String) }) }) }
 -- What a question's gets is told the answer, as a function that writes it as JSON.
 --: Answer = Function({ Function({}, { String }) }, {})
---: Asking = { kind = "ask", prepare = Function({ List(Json) }, { Function({ Answer }, {}) }) }
+--: Asking = { discriminator = "ask", prepare = Function({ List(Json) }, { Function({ Answer }, {}) }) }
 -- What a change's gets is told once how it ended, now or later: why it's refused, for the person to read, "" if nothing is known of that, or
 -- nil. Until then no other change of that page is begun. What it reads and asks is answered meanwhile, as it's then, so that a page can go on
 -- showing things; a question about a change that hasn't ended has to wait by itself.
 --: End = Function({ Optional(String) }, {})
---: Changing = { kind = "change", prepare = Function({ List(Json) }, { Function({ End }, {}) }) }
+--: Changing = { discriminator = "change", prepare = Function({ List(Json) }, { Function({ End }, {}) }) }
 --: Crossing = OneOf(Reading, Asking, Changing)
 --: Things = Map(String, Map(String, Crossing))
 
@@ -155,7 +155,7 @@ function Line:first(device, asked)
 	for _, text in ipairs(asked) do
 		local entry = items_of(json.read(text))
 		local crossing = find(things, entry[1], entry[2])
-		if crossing.kind ~= "read" then error("not a reading: " .. text, 0) end
+		if crossing.discriminator ~= "read" then error("not a reading: " .. text, 0) end
 		local value = crossing.prepare(items_of(entry[3]))()
 		if value then out[#out + 1] = text:sub(1, -2) .. "," .. value .. "]" end
 	end
@@ -302,7 +302,7 @@ local function read(self, entry)
 	--: returns()
 	local r, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if r ~= self.next_reading then wrong("a reading out of order") end
-	if crossing.kind ~= "read" then error("not a reading", 0) end
+	if crossing.discriminator ~= "read" then error("not a reading", 0) end
 	local call, line = crossing.prepare(items_of(entry[5])), self.line
 	self.next_reading, self.reading_count = r + 1, self.reading_count + 1
 	if self.reading_count > MOST_READINGS then wrong("too many readings") end
@@ -345,7 +345,7 @@ local function ask(self, entry)
 	--: returns()
 	local q, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
 	if q ~= self.next_question then wrong("a question out of order") end
-	if crossing.kind ~= "ask" then error("not a question", 0) end
+	if crossing.discriminator ~= "ask" then error("not a question", 0) end
 	local call, line, is_open = crossing.prepare(items_of(entry[5])), self.line, true
 	self.next_question, self.question_count = q + 1, self.question_count + 1
 	if self.question_count > MOST_QUESTIONS then wrong("too many questions") end
@@ -382,7 +382,7 @@ local function change(self, entry)
 	local page, line = self.page, self.line
 	if not page then error("a change of a page that isn't known", 0) end
 	local n, crossing = whole(entry[2], 1), find(self.things, entry[3], entry[4])
-	if crossing.kind ~= "change" then error("not a change", 0) end
+	if crossing.discriminator ~= "change" then error("not a change", 0) end
 	local call = crossing.prepare(items_of(entry[5]))
 	if n <= page.last then
 		-- It came before, and the line broke before its answer was there.

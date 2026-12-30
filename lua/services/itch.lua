@@ -18,7 +18,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -61,7 +61,7 @@ function M.write_Game_sale(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.rate
 	if v1 ~= nil then fields.rate = M.write_number(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Game_sale(value)
 	--: is(value, Optional(Json))
@@ -82,7 +82,7 @@ function M.write_Game_user(value)
 	if v1 ~= nil then fields.display_name = M.write_text(v1) end
 	local v2 = value.username
 	if v2 ~= nil then fields.username = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Game_user(value)
 	--: is(value, Optional(Json))
@@ -120,7 +120,7 @@ function M.write_Game(value)
 	fields.url = M.write_text(value.url)
 	local v11 = value.user
 	if v11 ~= nil then fields.user = M.write_Game_user(v11) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Game(value)
 	--: is(value, Optional(Json))
@@ -158,7 +158,7 @@ function M.write_GetGame_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.game = M.write_Game(value.game)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GetGame_gives(value)
 	--: is(value, Optional(Json))
@@ -176,7 +176,7 @@ function M.write_List_of_Game(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Game(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Game(value)
 	--: is(value, Optional(Json))
@@ -202,7 +202,7 @@ function M.write_SearchGames_gives(value)
 	if v2 ~= nil then fields.page = M.write_number(v2) end
 	local v3 = value.per_page
 	if v3 ~= nil then fields.per_page = M.write_number(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_SearchGames_gives(value)
 	--: is(value, Optional(Json))
@@ -228,7 +228,7 @@ function M.getGame(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.id = M.write_number(arguments.id)
 	return connection.call("getGame", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_GetGame_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_GetGame_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -244,7 +244,7 @@ function M.searchGames(connection, arguments, done, hearing)
 	local v2 = arguments.page
 	if v2 ~= nil then own.page = M.write_number(v2) end
 	return connection.call("searchGames", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_SearchGames_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_SearchGames_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

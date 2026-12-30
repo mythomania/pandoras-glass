@@ -46,7 +46,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 --: Chunk = { first = Number, stamp = Number, epoch = Number, tries = Number, glyphs = List(Number) }
 --: Drawn = { list = display.DisplayList, ink = Number, x0 = Number, x1 = Number }
 -- axis: its number. section: its heading. first: the place of the first character of a row
---: Row = { is = OneOf("axis", "size", "section", "cells"), size = Number, section = Optional(characters.Section), first = Number, count = Number }
+--: Row = { discriminator = OneOf("axis", "size", "section", "cells"), size = Number, section = Optional(characters.Section), first = Number, count = Number }
 
 -- Logical pixels.
 local SIZES = { 14, 18, 24, 36, 48, 72 } --: is(SIZES, List(Number))
@@ -251,12 +251,12 @@ local function rows_of(self)
 		--: returns()
 		rows[#rows + 1], index[key] = key, row
 	end
-	for i, axis in ipairs(self.face.axes) do if not axis.is_hidden and axis.max > axis.min then add("axis " .. axis.tag, { is = "axis", size = 0, section = nil, first = i, count = 0 }) end end
-	for _, size in ipairs(SIZES) do add("size " .. size, { is = "size", size = size, section = nil, first = 0, count = 0 }) end
+	for i, axis in ipairs(self.face.axes) do if not axis.is_hidden and axis.max > axis.min then add("axis " .. axis.tag, { discriminator = "axis", size = 0, section = nil, first = i, count = 0 }) end end
+	for _, size in ipairs(SIZES) do add("size " .. size, { discriminator = "size", size = size, section = nil, first = 0, count = 0 }) end
 	for _, section in ipairs(self.sections) do
-		add("section " .. section.first_character_index, { is = "section", size = 0, section = section, first = section.first_character_index, count = 0 })
+		add("section " .. section.first_character_index, { discriminator = "section", size = 0, section = section, first = section.first_character_index, count = 0 })
 		for at = 0, section.count - 1, self.columns do
-			add("cells " .. section.first_character_index + at, { is = "cells", size = 0, section = section, first = section.first_character_index + at, count = min(self.columns, section.count - at) })
+			add("cells " .. section.first_character_index + at, { discriminator = "cells", size = 0, section = section, first = section.first_character_index + at, count = min(self.columns, section.count - at) })
 		end
 	end
 	self.keys, self.rows, self.places = rows, index, {}
@@ -266,7 +266,7 @@ end
 local function text(self, key, words, size, color)
 	--: is(self, View); is(key, String); is(words, String); is(size, Number); is(color, Number)
 	--: returns(elements.Element)
-	return { kind = "text", key = key, text = words, style = self.options.person.style(size), color = color, is_single_line = true }
+	return { discriminator = "text", key = key, text = words, style = self.options.person.style(size), color = color, is_single_line = true }
 end
 
 local function said(known, code)
@@ -288,9 +288,9 @@ local function cell(self, place)
 		self.changes:read("chunk " .. chunk.first)
 		self.changes:read("epoch")
 		self.changes:read("painted " .. glyph)
-		local children = { { kind = "drawing", key = "back", w = 0, h = 0, draw = back, args = { colors.hover_background_color } }, { kind = "drawing", key = "glyph", w = CELL, h = CELL, draw = self.draw_cell, args = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
+		local children = { { discriminator = "drawing", key = "back", w = 0, h = 0, draw = back, args = { colors.hover_background_color } }, { discriminator = "drawing", key = "glyph", w = CELL, h = CELL, draw = self.draw_cell, args = { place, chunk.stamp, self.epoch, self.painted[glyph] or 0, colors.ink }, parted = true } } --: is(children, List(elements.Element))
 		if self.over == place then
-			children[3] = { kind = "group", key = "hint", arrange = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { kind = "drawing", key = "plate", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
+			children[3] = { discriminator = "group", key = "hint", arrange = HINTED, overlay = { measure_and_place = arrange.place_below, on_outside_press = nil }, children = { { discriminator = "drawing", key = "plate", w = 0, h = 0, draw = plate, args = { colors.fill, colors.line } }, text(self, "name", words, HINT, colors.ink) } }
 		end
 		local function set_over(new)
 			--: is(new, Optional(Number))
@@ -305,7 +305,7 @@ local function cell(self, place)
 			self.options.copy(utf8.char(code))
 			self.options.show_message("Copied " .. ("U+%04X"):format(code) .. ".")
 		end, entered = function() set_over(place) end, on_pointer_leave = function() if self.over == place then set_over(nil) end end } --: is(is, controls.ControlProperties)
-		return { kind = "group", key = "cell", is_merged_with_inner_control = true, arrange = ON, is = is, children = children }
+		return { discriminator = "group", key = "cell", is_merged_with_inner_control = true, arrange = ON, is = is, children = children }
 	end)
 end
 
@@ -327,8 +327,8 @@ local function axis_row(self, axis)
 		if #name > #widest then widest = name end
 	end
 	local bar = { id = "axis", label = label, is_idle_hidden = function() return false end, list_items = function()
-		return { { is = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { is = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min) / range end, text = function() return written(value) end,
-			set = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { is = "text", id = "said", text = written(value), widest = written(-axis.max - 0.1), min_toolbar_width_px = nil } }
+		return { { discriminator = "text", id = "name", text = label, widest = widest, min_toolbar_width_px = nil }, { discriminator = "slider", id = "value", label = label, width_px = nil, value = function() return (value - axis.min) / range end, text = function() return written(value) end,
+			set = function(part) self.options.set_axis(axis.tag, axis.min + part * range) end, tip = nil, on_pointer_leave = nil, min_toolbar_width_px = nil }, { discriminator = "text", id = "said", text = written(value), widest = written(-axis.max - 0.1), min_toolbar_width_px = nil } }
 	end } --: is(bar, toolbars.Toolbar)
 	return toolbars.create_toolbar_element(bar, { person = self.options.person, colors = self.options.controls(), width_px = max(200, min(SLIDER, self.w - 2 * MARGIN)), run = function() end, on_hovered_tip_changed = function() end, wheel = function() end })
 end
@@ -339,34 +339,34 @@ local function item(self, key)
 	return elements.create_part(key, function()
 		self.changes:read("rows")
 		local row, colors = self.rows[key], self.options.colors()
-		if not row then return { kind = "drawing", w = 0, h = 0, draw = space, args = {} } end
+		if not row then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
 		local section = row.section
-		if row.is == "axis" then
+		if row.discriminator == "axis" then
 			local axis = self.face.axes[row.first]
-			if not axis then return { kind = "drawing", w = 0, h = 0, draw = space, args = {} } end
-			return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = COLUMN, children = { axis_row(self, axis), { kind = "drawing", key = "below", w = 0, h = 4, draw = space, args = {} } } } } }
-		elseif row.is == "size" then
+			if not axis then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
+			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, children = { axis_row(self, axis), { discriminator = "drawing", key = "below", w = 0, h = 4, draw = space, args = {} } } } } }
+		elseif row.discriminator == "size" then
 			self.changes:read("size " .. row.size)
 			self.changes:read("epoch")
 			self.changes:read("painted")
 			local one = nil --: is(one, Optional(Size))
 			for _, each in ipairs(self.sizes) do if each.size == row.size then one = each end end
-			if not one then return { kind = "drawing", w = 0, h = 0, draw = space, args = {} } end
+			if not one then return { discriminator = "drawing", w = 0, h = 0, draw = space, args = {} } end
 			local laid = one.laid
-			return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = COLUMN, is = { role = "img", name = ("%s, %d px"):format(self.text, row.size) }, children = {
+			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "img", name = ("%s, %d px"):format(self.text, row.size) }, children = {
 				text(self, "label", ("%d px"):format(row.size), LABEL, colors.secondary_text_color),
-				{ kind = "drawing", key = "sample", w = 0, h = ceil(laid and laid.height or row.size * HIGH), draw = one.draw, args = { colors.ink, one.stamp, self.epoch, self.paintings }, parted = true },
-				{ kind = "drawing", key = "below", w = 0, h = BETWEEN, draw = space, args = {} },
+				{ discriminator = "drawing", key = "sample", w = 0, h = ceil(laid and laid.height or row.size * HIGH), draw = one.draw, args = { colors.ink, one.stamp, self.epoch, self.paintings }, parted = true },
+				{ discriminator = "drawing", key = "below", w = 0, h = BETWEEN, draw = space, args = {} },
 			} } } }
-		elseif row.is == "section" and section then
-			return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.name }, children = {
-				{ kind = "drawing", key = "above", w = 0, h = BETWEEN, draw = space, args = {} },
+		elseif row.discriminator == "section" and section then
+			return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = COLUMN, is = { role = "heading", name = section.name }, children = {
+				{ discriminator = "drawing", key = "above", w = 0, h = BETWEEN, draw = space, args = {} },
 				text(self, "name", section.name, HINT + 1, colors.ink), text(self, "count", section.count == 1 and "1 character" or ("%d characters"):format(section.count), LABEL, colors.secondary_text_color),
 			} } } }
 		end
 		local cells = {} --: is(cells, List(elements.Element))
 		for i = 1, row.count do cells[i] = cell(self, row.first + i - 1) end
-		return { kind = "group", arrange = PADDED, children = { { kind = "group", key = "in", arrange = ROW, children = cells } } }
+		return { discriminator = "group", arrange = PADDED, children = { { discriminator = "group", key = "in", arrange = ROW, children = cells } } }
 	end)
 end
 
@@ -380,7 +380,7 @@ function View:element(key)
 		return #self.keys
 	end, key_at = function(index) return self.keys[index] end, index_of = function(name) return self.places[name], self.places[name] ~= nil end, name = function(name) return name end }
 	--: is(source, controls.Source)
-	local own = { kind = "view", key = key, bar = self.bar, source = source, item = function(name) return item(self, name) end, is = { role = "document", name = self.face.family, focusable = true },
+	local own = { discriminator = "view", key = key, bar = self.bar, source = source, item = function(name) return item(self, name) end, is = { role = "document", name = self.face.family, focusable = true },
 		fill = { leading_space_px = MARGIN, tail = MARGIN, find_item_delta_for_key = ROWS.find_item_delta_for_key, fill = function(items, room, index, offset)
 			self.w = room.w
 			local columns = max(1, floor((room.w - 2 * MARGIN) / CELL))

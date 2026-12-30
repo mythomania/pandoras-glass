@@ -147,7 +147,7 @@ function M.new(o)
 			if found then return told(found) end
 			read("clients", function(all)
 				--: is(all, Optional(Json))
-				if type(all) ~= "table" or all.is ~= "list" then return told(nil) end
+				if type(all) ~= "table" or all.discriminator ~= "list" then return told(nil) end
 				for _, each in ipairs(all.items) do
 					local own = found_in(each, tag)
 					if own then return told(own) end
@@ -516,7 +516,7 @@ function M.new(o)
 		--: returns()
 		read("clients", function(all)
 			--: is(all, Optional(Json))
-			if type(all) ~= "table" or all.is ~= "list" then return told(nil) end
+			if type(all) ~= "table" or all.discriminator ~= "list" then return told(nil) end
 			for _, each in ipairs(all.items) do
 				local own = place_in(each, tag, now)
 				if own then return told(own) end

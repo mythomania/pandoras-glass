@@ -229,10 +229,10 @@ function M.open(options)
 		--: returns()
 		local document, _, why = noted.open(tools, content, PARTS)
 		if not document then return told(results.failed(why or "it can't be read any more")) end
-		steps.set_current_operation(notebook.change({ { is = "new content", page = page, document = document, should_merge = true } }, function(changed)
-			if changed.is ~= "done" then return told(changed) end
+		steps.set_current_operation(notebook.change({ { discriminator = "new content", page = page, document = document, should_merge = true } }, function(changed)
+			if changed.discriminator ~= "done" then return told(changed) end
 			local note = changed.value.notes[1]
-			if note then next_(note) else told({ is = "unclear", error_message = "it was written, but the note no longer exists" }) end
+			if note then next_(note) else told({ discriminator = "unclear", error_message = "it was written, but the note no longer exists" }) end
 		end))
 	end
 
@@ -251,7 +251,7 @@ function M.open(options)
 			--: is(steps, results.OperationSequence); is(told, results.ResultCallback(T)); is(next_, Function({ notebooks.Page, Asked, Number }, {}))
 			--: returns()
 			steps.set_current_operation(page.note.read(function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local now = result.value.document.content
 				local found, at, count = nil, 0, 0
 				--: is(found, Optional(Asked))
@@ -272,10 +272,10 @@ function M.open(options)
 				local function lost(trouble)
 					--: is(trouble, results.ErrorResult)
 					--: returns()
-					told({ is = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
+					told({ discriminator = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
 				end
 				steps.set_current_operation(note.read(function(read)
-					if read.is ~= "done" then return lost(read) end
+					if read.discriminator ~= "done" then return lost(read) end
 					local own = asked_in(read.value.document.content)[at]
 					local card = own and make(read.value, own, at, side)
 					if card then told(results.success(card)) else lost(results.failed("it isn't there")) end
@@ -316,21 +316,21 @@ function M.open(options)
 		--: returns(Running)
 		local steps, all = results.create_operation_sequence(), {}
 		--: is(all, List(Card))
-		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { is = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
+		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { discriminator = "text has", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local at = 0
 			local function go_on()
 				--: returns()
 				at = at + 1
 				local note = listed.value[at]
 				if not note then return told(results.success(all)) end
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				local is_one = false
 				for _, tag in ipairs(property.texts(note.properties, property.names.tag)) do is_one = is_one or (tag .. "/"):sub(1, #options.tag + 1) == options.tag .. "/" end
 				if not is_one then return go_on() end
 				steps.set_current_operation(note.read(function(page)
-					if page.is == "done" then
+					if page.discriminator == "done" then
 						if page.value.document.format.name == markdown.FORMAT.name then
 							for number, asked in ipairs(asked_in(page.value.document.content)) do
 								for side = 1, #asked.sides do all[#all + 1] = make(page.value, asked, number, side) end
@@ -338,7 +338,7 @@ function M.open(options)
 						end
 						go_on()
 					-- It was removed meanwhile.
-					elseif page.is == "failed" then go_on()
+					elseif page.discriminator == "failed" then go_on()
 					else told(page) end
 				end))
 			end
@@ -361,11 +361,11 @@ function M.open(options)
 	return { name = options.tag, find_items = function(wanted, told)
 		return list(function(listed)
 			--: is(listed, results.Result(List(Card)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(Card))
 			for _, one in ipairs(listed.value) do
-				local known = { { is = "text", name = "question", text = documents.plain(one.question) }, { is = "text", name = "answer", text = documents.plain(one.answer) } }
+				local known = { { discriminator = "text", name = "question", text = documents.plain(one.question) }, { discriminator = "text", name = "answer", text = documents.plain(one.answer) } }
 				--: is(known, List(property.Property))
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.fits(known, wanted) then all[#all + 1] = one end
@@ -375,7 +375,7 @@ function M.open(options)
 	end, list_due = function(told)
 		return list(function(listed)
 			--: is(listed, results.Result(List(Card)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all, at = {}, {}
 			--: is(all, List(Card)); is(at, Map(Card, Number))
 			for i, one in ipairs(listed.value) do
@@ -398,27 +398,27 @@ function M.open(options)
 			--: is(note, notebooks.Note)
 			--: returns()
 			steps.set_current_operation(note.read(function(page)
-				if page.is ~= "done" then return told(page) end
+				if page.discriminator ~= "done" then return told(page) end
 				local content = page.value.document.content
 				local before = content:gsub("%s+$", "")
 				rewrite(steps, page.value, (before == "" and "" or before .. "\n\n") .. text .. "\n", told, function(now)
 					steps.set_current_operation(now.read(function(read)
-						local all = read.is == "done" and asked_in(read.value.document.content) or {}
+						local all = read.discriminator == "done" and asked_in(read.value.document.content) or {}
 						local own = all[#all]
-						local new = read.is == "done" and own and make(read.value, own, #all, 1)
-						if new then told(results.success(new)) else told({ is = "unclear", error_message = "it was written, but can't be found" }) end
+						local new = read.discriminator == "done" and own and make(read.value, own, #all, 1)
+						if new then told(results.success(new)) else told({ discriminator = "unclear", error_message = "it was written, but can't be found" }) end
 					end))
 				end)
 			end))
 		end
-		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { is = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
+		steps.set_current_operation(results.list_all(function(hear) return notebook.find_items({ { discriminator = "text is", name = property.names.tag, text = options.tag } }, hear) end, function(listed)
 			--: is(listed, results.Result(List(notebooks.Note)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			for _, note in ipairs(listed.value) do if note.title == options.tag then return into(note) end end
-			steps.set_current_operation(notebook.change({ { is = "new note", title = options.tag, blocks = {}, properties = { property.tag(options.tag) } } }, function(changed)
-				if changed.is ~= "done" then return told(changed) end
+			steps.set_current_operation(notebook.change({ { discriminator = "new note", title = options.tag, blocks = {}, properties = { property.tag(options.tag) } } }, function(changed)
+				if changed.discriminator ~= "done" then return told(changed) end
 				local note = changed.value.notes[1]
-				if note then into(note) else told({ is = "unclear", error_message = "a note was created for it, but no longer exists" }) end
+				if note then into(note) else told({ discriminator = "unclear", error_message = "a note was created for it, but no longer exists" }) end
 			end))
 		end))
 		return steps.operation

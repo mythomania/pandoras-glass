@@ -30,7 +30,7 @@ return function(tools, chat, most)
 		return nil
 	end
 	local running = chat.follow_messages({ started = function() end, interrupted = function() end, on_event = function(happening)
-		if happening.is == "said" then
+		if happening.discriminator == "said" then
 			last = last + 1
 			all[last] = happening.message
 			if happening.message.key then by_key[happening.message.key] = last end
@@ -40,14 +40,14 @@ return function(tools, chat, most)
 				all[first] = nil
 				first = first + 1
 			end
-		elseif happening.is == "edited" then
+		elseif happening.discriminator == "edited" then
 			local at = find(happening.message)
 			if at then all[at] = happening.message end
-		elseif happening.is == "removed" then
+		elseif happening.discriminator == "removed" then
 			local at = find(happening.message)
 			if at then all[at] = nil end
 			if happening.message.key then by_key[happening.message.key] = nil end
-		elseif happening.is == "reacted" then return
+		elseif happening.discriminator == "reacted" then return
 		else return end
 	end })
 	local function list(from, told)

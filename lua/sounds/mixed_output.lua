@@ -329,7 +329,7 @@ local function open(output)
 	output.opening = output.options.lines.open(wanted, function(result)
 		--: is(result, results.Result(sound_lines.Line))
 		output.opening = nil
-		if result.is ~= "done" then
+		if result.discriminator ~= "done" then
 			if not output.is_closed then lost(output, results.error_message_from_result(result)) end
 			return
 		end
@@ -346,7 +346,7 @@ local function open(output)
 			line.close()
 		end, on_event = function(happening)
 			if output.line ~= line then return end
-			if happening.is == "room" then
+			if happening.discriminator == "room" then
 				local timing = output.timing
 				if timing and output.written > timing.frame then
 					output.start_ms = max(tools.now_ms() - timing.at_ms + (timing.frame - frame_heard(output, line)) * 1000 / line.samples_per_second - timing.before_ms, 0)
@@ -354,7 +354,7 @@ local function open(output)
 				end
 				output.room = happening.samples
 				send(output)
-			elseif happening.is == "missed" then output.options.log("sound had a gap: this program was too slow")
+			elseif happening.discriminator == "missed" then output.options.log("sound had a gap: this program was too slow")
 			else output.options.log("a line for playing told what was recorded") end
 		end })
 	end)

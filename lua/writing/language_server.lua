@@ -38,17 +38,17 @@ local AGAIN_MS = 1000
 
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
 local NOTHING = {} --: is(NOTHING, Fields)
-local NULL = { is = "null" } --: is(NULL, Json)
+local NULL = { discriminator = "null" } --: is(NULL, Json)
 local SEVERITIES = { mistake = 1, doubt = 2, hint = 4 }
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 -- JSON only has valid UTF-8, and a file can have anything.
@@ -129,7 +129,7 @@ function M.serve(tools, helper, folder, options)
 			local text = open and open.wanted_text or texts[one.name]
 			if text == nil then
 				return steps.set_current_operation(options.read_unopened(one.name, function(result)
-					texts[one.name] = result.is == "done" and lined(result.value) or { whole_text = "", line_starts = {}, is_unreadable = true }
+					texts[one.name] = result.discriminator == "done" and lined(result.value) or { whole_text = "", line_starts = {}, is_unreadable = true }
 					if steps.is_stopped() then return next_(out) end
 					go(i)
 				end))
@@ -173,11 +173,11 @@ function M.serve(tools, helper, folder, options)
 		local function is_current() return own.problem_search == steps.operation and own.wanted_text == wanted end
 		steps.set_current_operation(text.list_problems(function(result)
 			if not is_current() then return end
-			if result.is == "not now" then
+			if result.discriminator == "not now" then
 				tools.schedule(function() if is_current() then look(own) end end, tools.now_ms() + (result.again_in_ms or AGAIN_MS))
 				return
 			end
-			if result.is ~= "done" then return end
+			if result.discriminator ~= "done" then return end
 			local places = {} --: is(places, List(helpers.TextPlace))
 			for _, one in ipairs(result.value) do for _, place in ipairs(one.related_places or {}) do places[#places + 1] = place.related_place end end
 			local problems = result.value
@@ -207,17 +207,17 @@ function M.serve(tools, helper, folder, options)
 		local text, wanted = own.helper_text, own.wanted_text
 		local took = function(result)
 			own.is_changing = false
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				own.helper_text = result.value
 				return follow(own, true)
 			end
 			-- It's gone, or never was.
 			own.helper_text = nil
-			if result.is == "failed" and not text then
+			if result.discriminator == "failed" and not text then
 				own.is_refused = true
 				return follow(own, false)
 			end
-			tools.schedule(function() follow(own, true) end, tools.now_ms() + (result.is == "not now" and result.again_in_ms or AGAIN_MS))
+			tools.schedule(function() follow(own, true) end, tools.now_ms() + (result.discriminator == "not now" and result.again_in_ms or AGAIN_MS))
 		end --: is(took, results.ResultCallback(helpers.OpenText))
 		if wanted and not own.is_refused and (not text or text.content ~= wanted.whole_text) then
 			own.is_changing = true
@@ -344,7 +344,7 @@ function M.serve(tools, helper, folder, options)
 		ask(question, function(text, at_byte, steps, give, fail)
 			if not text.explain then return give(NULL) end
 			steps.set_current_operation(text.explain(at_byte, function(result)
-				if result.is ~= "done" then return fail(result) end
+				if result.discriminator ~= "done" then return fail(result) end
 				if result.value == "" then return give(NULL) end
 				give(object({ contents = object({ kind = has_markdown and "markdown" or "plaintext", value = valid(result.value) }) }))
 			end))
@@ -353,7 +353,7 @@ function M.serve(tools, helper, folder, options)
 		ask(question, function(text, at_byte, steps, give, fail)
 			if not text.find_definitions then return give(NULL) end
 			steps.set_current_operation(text.find_definitions(at_byte, function(result)
-				if result.is ~= "done" then return fail(result) end
+				if result.discriminator ~= "done" then return fail(result) end
 				locate(result.value, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
 			end))
 		end)
@@ -368,11 +368,11 @@ function M.serve(tools, helper, folder, options)
 				locate(places, steps, function(locations) give(#locations > 0 and list(locations) or NULL) end)
 			end
 			steps.set_current_operation(find_uses(at_byte, function(result)
-				if result.is ~= "done" then return fail(result) end
+				if result.discriminator ~= "done" then return fail(result) end
 				if wants_definition or not find_definitions then return tell(result.value) end
 				local uses = result.value
 				steps.set_current_operation(find_definitions(at_byte, function(found)
-					if found.is ~= "done" then return fail(found) end
+					if found.discriminator ~= "done" then return fail(found) end
 					local is_there, others = {}, {}
 					--: is(is_there, Set(String)); is(others, List(helpers.TextPlace))
 					for _, one in ipairs(found.value) do is_there[one.name .. "\0" .. one.from_byte] = true end

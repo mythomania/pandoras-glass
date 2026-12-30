@@ -94,9 +94,9 @@ end
 local function kept_of(state)
 	--: is(state, Optional(Json))
 	--: returns(Optional(String), Number, Boolean)
-	if type(state) ~= "table" or state.is ~= "object" then return nil, 0, false end
+	if type(state) ~= "table" or state.discriminator ~= "object" then return nil, 0, false end
 	local kept = state.fields.tabs
-	if type(kept) ~= "table" or kept.is ~= "object" then return nil, 0, false end
+	if type(kept) ~= "table" or kept.discriminator ~= "object" then return nil, 0, false end
 	local group, index = kept.fields.group, kept.fields.index
 	if type(group) ~= "string" then return nil, 0, false end
 	return group, type(index) == "number" and index or 0, kept.fields.is_shown == true
@@ -198,7 +198,7 @@ function M.new(o)
 		o.quietly(own)
 		local at, name = own.resource.address, own.resource.name
 		own.close()
-		o.open(at, name, { is = "object", fields = out }, nil, function(_, why) if why ~= "" then o.on_state_changed() end end, nil, spot)
+		o.open(at, name, { discriminator = "object", fields = out }, nil, function(_, why) if why ~= "" then o.on_state_changed() end end, nil, spot)
 	end
 	-- Where the pointer is, on desktops that tell (Hyprland): Wayland doesn't say where a drag ended that nothing took.
 	local function find_pointer(told)
@@ -241,7 +241,7 @@ function M.new(o)
 		o.quietly(own)
 		local where, name = own.resource.address, own.resource.name
 		own.close()
-		o.open(where, name, { is = "object", fields = out }, into, function(new, why)
+		o.open(where, name, { discriminator = "object", fields = out }, into, function(new, why)
 			if new then join(new, onto, index) elseif why ~= "" then onto.show_message(why) end
 		end)
 	end
@@ -278,7 +278,7 @@ function M.new(o)
 				for _, name in ipairs(OF_WINDOW) do fields[name] = its[name] end
 			end
 		end
-		fields.tabs = { is = "object", fields = { group = group.id, index = at, is_shown = is_shown } }
+		fields.tabs = { discriminator = "object", fields = { group = group.id, index = at, is_shown = is_shown } }
 		return fields
 	end
 	local tabbing = { list = function(own)
@@ -344,7 +344,7 @@ function M.new(o)
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(values.fields(out)) do fields[name] = one end
 		for name, one in pairs(added) do fields[name] = one end
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end, ending = function(all)
 		local now = {} --: is(now, Map(Number, Map(String, Json)))
 		for _, own in ipairs(all) do now[own.id] = added_for(own) end

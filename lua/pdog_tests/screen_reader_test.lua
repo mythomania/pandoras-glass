@@ -104,40 +104,40 @@ local function start(listening, password, as_table, says)
 		--: is(name, String)
 		--: is(disabled, Boolean)
 		--: returns(elements.Element)
-		return { kind = "group", key = name, arrange = ROW,
+		return { discriminator = "group", key = name, arrange = ROW,
 			is = { role = "button", name = name, disabled = disabled, focusable = true, press = function() pressed[#pressed + 1] = name end },
-			children = { { kind = "text", text = name, style = style, color = 0xff000000 } } }
+			children = { { discriminator = "text", text = name, style = style, color = 0xff000000 } } }
 	end
 	local function item(key)
 		--: is(key, String)
 		--: returns(elements.Element)
-		return { kind = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
-			children = { { kind = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
+		return { discriminator = "group", arrange = ROW, is = as_table and list:row(key) or list:option(key),
+			children = { { discriminator = "text", key = "first", text = key, style = style, color = 0xff000000, is = as_table and { role = "gridcell", name = key } or nil } } }
 	end
 	local function root()
 		--: returns(elements.Element)
 		local is = as_table and list:grid() or list:is()
 		if as_table then is.columns = { "First name" } end
 		local children = {
-			{ kind = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = 0xff000000, editor = typing.wear(field, style),
 				stamp = field:get_edit_revision(), selection = 0xff8888ff, caret = 0xffff0000,
 				is = typing.edit({ name = "Find", field = field, on_editing_ended = nil }) },
 			button("Go", false), button("Stop", true),
-			{ kind = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
+			{ discriminator = "view", key = "people", fill = arrange.lines, source = source, item = item, is = is },
 		}
 		--: is(children, List(elements.Element))
 		if says then
 			said:read("texts")
 			for i, role in ipairs({ "status", "alert" }) do
 				local text = role == "status" and texts.status or texts.alert
-				table.insert(children, i, { kind = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
+				table.insert(children, i, { discriminator = "text", key = role, text = text, style = style, color = 0xff000000, is = { role = role, name = text } })
 			end
 			if texts.done ~= "" then
-				children[#children + 1] = { kind = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
+				children[#children + 1] = { discriminator = "text", key = "done", text = texts.done, style = style, color = 0xff000000,
 					is = { role = "progressbar", name = "Being stored", value = texts.done } }
 			end
 		end
-		return { kind = "group", arrange = COLUMN, children = children }
+		return { discriminator = "group", arrange = COLUMN, children = children }
 	end
 	local person = { rtl = false, style = function() return style end }
 	--: is(person, elements.Person)
@@ -180,14 +180,14 @@ local function plain(value)
 	--: is(value, Optional(v.Value))
 	--: returns(String)
 	if not value then return "nothing" end
-	if value.type == "items" then
+	if value.discriminator == "items" then
 		local parts = {}
 		--: is(parts, List(String))
 		for _, one in ipairs(value.items) do parts[#parts + 1] = plain(one) end
 		return "[" .. table.concat(parts, " ") .. "]"
-	elseif value.type == "variant" then return plain(value.value)
-	elseif value.type == "text" then return value.text
-	elseif value.type == "number" then return tostring(value.number)
+	elseif value.discriminator == "variant" then return plain(value.value)
+	elseif value.discriminator == "text" then return value.text
+	elseif value.discriminator == "number" then return tostring(value.number)
 	else return tostring(value.flag) end
 end
 
@@ -444,8 +444,8 @@ function T.cells_that_are_only_drawn()
 		local place, rows = asked.row_position, {}
 		--: is(rows, List(tables.Row))
 		local key = tonumber(place.key or "") or 1
-		local first = place.is == "last" and 300 - asked.count + 1 or place.is == "after" and key + 1 or place.is == "before" and key - asked.count or key
-		local last = math.min(300, place.is == "before" and key - 1 or first + asked.count - 1)
+		local first = place.discriminator == "last" and 300 - asked.count + 1 or place.discriminator == "after" and key + 1 or place.discriminator == "before" and key - asked.count or key
+		local last = math.min(300, place.discriminator == "before" and key - 1 or first + asked.count - 1)
 		first = math.max(1, first)
 		for i = first, last do rows[#rows + 1] = { key = ("%d"):format(i), sort_position = i, number = nil, values = values[i] or {} } end
 		local found = { rows = rows, start_fraction = (first - 1) / 300, end_fraction = last / 300, is_first = first == 1, is_last = last == 300 } --: is(found, tables.RowPage)

@@ -71,7 +71,7 @@ return function(o)
 		--: returns()
 		local read_font = kinds.category_id_from_file_name(around.resource.name) == "font" and o.read_font or nil
 		around.begins(function(begins)
-			if begins.is ~= "done" or not read_font and not recognized.is(begins.value, "picture") then return told(nil) end
+			if begins.discriminator ~= "done" or not read_font and not recognized.is(begins.value, "picture") then return told(nil) end
 			local sections = {} --: is(sections, List(Entry))
 			-- A long text of a card as the document that the card's own view has for it, with the length that view says.
 			local function render(names, text)
@@ -102,7 +102,7 @@ return function(o)
 				end
 				set(around.resource).list(function(listed)
 					local names, said = {}, {} --: is(names, List(String)); is(said, Map(String, String))
-					for _, one in ipairs(listed.is == "done" and listed.value or {}) do
+					for _, one in ipairs(listed.discriminator == "done" and listed.value or {}) do
 						local before = said[one.name]
 						if not before then names[#names + 1] = one.name end
 						said[one.name] = (before and before .. ", " or "") .. property_kind.format_value(one)
@@ -126,18 +126,18 @@ return function(o)
 					end)
 				end
 				read(function(content)
-					if content.is ~= "done" then return hear(content) end
+					if content.discriminator ~= "done" then return hear(content) end
 					o.reading.read(content.value, function(found) tell(found.sections, hear) end)
 				end)
 			end
 			read_with(around.read, function(first)
-				if first.is ~= "done" then return told(nil) end
+				if first.discriminator ~= "done" then return told(nil) end
 				local text = first.value
 				local saved = around.saved_state --: is(saved, Optional(json.Json))
 				if saved == nil then
 					local open = read_font and opened_of(sections) or expanded(sections)
 					if has_set and not read_font then open[#open + 1] = "/0/" .. SET end
-					saved = { is = "object", fields = { as = "tree", open = { is = "list", items = open } } }
+					saved = { discriminator = "object", fields = { as = "tree", open = { discriminator = "list", items = open } } }
 				end
 				local function part_of(one)
 					--: is(one, thing.Resource)

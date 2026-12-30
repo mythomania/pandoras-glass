@@ -91,10 +91,10 @@ local function described(o, help, popup, read)
 		local kind = one.kind
 		-- What is wrong is a text, what explains is Markdown.
 		if not kind then
-			for j, el in ipairs(explained(one.text, LETTERS, colors.ink)) do explaining[#explaining + 1] = { kind = "group", key = "text " .. i .. " " .. j, arrange = LINES, children = { el } } end
+			for j, el in ipairs(explained(one.text, LETTERS, colors.ink)) do explaining[#explaining + 1] = { discriminator = "group", key = "text " .. i .. " " .. j, arrange = LINES, children = { el } } end
 			continue
 		end
-		children[#children + 1] = { kind = "text", key = "text " .. i, text = field_help.format_popup_text(one), style = person.style(LETTERS), color = kind and by_kind[kind] or colors.ink, halo = colors.text_halo, wide = true }
+		children[#children + 1] = { discriminator = "text", key = "text " .. i, text = field_help.format_popup_text(one), style = person.style(LETTERS), color = kind and by_kind[kind] or colors.ink, halo = colors.text_halo, wide = true }
 	end
 	if #items > 0 then
 		local source = { count = function() return #items end, key_at = function(i) return items[i] and tostring(i) or nil end, index_of = function(key)
@@ -109,19 +109,19 @@ local function described(o, help, popup, read)
 			--: returns(elements.Element)
 			local i = tonumber(key) or 0
 			local one, is_active = items[i], i == popup.active
-			if not one then return { kind = "drawing", w = 0, h = 0, draw = sheet, args = {} } end
-			local lines, about = { { kind = "text", text = one.label, style = person.style(LETTERS), color = colors.ink, halo = colors.text_halo, is_single_line = true } }, one.about --: is(lines, List(elements.Element))
-			if is_active and about then lines[2] = { kind = "group", arrange = PARTS, children = explained(about, LETTERS - 2, colors.secondary_text_color) } end
-			return { kind = "group", is = { role = "option", name = one.label, selected = is_active, cursor = "pointer", should_preserve_focus = true, press = function() help:choose(i) end }, arrange = ROW, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.corner_radius_px, colors.active, is_active and 1 or 0, colors.active_line or colors.ink } },
-				{ kind = "group", arrange = LINES, children = lines } } }
+			if not one then return { discriminator = "drawing", w = 0, h = 0, draw = sheet, args = {} } end
+			local lines, about = { { discriminator = "text", text = one.label, style = person.style(LETTERS), color = colors.ink, halo = colors.text_halo, is_single_line = true } }, one.about --: is(lines, List(elements.Element))
+			if is_active and about then lines[2] = { discriminator = "group", arrange = PARTS, children = explained(about, LETTERS - 2, colors.secondary_text_color) } end
+			return { discriminator = "group", is = { role = "option", name = one.label, selected = is_active, cursor = "pointer", should_preserve_focus = true, press = function() help:choose(i) end }, arrange = ROW, children = {
+				{ discriminator = "drawing", w = 0, h = 0, draw = row_back, args = { colors.corner_radius_px, colors.active, is_active and 1 or 0, colors.active_line or colors.ink } },
+				{ discriminator = "group", arrange = LINES, children = lines } } }
 		end
-		children[#children + 1] = { kind = "group", arrange = LIMITED, children = { { kind = "view", key = "items", source = source, item = item, fill = arranges.lines, grows = true,
+		children[#children + 1] = { discriminator = "group", arrange = LIMITED, children = { { discriminator = "view", key = "items", source = source, item = item, fill = arranges.lines, grows = true,
 			is = { role = "listbox", name = popup.kind == "completion" and "Suggestions" or "Fixes", active = popup.active > 0 and tostring(popup.active) or nil, scroll_request_id = popup.active } } } }
 	end
 	-- Fixes stand next to what they fix, however long the explanation is.
 	for _, one in ipairs(explaining) do children[#children + 1] = one end
-	return { kind = "group", arrange = #items > 0 and LIST or TEXT, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { kind = "group", arrange = PARTS, children = children } } }
+	return { discriminator = "group", arrange = #items > 0 and LIST or TEXT, children = { { discriminator = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px }, { discriminator = "group", arrange = PARTS, children = children } } }
 end
 
 function Popup:close()
@@ -163,7 +163,7 @@ function Popup:update_popup(field, x, y, w, h)
 			--: returns(elements.Element)
 			help.changes:read("")
 			local popup = help.popup
-			if not popup then return { kind = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
+			if not popup then return { discriminator = "drawing", w = 1, h = 1, draw = function() end, args = {} } end
 			return described(self.o, help, popup, read)
 		end
 		near = self.o.open(root, place, function(what)

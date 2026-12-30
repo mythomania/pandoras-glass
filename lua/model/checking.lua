@@ -44,12 +44,12 @@ function M.run(o, scene, views, is_closed, done)
 				checking = now
 				local result = now.check_more(ELEMENTS)
 				local is_over = true
-				if result.is == "sound" then
+				if result.discriminator == "sound" then
 					primitive.least, primitive.most, primitive.boxes, primitive.sizes = result.least, result.most, result.boxes, result.sizes
 					local set = sound[mesh] or {}
 					--: is(set, Set(Number))
 					set[number], sound[mesh] = true, set
-				elseif result.is == "damaged" then
+				elseif result.discriminator == "damaged" then
 					damaged[#damaged + 1] = (of.name ~= "" and of.name or "mesh " .. mesh) .. ", part " .. number .. ": " .. result.why
 				else
 					is_over = false

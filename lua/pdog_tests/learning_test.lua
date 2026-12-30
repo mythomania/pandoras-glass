@@ -28,7 +28,7 @@ function IMPLS.in_notes(world)
 	return mine
 end
 
-local function text(own_text, marks) return { { is = "paragraph", text = own_text, marks = marks or {} } } end
+local function text(own_text, marks) return { { discriminator = "paragraph", text = own_text, marks = marks or {} } } end
 local function plain(blocks) return (documents.plain(blocks):gsub("%s+$", "")) end
 local function all_cards(world, deck, wanted) return world.value(function(told) return results.list_all(function(hear) return deck.find_items(wanted or {}, hear) end, told) end) end
 local function due(world, deck)
@@ -41,7 +41,7 @@ function CHECKS.learns(world, own, eq)
 	local deck = own.deck
 	eq(#world.value(deck.list_due), 0, "nothing yet")
 	local function add(question, answer, marks) return world.value(function(told) return deck.add_flashcard({ question = text(question, marks), answer = text(answer), properties = own.tags }, told) end) end
-	local pear = add("What is a pear? <b> & 1 < 2", "A *fruit*", { { is = "look", from_byte = 5, to_byte = 7, text_style = "strong" } })
+	local pear = add("What is a pear? <b> & 1 < 2", "A *fruit*", { { discriminator = "look", from_byte = 5, to_byte = 7, text_style = "strong" } })
 	eq(plain(pear.question) .. "/" .. plain(pear.answer), "What is a pear? <b> & 1 < 2/A *fruit*", "as it was written")
 	eq(documents.texts(pear.question)[1].marks[1].text_style, "strong", "with its looks")
 	assert(pear.is_due and not pear.comes_back_at_unix_seconds, "a new one")
@@ -59,10 +59,10 @@ function CHECKS.learns(world, own, eq)
 	local forgotten = world.value(function(told) return card("Plum").grade("forgotten", told) end)
 	assert(forgotten.comes_back_at_unix_seconds <= own.now() + 86400, "soon again")
 	-- Twice doesn't count twice.
-	eq(world.ask(function(told) return pear.grade("good", told) end).is, "failed", "it was graded since")
+	eq(world.ask(function(told) return pear.grade("good", told) end).discriminator, "failed", "it was graded since")
 	local quince = card("Quince")
 	own.grade_elsewhere(quince)
-	eq(world.ask(function(told) return quince.grade("forgotten", told) end).is, "failed", "somebody else did it")
+	eq(world.ask(function(told) return quince.grade("forgotten", told) end).discriminator, "failed", "somebody else did it")
 	assert(not card("Quince").is_due, "and that counts")
 	if own.has_change then
 		local changed = world.value(function(told) return card("Plum").change(text("Plums?"), text("Many"), told) end)
@@ -70,7 +70,7 @@ function CHECKS.learns(world, own, eq)
 	else assert(not card("Plum").change, "where it's written") end
 	world.value(card("Plum").remove)
 	eq(#all_cards(world, own.again()), 2, "removed")
-	eq(world.ask(easy.remove).is, "done", "another")
+	eq(world.ask(easy.remove).discriminator, "done", "another")
 end
 
 function CHECKS_OF.in_notes(world, own, eq)
@@ -95,13 +95,13 @@ function CHECKS_OF.in_notes(world, own, eq)
 	local wanted = content:gsub("!2026%-12%-20,4,270", "!2027-01-14,19,270"):gsub("another\n", "another\n<!--SR:!2026-12-29,3,250-->\n"):gsub("!2026%-12%-30,3,250!2000%-01%-01,1,250", "!2026-12-28,2,230!2026-12-30,4,270")
 	eq(assert(support.files.read_file(own.own.path .. "/Trees.md")), wanted, "only that")
 	all = all_cards(world, own.deck)
-	eq(world.ask(function(told) return all[5].grade("good", told) end).is .. world.ask(function(told) return all[6].grade("good", told) end).is, "failedfailed", "kept by other rules, and put aside")
+	eq(world.ask(function(told) return all[5].grade("good", told) end).discriminator .. world.ask(function(told) return all[6].grade("good", told) end).discriminator, "failedfailed", "kept by other rules, and put aside")
 	eq(world.value(all[1].read_note).note.title, "Trees", "where it's written")
 	-- Somebody writes elsewhere in the note between.
 	own.own.write("Trees.md", "Above.\n\n" .. wanted:gsub("^%-%-%-.-%-%-%-\n", "#flashcards\n"))
 	world.value(function(told) return all[2].grade("forgotten", told) end)
 	assert(support.files.read_file(own.own.path .. "/Trees.md"):find("another\n<!--SR:!2026-12-26,0,230-->", 1, true), "found again")
-	eq(world.ask(function(told) return own.deck.add_flashcard({ question = text("x"), answer = { text("a")[1], text("b")[1] }, properties = {} }, told) end).is, "failed", "an empty line would end it")
+	eq(world.ask(function(told) return own.deck.add_flashcard({ question = text("x"), answer = { text("a")[1], text("b")[1] }, properties = {} }, told) end).discriminator, "failed", "an empty line would end it")
 end
 
 local tests = neighbors.each(support, IMPLS, CHECKS)

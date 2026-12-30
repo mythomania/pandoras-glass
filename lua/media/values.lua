@@ -10,7 +10,7 @@
 local M = {}
 
 --: Point = { at_seconds = Number, value = Number, to_next = OneOf("straight", "smooth", "held") }
---: Moving = { is = "moving", points = List(Point) }
+--: Moving = { discriminator = "moving", points = List(Point) }
 --: Value = OneOf(Number, Moving)
 
 function M.evaluate_at(value, seconds)
@@ -40,14 +40,14 @@ function M.shifted(value, seconds)
 	if type(value) == "number" then return value end
 	local points = {} --: is(points, List(Point))
 	for i, point in ipairs(value.points) do points[i] = { at_seconds = point.at_seconds + seconds, value = point.value, to_next = point.to_next } end
-	return { is = "moving", points = points }
+	return { discriminator = "moving", points = points }
 end
 
 function M.create_rectangular_pulse(from_seconds, to_seconds)
 	--: is(from_seconds, Number)
 	--: is(to_seconds, Number)
 	--: returns(Value)
-	return { is = "moving", points = { { at_seconds = from_seconds - 1, value = 0, to_next = "held" }, { at_seconds = from_seconds, value = 1, to_next = "held" }, { at_seconds = to_seconds, value = 0, to_next = "held" } } }
+	return { discriminator = "moving", points = { { at_seconds = from_seconds - 1, value = 0, to_next = "held" }, { at_seconds = from_seconds, value = 1, to_next = "held" }, { at_seconds = to_seconds, value = 0, to_next = "held" } } }
 end
 
 function M.problem_of(value)

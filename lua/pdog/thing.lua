@@ -32,15 +32,15 @@ local function record_of(types, name, value)
 	--: returns(Optional(described.Record), Optional(String))
 	local own = types[name]
 	if not own then return nil end
-	if own.is == "record" then return own, name end
-	if own.is == "cases" then
+	if own.discriminator == "record" then return own, name end
+	if own.discriminator == "cases" then
 		local says = value[own.field]
 		for _, one in ipairs(own.case_names) do
 			local record = types[one]
-			if record and record.is == "record" then
+			if record and record.discriminator == "record" then
 				for _, field in ipairs(record.fields) do
 					local kind = field.data_type
-					if field.name == own.field and kind.is == "just" and kind.text == says then return record, one end
+					if field.name == own.field and kind.discriminator == "just" and kind.text == says then return record, one end
 				end
 			else return nil end
 		end
@@ -68,7 +68,7 @@ function M.read(types, name, value)
 	--: is(name, String)
 	--: is(value, Json)
 	--: returns(Optional(Resource))
-	if type(value) ~= "table" or value.is ~= "object" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 	local fields = value.fields
 	local record, type_ = record_of(types, name, fields)
 	local at, called, can = fields.at, fields.name, {}
@@ -85,7 +85,7 @@ function M.record(types, thing)
 	--: is(thing, Resource)
 	--: returns(Optional(described.Record))
 	local own = types[thing.type_name]
-	return own and own.is == "record" and own or nil
+	return own and own.discriminator == "record" and own or nil
 end
 
 M.LINK = "folders.folder.Link"
@@ -99,7 +99,7 @@ function M.find_part_of_type(types, thing, wanted)
 	local record = M.record(types, thing)
 	for _, field in ipairs(record and record.fields or {}) do
 		local kind, value = field.data_type, thing.value[field.name]
-		if kind.is == "type" and value ~= nil and described.fits(types, kind.name, wanted) then
+		if kind.discriminator == "type" and value ~= nil and described.fits(types, kind.name, wanted) then
 			local inner = M.read(types, kind.name, value)
 			if inner then
 				inner.name = thing.name
@@ -139,7 +139,7 @@ function M.list(reach, types, folder_at, told)
 		--: is(name, String)
 		--: returns()
 		reach.call(at, name, nil, function(listed)
-			if listed.is ~= "done" then return told(nil, results.error_message_from_result(listed)) end
+			if listed.discriminator ~= "done" then return told(nil, results.error_message_from_result(listed)) end
 			local f = values.fields(listed.value.value)
 			for _, one in ipairs(values.items(f.items)) do
 				local own = M.read(types, "folders.folder.Entry", one)

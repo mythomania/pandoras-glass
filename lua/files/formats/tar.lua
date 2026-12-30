@@ -104,7 +104,7 @@ return function(tools)
 			--: returns()
 			if at >= ahead_at and at + count <= ahead_at + #ahead then return take(ahead:sub(at - ahead_at + 1, at - ahead_at + count)) end
 			steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = math.max(count, AHEAD) }, function(got)
-				if got.is ~= "done" then return fail(got) end
+				if got.discriminator ~= "done" then return fail(got) end
 				ahead, ahead_at = got.value, at
 				take(ahead:sub(1, count))
 			end))
@@ -130,23 +130,23 @@ return function(tools)
 			-- Links and folders have none, whatever they say (as GNU tar and libarchive read them).
 			if kind == SAME_FILE or kind == LINK or kind == FOLDER or kind == "3" or kind == "4" or kind == "6" then size = 0 end
 			local mode = number(header, 100, 8)
-			local item = { path = path, is = "other", size_bytes = nil, changed_at_unix_seconds = tonumber(records.mtime or "") or number(header, 136, 12), is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+			local item = { path = path, discriminator = "other", size_bytes = nil, changed_at_unix_seconds = tonumber(records.mtime or "") or number(header, 136, 12), is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
 			local entry = { header = header, records = given, at = begins_at, content_at = at + BLOCK + map_bytes, count_bytes = size, next_at = at + BLOCK + map_bytes + math.ceil(size / BLOCK) * BLOCK, path = path, first = nil, problem = nil, leads_to = nil } --: is(entry, Entry)
 			local clean = archives.clean(path) or path
-			if kind == FOLDER or path:sub(-1) == "/" and kind ~= LINK and kind ~= SAME_FILE then item.is = "folder"
-			elseif kind == LINK then item.is, item.leads_to = "link", leads_to
+			if kind == FOLDER or path:sub(-1) == "/" and kind ~= LINK and kind ~= SAME_FILE then item.discriminator = "folder"
+			elseif kind == LINK then item.discriminator, item.leads_to = "link", leads_to
 			elseif kind == SAME_FILE then
 				local other = by_path[archives.clean(leads_to) or leads_to]
 				local first = other and known[other]
-				if other and first and other.is == "file" then
+				if other and first and other.discriminator == "file" then
 					entry.first = first.first or other
-					item.is, item.size_bytes, item.is_program, item.file_id = "file", other.size_bytes, other.is_program, other.file_id
-				elseif other and other.is == "link" then
+					item.discriminator, item.size_bytes, item.is_program, item.file_id = "file", other.size_bytes, other.is_program, other.file_id
+				elseif other and other.discriminator == "link" then
 					-- GNU tar writes one that it comes to again like this, too.
-					item.is, item.leads_to, entry.leads_to = "link", other.leads_to, other.leads_to
+					item.discriminator, item.leads_to, entry.leads_to = "link", other.leads_to, other.leads_to
 				else problems[#problems + 1] = path .. " is a hard link to " .. leads_to .. ", which isn't a file earlier in the archive" end
 			elseif kind == FILE or kind == "\0" or kind == "7" or kind == "S" then
-				item.is, item.size_bytes, item.is_program, item.file_id = "file", size, math.floor(mode / 64) % 2 == 1, tostring(#items + 1)
+				item.discriminator, item.size_bytes, item.is_program, item.file_id = "file", size, math.floor(mode / 64) % 2 == 1, tostring(#items + 1)
 				if kind == "S" or records["GNU.sparse.major"] or records["GNU.sparse.map"] then entry.problem, item.size_bytes = "it's a sparse file, which isn't supported", nil end
 			end
 			items[#items + 1], known[item], by_path[clean] = item, entry, item
@@ -207,7 +207,7 @@ return function(tools)
 		end
 		function go_on()
 			looked = looked + 1
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			if #items > archives.MOST_ITEMS then return fail(results.failed("it contains too many files to list")) end
 			-- Others have their turn.
 			if looked % 100 == 0 then return tools.schedule(function() with(BLOCK, look) end, tools.now_ms()) end
@@ -228,7 +228,7 @@ return function(tools)
 			local count = math.max(0, math.min(range.count_bytes, entry.count_bytes - range.from_byte))
 			-- Even if there is nothing to read, as the archive can have been changed.
 			return file.read_part({ from_byte = count > 0 and entry.content_at + range.from_byte or 0, count_bytes = count }, function(got)
-				if got.is == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
+				if got.discriminator == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
 			end)
 		end }
 	end
@@ -272,7 +272,7 @@ return function(tools)
 					else
 						local header = entry.header
 						if kept.is_program ~= nil then header = with_mode(header, kept.is_program) end
-						before[#before + 1] = archives.text(write_head(header, entry.records, item.is == "folder" and path:gsub("/*$", "/") or path, leads_to))
+						before[#before + 1] = archives.text(write_head(header, entry.records, item.discriminator == "folder" and path:gsub("/*$", "/") or path, leads_to))
 						before[#before + 1] = archives.create_range_segment(entry.content_at, entry.next_at - entry.content_at)
 					end
 				end
@@ -281,7 +281,7 @@ return function(tools)
 		local total = 0
 		local function after()
 			--: returns(List(archives.Segment))
-			local filled = new and new.is == "file" and not new.same_as and padding(new.content and #new.content or new.size_bytes or 0) or ""
+			local filled = new and new.discriminator == "file" and not new.same_as and padding(new.content and #new.content or new.size_bytes or 0) or ""
 			return { archives.text(filled .. ("\0"):rep(2 * BLOCK)) }
 		end
 		if new then
@@ -293,10 +293,10 @@ return function(tools)
 				local entry = assert(known[same_as])
 				leads_to, kind, content_bytes = holders[entry.first or same_as], SAME_FILE, 0
 				if not leads_to then return fail(results.failed("that file is no longer in this archive")) end
-			elseif new.is == "folder" then path, kind, content_bytes = path .. "/", FOLDER, 0
-			elseif new.is == "link" then kind, content_bytes = LINK, 0 end
+			elseif new.discriminator == "folder" then path, kind, content_bytes = path .. "/", FOLDER, 0
+			elseif new.discriminator == "link" then kind, content_bytes = LINK, 0 end
 			if content_bytes > LARGEST then records.size = ("%.0f"):format(content_bytes) end
-			before[#before + 1] = archives.text(write_head(new_header(kind, (new.is == "folder" or new.is_program) and 493 or new.is == "link" and 511 or 420, content_bytes, math.floor(now)), records, path, leads_to))
+			before[#before + 1] = archives.text(write_head(new_header(kind, (new.discriminator == "folder" or new.is_program) and 493 or new.discriminator == "link" and 511 or 420, content_bytes, math.floor(now)), records, path, leads_to))
 			if new.content then before[#before + 1] = archives.text(new.content) end
 			if not new.content then total = content_bytes end
 		end
@@ -306,6 +306,6 @@ return function(tools)
 	end
 
 	return archives.format({ tools = tools, codec = { name = "tar", needs_size = true, takes_pieces = true, has_links = true, has_programs = true, has_same_files = true, list = list, content = content, write = write, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = BLOCK }, function(got) if got.is == "done" then told(results.success(is_header(got.value))) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = BLOCK }, function(got) if got.discriminator == "done" then told(results.success(is_header(got.value))) else told(got) end end)
 	end } })
 end

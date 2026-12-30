@@ -215,7 +215,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		s.encoding.replace(content, s.form, function(result, lacks_some)
 			s.coming = nil
 			-- Whatever the file is by now, this content can't be written.
-			if result.is ~= "done" and lacks_some then
+			if result.discriminator ~= "done" and lacks_some then
 				wrong("Not saved: " .. results.error_message_from_result(result))
 				s.is_unwritable = true
 				if s.is_again then
@@ -225,7 +225,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 				return settled()
 			end
 			-- Perhaps because it isn't any more what it was: then it depends on what is in it now.
-			if result.is ~= "done" then return look_again(results.error_message_from_result(result), is_once_more) end
+			if result.discriminator ~= "done" then return look_again(results.error_message_from_result(result), is_once_more) end
 			now_given(content)
 			s.version = around.version and around.version()
 			wrong(nil)
@@ -271,8 +271,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 			end
 			local heard = s.hearers
 			s.hearers = {}
-			for _, hear in ipairs(heard) do hear(result.is ~= "done" and "Can't read the file." or nil) end
-			if result.is ~= "done" then wrong("Can't read the file: " .. results.error_message_from_result(result))
+			for _, hear in ipairs(heard) do hear(result.discriminator ~= "done" and "Can't read the file." or nil) end
+			if result.discriminator ~= "done" then wrong("Can't read the file: " .. results.error_message_from_result(result))
 			elseif not now then
 				s.theirs = s.theirs or fields.version("")
 				wrong("Another app changed this file: it's no longer text.")
@@ -377,7 +377,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 	end
 	local folding, folds = on.folding, own.folds
 	-- Only where the text is what it was then.
-	if folding and type(folds) == "table" and folds.is == "list" and own.shown == text_files.digest_of(typed()) then
+	if folding and type(folds) == "table" and folds.discriminator == "list" and own.shown == text_files.digest_of(typed()) then
 		local these = {} --: is(these, List(Number))
 		for _, at in ipairs(folds.items) do if type(at) == "number" then these[#these + 1] = at end end
 		folding:restore_folds(these)
@@ -437,8 +437,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		noted:read("trouble")
 		local out, now = s.encoding.top(sheet.trouble), s.trouble --: is(out, List(things.PageElement))
 		local why = applied and applied.problem()
-		if why then out[#out + 1] = { kind = "text", key = "problem", style_rule = sheet.trouble, text = why } end
-		if now then out[#out + 1] = { kind = "text", key = "trouble", style_rule = sheet.trouble, text = now, live = "alert" } end
+		if why then out[#out + 1] = { discriminator = "text", key = "problem", style_rule = sheet.trouble, text = why } end
+		if now then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = now, live = "alert" } end
 		local choices = {} --: is(choices, List(String))
 		if s.theirs then
 			noted:read("unsaved")
@@ -448,8 +448,8 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if now and s.encoding.is_other() and is_changed() then choices[#choices + 1] = "save_as_utf8" end
 		if #choices > 0 then
 			local buttons = {} --: is(buttons, List(things.PageElement))
-			for i, id in ipairs(choices) do buttons[i] = { kind = "button", key = id, style_rule = sheet.choice, text = around.label(id), press = function() around.run(id, { around.resource }) end } end
-			out[#out + 1] = { kind = "group", key = "choices", style_rule = sheet.both, children = buttons }
+			for i, id in ipairs(choices) do buttons[i] = { discriminator = "button", key = id, style_rule = sheet.choice, text = around.label(id), press = function() around.run(id, { around.resource }) end } end
+			out[#out + 1] = { discriminator = "group", key = "choices", style_rule = sheet.both, children = buttons }
 		end
 		return out
 	end
@@ -466,7 +466,7 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		local now = { wraps = set.wrap_lines.value, guides = guides, spaces = set.visible_whitespace.value, has_selection_match_highlights = set.selection_match_highlights.value, is_cursor_position_visible = place, place_stays = set.cursor_position_always_visible.value } --: is(now, elements.TextFieldDisplayOptions)
 		local old = shows
 		if not old or old.wraps ~= now.wraps or old.guides ~= now.guides or old.spaces ~= now.spaces or old.has_selection_match_highlights ~= now.has_selection_match_highlights or old.is_cursor_position_visible ~= now.is_cursor_position_visible or old.place_stays ~= now.place_stays then shows = now end
-		return { title = around.resource.name, style_sheet = sheet, top = above, main = { kind = "field", key = "text", label = around.resource.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, should_indent_wrapped_lines = is_code, numbers = numbers, display_options = shows } }
+		return { title = around.resource.name, style_sheet = sheet, top = above, main = { discriminator = "field", key = "text", label = around.resource.name, field = on, letters = is_code and "fixed" or nil, tab = is_code and TAB or nil, should_indent_wrapped_lines = is_code, numbers = numbers, display_options = shows } }
 	end, is_troubled = function()
 		noted:read("trouble")
 		return s.trouble ~= nil or #s.encoding.top(nil) > 0
@@ -516,12 +516,12 @@ local function show(around, coloring, join, told, file, s, is_first, own, begins
 		if folding and #folding.folded > 0 then
 			local folds = {} --: is(folds, List(json.Json))
 			for i, at in ipairs(folding:list_folded_line_starts()) do folds[i] = at end
-			out.folds, out.shown = { is = "list", items = folds }, text_files.digest_of(typed())
+			out.folds, out.shown = { discriminator = "list", items = folds }, text_files.digest_of(typed())
 		end
 		s.encoding.out(out)
 		local now = s.coming
 		if now then out.coming = text_files.digest_of(now) end
-		return { is = "object", fields = out }
+		return { discriminator = "object", fields = out }
 	end, actions = function()
 		noted:read("unsaved")
 		local other, out, is_unsaved = s.theirs, {}, is_changed()
@@ -608,9 +608,9 @@ function open(around, coloring, join, told, given_encoding)
 	--: returns()
 	local size = around.viewed_part.value.size_bytes
 	if type(size) == "number" and size > MOST_BYTES then return told(nil) end
-	around.begins(function(begins) if begins.is ~= "done" or not text_files.recognized(begins.value, coloring.language, way.BEGINS) then return told(nil) end
+	around.begins(function(begins) if begins.discriminator ~= "done" or not text_files.recognized(begins.value, coloring.language, way.BEGINS) then return told(nil) end
 		local saved = around.saved_state
-		local own = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(own, Map(String, json.Json))
+		local own = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(own, Map(String, json.Json))
 		local at = around.get_address()
 		local shares, there = not given_encoding and not around.is_derived, nil --: is(shares, Boolean); is(there, Optional(File))
 		for _, one in ipairs(shares and open_files or {}) do

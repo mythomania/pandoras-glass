@@ -619,14 +619,14 @@ local function hand_points(self, hand, p)
 	local scale = self.displayed_scale or 1
 	local at = { x = (p.x - self.left) / scale, y = (p.y - self.top) / scale, unit = 1 / scale, count = p.count, shift = p.shift, ctrl = p.ctrl, button = p.button or "", device = p.device } --: is(at, PlanePointerEvent)
 	local was_held, is_used = self.is_held, false
-	if p.is == "press" and (p.button == "left" or p.button == "middle" and hand.takes_middle) then
+	if p.discriminator == "press" and (p.button == "left" or p.button == "middle" and hand.takes_middle) then
 		self.is_held, is_used = true, true
 		self:ask()
 		hand.on_pointer_down(at)
-	elseif was_held and p.is == "release" then
+	elseif was_held and p.discriminator == "release" then
 		self.is_held, is_used = false, true
 		hand.on_pointer_up(at)
-	elseif was_held and p.is == "move" then
+	elseif was_held and p.discriminator == "move" then
 		is_used = true
 		hand.move(at)
 	end
@@ -818,12 +818,12 @@ function Plane:is(on)
 		end or nil,
 		on_pointer_input = function(p)
 			local giving, hand, told = self.giving, self.hand, self.told
-			if told and p.is == "move" then
+			if told and p.discriminator == "move" then
 				local scale = self.displayed_scale or 1
 				told((p.x - self.left) / scale, (p.y - self.top) / scale)
 			end
 			if hand then return hand_points(self, hand, p) end
-			if p.is ~= "move" or p.button then return false end
+			if p.discriminator ~= "move" or p.button then return false end
 			local grip = giving and giving.each and edge_at(self, giving, place_on(self, p.x, p.y), NEAR) or nil
 			local edge = grip and (grip.top and "top" or grip.bottom and "bottom" or "") .. ((grip.top or grip.bottom) and (grip.left or grip.right) and "_" or "") .. (grip.left and "left" or grip.right and "right" or "") .. "_resize" or nil
 			if edge ~= self.edge then

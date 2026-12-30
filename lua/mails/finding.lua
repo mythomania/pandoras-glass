@@ -25,23 +25,23 @@ local M = {}
 function M.properties_of(mail)
 	--: is(mail, Mail)
 	--: returns(List(property.Property), Optional(List(property.UnreadText)))
-	local all = { property.title(mail.subject), { is = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { is = "yes or no", name = "is_read", is_true = mail.is_read } }
+	local all = { property.title(mail.subject), { discriminator = "time", name = "arrived_at", unix_seconds = mail.arrived_at_unix_seconds }, { discriminator = "yes or no", name = "is_read", is_true = mail.is_read } }
 	--: is(all, List(property.Property))
 	local flagged, sender = mail.is_flagged, mail.sender
-	if flagged ~= nil then all[#all + 1] = { is = "yes or no", name = "is_flagged", is_true = flagged } end
+	if flagged ~= nil then all[#all + 1] = { discriminator = "yes or no", name = "is_flagged", is_true = flagged } end
 	local function add(name, person)
 		--: is(name, String); is(person, mails.Person)
 		--: returns()
 		for _, kind in ipairs({ name, property.names.person }) do
-			all[#all + 1] = { is = "text", name = kind, text = person.address }
-			if person.name ~= "" then all[#all + 1] = { is = "text", name = kind, text = person.name } end
+			all[#all + 1] = { discriminator = "text", name = kind, text = person.address }
+			if person.name ~= "" then all[#all + 1] = { discriminator = "text", name = kind, text = person.name } end
 		end
 	end
 	if sender then add("sender", sender) end
 	for _, list in ipairs({ mail.recipients, mail.copy_recipients, mail.hidden_recipients }) do for _, one in ipairs(list) do add("recipient", one) end end
 	for _, one in ipairs(mail.labels) do all[#all + 1] = property.tag(one) end
 	local text = { name = property.names.text, read = function(told)
-		return mail.read(function(read) if read.is == "done" then told(results.success(read.value.text or read.value.html or "")) else told(read) end end)
+		return mail.read(function(read) if read.discriminator == "done" then told(results.success(read.value.text or read.value.html or "")) else told(read) end end)
 	end }
 	--: is(text, property.UnreadText)
 	return all, { text }
@@ -79,14 +79,14 @@ local function narrowed_by(conditions, knows_text)
 	end
 	for _, one in ipairs(conditions) do
 		local is_all_asked = false
-		if one.is == "text has" then is_all_asked = ask_for(one.name, one.text)
-		elseif one.is == "text is" then
+		if one.discriminator == "text has" then is_all_asked = ask_for(one.name, one.text)
+		elseif one.discriminator == "text is" then
 			ask_for(one.name, one.text)
 			-- Others aren't names of labels in IMAP.
 			if one.name == property.names.tag and one.text:find("^[%w_.-]+$") then asked.label = one.text end
-		elseif one.is == "time from before" then
+		elseif one.discriminator == "time from before" then
 			if one.name == "arrived_at" then asked.arrived_since_unix_seconds, asked.arrived_before_unix_seconds = one.from_unix_seconds, one.before_unix_seconds end
-		elseif one.is == "is so" then
+		elseif one.discriminator == "is so" then
 			if one.name == "is_read" then asked.is_read = one.is_true end
 		else is_all_asked = false end
 		if not is_all_asked then rest[#rest + 1] = one end

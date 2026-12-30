@@ -41,7 +41,7 @@ return function(options)
 		local list = { look.hide_banner(), look.loglevel("error") } --: is(list, List(ffprobe.OfFfprobe))
 		for _, one in ipairs(call_arguments) do list[#list + 1] = one end
 		bench.steps.set_current_operation(workshops.ask(looking, bench.place, look.call(list), function(result)
-			if result.is ~= "done" then return bench.tell(result) end
+			if result.discriminator ~= "done" then return bench.tell(result) end
 			next_(result.value.output)
 		end))
 	end
@@ -93,12 +93,12 @@ return function(options)
 				local file = given[#names + 1]
 				if not file then return start(bench, names) end
 				bench.steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
-					if begins.is ~= "done" then return bench.tell(begins) end
+					if begins.discriminator ~= "done" then return bench.tell(begins) end
 					local kind = recognizing.film(begins.value)
 					if not kind then return bench.tell(results.failed(which(#names + 1, #given) .. " has a format that isn't known here")) end
 					local name = bench.name(kind.ending)
 					bench.steps.set_current_operation(pieces.copy(file, pieces.in_folder({ folder = bench.folder, name = name }), function(copied)
-						if copied.is ~= "done" then return bench.tell(copied) end
+						if copied.discriminator ~= "done" then return bench.tell(copied) end
 						names[#names + 1] = name
 						go_on()
 					end))
@@ -116,7 +116,7 @@ return function(options)
 		--: returns()
 		bench.find(name, function(file)
 			bench.steps.set_current_operation(pieces.copy(file, to, function(copied)
-				if copied.is ~= "done" then return bench.tell(copied) end
+				if copied.discriminator ~= "done" then return bench.tell(copied) end
 				next_(copied.value)
 			end))
 		end)

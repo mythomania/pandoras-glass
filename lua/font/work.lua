@@ -195,7 +195,7 @@ local function work(sys)
 		local varied = fvar and tables_of.variations(fvar) or { axes = {}, styles = {} } --: is(varied, tables_of.Variations)
 		for i, axis in ipairs(hb_face:axes()) do
 			local more = varied.axes[i]
-			all_axes[#all_axes + 1] = { is = "object", fields = { tag = text(axis.tag), name = text(more and by_id[more.name] or ""), min = axis.min, default = axis.default, max = axis.max, is_hidden = more ~= nil and more.is_hidden } }
+			all_axes[#all_axes + 1] = { discriminator = "object", fields = { tag = text(axis.tag), name = text(more and by_id[more.name] or ""), min = axis.min, default = axis.default, max = axis.max, is_hidden = more ~= nil and more.is_hidden } }
 		end
 		for _, named in ipairs(varied.styles) do
 			local values = {} --: is(values, Map(String, Json))
@@ -203,7 +203,7 @@ local function work(sys)
 				local axis = varied.axes[i]
 				if axis then values[text(axis.tag)] = value end
 			end
-			styles[#styles + 1] = { is = "object", fields = { name = text(by_id[named.name] or ""), axes = { is = "object", fields = values } } }
+			styles[#styles + 1] = { discriminator = "object", fields = { name = text(by_id[named.name] or ""), axes = { discriminator = "object", fields = values } } }
 		end
 		local lists = {} --: is(lists, List(memories.View))
 		for _, tag in ipairs({ "GSUB", "GPOS" }) do
@@ -212,11 +212,11 @@ local function work(sys)
 			if view then lists[#lists + 1] = view end
 		end
 		for _, feature in ipairs(tables_of.features(lists)) do
-			all_features[#all_features + 1] = { is = "object", fields = { tag = text(feature.tag), name = text(feature.name and by_id[feature.name] or "") } }
+			all_features[#all_features + 1] = { discriminator = "object", fields = { tag = text(feature.tag), name = text(feature.name and by_id[feature.name] or "") } }
 		end
-		out.ranges, out.axes, out.styles, out.features = { is = "list", items = ranges }, { is = "list", items = all_axes }, { is = "list", items = styles }, { is = "list", items = all_features }
+		out.ranges, out.axes, out.styles, out.features = { discriminator = "list", items = ranges }, { discriminator = "list", items = all_axes }, { discriminator = "list", items = styles }, { discriminator = "list", items = all_features }
 		out.sample, out.letters = samples.get_sample_text(one.ranges, languages), samples.letters(one.ranges, languages)
-		return json.write({ is = "object", fields = out })
+		return json.write({ discriminator = "object", fields = out })
 	end
 
 	local function bytes_of(hex)
@@ -291,7 +291,7 @@ local function work(sys)
 			out[i] = json.is_utf8(name) and name or ""
 			if sys.now_ms() >= ends then break end
 		end
-		local text = json.write({ is = "list", items = out })
+		local text = json.write({ discriminator = "list", items = out })
 		local room = memory.Bytes(#text)
 		room:write_string(0, text)
 		if not shared_memory.write(0, room) then error("the shared memory can't be written", 0) end

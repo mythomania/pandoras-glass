@@ -15,9 +15,9 @@ local M = {}
 -- first is 0. is_whole: a number without a point or exponent.
 --: Word = { token_type = String, text = String, number = Number, unit = String, from = Number, to = Number, is_whole = Boolean }
 --: Declaration = { name = String, value_tokens = List(Word), is_important = Boolean, from = Number, to = Number }
---: StyleRule = { is = "style", prelude = List(Word), declarations = List(Declaration), rules = List(Rule), from = Number }
+--: StyleRule = { discriminator = "style", prelude = List(Word), declarations = List(Declaration), rules = List(Rule), from = Number }
 -- name: such as "media". rules: nil if it has no block, or one in which there are no rules. declarations: of one such as @font-face.
---: AtRule = { is = "at", name = String, prelude = List(Word), rules = List(Rule), declarations = List(Declaration), has_block = Boolean, from = Number, to = Number }
+--: AtRule = { discriminator = "at", name = String, prelude = List(Word), rules = List(Rule), declarations = List(Declaration), has_block = Boolean, from = Number, to = Number }
 --: Rule = OneOf(StyleRule, AtRule)
 --: Sheet = { rules = List(Rule), text = String, from = Number }
 
@@ -306,8 +306,8 @@ local function block(words)
 				local prelude, inside = M.trimmed(part(words, is_at and from + 1 or from, brace - 1)), (M.group(words, brace))
 				i = closing(words, brace) + 1
 				local inner, below = block(inside)
-				if is_at then rules[#rules + 1] = { is = "at", name = word.text, prelude = prelude, rules = below, declarations = inner, has_block = true, from = word.from, to = word.to }
-				else rules[#rules + 1] = { is = "style", prelude = prelude, declarations = inner, rules = below, from = word.from } end
+				if is_at then rules[#rules + 1] = { discriminator = "at", name = word.text, prelude = prelude, rules = below, declarations = inner, has_block = true, from = word.from, to = word.to }
+				else rules[#rules + 1] = { discriminator = "style", prelude = prelude, declarations = inner, rules = below, from = word.from } end
 			end
 		end
 	end
@@ -353,13 +353,13 @@ local function rules_of(words, is_outermost)
 				local inner, below = {}, {}
 				--: is(inner, List(Declaration)); is(below, List(Rule))
 				if brace and HAS_RULES[word.text] then below = rules_of(inside, false) elseif brace then inner, below = block(inside) end
-				rules[#rules + 1] = { is = "at", name = word.text, prelude = prelude, rules = below, declarations = inner, has_block = brace ~= nil, from = word.from, to = (words[i - 1] or word).to }
+				rules[#rules + 1] = { discriminator = "at", name = word.text, prelude = prelude, rules = below, declarations = inner, has_block = brace ~= nil, from = word.from, to = (words[i - 1] or word).to }
 			elseif word and brace then
 				local prelude = M.trimmed(part(words, from, brace - 1))
 				local inside, after = M.group(words, brace)
 				i = after
 				local inner, below = block(inside)
-				rules[#rules + 1] = { is = "style", prelude = prelude, declarations = inner, rules = below, from = word.from }
+				rules[#rules + 1] = { discriminator = "style", prelude = prelude, declarations = inner, rules = below, from = word.from }
 			end
 		end
 	end

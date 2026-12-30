@@ -68,8 +68,8 @@ end
 function texts.SoundLineEvent(value)
 	--: is(value, sound_line.SoundLineEvent)
 	--: returns(String)
-		if value.is == "room" then return texts.Room(value)
-		elseif value.is == "missed" then return texts.Missed(value)
+		if value.discriminator == "room" then return texts.Room(value)
+		elseif value.discriminator == "missed" then return texts.Missed(value)
 		else return texts.Recorded(value) end
 end
 
@@ -96,7 +96,7 @@ function kinds.Line(watcher)
 			follow = watching.followed_in_part(own_follow, kinds.SoundLineEvent(watcher), watcher.began, function(heard)
 				local call = { does = "sound_line.Line.follow", on = on(), heard = heard } --: is(call, Line_follow)
 				return call
-			end, function(value) return value.is ~= "room" and value.is ~= "samples" end),
+			end, function(value) return value.discriminator ~= "room" and value.discriminator ~= "samples" end),
 			write = value.write,
 			mark_samples_complete = value.mark_samples_complete,
 			find_delay_samples = value.find_delay_samples,

@@ -42,7 +42,7 @@ local function new(placed, bounds, face, o)
 	--: is(draw, elements.Draw)
 	local function make()
 		--: returns(elements.Element)
-		return { kind = "drawing", key = "letters", w = 0, h = o.height_px, draw = draw, args = { o.get_theme().document.ink } }
+		return { discriminator = "drawing", key = "letters", w = 0, h = o.height_px, draw = draw, args = { o.get_theme().document.ink } }
 	end
 	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Letters)
 end

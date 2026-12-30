@@ -180,7 +180,7 @@ local function shadow_of(x, y, r)
 		-- Close to the integral of a Gaussian with a deviation of half of that.
 		stops[#stops + 1] = { (r + at) / far, floor(DARK / 2 ^ 24 / (1 + exp(3.4 * at / SHADOW)) + 0.5) * 2 ^ 24 }
 	end
-	return { kind = "radial", x = x, y = y, rx = far, ry = far, color_stops = stops }
+	return { discriminator = "radial", x = x, y = y, rx = far, ry = far, color_stops = stops }
 end
 
 -- The ring and what is on it.

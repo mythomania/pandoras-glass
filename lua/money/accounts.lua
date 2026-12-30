@@ -33,7 +33,7 @@ function M.properties_of(booking)
 	--: is(booking, Booking)
 	--: returns(List(property.Property))
 	local amount = booking.amount
-	local all = { { is = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { is = "time", name = "booked_at", unix_seconds = days.number(booking.on) * 86400 }, { is = "yes or no", name = "is_pending", is_true = booking.is_pending } }
+	local all = { { discriminator = "number", name = "amount " .. amount.currency, number = amount.units / 10 ^ amount.digits }, { discriminator = "time", name = "booked_at", unix_seconds = days.number(booking.on) * 86400 }, { discriminator = "yes or no", name = "is_pending", is_true = booking.is_pending } }
 	--: is(all, List(property.Property))
 	if booking.with ~= "" then all[#all + 1] = property.person(booking.with) end
 	if booking.text ~= "" then all[#all + 1] = property.create_note_property(booking.text) end

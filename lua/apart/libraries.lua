@@ -83,7 +83,7 @@ local function texts(list)
 	local items = {}
 	--: is(items, List(Value))
 	for index, one in ipairs(list) do items[index] = one end
-	return { kind = "items", items = items }
+	return { discriminator = "items", items = items }
 end
 
 local function numbers(list)
@@ -92,13 +92,13 @@ local function numbers(list)
 	local items = {}
 	--: is(items, List(Value))
 	for index, one in ipairs(list) do items[index] = one end
-	return { kind = "items", items = items }
+	return { discriminator = "items", items = items }
 end
 
 local function fields(map)
 	--: is(map, Map(String, Value))
 	--: returns(Value)
-	return { kind = "fields", fields = map }
+	return { discriminator = "fields", fields = map }
 end
 
 -- What the kernel is told to refuse, in the numbers of this machine.
@@ -191,12 +191,12 @@ local function note(self, value)
 	--: is(self, Library); is(value, Value)
 	--: returns()
 	if type(value) == "table" then
-		if value.kind == "thing" then
+		if value.discriminator == "thing" then
 			self.known[value] = value.id
 			self.counts[value.id] = (self.counts[value.id] or 0) + 1
-		elseif value.kind == "items" then
+		elseif value.discriminator == "items" then
 			for _, one in ipairs(value.items) do note(self, one) end
-		elseif value.kind == "fields" then
+		elseif value.discriminator == "fields" then
 			for _, one in pairs(value.fields) do note(self, one) end
 		else
 			return
@@ -322,12 +322,12 @@ local function is_known(self, value)
 	--: is(self, Library); is(value, Value)
 	--: returns(Boolean)
 	if type(value) == "table" then
-		if value.kind == "thing" then return self.known[value] ~= nil end
-		if value.kind == "items" then
+		if value.discriminator == "thing" then return self.known[value] ~= nil end
+		if value.discriminator == "items" then
 			for _, one in ipairs(value.items) do
 				if not is_known(self, one) then return false end
 			end
-		elseif value.kind == "fields" then
+		elseif value.discriminator == "fields" then
 			for _, one in pairs(value.fields) do
 				if not is_known(self, one) then return false end
 			end
@@ -374,7 +374,7 @@ function Library:create_callback_reference(f)
 	--: returns(values.CallbackReference)
 	self.last_hearer = self.last_hearer + 1
 	self.hearers[self.last_hearer] = f
-	return { kind = "hearer", id = self.last_hearer }
+	return { discriminator = "hearer", id = self.last_hearer }
 end
 
 function Library:later_hearer(f)
@@ -382,7 +382,7 @@ function Library:later_hearer(f)
 	--: returns(values.CallbackReference)
 	self.last_hearer = self.last_hearer + 1
 	self.later_hearers[self.last_hearer] = f
-	return { kind = "hearer", id = self.last_hearer }
+	return { discriminator = "hearer", id = self.last_hearer }
 end
 
 function Library:forget(hearer)

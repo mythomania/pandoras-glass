@@ -40,7 +40,7 @@ local function row_of(program, one)
 	local function add(name, value)
 		--: is(name, String); is(value, Optional(String))
 		--: returns()
-		if value then properties[#properties + 1] = { is = "text", name = name, text = value } end
+		if value then properties[#properties + 1] = { discriminator = "text", name = name, text = value } end
 	end
 	add("app", program.app_name)
 	add("program", program.program_id)
@@ -68,7 +68,7 @@ return function(tools, programs)
 		--: is(program, Extensible); is(told, results.ResultCallback(results.WithDataLosses(There)))
 		--: returns(results.Operation)
 		return program.list_extensions(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local before, now = states[program.program_id], listed.value.value
 			states[program.program_id] = now
 			if before and #followers > 0 then
@@ -113,7 +113,7 @@ return function(tools, programs)
 				continue
 			end
 			running[#running + 1] = look(program, function(listed)
-				if listed.is == "done" then for _, one in ipairs(listed.value.losses) do losses[#losses + 1] = one end
+				if listed.discriminator == "done" then for _, one in ipairs(listed.value.losses) do losses[#losses + 1] = one end
 				else
 					states[program.program_id] = nil
 					losses[#losses + 1] = { lost_item_description = "the extensions of " .. program.app_name, reason = results.error_message_from_result(listed) }
@@ -125,7 +125,7 @@ return function(tools, programs)
 			if is_stopped or left == 0 then return end
 			is_stopped = true
 			for _, one in ipairs(running) do one.cancel() end
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end
 
@@ -142,7 +142,7 @@ return function(tools, programs)
 	local listing = { list = function(told) return list(told, true) end, find_one = function(key, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(list(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local found = find(key)
 			told(results.success(found and row_of(found.in_program, found.there_extension) or nil))
 		end, false))

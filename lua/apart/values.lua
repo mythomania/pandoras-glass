@@ -5,24 +5,24 @@
 --     why the other side can't be understood; nothing can follow then
 --   packed(values) -> a String; unpacked(it) -> the values, or it fails
 --
---: None = { kind = "none" }
---: Int64 = { kind = "whole", high_32_bits = Number, low_32_bits = Number }
+--: None = { discriminator = "none" }
+--: Int64 = { discriminator = "whole", high_32_bits = Number, low_32_bits = Number }
 --   An integer that a Number can't hold: high * 2^32 + low; high is below 0 for a negative one
---: Items = { kind = "items", items = List(Value) }
---: Fields = { kind = "fields", fields = Map(String, Value) }
+--: Items = { discriminator = "items", items = List(Value) }
+--: Fields = { discriminator = "fields", fields = Map(String, Value) }
 --   A struct, or a map whose keys are texts
---: Thing = { kind = "thing", id = Number, type = String }
+--: Thing = { discriminator = "thing", id = Number, type = String }
 --   Something that stays in the other process, as a number that only means something there, and never the same one twice
---: CallbackReference = { kind = "hearer", id = Number }
+--: CallbackReference = { discriminator = "hearer", id = Number }
 --   A function of the program, which the library calls
---: File = { kind = "file", index = Number }
+--: File = { discriminator = "file", index = Number }
 --   Only on its way in: one of the open files that came with the message
 --: Value = OneOf(String, Number, Boolean, None, Int64, Items, Fields, Thing, CallbackReference, File)
 --   A String has any bytes: a text in UTF-8, or data
 --: Message = { word = String, id = Number, name = String, values = List(Value) }
 local values = {}
 
-values.NONE = { kind = "none" }
+values.NONE = { discriminator = "none" }
 --: is(values.NONE, None)
 
 -- Longer ones have to go in pieces. Without a limit, four bytes would make the program ask for any amount of memory.
@@ -55,15 +55,15 @@ local function put(out, value)
 		put_text(out, ("%.17g"):format(value))
 	elseif type(value) == "boolean" then
 		out[#out + 1] = value and "y" or "f"
-	elseif value.kind == "none" then
+	elseif value.discriminator == "none" then
 		out[#out + 1] = "0"
-	elseif value.kind == "whole" then
+	elseif value.discriminator == "whole" then
 		out[#out + 1] = "w"
 		put_text(out, ("%d:%d"):format(value.high_32_bits, value.low_32_bits))
-	elseif value.kind == "items" then
+	elseif value.discriminator == "items" then
 		out[#out + 1] = "l" .. length(#value.items)
 		for _, one in ipairs(value.items) do put(out, one) end
-	elseif value.kind == "fields" then
+	elseif value.discriminator == "fields" then
 		local names = {}
 		for name in pairs(value.fields) do names[#names + 1] = name end
 		table.sort(names)
@@ -72,10 +72,10 @@ local function put(out, value)
 			put_text(out, name)
 			put(out, value.fields[name] ?? values.NONE)
 		end
-	elseif value.kind == "thing" then
+	elseif value.discriminator == "thing" then
 		out[#out + 1] = "o" .. length(value.id)
 		put_text(out, value.type)
-	elseif value.kind == "hearer" then
+	elseif value.discriminator == "hearer" then
 		out[#out + 1] = "h" .. length(value.id)
 	else
 		out[#out + 1] = "d" .. length(value.index)
@@ -140,12 +140,12 @@ function Reader:value(depth)
 		return values.NONE
 	elseif tag == "w" then
 		local high, low = self:text():match("^(%-?%d+):(%d+)$")
-		return { kind = "whole", high_32_bits = tonumber(high or "") or nonsense(), low_32_bits = tonumber(low or "") or nonsense() }
+		return { discriminator = "whole", high_32_bits = tonumber(high or "") or nonsense(), low_32_bits = tonumber(low or "") or nonsense() }
 	elseif tag == "l" then
 		local items = {}
 		--: is(items, List(Value))
 		for index = 1, self:number() do items[index] = self:value(depth + 1) end
-		return { kind = "items", items = items }
+		return { discriminator = "items", items = items }
 	elseif tag == "m" then
 		local fields = {}
 		--: is(fields, Map(String, Value))
@@ -153,14 +153,14 @@ function Reader:value(depth)
 			local name = self:text()
 			fields[name] = self:value(depth + 1)
 		end
-		return { kind = "fields", fields = fields }
+		return { discriminator = "fields", fields = fields }
 	elseif tag == "o" then
 		local id = self:number()
-		return { kind = "thing", id = id, type = self:text() }
+		return { discriminator = "thing", id = id, type = self:text() }
 	elseif tag == "h" then
-		return { kind = "hearer", id = self:number() }
+		return { discriminator = "hearer", id = self:number() }
 	elseif tag == "d" then
-		return { kind = "file", index = self:number() }
+		return { discriminator = "file", index = self:number() }
 	end
 	return nonsense()
 end

@@ -58,7 +58,7 @@ return function(tools, memory)
 			end
 			last = from + samples.count
 		end, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			finish(last)
 			told(results.success(found))
 		end)
@@ -91,7 +91,7 @@ return function(tools, memory)
 				if (from + n + 1) % STEP == 0 then powers[#powers + 1], sum = sum / STEP, 0 end
 			end
 		end, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local blocks = {} --: is(blocks, List(Number))
 			for i = STEPS, #powers do
 				local power = 0
@@ -222,11 +222,11 @@ return function(tools, memory)
 		local total, count = math.ceil(seconds * wanted.pictures_per_second - 1e-6), source.width_px * source.height_px
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			if number >= total then return told(results.success(found)) end
 			local at = number / wanted.pictures_per_second
 			steps.set_current_operation(source.read(at, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local now, old = images.brightness(memory, result.value), before
 				if old then
 					local sum = 0

@@ -266,7 +266,7 @@ function M.supply(supply, measured, written)
 		return supply.sorts(key, part)
 	end, said = supply.said, properties = function(key)
 		local out, bytes = supply.properties(key), bytes_of(key)
-		if bytes then out[#out + 1] = { is = "number", name = "contained_bytes", number = bytes } end
+		if bytes then out[#out + 1] = { discriminator = "number", name = "contained_bytes", number = bytes } end
 		return out
 	end, text = function(key, part, count)
 		if not is_measured(part) then return supply.text(key, part, count) end

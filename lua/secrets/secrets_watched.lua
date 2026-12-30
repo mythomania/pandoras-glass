@@ -201,13 +201,13 @@ function kinds.AreOpen(watcher)
 	local function unwrap(value)
 		--: is(value, secrets.AreOpen)
 		--: returns(secrets.AreOpen)
-		return { is = "open", secrets = kinds.OpenSecrets(watcher).unwrap(value.secrets) }
+		return { discriminator = "open", secrets = kinds.OpenSecrets(watcher).unwrap(value.secrets) }
 	end
 	local function wrap(value)
 		--: is(value, secrets.AreOpen)
 		--: returns(secrets.AreOpen)
 		return {
-			is = "open",
+			discriminator = "open",
 			secrets = kinds.OpenSecrets(watcher).wrap(value.secrets),
 		}
 	end
@@ -240,7 +240,7 @@ function kinds.NeedsPassword(watcher)
 		local kept = {} --: is(kept, List(secrets.NeedsPassword))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "needs password",
+			discriminator = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
 			local given_noted = kinds.KeptSecret(watcher).create_observed_value(given)
@@ -275,13 +275,13 @@ function kinds.Opening(watcher)
 	local function unwrap(value)
 		--: is(value, secrets.Opening)
 		--: returns(secrets.Opening)
-		if value.is == "open" then return kinds.AreOpen(watcher).unwrap(value)
+		if value.discriminator == "open" then return kinds.AreOpen(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, secrets.Opening)
 		--: returns(secrets.Opening)
-		if value.is == "open" then return kinds.AreOpen(watcher).wrap(value)
+		if value.discriminator == "open" then return kinds.AreOpen(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -289,14 +289,14 @@ end
 function texts.Opening(value)
 	--: is(value, secrets.Opening)
 	--: returns(String)
-		if value.is == "open" then return texts.AreOpen(value)
+		if value.discriminator == "open" then return texts.AreOpen(value)
 		else return texts.NeedsPassword(value) end
 end
 function walks.Opening(value, visitor)
 	--: is(value, secrets.Opening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "open" then walks.AreOpen(value, visitor)
+		if value.discriminator == "open" then walks.AreOpen(value, visitor)
 		else walks.NeedsPassword(value, visitor) end
 end
 

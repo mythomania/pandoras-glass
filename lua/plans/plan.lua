@@ -21,7 +21,7 @@ local results = require("results")
 local M = {}
 
 --: ChangeKind = OneOf("adds", "changes", "replaces", "removes", "runs")
---: Change = { is = ChangeKind, label = String, previous_value = Optional(String), new_value = Optional(String), waits_for_restart = Boolean }
+--: Change = { discriminator = ChangeKind, label = String, previous_value = Optional(String), new_value = Optional(String), waits_for_restart = Boolean }
 --: IrreversibleLoss = { lost_item_description = String, reason = String }
 --: Plan = { changes = List(Change), losses = List(IrreversibleLoss), unknowns = List(String), download_bytes = Optional(Number), carry_out = results.Idempotent(results.Destructive(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))), discard = Optional(results.Idempotent(Function({ results.ResultCallback(results.NoValue) }, { results.Operation }))) }
 --: Snapshot = { name = String, made_at_unix_seconds = Optional(Number), is_current = Boolean, plan_return = Function({ results.ResultCallback(Plan) }, { results.Operation }) }

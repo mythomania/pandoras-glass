@@ -249,7 +249,7 @@ function MADE.what_was_cut_together(world)
 	local opened = open(world, speaker, "small.mkv")
 	local films = require("media.films")
 	local film = films.concatenate_videos({ films.trim_video(opened.film, 1, 1.5), films.trim_video(opened.film, 0, 0.5) }, 0)
-	film.picture = { is = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
+	film.picture = { discriminator = "recolored", picture = film.picture, brightness = 0.5, contrast = 1, saturation = 1, mixing = "sRGB" }
 	local player = own_play(world, film, speaker)
 	near(player.seconds, 1, 1e-9)
 	player.play()
@@ -275,7 +275,7 @@ end
 function MADE.what_cannot_be_read(world)
 	local speaker = speakers(world)
 	local function broken(told_first) return function(...) local told = select(select("#", ...), ...) return require("results").deliver_later(world.tools, told, require("results").failed("it's broken")) end end
-	local film = { seconds = 1, picture = { is = "given", source = { width_px = 4, height_px = 4, seconds = 1, read = broken() } }, pictures_per_second = 10, sounds = { { sound = { is = "given", source = { channels = 1, samples_per_second = 8000, seconds = 1, read = broken() } } } }, subtitles = {}, chapters = {}, about = {} }
+	local film = { seconds = 1, picture = { discriminator = "given", source = { width_px = 4, height_px = 4, seconds = 1, read = broken() } }, pictures_per_second = 10, sounds = { { sound = { discriminator = "given", source = { channels = 1, samples_per_second = 8000, seconds = 1, read = broken() } } } }, subtitles = {}, chapters = {}, about = {} }
 	local player = own_play(world, film, speaker)
 	player.play()
 	world.run(function() return speaker.playing end)

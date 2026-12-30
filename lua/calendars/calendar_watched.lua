@@ -11,9 +11,9 @@ local repeats_watched = require("times.repeats_watched")
 --: EventChanges = { title = Optional(watching.Content), when = Optional(calendar.When), place = Optional(watching.Content), notes = Optional(watching.Content), link = Optional(String), labels = Optional(List(String)), is_busy = Optional(Boolean), is_canceled = Optional(Boolean), guests = Optional(List(calendar.Invited)), reminders = Optional(List(calendar.Reminder)) }
 --: Event = { key = String, icalendar = Optional(watching.Content), title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(calendar.Guest), organizer = Optional(calendar.Guest), reminders = List(calendar.Reminder), series = Optional(calendar.Series), change = Optional(Function({ calendar.EventChanges, results.ResultCallback(calendar.Event) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), answer = Optional(Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation })) }
 --: NewEvent = { title = watching.Content, when = calendar.When, place = watching.Content, notes = watching.Content, link = String, labels = List(String), is_busy = Boolean, guests = List(calendar.Invited), reminders = List(calendar.Reminder), repeats = Optional(repeats.Repeats) }
---: EventAdded = { is = "added", event = Event }
---: EventChanged = { is = "changed", event = Event }
---: EventRemoved = { is = "removed", event = Event }
+--: EventAdded = { discriminator = "added", event = Event }
+--: EventChanged = { discriminator = "changed", event = Event }
+--: EventRemoved = { discriminator = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
 --: Series_change_all = { does = "calendar.Series.change_all", on = calendar.Series, given = EventChanges, result = Optional(results.Result(Event)) }
 --: Series_change_from_here = { does = "calendar.Series.change_from_here", on = calendar.Series, given = EventChanges, result = Optional(results.Result(Event)) }
@@ -114,8 +114,8 @@ end
 function texts.When(value)
 	--: is(value, calendar.When)
 	--: returns(String)
-		if value.is == "days" then return texts.OnDays(value)
-		elseif value.is == "times" then return texts.AtTimes(value)
+		if value.discriminator == "days" then return texts.OnDays(value)
+		elseif value.discriminator == "times" then return texts.AtTimes(value)
 		else return texts.ByTheWall(value) end
 end
 
@@ -370,19 +370,19 @@ function kinds.EventAdded(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.EventAdded)
 		--: returns(EventAdded)
-		local own = { is = "added", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventAdded)
+		local own = { discriminator = "added", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventAdded)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, calendar.EventAdded)
 		--: returns(calendar.EventAdded)
-		return { is = "added", event = kinds.Event(watcher).unwrap(value.event) }
+		return { discriminator = "added", event = kinds.Event(watcher).unwrap(value.event) }
 	end
 	local function wrap(value)
 		--: is(value, calendar.EventAdded)
 		--: returns(calendar.EventAdded)
 		return {
-			is = "added",
+			discriminator = "added",
 			event = kinds.Event(watcher).wrap(value.event),
 		}
 	end
@@ -406,19 +406,19 @@ function kinds.EventChanged(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.EventChanged)
 		--: returns(EventChanged)
-		local own = { is = "changed", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventChanged)
+		local own = { discriminator = "changed", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventChanged)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, calendar.EventChanged)
 		--: returns(calendar.EventChanged)
-		return { is = "changed", event = kinds.Event(watcher).unwrap(value.event) }
+		return { discriminator = "changed", event = kinds.Event(watcher).unwrap(value.event) }
 	end
 	local function wrap(value)
 		--: is(value, calendar.EventChanged)
 		--: returns(calendar.EventChanged)
 		return {
-			is = "changed",
+			discriminator = "changed",
 			event = kinds.Event(watcher).wrap(value.event),
 		}
 	end
@@ -442,19 +442,19 @@ function kinds.EventRemoved(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.EventRemoved)
 		--: returns(EventRemoved)
-		local own = { is = "removed", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventRemoved)
+		local own = { discriminator = "removed", event = kinds.Event(watcher).create_observed_value(value.event) } --: is(own, EventRemoved)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, calendar.EventRemoved)
 		--: returns(calendar.EventRemoved)
-		return { is = "removed", event = kinds.Event(watcher).unwrap(value.event) }
+		return { discriminator = "removed", event = kinds.Event(watcher).unwrap(value.event) }
 	end
 	local function wrap(value)
 		--: is(value, calendar.EventRemoved)
 		--: returns(calendar.EventRemoved)
 		return {
-			is = "removed",
+			discriminator = "removed",
 			event = kinds.Event(watcher).wrap(value.event),
 		}
 	end
@@ -478,22 +478,22 @@ function kinds.EventHappening(watcher)
 	local function create_observed_value(value)
 		--: is(value, calendar.EventHappening)
 		--: returns(EventHappening)
-		if value.is == "added" then return kinds.EventAdded(watcher).create_observed_value(value)
-		elseif value.is == "changed" then return kinds.EventChanged(watcher).create_observed_value(value)
+		if value.discriminator == "added" then return kinds.EventAdded(watcher).create_observed_value(value)
+		elseif value.discriminator == "changed" then return kinds.EventChanged(watcher).create_observed_value(value)
 		else return kinds.EventRemoved(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, calendar.EventHappening)
 		--: returns(calendar.EventHappening)
-		if value.is == "added" then return kinds.EventAdded(watcher).unwrap(value)
-		elseif value.is == "changed" then return kinds.EventChanged(watcher).unwrap(value)
+		if value.discriminator == "added" then return kinds.EventAdded(watcher).unwrap(value)
+		elseif value.discriminator == "changed" then return kinds.EventChanged(watcher).unwrap(value)
 		else return kinds.EventRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, calendar.EventHappening)
 		--: returns(calendar.EventHappening)
-		if value.is == "added" then return kinds.EventAdded(watcher).wrap(value)
-		elseif value.is == "changed" then return kinds.EventChanged(watcher).wrap(value)
+		if value.discriminator == "added" then return kinds.EventAdded(watcher).wrap(value)
+		elseif value.discriminator == "changed" then return kinds.EventChanged(watcher).wrap(value)
 		else return kinds.EventRemoved(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -501,16 +501,16 @@ end
 function texts.EventHappening(value)
 	--: is(value, EventHappening)
 	--: returns(String)
-		if value.is == "added" then return texts.EventAdded(value)
-		elseif value.is == "changed" then return texts.EventChanged(value)
+		if value.discriminator == "added" then return texts.EventAdded(value)
+		elseif value.discriminator == "changed" then return texts.EventChanged(value)
 		else return texts.EventRemoved(value) end
 end
 function walks.EventHappening(value, visitor)
 	--: is(value, EventHappening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "added" then walks.EventAdded(value, visitor)
-		elseif value.is == "changed" then walks.EventChanged(value, visitor)
+		if value.discriminator == "added" then walks.EventAdded(value, visitor)
+		elseif value.discriminator == "changed" then walks.EventChanged(value, visitor)
 		else walks.EventRemoved(value, visitor) end
 end
 

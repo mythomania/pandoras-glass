@@ -50,12 +50,12 @@ function M.new(browser, native)
 		--: returns()
 		if not from then return end
 		local input = browser.HTMLInputElement.of(node)
-		if from.is == "one" then
+		if from.discriminator == "one" then
 			if input then input.checked = from.key == from.choice_element.value end
 			return
-		elseif from.is ~= "thing" then return end
+		elseif from.discriminator ~= "thing" then return end
 		local thing = from.page_element
-		if thing.kind == "field" then
+		if thing.discriminator == "field" then
 			local text, now = thing.field:text(), input and input.value
 			local area = browser.HTMLTextAreaElement.of(node)
 			if area then now = area.value end
@@ -64,15 +64,15 @@ function M.new(browser, native)
 				if thing.field.is_focus_requested then node.focus({ preventScroll = true }) end
 				native.write(node, text)
 			end
-		elseif thing.kind == "check" then
+		elseif thing.discriminator == "check" then
 			if input then
 				input.checked = thing.checked_state == "true"
 				input.indeterminate = thing.checked_state == "mixed"
 			end
-		elseif thing.kind == "range" then
+		elseif thing.discriminator == "range" then
 			-- While it's dragged, it's where the pointer is.
 			if input and not node.matches(":active") then input.valueAsNumber = thing.value * 100 end
-		elseif thing.kind == "one_of" then
+		elseif thing.discriminator == "one_of" then
 			local choice = browser.HTMLSelectElement.of(node)
 			if choice then choice.value = thing.value or "" end
 		else end
@@ -127,17 +127,17 @@ function M.new(browser, native)
 		made.set(node, piece)
 		set_attributes(node, piece, before)
 		local from, is_area = piece.element_origin, piece.tag == "textarea"
-		local thing = from and from.is == "thing" and from.page_element or nil
+		local thing = from and from.discriminator == "thing" and from.page_element or nil
 		-- A text is always alone.
 		local first, first_before = piece.children[1], before and before.children[1]
-		if first and first.kind == "words" then
+		if first and first.discriminator == "words" then
 			-- Of a textarea, that is only what it begins with; a change of it would be one of the text, which nobody could undo.
 			if node.textContent ~= first.text and not (before and is_area) then node.textContent = first.text end
 		else
-			if first_before and first_before.kind == "words" and not is_area then node.replaceChildren() else end
+			if first_before and first_before.discriminator == "words" and not is_area then node.replaceChildren() else end
 			-- The lines of a table are those of in_page.rows, the tiles of a picture those of in_page.tiles, what is in an SVG that of in_page.planes, and what is in a document whose surface put it there (in_page.drawn).
-			if piece.tag == "picture" or piece.tag == "svg" or thing and thing.kind == "document" then return end
-			if thing and thing.kind == "table" then matcher.match_all(node, first and { first } or {}, node.children.item(1)) else matcher.match_all(node, piece.children, nil) end
+			if piece.tag == "picture" or piece.tag == "svg" or thing and thing.discriminator == "document" then return end
+			if thing and thing.discriminator == "table" then matcher.match_all(node, first and { first } or {}, node.children.item(1)) else matcher.match_all(node, piece.children, nil) end
 		end
 		set_state(node, from)
 	end
@@ -147,7 +147,7 @@ function M.new(browser, native)
 		--: returns()
 		local next_one = own(parent.firstElementChild)
 		for _, piece in ipairs(pieces) do
-			if piece.kind == "words" then error("a text stands beside elements", 0) end
+			if piece.discriminator == "words" then error("a text stands beside elements", 0) end
 			local id = value_of(piece, "id")
 			local known = nil --: is(known, Optional(Element))
 			if next_one and next_one ~= before and next_one.id == (id or "") then known = next_one elseif id then known = document.getElementById(id) end

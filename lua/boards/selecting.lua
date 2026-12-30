@@ -53,9 +53,9 @@ local M = {}
 -- For a drag that moves, of one board. rigid: the ids of what it only shifts. soft: of what it changes otherwise. went: of what goes along with what is selected. small: a board of the soft ones and what their lines hold on to, or nil if there are none
 --: Plan = { board = Board, rigid = Set(String), soft = Set(String), went = Set(String), small = Optional(Board) }
 -- across, down: which side it moves: -1 the left or upper one, 1 the other, 0 none. x, y: on the board. number: of the point of a line, 0 for a side
---: Handle = { is = OneOf("side", "turn", "point"), across = Number, down = Number, x = Number, y = Number, number = Number }
+--: Handle = { discriminator = OneOf("side", "turn", "point"), across = Number, down = Number, x = Number, y = Number, number = Number }
 -- What the pointer does since it was pressed. from, now: on the board. taken: with Shift, what a click here takes out of the selection. opens: the second press of a double click was on this
---: Drag = { is = OneOf("move", "handle", "area", "pan"), from = Point, now = Point, handle = Optional(Handle), before = List(String), taken = Optional(String), opens = Optional(Item), opens_empty = Boolean, again = Optional(Function({}, {})), is_moved = Boolean, shift = Boolean, unit = Number }
+--: Drag = { discriminator = OneOf("move", "handle", "area", "pan"), from = Point, now = Point, handle = Optional(Handle), before = List(String), taken = Optional(String), opens = Optional(Item), opens_empty = Boolean, again = Optional(Function({}, {})), is_moved = Boolean, shift = Boolean, unit = Number }
 
 -- Logical pixels: how far from a line or a handle a press still hits it, for a finger too; the size of a handle; how far above the frame the one for turning is; what is less is a click; the frame around what is selected.
 local NEAR, NEAR_FINGER, HANDLE, ABOVE, TINY, BESIDE = 6, 16, 8, 22, 3, 4
@@ -104,12 +104,12 @@ local function is_on(item, point_x, point_y, near)
 	local x, y = around(point_x, point_y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
 	if x < place.x - near or y < place.y - near or x > place.x + place.width + near or y > place.y + place.height + near then
 		-- The name of a group is above it.
-		return what.is == "group" and what.text ~= "" and x >= place.x and x <= place.x + place.width and y < place.y and y >= place.y - 24
+		return what.discriminator == "group" and what.text ~= "" and x >= place.x and x <= place.x + place.width and y < place.y and y >= place.y - 24
 	end
-	if what.is == "line" or what.is == "stroke" then return is_near(changing.get_absolute_points(item), x, y, near + (item.style.line_width or 2) / 2) end
-	local is_filled = what.is ~= "group" and (item.style.fill ~= nil or what.is ~= "shape")
+	if what.discriminator == "line" or what.discriminator == "stroke" then return is_near(changing.get_absolute_points(item), x, y, near + (item.style.line_width or 2) / 2) end
+	local is_filled = what.discriminator ~= "group" and (item.style.fill ~= nil or what.discriminator ~= "shape")
 	local u, v, wide, high = x - place.x - place.width / 2, y - place.y - place.height / 2, place.width / 2, place.height / 2
-	local kind = what.is == "shape" and what.shape or "rectangle"
+	local kind = what.discriminator == "shape" and what.shape or "rectangle"
 	local function is_in(by)
 		--: is(by, Number)
 		--: returns(Boolean)
@@ -163,7 +163,7 @@ function M.top(board, x, y, near)
 		for i = #board.items, 1, -1 do
 			local one = board.items[i]
 			-- Groups are drawn behind all others.
-			if one and (one.content.is == "group") == (is_group == 1) and not one.metadata.is_locked and is_on(one, x, y, near) then return one end
+			if one and (one.content.discriminator == "group") == (is_group == 1) and not one.metadata.is_locked and is_on(one, x, y, near) then return one end
 		end
 	end
 	return nil
@@ -174,11 +174,11 @@ function M.holder(board, x, y, near)
 	--: is(board, Board); is(x, Number); is(y, Number); is(near, Number)
 	--: returns(Optional(String))
 	local top = top_at(board, x, y, near)
-	local kind = top and top.content.is or "line"
+	local kind = top and top.content.discriminator or "line"
 	if top and kind ~= "line" and kind ~= "stroke" and kind ~= "group" and kind ~= "unknown" then return top.id end
 	local best, least = nil, math.huge --: is(best, Optional(String))
 	for _, one in ipairs(board.items) do
-		local place, is_shape = one.rectangle, one.content.is == "shape"
+		local place, is_shape = one.rectangle, one.content.discriminator == "shape"
 		if not is_shape or one.metadata.is_locked or place.width * place.height >= least then continue end
 		local own_x, own_y = around(x, y, place.x + place.width / 2, place.y + place.height / 2, -place.turned_radians)
 		if own_x >= place.x and own_y >= place.y and own_x <= place.x + place.width and own_y <= place.y + place.height then best, least = one.id, place.width * place.height end
@@ -250,8 +250,8 @@ function M.new(o)
 		local out, only, frame = {}, items[1], frame_of(items, unit) --: is(out, List(Handle))
 		if not only or not frame or not o.can_change() then return out end
 		local is_one = items[2] == nil
-		if is_one and only.content.is == "line" then
-			for i, one in ipairs(changing.get_absolute_points(only)) do out[#out + 1] = { is = "point", across = 0, down = 0, x = one.x, y = one.y, number = i } end
+		if is_one and only.content.discriminator == "line" then
+			for i, one in ipairs(changing.get_absolute_points(only)) do out[#out + 1] = { discriminator = "point", across = 0, down = 0, x = one.x, y = one.y, number = i } end
 			return out
 		end
 		local x, y = frame.x + frame.width / 2, frame.y + frame.height / 2
@@ -259,11 +259,11 @@ function M.new(o)
 			--: is(is, OneOf("side", "turn")); is(across, Number); is(down, Number); is(at_x, Number); is(at_y, Number)
 			--: returns()
 			local new_x, new_y = around(at_x, at_y, x, y, frame.turned_radians)
-			out[#out + 1] = { is = is, across = across, down = down, x = new_x, y = new_y, number = 0 }
+			out[#out + 1] = { discriminator = is, across = across, down = down, x = new_x, y = new_y, number = 0 }
 		end
 		-- One text has letters of one size, so it's only resized as a whole.
 		local what = only.content
-		local is_whole = not is_one or what.is == "text" and not what.is_wrapped
+		local is_whole = not is_one or what.discriminator == "text" and not what.is_wrapped
 		for down = -1, 1 do
 			for across = -1, 1 do
 				local is_corner = across ~= 0 and down ~= 0
@@ -271,7 +271,7 @@ function M.new(o)
 				if is_corner or (across ~= 0 or down ~= 0) and is_long and not is_whole then add("side", across, down, x + across * frame.width / 2, y + down * frame.height / 2) end
 			end
 		end
-		if is_one and only.content.is ~= "group" and boards.supports_feature(board, "turned") then add("turn", 0, -1, x, frame.y - ABOVE * unit) end
+		if is_one and only.content.discriminator ~= "group" and boards.supports_feature(board, "turned") then add("turn", 0, -1, x, frame.y - ABOVE * unit) end
 		return out
 	end
 	local function handle_at(board, items, x, y, unit, near)
@@ -304,18 +304,18 @@ function M.new(o)
 		if not boards.supports_feature(board, "frames") then return out end
 		local frames = {} --: is(frames, List(Item))
 		for _, one in ipairs(board.items) do
-			local is_frame = one.content.is == "group"
+			local is_frame = one.content.discriminator == "group"
 			if is_frame then frames[#frames + 1] = one end
 		end
 		for _, item in ipairs(items) do
 			local place, own = places[item.id], item.metadata
-			if not place or item.content.is == "group" or item.content.is == "line" then continue end
+			if not place or item.content.discriminator == "group" or item.content.discriminator == "line" then continue end
 			local x, y, frame = place.x + place.width / 2, place.y + place.height / 2, nil --: is(frame, Optional(String))
 			for _, one in ipairs(frames) do
 				local at = places[one.id] or one.rectangle
 				if x >= at.x and y >= at.y and x <= at.x + at.width and y <= at.y + at.height then frame = one.id end
 			end
-			if frame ~= own.frame then out[#out + 1] = { is = "belongs", id = item.id, metadata = { groups = own.groups, frame = frame, link = own.link, is_locked = own.is_locked } } end
+			if frame ~= own.frame then out[#out + 1] = { discriminator = "belongs", id = item.id, metadata = { groups = own.groups, frame = frame, link = own.link, is_locked = own.is_locked } } end
 		end
 		return out
 	end
@@ -362,21 +362,21 @@ function M.new(o)
 			if item and not has[item.id] then has[item.id], items[#items + 1] = true, item end
 		end
 		for _, one in ipairs(edits) do
-			if one.is == "add" then continue end
+			if one.discriminator == "add" then continue end
 			times[one.id] = (times[one.id] or 0) + 1
 		end
 		for _, one in ipairs(edits) do
-			if one.is == "add" then continue end
+			if one.discriminator == "add" then continue end
 			local id = one.id
 			local item, to = board.items[numbers[id] or 0], nil --: is(to, Optional(Place))
 			if not item then continue end
-			if one.is == "place" then to = one.rectangle else end
+			if one.discriminator == "place" then to = one.rectangle else end
 			local was, what = item.rectangle, item.content
 			if to and times[id] == 1 and abs(to.x - was.x - dx) < SAME and abs(to.y - was.y - dy) < SAME and to.width == was.width and to.height == was.height and to.turned_radians == was.turned_radians then rigid[id] = true
 			elseif not soft[id] then
 				soft[id] = true
 				take(id)
-				local line = what.is == "line" and what or nil
+				local line = what.discriminator == "line" and what or nil
 				if line then
 					take(line.source_end.connected_item_id)
 					take(line.target_end.connected_item_id)
@@ -395,7 +395,7 @@ function M.new(o)
 		if not small then return out end
 		for _, one in ipairs(small.items) do if known.went[one.id] then places[one.id] = moved_by(one.rectangle, dx, dy) end end
 		for _, one in ipairs(changing.create_transform_edits(small, places)) do
-			if one.is == "add" then continue end
+			if one.discriminator == "add" then continue end
 			if known.soft[one.id] then out[#out + 1] = one end
 		end
 		return out
@@ -409,16 +409,16 @@ function M.new(o)
 		local only, dx, dy = items[1], now.now.x - now.from.x, now.now.y - now.from.y
 		if not only or not now.is_moved then return none, "" end
 		local name = items[2] and ("%d items"):format(#items) or "item"
-		if now.is == "move" then
+		if now.discriminator == "move" then
 			dx, dy = shift_of(now)
 			local places = places_moved(board, items, dx, dy)
 			local out = changing.create_transform_edits(board, places)
 			for _, one in ipairs(reframed(board, items, places)) do out[#out + 1] = one end
 			return out, "move " .. name
-		elseif not handle or now.is ~= "handle" then return none, "" end
-		if handle.is == "point" then
+		elseif not handle or now.discriminator ~= "handle" then return none, "" end
+		if handle.discriminator == "point" then
 			local points, what = changing.get_absolute_points(only), only.content
-			if what.is ~= "line" then return none, "" end
+			if what.discriminator ~= "line" then return none, "" end
 			local count, from, to = #points, what.source_end, what.target_end
 			for i in ipairs(points) do if i == handle.number then points[i] = now.now end end
 			if handle.number == 1 or handle.number == count then
@@ -441,7 +441,7 @@ function M.new(o)
 			return changing.reshaped(only, points, from, to), "change line"
 		end
 		local places = {} --: is(places, Map(String, Place))
-		if handle.is == "turn" then
+		if handle.discriminator == "turn" then
 			local place = only.rectangle
 			local radians = atan2(now.now.y - place.y - place.height / 2, now.now.x - place.x - place.width / 2) + pi / 2
 			if now.shift then radians = floor(radians / TURNS + 0.5) * TURNS end
@@ -451,7 +451,7 @@ function M.new(o)
 		end
 		if not items[2] then
 			local what = only.content
-			places[only.id] = resized(moved_by(only.rectangle, 0, 0), handle, handle.x + dx - handle.across * BESIDE * now.unit, handle.y + dy - handle.down * BESIDE * now.unit, now.shift or what.is == "picture" or what.is == "text" and not what.is_wrapped)
+			places[only.id] = resized(moved_by(only.rectangle, 0, 0), handle, handle.x + dx - handle.across * BESIDE * now.unit, handle.y + dy - handle.down * BESIDE * now.unit, now.shift or what.discriminator == "picture" or what.discriminator == "text" and not what.is_wrapped)
 			return changing.create_transform_edits(board, places), "resize item"
 		end
 		-- All of them by the same, so that nothing gets out of place.
@@ -479,7 +479,7 @@ function M.new(o)
 		from_board, shown, shown_moved, is_stale = board, board, nil, false
 		if not board or not now or not now.is_moved or not o.can_change() then return board, nil end
 		local edits = {} --: is(edits, List(Edit))
-		if now.is == "move" then
+		if now.discriminator == "move" then
 			local known = plan
 			if not known or known.board ~= board then
 				known = planned(board, now)
@@ -487,7 +487,7 @@ function M.new(o)
 			end
 			local dx, dy = shift_of(now)
 			edits, shown_moved = soft_edits(known, dx, dy), { ids = known.rigid, dx = dx, dy = dy }
-		elseif now.is == "handle" then edits = edits_of(board, now) end
+		elseif now.discriminator == "handle" then edits = edits_of(board, now) end
 		if edits[1] then shown = boards.change(board, edits).board end
 		return shown, shown_moved
 	end
@@ -553,7 +553,7 @@ function M.new(o)
 			--: is(is, OneOf("move", "handle", "area", "pan")); is(handle, Optional(Handle)); is(taken, Optional(String))
 			--: returns()
 			local from = is == "pan" and seen_at(at) or p
-			drag = { is = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, opens_empty = false, again = nil, is_moved = false, shift = at.shift, unit = at.unit }
+			drag = { discriminator = is, from = from, now = from, handle = handle, before = {}, taken = taken, opens = nil, opens_empty = false, again = nil, is_moved = false, shift = at.shift, unit = at.unit }
 			update()
 		end
 		local with_key = at.button ~= "middle" and keyed or nil
@@ -615,7 +615,7 @@ function M.new(o)
 	end, move = function(at)
 		local board, now = o.board(), drag
 		if not board or not now then return end
-		if now.is == "pan" then
+		if now.discriminator == "pan" then
 			local p = seen_at(at)
 			plane:move(now.now.x - p.x, now.now.y - p.y)
 			now.now = p
@@ -624,7 +624,7 @@ function M.new(o)
 		now.now, now.shift = point_of(at), at.shift
 		if max(abs(now.now.x - now.from.x), abs(now.now.y - now.from.y)) >= TINY * at.unit then now.is_moved = true end
 		if not now.is_moved then return end
-		if now.is == "area" then sweep(board, now) end
+		if now.discriminator == "area" then sweep(board, now) end
 		update()
 	end, on_pointer_up = function()
 		local board, now = o.board(), drag
@@ -639,7 +639,7 @@ function M.new(o)
 			again()
 			return update()
 		end
-		if board and now and (now.is == "move" or now.is == "handle") then
+		if board and now and (now.discriminator == "move" or now.discriminator == "handle") then
 			if now.is_moved and not o.can_change() then o.refused() elseif now.is_moved then
 				local edits, text = edits_of(board, now)
 				if edits[1] then o.edit(edits, text) end
@@ -661,14 +661,14 @@ function M.new(o)
 		return was
 	end, cursor = function(at)
 		local board, now = o.board(), drag
-		if now and now.is == "pan" then return "grabbing" end
+		if now and now.discriminator == "pan" then return "grabbing" end
 		if not now and keyed and keyed.id == "pan view" then return "grab" end
 		if not at or not board then return nil end
-		if now and now.is ~= "handle" then return nil end
+		if now and now.discriminator ~= "handle" then return nil end
 		local p, items = point_of(at), chosen_in(board)
 		local handle = now and now.handle or handle_at(board, items, p.x, p.y, at.unit, NEAR)
 		if handle then
-			if handle.is == "turn" then return now and "grabbing" or "grab" elseif handle.is == "point" then return "crosshair" end
+			if handle.discriminator == "turn" then return now and "grabbing" or "grab" elseif handle.discriminator == "point" then return "crosshair" end
 			-- The side that it's at as it's seen.
 			local only = items[1]
 			local radians = only and not items[2] and only.rectangle.turned_radians or 0
@@ -790,15 +790,15 @@ function M.new(o)
 		local items, unit = chosen_in(board), 1 / scale
 		local only, whole = items[1], frame_of(items, unit)
 		if whole and moved then whole = moved_by(whole, moved.dx, moved.dy) end
-		local is_line = only ~= nil and items[2] == nil and only.content.is == "line"
+		local is_line = only ~= nil and items[2] == nil and only.content.discriminator == "line"
 		if whole and not is_line then frame(whole) end
-		if not now or now.is == "area" or now.is == "pan" then
+		if not now or now.discriminator == "area" or now.discriminator == "pan" then
 			for _, one in ipairs(handles_of(board, items, unit)) do
 				local x, y, size = (one.x - left) * scale, (one.y - top) * scale, HANDLE
-				list:round_rect(x - size / 2, y - size / 2, size, size, one.is == "side" and 2 or size / 2, paper, 1.5, accent)
+				list:round_rect(x - size / 2, y - size / 2, size, size, one.discriminator == "side" and 2 or size / 2, paper, 1.5, accent)
 			end
 		end
-		if now and now.is == "area" and now.is_moved then
+		if now and now.discriminator == "area" and now.is_moved then
 			local x, y = min(now.from.x, now.now.x), min(now.from.y, now.now.y)
 			frame({ x = x, y = y, width = abs(now.from.x - now.now.x), height = abs(now.from.y - now.now.y), turned_radians = 0 })
 		end

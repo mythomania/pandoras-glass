@@ -50,8 +50,8 @@ function M.new(o)
 		end })
 		local function ended(result)
 			--: is(result, results.Result(visiting.Fetched))
-			if result.is == "done" then return told(result.value, nil) end
-			if result.is == "stopped" then return else told(nil, no or results.error_message_from_result(result)) end
+			if result.discriminator == "done" then return told(result.value, nil) end
+			if result.discriminator == "stopped" then return else told(nil, no or results.error_message_from_result(result)) end
 		end
 		--: is(ended, results.ResultCallback(visiting.Fetched))
 		return visitor.fetch(goal, o.most_bytes, ended)

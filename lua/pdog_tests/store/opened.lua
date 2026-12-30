@@ -74,7 +74,7 @@ local function list_of(source)
 end
 
 -- What a search for these words asks for, in any field.
-local function text_has(text) return { { is = "text has", name = nil, text = text } } end
+local function text_has(text) return { { discriminator = "text has", name = nil, text = text } } end
 local function words(ids) return table.concat(ids, " ") end
 
 local OCR = { program = "ocr", version = "1.2 model 4f" }

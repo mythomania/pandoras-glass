@@ -3,17 +3,17 @@ local described = require("web.described")
 local file_types = require("files.file_types")
 
 local own = {
-	["sound.waveforms.Waveform"] = { is = "record",
+	["sound.waveforms.Waveform"] = { discriminator = "record",
 		fields = {
-			{ name = "levels", data_type = { is = "list", element_type = { is = "number" } } },
-			{ name = "seconds", data_type = { is = "number" } },
+			{ name = "levels", data_type = { discriminator = "list", element_type = { discriminator = "number" } } },
+			{ name = "seconds", data_type = { discriminator = "number" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["sound.waveforms.Waveforms"] = { is = "record",
+	["sound.waveforms.Waveforms"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "sound.waveforms.Waveform" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "sound.waveforms.Waveform" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

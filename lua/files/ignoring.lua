@@ -8,7 +8,7 @@
 local M = {}
 
 -- text: a byte, to be there as it is. any: "?". many: "*". set: one of `ranges`.
---: Token = { is = String, byte = Number, is_not = Boolean, ranges = List(List(Number)) }
+--: Token = { discriminator = String, byte = Number, is_not = Boolean, ranges = List(List(Number)) }
 -- parts: nil for "**". names: the same as a text, if it has no wildcards.
 --: Piece = { tokens = Optional(List(Token)), name = Optional(String) }
 --: Rule = { pieces = List(Piece), is_not = Boolean, is_for_folders = Boolean, is_whole = Boolean }
@@ -22,7 +22,7 @@ local function piece_of(text)
 	local function add(is_, byte, is_not, ranges)
 		--: is(is_, String); is(byte, Number); is(is_not, Boolean); is(ranges, List(List(Number)))
 		--: returns()
-		tokens[#tokens + 1] = { is = is_, byte = byte, is_not = is_not, ranges = ranges }
+		tokens[#tokens + 1] = { discriminator = is_, byte = byte, is_not = is_not, ranges = ranges }
 	end
 	while at <= #text do
 		local sign = text:sub(at, at)
@@ -30,7 +30,7 @@ local function piece_of(text)
 		if sign == "*" then
 			is_plain = false
 			local last = tokens[#tokens]
-			if not last or last.is ~= "many" then add("many", 0, false, {}) end
+			if not last or last.discriminator ~= "many" then add("many", 0, false, {}) end
 		elseif sign == "?" then
 			is_plain = false
 			add("any", 0, false, {})
@@ -124,14 +124,14 @@ local function fits(tokens, name)
 	local at, i, star, star_at = 1, 1, nil, 1 --: is(star, Optional(Number))
 	while at <= #name do
 		local token, byte, size = tokens[i], name:byte(at) or 0, 0
-		if token and token.is == "many" then
+		if token and token.discriminator == "many" then
 			star, star_at, i = i, at, i + 1
 		else
-			if token and token.is == "text" then size = token.byte == byte and 1 or 0
+			if token and token.discriminator == "text" then size = token.byte == byte and 1 or 0
 			elseif token then
 				size = #(name:match("^[\192-\255]?[\128-\191]*", at) or "")
 				if size == 0 then size = 1 end
-				if token.is == "set" then
+				if token.discriminator == "set" then
 					local is_in = false
 					for _, one in ipairs(token.ranges) do if byte >= (one[1] or 0) and byte <= (one[2] or 0) then is_in = true end end
 					if is_in == token.is_not then size = 0 end
@@ -145,7 +145,7 @@ local function fits(tokens, name)
 		end
 	end
 	local last = tokens[i]
-	while last and last.is == "many" do
+	while last and last.discriminator == "many" do
 		i = i + 1
 		last = tokens[i]
 	end

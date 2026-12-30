@@ -103,7 +103,7 @@ function M.new(o)
 						reading = reading - 1
 						local out = {} --: is(out, List(sources.Entry))
 						-- One that can't be read keeps the name of its file.
-						for i, note in ipairs(some) do out[i] = entry(note, read.is == "done" and read.value[note.from] or nil) end
+						for i, note in ipairs(some) do out[i] = entry(note, read.discriminator == "done" and read.value[note.from] or nil) end
 						add(out)
 						maybe_end()
 					end)

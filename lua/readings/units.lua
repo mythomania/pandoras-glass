@@ -123,7 +123,7 @@ local reading = { read = function(text)
 		local value = amount and calculation.value(amount)
 		if value and of and into and of.kind == into.kind and of ~= into then
 			local result = (value * of.by + (of.offset or 0) - (into.offset or 0)) / into.by
-			if result == result and math.abs(result) ~= math.huge then return { { is = "answer", text = calculation.format_number(result) .. " " .. into.shown, secondary_text = calculation.format_number(value) .. " " .. of.shown .. " =" } } end
+			if result == result and math.abs(result) ~= math.huge then return { { discriminator = "answer", text = calculation.format_number(result) .. " " .. into.shown, secondary_text = calculation.format_number(value) .. " " .. of.shown .. " =" } } end
 		end
 		at = to
 	end

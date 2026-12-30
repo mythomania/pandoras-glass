@@ -50,7 +50,7 @@ local function in_mails(options)
 			if not mailbox then return finish() end
 			local function heard(part)
 				--: is(part, results.Result(results.ListPage(mails.Mail)))
-				if part.is ~= "done" then return told(part) end
+				if part.discriminator ~= "done" then return told(part) end
 				for _, mail in ipairs(part.value.items) do
 					local sender = mail.sender
 					if sender then add(sender) end
@@ -72,7 +72,7 @@ local function in_mails(options)
 	return { name = options.name, list_people = list, find_one = function(key, told)
 		-- Who is in it only the mails say.
 		return list(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			for _, one in ipairs(listed.value.items) do if one.key == key then return told(results.success(one)) end end
 			told(results.success(nil))
 		end)

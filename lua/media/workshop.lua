@@ -74,13 +74,13 @@ local function start_program(workshop, place, call, has_input, seconds, told)
 			local all = { output = table.concat(output), said = table.concat(said) } --: is(all, Output)
 			if ending.code == 0 then return told(results.success(all)) end
 			if ending.is_too_long then return told(results.failed(("%s took longer than %.0f s"):format(program.name, seconds or 0))) end
-			if ending.stopped then return told({ is = "stopped" }) end
+			if ending.stopped then return told({ discriminator = "stopped" }) end
 			if words_said ~= "" then return told(results.failed(words_said)) end
 			told(results.failed(program.name .. " ended before it was done"))
 		end })
 	if run then return run end
 	local reason = why or "it can't be started"
-	return later(refusal == "not_now" and { is = "not now", error_message = reason, again_in_ms = nil } or results.failed(reason))
+	return later(refusal == "not_now" and { discriminator = "not now", error_message = reason, again_in_ms = nil } or results.failed(reason))
 end
 
 -- Some programs end by themselves when they are told to, with a number of their own, such as FFmpeg with 255. Nothing here lasts, so nothing is unclear then.
@@ -88,7 +88,7 @@ local function as_stopped(steps, result)
 	--: is(steps, results.OperationSequence)
 	--: is(result, results.Result(T))
 	--: returns(results.Result(T))
-	if result.is ~= "done" and steps.is_stopped() then return { is = "stopped" } end
+	if result.discriminator ~= "done" and steps.is_stopped() then return { discriminator = "stopped" } end
 	return result
 end
 
@@ -140,7 +140,7 @@ function M.work(workshop, inputs, start, told)
 			--: is(next_, Function({ String, String }, {}))
 			--: returns(Optional(commands.RunningProcess))
 			local run = start_program(workshop, place, call, has_input, seconds, function(result)
-				if result.is ~= "done" then return tell(result) end
+				if result.discriminator ~= "done" then return tell(result) end
 				next_(result.value.output, result.value.said)
 			end)
 			if run then
@@ -157,7 +157,7 @@ function M.work(workshop, inputs, start, told)
 			local add_file = own.add_file
 			if not add_file then return tell(results.failed("nothing can be added there")) end
 			steps.set_current_operation(add_file({ name = wanted, content = content }, function(added)
-				if added.is ~= "done" then return tell(added) end
+				if added.discriminator ~= "done" then return tell(added) end
 				next_()
 			end))
 		end
@@ -211,15 +211,15 @@ function M.work(workshop, inputs, start, told)
 			go_on()
 		end, find = function(wanted, next_)
 			steps.set_current_operation(folders.get_entry(own, wanted, function(found)
-				if found.is ~= "done" then return tell(found) end
+				if found.discriminator ~= "done" then return tell(found) end
 				local entry = found.value
-				if entry.is ~= "file" then return tell(results.failed("the program made something else than a file")) end
+				if entry.discriminator ~= "file" then return tell(results.failed("the program made something else than a file")) end
 				next_(entry.file)
 			end))
 		end } --: is(bench, Bench(T))
 		local function write()
 			--: returns()
-			if steps.is_stopped() then return tell({ is = "stopped" }) end
+			if steps.is_stopped() then return tell({ discriminator = "stopped" }) end
 			local input = inputs[#names + 1]
 			if not input then return start(bench) end
 			local wanted = name(input.ending)
@@ -238,8 +238,8 @@ function M.work(workshop, inputs, start, told)
 		workshop.count, tries = workshop.count + 1, tries + 1
 		local name = ("%d"):format(workshop.count)
 		steps.set_current_operation(add(name, function(added)
-			if added.is == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
-			if added.is ~= "done" then return told(added) end
+			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
+			if added.discriminator ~= "done" then return told(added) end
 			local own, place = added.value, workshop.place:create_restricted_child(name, "write")
 			if place then return begin(own, place) end
 			folders.remove_with_contents(own, function() told(results.failed("this place can't be given to a program that writes")) end)

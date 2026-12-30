@@ -53,7 +53,7 @@ local function find_by(all, name, text)
 	if not text or text == "" then return end
 	-- Not in the middle of a character.
 	if #text > MOST_TO_FIND then text = text:sub(1, MOST_TO_FIND):gsub("[\192-\255]?[\128-\191]*$", "") end
-	all.properties[#all.properties + 1] = { is = "text", name = name, text = text }
+	all.properties[#all.properties + 1] = { discriminator = "text", name = name, text = text }
 end
 local function find_by_prompt(all, list)
 	--: is(all, All); is(list, List(Entry))
@@ -245,7 +245,7 @@ local function read_summary(all)
 		local tag = tiffs.find_tag(tiff, "Exif", 36867)
 		clock = tag and exif_tags.clock(tiffs.text(tiff, tag)) or clock
 	end
-	if clock then all.properties[#all.properties + 1] = { is = "time", name = "taken_at", unix_seconds = clock } end
+	if clock then all.properties[#all.properties + 1] = { discriminator = "time", name = "taken_at", unix_seconds = clock } end
 end
 
 -- Tags that lead to other lists, and those that have a section of their own.
@@ -334,8 +334,8 @@ function M.interpret(found, hidden, size)
 	local width, height = found.width, found.height
 	if width and height then
 		entries.add_text(file, "Dimensions", width .. " × " .. height)
-		all.properties[#all.properties + 1] = { is = "number", name = "width_px", number = width }
-		all.properties[#all.properties + 1] = { is = "number", name = "height_px", number = height }
+		all.properties[#all.properties + 1] = { discriminator = "number", name = "width_px", number = width }
+		all.properties[#all.properties + 1] = { discriminator = "number", name = "height_px", number = height }
 	end
 	if found.bits then entries.add_text(file, "Bits per color", tostring(found.bits)) end
 	entries.add_text(file, "Size", kilobytes(size))

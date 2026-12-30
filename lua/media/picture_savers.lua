@@ -42,7 +42,7 @@ local function saver(tools, memory, finder, program)
 		local image, format, quality, is_known = how.image, how.format, how.quality, false
 		for _, one in ipairs(program.formats) do if one.name == format.name then is_known = true end end
 		if not is_known then return results.deliver_later(tools, told, results.failed(program.name .. " doesn't write " .. format.name .. " here")) end
-		if quality.is == "exact" and not format.can_be_exact then return results.deliver_later(tools, told, results.failed(format.name .. " can't be exact")) end
+		if quality.discriminator == "exact" and not format.can_be_exact then return results.deliver_later(tools, told, results.failed(format.name .. " can't be exact")) end
 		local profile = how.icc_profile
 		if profile and not profiles.is_usable(profile) then return results.deliver_later(tools, told, results.failed("this is no ICC profile of a picture")) end
 		if image.frame.width_px < 1 or image.frame.height_px < 1 then return results.deliver_later(tools, told, results.failed("there's nothing to save")) end
@@ -50,15 +50,15 @@ local function saver(tools, memory, finder, program)
 		local shown = format.has_opacity and image or images.on_black(memory, image)
 		local function finish(result)
 			--: is(result, results.Result(String))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end
 		--: is(finish, results.ResultCallback(String))
-		if quality.is == "exact" then return program.encode(shown, how, nil, finish) end
+		if quality.discriminator == "exact" then return program.encode(shown, how, nil, finish) end
 		if not format.can_be_smaller then
-			local most = quality.is == "at most" and quality.bytes or math.huge
+			local most = quality.discriminator == "at most" and quality.bytes or math.huge
 			return program.encode(shown, how, nil, function(result)
-				if result.is == "done" and #result.value > most then return told(results.failed(format.name .. " is always exact, and larger than this")) end
+				if result.discriminator == "done" and #result.value > most then return told(results.failed(format.name .. " is always exact, and larger than this")) end
 				finish(result)
 			end)
 		end
@@ -66,14 +66,14 @@ local function saver(tools, memory, finder, program)
 		steps.set_current_operation(saving.search(quality, function(percent, encoded) return program.encode(shown, how, percent, encoded) end, function(content, judged)
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(program.decode(content, format, shown, function(decoded)
-				if decoded.is ~= "done" then return judged(decoded) end
-				if steps.is_stopped() then return judged({ is = "stopped" }) end
+				if decoded.discriminator ~= "done" then return judged(decoded) end
+				if steps.is_stopped() then return judged({ discriminator = "stopped" }) end
 				steps.set_current_operation(finder.measure_similarity({ one = shown, other = decoded.value }, judged))
 			end))
 			return steps.operation
 		end, function(result)
 			-- WebP has fewer colors than pixels unless it's exact.
-			if result.is ~= "failed" or quality.is ~= "alike" or not format.can_be_exact or steps.is_stopped() then return finish(result) end
+			if result.discriminator ~= "failed" or quality.discriminator ~= "alike" or not format.can_be_exact or steps.is_stopped() then return finish(result) end
 			steps.set_current_operation(program.encode(shown, how, nil, finish))
 		end))
 		return steps.operation

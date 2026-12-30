@@ -78,7 +78,7 @@ function Touch:cancel()
 	for _, id in ipairs(ids) do
 		local finger = self.fingers[id]
 		if finger and finger.told and not gone(finger) then
-			local event = { type = "touch_cancel", id = id, popup = finger.popup }
+			local event = { discriminator = "touch_cancel", id = id, popup = finger.popup }
 			--: is(event, Cancel)
 			self.emit(event)
 		end
@@ -101,7 +101,7 @@ function Touch:event(opcode, m)
 		--: is(finger, Finger)
 		self.fingers[id] = finger
 		local shift, ctrl, alt, super = self.modifiers()
-		self:wait(finger, { type = "touch_down", id = id, x = finger.x * surface.scale, y = finger.y * surface.scale,
+		self:wait(finger, { discriminator = "touch_down", id = id, x = finger.x * surface.scale, y = finger.y * surface.scale,
 			time = time, shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = popup })
 	elseif opcode == 1 then -- up
 		local time, finger = self:at(read_u32(m, 4)), self.fingers[read_i32(m, 8)]
@@ -109,7 +109,7 @@ function Touch:event(opcode, m)
 		finger.up = true
 		local scale = finger.surface.scale
 		local shift, ctrl, alt, super = self.modifiers()
-		self:wait(finger, { type = "touch_up", id = finger.id, x = finger.x * scale, y = finger.y * scale, time = time,
+		self:wait(finger, { discriminator = "touch_up", id = finger.id, x = finger.x * scale, y = finger.y * scale, time = time,
 			shift = shift, ctrl = ctrl, alt = alt, is_super_pressed = super, popup = finger.popup })
 		-- Some compositors send no frame after the last finger was lifted.
 		for _, other in pairs(self.fingers) do
@@ -121,7 +121,7 @@ function Touch:event(opcode, m)
 		if not finger then return end
 		finger.x, finger.y = read_fixed(m, 8), read_fixed(m, 12)
 		local scale = finger.surface.scale
-		self:wait(finger, { type = "touch_move", id = finger.id, x = finger.x * scale, y = finger.y * scale, time = time,
+		self:wait(finger, { discriminator = "touch_move", id = finger.id, x = finger.x * scale, y = finger.y * scale, time = time,
 			popup = finger.popup })
 	elseif opcode == 3 then
 		self:frame()

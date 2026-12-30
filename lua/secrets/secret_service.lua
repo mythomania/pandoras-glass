@@ -55,14 +55,14 @@ return function(tools, service)
 			end)
 		end)
 		-- No signal comes from a program that has gone.
-		stop_watching = asking.subscribe_to_availability(function(is_there) if not is_there then finish(function() fail({ is = "not now", error_message = "the program that keeps them has ended", again_in_ms = nil }) end) end end)
+		stop_watching = asking.subscribe_to_availability(function(is_there) if not is_there then finish(function() fail({ discriminator = "not now", error_message = "the program that keeps them has ended", again_in_ms = nil }) end) end end)
 		prompt_made.call.Prompt(asking, "", OPTIONS, function(answer, problem)
 			if not answer then finish(function() fail(bus_outcomes.error_result_from_problem(problem, false)) end) end
 		end)
 		steps.set_current_operation({ cancel = function()
 			finish(function()
 				prompt_made.call.Dismiss(asking, OPTIONS, function() end)
-				fail({ is = "stopped" })
+				fail({ discriminator = "stopped" })
 			end)
 		end })
 	end
@@ -138,7 +138,7 @@ return function(tools, service)
 					if not own then return next_(all) end
 					bus_outcomes.ask(steps, false, function(done) return item_made.read.Label(service.object(own), OPTIONS, done) end, function(trouble)
 						-- Gone since then.
-						if trouble.is == "failed" then next_one() else fail(trouble) end
+						if trouble.discriminator == "failed" then next_one() else fail(trouble) end
 					end, function(name)
 						all[#all + 1] = secret_of(own, name)
 						next_one()
@@ -162,7 +162,7 @@ return function(tools, service)
 					local about = { [item_made.NAME .. ".Label"] = values.variant("s", values.text(new.name)), [item_made.NAME .. ".Attributes"] = values.variant("a{ss}", values.items(notes)) }
 					bus_outcomes.ask(steps, true, function(done) return collection_made.call.CreateItem(collection, about, closed_for_new, false, OPTIONS, done) end, told, function(answer)
 						answered(steps, answer.prompt, told, function()
-							if answer.item == NONE then return told({ is = "unclear", error_message = "it doesn't say where the secret is now" }) end
+							if answer.item == NONE then return told({ discriminator = "unclear", error_message = "it doesn't say where the secret is now" }) end
 							told(results.success(secret_of(answer.item, new.name)))
 						end)
 					end)
@@ -186,7 +186,7 @@ return function(tools, service)
 			if path == NONE then return told(results.failed("nothing is kept there yet")) end
 			bus_outcomes.ask(steps, false, function(done) return service_made.call.Unlock(main, { path }, OPTIONS, done) end, told, function(answer)
 				answered(steps, answer.prompt, told, function()
-					local open = { is = "open", secrets = opened(path) } --: is(open, secrets.AreOpen)
+					local open = { discriminator = "open", secrets = opened(path) } --: is(open, secrets.AreOpen)
 					told(results.success(open))
 				end)
 			end)

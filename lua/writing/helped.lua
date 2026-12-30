@@ -158,14 +158,14 @@ local function list_problems(self, line, text)
 	line.listing = text.list_problems(function(listed)
 		if line.is_closed or self.stamp ~= stamp or line.asked ~= asked then return end
 		line.listing = nil
-		if listed.is == "not now" then
+		if listed.discriminator == "not now" then
 			local again_in_ms = listed.again_in_ms
 			if not again_in_ms then return open_again(self, line, text) end
 			self.o.event_loop.schedule(function() if self.stamp == stamp and line.asked == asked and line.text == text then list_problems(self, line, text) end end, self.o.event_loop.now_ms() + again_in_ms)
 			return
 		end
-		line.is_listed, line.cannot_look = true, listed.is ~= "done" and results.error_message_from_result(listed) or nil
-		take_problems(self, line, listed.is == "done" and listed.value or {})
+		line.is_listed, line.cannot_look = true, listed.discriminator ~= "done" and results.error_message_from_result(listed) or nil
+		take_problems(self, line, listed.discriminator == "done" and listed.value or {})
 		tell_waiting(self)
 	end)
 end
@@ -179,7 +179,7 @@ function go(self, line)
 	local function opened(result)
 		--: is(result, results.Result(helpers.OpenText))
 		line.is_busy, line.reading = false, nil
-		if result.is == "done" then
+		if result.discriminator == "done" then
 			if line.is_closed then
 				result.value.close(closed)
 				return
@@ -377,9 +377,9 @@ function Helped:ask(call, told, is_passing)
 				return one_less()
 			end
 			local one = call(text, function(result)
-				if result.is == "done" then answers[i] = { answer_value = result.value, by_line = line } else
+				if result.discriminator == "done" then answers[i] = { answer_value = result.value, by_line = line } else
 					failed[i] = results.error_message_from_result(result)
-					if result.is == "not now" and not result.again_in_ms then open_again(self, line, text) else end
+					if result.discriminator == "not now" and not result.again_in_ms then open_again(self, line, text) else end
 				end
 				one_less()
 			end)

@@ -70,17 +70,17 @@ return function(text, kind_of)
 		if of_kind then
 			for i, one in ipairs(of_kind) do if i == 1 then own = one else out[#out + 1] = one end end
 			said[#said + 1] = wanted
-		elseif name and wanted == "" then own = { is = "has", name = name }
+		elseif name and wanted == "" then own = { discriminator = "has", name = name }
 		elseif name == NAMES.taken or NUMBERS[key] then
 			-- A comparison can be two conditions.
 			for i, one in ipairs(NUMBERS[key] and measured(key, wanted) or taken(wanted) or {}) do if i == 1 then own = one else out[#out + 1] = one end end
 		elseif key == "codec" then
-			own, said[#said + 1] = { is = "any of", conditions = { { is = "text has", name = "video_codec", text = wanted }, { is = "text has", name = "audio_codec", text = wanted } } }, wanted
-		elseif name then own, said[#said + 1] = { is = "text has", name = name, text = wanted }, wanted end
+			own, said[#said + 1] = { discriminator = "any of", conditions = { { discriminator = "text has", name = "video_codec", text = wanted }, { discriminator = "text has", name = "audio_codec", text = wanted } } }, wanted
+		elseif name then own, said[#said + 1] = { discriminator = "text has", name = name, text = wanted }, wanted end
 		if own then out[#out + 1] = own
 		else
 			local word = text:sub(piece.from, piece.to - 1)
-			out[#out + 1], said[#said + 1] = { is = "text has", name = nil, text = word }, word
+			out[#out + 1], said[#said + 1] = { discriminator = "text has", name = nil, text = word }, word
 		end
 	end
 	return out, said

@@ -60,13 +60,13 @@ local NAMES = { "displayName", "label", "title", "languageName", "name", "id", "
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Json))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return {}
 end
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return {}
 end
 local function sorted_names(fields)
@@ -152,7 +152,7 @@ function M.read(text, translations)
 		local out = {} --: is(out, List(String))
 		if value == nil then return out end
 		-- One that a list is usual for can also stand alone.
-		local all = type(value) == "table" and value.is == "list" and value.items or { value } --: is(all, List(Json))
+		local all = type(value) == "table" and value.discriminator == "list" and value.items or { value } --: is(all, List(Json))
 		if point == "commands" then
 			for _, one in ipairs(all) do
 				local fields = fields_of(one)
@@ -179,7 +179,7 @@ function M.read(text, translations)
 				local endings = ids(fields.extensions)
 				out[#out + 1] = (said(items_of(fields.aliases)[1]) or said(fields.id) or "Unnamed") .. (#endings > 0 and " (" .. table.concat(endings, " ") .. ")" or "")
 			end
-		elseif type(value) == "table" and value.is == "object" then
+		elseif type(value) == "table" and value.discriminator == "object" then
 			-- By a name of the program's, such as a menu or a place for views: what is added there.
 			for _, name in ipairs(sorted_names(value.fields)) do
 				local inner = items_of(value.fields[name])

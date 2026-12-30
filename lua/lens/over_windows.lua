@@ -91,7 +91,7 @@ end
 
 local function empty()
 	--: returns(elements.Element)
-	return { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} }
+	return { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} }
 end
 
 -- closed(): it's gone. failed(why, inside): it can't go on, and is gone; inside: the window that it was over, if there is one. -> close
@@ -262,7 +262,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		end, cursor = function(wanted) return wanted end, event = function(e)
 			--: is(e, windows.Event)
 			-- In a window that it isn't over, only when nothing there has a use for the key.
-			if not hole.is_in or e.type ~= "key" or not lenses.is_closed_by(e, inside.win) then return e end
+			if not hole.is_in or e.discriminator ~= "key" or not lenses.is_closed_by(e, inside.win) then return e end
 			close()
 			return nil
 		end, is_stale = function() return hole.x ~= hole.drawn_x or hole.y ~= hole.drawn_y end,
@@ -429,7 +429,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	local function let_go()
 		local old = target
 		target, held = nil, 0
-		if old then old.inside.dispatch_event({ type = "pointer_leave" }) end
+		if old then old.inside.dispatch_event({ discriminator = "pointer_leave" }) end
 	end
 	local function aim(inside, tag)
 		--: is(inside, Optional(shows.WindowContext)); is(tag, Optional(String))
@@ -517,7 +517,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			held = held + 1
 		elseif held == 0 then return end
 		local x, y = place_in(to)
-		to.inside.dispatch_event({ type = "pointer_button", button = e.button, is_pressed = e.is_pressed, x = x, y = y, time = e.time, shift = e.shift, ctrl = e.ctrl, alt = e.alt, is_super_pressed = e.is_super_pressed, popup = nil })
+		to.inside.dispatch_event({ discriminator = "pointer_button", button = e.button, is_pressed = e.is_pressed, x = x, y = y, time = e.time, shift = e.shift, ctrl = e.ctrl, alt = e.alt, is_super_pressed = e.is_super_pressed, popup = nil })
 		if not e.is_pressed then
 			held = held - 1
 			if held == 0 then
@@ -531,7 +531,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		--: returns(Optional(windows.Event))
 		-- Its window gets what had already come before it closes.
 		if is_over then return e end
-		if e.type == "pointer_move" then
+		if e.discriminator == "pointer_move" then
 			origin = e.origin or origin
 			point(pane, win, e.x, e.y)
 			local held_at = from_x
@@ -543,33 +543,33 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local to = target
 			if to then
 				local x, y = place_in(to)
-				to.inside.dispatch_event({ type = "pointer_move", x = x, y = y, time = e.time, popup = nil, origin = nil })
+				to.inside.dispatch_event({ discriminator = "pointer_move", x = x, y = y, time = e.time, popup = nil, origin = nil })
 			end
 			return nil
-		elseif e.type == "pointer_button" then
+		elseif e.discriminator == "pointer_button" then
 			point(pane, win, e.x, e.y)
 			button(e)
 			return nil
-		elseif e.type == "scroll" then
+		elseif e.discriminator == "scroll" then
 			point(pane, win, e.x, e.y)
 			local to = target
 			if to then
 				local x, y = place_in(to)
 				-- By how the pointer's device counts, which is in the pixels of this window.
 				local by = to.inside.win.scale / win.scale
-				to.inside.dispatch_event({ type = "scroll", x = x, y = y, dx = e.dx * by, dy = e.dy * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, stop_x = e.stop_x, stop_y = e.stop_y, time = e.time, popup = nil })
+				to.inside.dispatch_event({ discriminator = "scroll", x = x, y = y, dx = e.dx * by, dy = e.dy * by, steps_x = e.steps_x, steps_y = e.steps_y, source = e.source, stop_x = e.stop_x, stop_y = e.stop_y, time = e.time, popup = nil })
 			elseif lens:part_at(at_x, at_y) ~= "inside" then
 				lens:strengthen(-(e.steps_y or e.dy / win.scale / lenses.SCROLLED))
 				moved()
 			end
 			return nil
-		elseif e.type == "pointer_leave" then
+		elseif e.discriminator == "pointer_leave" then
 			from_x, press, cursor = nil, nil, "default"
 			lens:hold(false)
 			moved()
 			let_go()
 			return nil
-		elseif e.type == "drag" then
+		elseif e.discriminator == "drag" then
 			if e.drag_phase == "leave" then
 				let_go()
 				return nil
@@ -579,11 +579,11 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 			local to = target
 			if to then
 				local x, y = place_in(to)
-				to.inside.dispatch_event({ type = "drag", drag_phase = e.drag_phase, data_offer = e.data_offer, x = x, y = y, popup = nil })
+				to.inside.dispatch_event({ discriminator = "drag", drag_phase = e.drag_phase, data_offer = e.data_offer, x = x, y = y, popup = nil })
 			elseif e.drag_phase == "drop" then e.data_offer.finish_reading()
 			else e.data_offer.accept_type(nil) end
 			return nil
-		elseif e.type == "close" then
+		elseif e.discriminator == "close" then
 			close()
 			return e
 		else
@@ -607,8 +607,8 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 		local name = screen.name
 		panes[name] = new
 		local pane = panes[name]
-		local where = { is = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
-			width = w, height = h, room = { is = "ignores" }, screen = screen.name, keyboard = "never" }
+		local where = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, gaps = { top = gy - screen.y, right = 0, bottom = 0, left = gx - screen.x },
+			width = w, height = h, room = { discriminator = "ignores" }, screen = screen.name, keyboard = "never" }
 		--: is(where, places.Pinned)
 		local opened, why = o.windows:open({ title = kind.label, person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return w, h end, min_w = 1, min_h = 1, frame = function(root) return root end,
 			paused = function() end, log = o.log, root = empty, on_closed = function()
@@ -695,7 +695,7 @@ local function open(o, kind, desktop, first, x, y, closed, failed)
 	return close
 end
 
-local PINNED = { is = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, room = { is = "ignores" }, keyboard = "never" } --: is(PINNED, places.Pinned)
+local PINNED = { discriminator = "pinned", level = "above all", edges = { top = true, right = false, bottom = false, left = true }, room = { discriminator = "ignores" }, keyboard = "never" } --: is(PINNED, places.Pinned)
 
 return function(o, kind)
 	--: is(o, Options); is(kind, lenses.LensType)

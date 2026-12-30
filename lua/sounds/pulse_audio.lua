@@ -108,7 +108,7 @@ return function(runner, end_recording)
 			look(steps, told, function(fields)
 				local most = 0
 				for _, one in ipairs(volumes(fields)) do most = math.max(most, one) end
-				told({ is = "done", value = { volume = most / FULL, is_muted = fields.mute == true } })
+				told({ discriminator = "done", value = { volume = most / FULL, is_muted = fields.mute == true } })
 			end)
 			return steps.operation
 		end, change_volume = function(volume, told)

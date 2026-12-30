@@ -33,7 +33,7 @@
 --     merge(description, told): takes what is in this branch into the current one. Fails if something isn't saved or is in the way. The description isn't
 --       used if there is nothing to put together, or if the program keeps no version for that
 --     remove(told): fails if versions would be lost by it that are nowhere else
---   Merged.is: "merged": version: the newest now. "nothing new": all was there already. "conflicted": both sides have changed the same, and somebody has to
+--   Merged.discriminator: "merged": version: the newest now. "nothing new": all was there already. "conflicted": both sides have changed the same, and somebody has to
 --     decide. Until then the merge is open, and nothing else can be saved. It stays open if the program ends
 --       settle(content, told), settle_by_removing(told): what the file is to be. It can be decided again until the end
 --       finish(description, told): the Version. Fails if a conflict isn't settled
@@ -42,7 +42,7 @@
 --   Sources: other places with versions of the same. get_versions(told): brings what is new there, into branches with the name of the source before
 --     theirs; nothing here changes until one of these is merged. send_versions(told): what the current branch has, to the one of the same name. If that has
 --     versions that aren't here, it fails, unless the program can keep both side by side there. A program that keeps no names for sources takes the
---     address as the name, whatever is given to add. Got.is: "done"; "needs login": nothing was done, and go_on(login, told) tries it with that
+--     address as the name, whatever is given to add. Got.discriminator: "done"; "needs login": nothing was done, and go_on(login, told) tries it with that
 --
 --   Once something is being changed, stop() doesn't stop it any more. If a change fails, all files are as they were. What comes from another repository
 --   fails everywhere.
@@ -61,14 +61,14 @@ local M = {}
 --: PartToSave = { change = Change, content = Optional(results.Content(String)) }
 --: PartsToSave = { description = results.Content(String), parts = List(PartToSave) }
 --: Conflict = { path = results.Key(String), before = Optional(FileThen), ours = Optional(FileThen), theirs = Optional(FileThen), settle = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })), settle_by_removing = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
---: Conflicted = { is = "conflicted", conflicts = List(Conflict), finish = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), give_up = Optional(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
---: MergedVersion = { is = "merged", version = Version }
---: NothingNew = { is = "nothing new" }
+--: Conflicted = { discriminator = "conflicted", conflicts = List(Conflict), finish = Function({ results.Content(String), results.ResultCallback(Version) }, { Running }), give_up = Optional(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
+--: MergedVersion = { discriminator = "merged", version = Version }
+--: NothingNew = { discriminator = "nothing new" }
 --: Merged = OneOf(MergedVersion, NothingNew, Conflicted)
 --: Branch = { name = results.Key(String), is_current = Boolean, list_versions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Version)) }, { Running })), merge = Function({ results.Content(String), results.ResultCallback(Merged) }, { Running }), switch_to = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: Branches = { list = results.ReadOnly(Function({ results.ResultCallback(List(Branch)) }, { Running })), add = Function({ String, results.ResultCallback(Branch) }, { Running }) }
---: GotAll = { is = "done" }
---: NeedsLogin = { is = "needs login", for_what = String, go_on = Function({ results.Login, results.ResultCallback(Got) }, { Running }) }
+--: GotAll = { discriminator = "done" }
+--: NeedsLogin = { discriminator = "needs login", for_what = String, go_on = Function({ results.Login, results.ResultCallback(Got) }, { Running }) }
 --: Got = OneOf(GotAll, NeedsLogin)
 --: Source = { name = results.Key(String), address = String, get_versions = Function({ results.ResultCallback(Got) }, { Running }), send_versions = Function({ results.ResultCallback(Got) }, { Running }), remove = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: NewSource = { name = String, address = String }

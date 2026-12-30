@@ -73,7 +73,7 @@ end
 local function text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Text)
-	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
 
@@ -262,11 +262,11 @@ function M.listing(o)
 		end
 		if package then all[#all + 1] = text("package", package.name) end
 		if version then all[#all + 1] = text("version", version) end
-		if size then all[#all + 1] = { is = "number", name = "size_bytes", number = size } end
-		if installed then all[#all + 1] = { is = "time", name = "installed", unix_seconds = installed } end
+		if size then all[#all + 1] = { discriminator = "number", name = "size_bytes", number = size } end
+		if installed then all[#all + 1] = { discriminator = "time", name = "installed", unix_seconds = installed } end
 		local is_requested, about, icon = joined.is_requested, joined.about, joined.icon
 		if is_requested ~= nil then all[#all + 1] = text("installed_as", is_requested and "requested" or "dependency") end
-		if is_requested and joined.is_guessed then all[#all + 1] = { is = "yes or no", name = "installed_as_guessed", is_true = true } end
+		if is_requested and joined.is_guessed then all[#all + 1] = { discriminator = "yes or no", name = "installed_as_guessed", is_true = true } end
 		if about then all[#all + 1] = text("note", about) end
 		if origin then all[#all + 1] = text("origin", origin) end
 		if icon then all[#all + 1] = text("icon", icon) end
@@ -282,7 +282,7 @@ function M.listing(o)
 			local settings, is_guessed = settings_of(joined)
 			if settings then
 				all[#all + 1] = text("settings", settings)
-				if is_guessed then all[#all + 1] = { is = "yes or no", name = "settings_guessed", is_true = true } end
+				if is_guessed then all[#all + 1] = { discriminator = "yes or no", name = "settings_guessed", is_true = true } end
 			end
 			if #joined.needs > 0 then all[#all + 1] = text("needs", lines_of(joined.needs)) end
 			if #joined.needed_by > 0 then all[#all + 1] = text("needed_by", lines_of(joined.needed_by)) end
@@ -310,9 +310,9 @@ function M.listing(o)
 				return done()
 			end
 			steps.set_current_operation(source.list(function(listed)
-				if listed.is == "stopped" then return end
+				if listed.discriminator == "stopped" then return end
 				local members = {} --: is(members, List(Member))
-				if listed.is == "done" then
+				if listed.discriminator == "done" then
 					for i, package in ipairs(listed.value.value) do members[i] = { source = source, package = package } end
 					for _, loss in ipairs(listed.value.losses) do losses[#losses + 1] = loss end
 				else losses[#losses + 1] = { lost_item_description = source.name, content = nil, reason = results.error_message_from_result(listed), since_unix_seconds = nil } end
@@ -351,7 +351,7 @@ function M.listing(o)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end
 

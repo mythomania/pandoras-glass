@@ -708,9 +708,9 @@ function M.of_file(file, told)
 	M.read(size, function(at, count, give)
 		if is_over then return end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(part)
-			if part.is == "done" then return give(part.value) end
+			if part.discriminator == "done" then return give(part.value) end
 			is_over = true
-			if part.is == "failed" then return told(results.success(nil)) end
+			if part.discriminator == "failed" then return told(results.success(nil)) end
 			told(part)
 		end))
 	end, function(found) if not is_over then told(results.success(found)) end end)
@@ -731,12 +731,12 @@ function M.properties(facts, size)
 	local function number(name, value)
 		--: is(name, String); is(value, Optional(Number))
 		--: returns()
-		if value then out[#out + 1] = { is = "number", name = name, number = value } end
+		if value then out[#out + 1] = { discriminator = "number", name = name, number = value } end
 	end
 	local function text(name, value)
 		--: is(name, String); is(value, Optional(String))
 		--: returns()
-		if value then out[#out + 1] = { is = "text", name = name, text = value } end
+		if value then out[#out + 1] = { discriminator = "text", name = name, text = value } end
 	end
 	number("length_seconds", facts.length_seconds)
 	number("width_px", facts.width_px)
@@ -757,8 +757,8 @@ function M.found_by(others)
 		if kind ~= "video" and kind ~= "audio" then return others.read(file, name, told) end
 		return M.of_file(file, function(read_)
 			-- Without them, the file can still be found by its name.
-			if read_.is == "failed" then return told(results.success(nil)) end
-			if read_.is ~= "done" then return told(read_) end
+			if read_.discriminator == "failed" then return told(results.success(nil)) end
+			if read_.discriminator ~= "done" then return told(read_) end
 			local found = read_.value
 			told(results.success(found and M.properties(found, file.size_bytes) or nil))
 		end)

@@ -52,7 +52,7 @@ local function remembered(tools, ask)
 		end
 		if #waiting == 1 then
 			ask(function(result)
-				if result.is == "done" then known = result else known = nil end
+				if result.discriminator == "done" then known = result else known = nil end
 				local all = waiting
 				waiting = {}
 				for _, one in ipairs(all) do one(result) end
@@ -61,7 +61,7 @@ local function remembered(tools, ask)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end
 end
@@ -84,7 +84,7 @@ return function(options)
 		for _, one in ipairs(list) do all[#all + 1] = one end
 		all[#all + 1] = command.raw("pipe:1")
 		return workshops.ask(workshop, copy.place, command.call(all), function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			for line in result.value.said:gmatch("[^\n]+") do if #said < 100 then said[#said + 1] = line end end
 			told(results.success(result.value.output))
 		end)
@@ -99,12 +99,12 @@ return function(options)
 		--: is(said, List(String))
 		--: returns(pictures.Picture)
 		local moments = remembered(tools, function(told) return probed.moments(looking, copy, stream.index, told) end)
-		return { is = "given", source = { width_px = width, height_px = height, seconds = not stream.is_cover and facts.seconds or nil, read = function(at, told)
+		return { discriminator = "given", source = { width_px = width, height_px = height, seconds = not stream.is_cover and facts.seconds or nil, read = function(at, told)
 			local steps = results.create_operation_sequence()
 			steps.set_current_operation(moments(function(result)
 				--: is(result, results.Result(List(Number)))
-				if result.is ~= "done" then return told(result) end
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if result.discriminator ~= "done" then return told(result) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				-- The last one that is seen by then. -ss gives the first that comes no sooner than it says.
 				local moment = 0
 				for _, one in ipairs(result.value) do
@@ -116,7 +116,7 @@ return function(options)
 				for _, one in ipairs({ command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.frames("1", "v"), command.vf(("scale=%d:%d:flags=bicubic+accurate_rnd+full_chroma_int+full_chroma_inp,format=rgba64le"):format(width, height)), command.f("rawvideo") }) do list[#list + 1] = one end
 				steps.set_current_operation(output_of(copy, list, said, function(output)
 					--: is(output, results.Result(String))
-					if output.is ~= "done" then return told(output) end
+					if output.discriminator ~= "done" then return told(output) end
 					local image = images.of_text(memory, { left_px = 0, top_px = 0, width_px = width, height_px = height }, output.value)
 					told(image and results.success(image) or results.failed("this picture can't be read"))
 				end))
@@ -132,7 +132,7 @@ return function(options)
 		--: is(said, List(String))
 		--: returns(sounds.Sound)
 		local rate, channels = stream.samples_per_second, stream.channels
-		return { is = "given", source = { channels = channels, samples_per_second = rate, seconds = stream.seconds or facts.seconds, read = function(stretch, told)
+		return { discriminator = "given", source = { channels = channels, samples_per_second = rate, seconds = stream.seconds or facts.seconds, read = function(stretch, told)
 			local from, count = stretch.first, stretch.count
 			local begin = from / rate > FAR and floor(from / rate - BEFORE) or 0
 			local list = {} --: is(list, Arguments)
@@ -142,7 +142,7 @@ return function(options)
 			for _, one in ipairs({ command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.af(("aresample=async=1:first_pts=0,atrim=start_sample=%d:end_sample=%d"):format(first, first + count)), command.f("f32le") }) do list[#list + 1] = one end
 			return output_of(copy, list, said, function(output)
 				--: is(output, results.Result(String))
-				if output.is ~= "done" then return told(output) end
+				if output.discriminator ~= "done" then return told(output) end
 				local out, bytes = mixing.new(memory, rate, channels, count), output.value
 				-- After its end there's silence.
 				out.values:bytes():write_string(0, bytes:sub(1, floor(#bytes / 4 / channels) * 4 * channels):sub(1, count * channels * 4))
@@ -160,15 +160,15 @@ return function(options)
 			--: is(told, results.ResultCallback(List(films.Line)))
 			return output_of(copy, { command.i(copy.name), command.map(("0:%d"):format(stream.index)), command.f("srt") }, said, function(output)
 				--: is(output, results.Result(String))
-				if output.is ~= "done" then return told(output) end
+				if output.discriminator ~= "done" then return told(output) end
 				told(results.success(srt.read(output.value)))
 			end)
 		end)
-		return { is = "given", read = function(between, told)
+		return { discriminator = "given", read = function(between, told)
 			local from, to = between.from_seconds, between.to_seconds
 			return lines_of(function(result)
 				--: is(result, results.Result(List(films.Line)))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local out = {} --: is(out, List(films.Line))
 				for _, line in ipairs(result.value) do if line.at_seconds < to and line.at_seconds + (line.seconds or math.huge) > from then out[#out + 1] = line end end
 				told(results.success(out))
@@ -223,10 +223,10 @@ return function(options)
 	return { open = function(file, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(copies_of.copy(copies, file, function(copied)
-			if copied.is ~= "done" then return told(copied) end
+			if copied.discriminator ~= "done" then return told(copied) end
 			local copy = copied.value
 			steps.set_current_operation(probed.probe_file(looking, copy, function(looked)
-				if looked.is ~= "done" then
+				if looked.discriminator ~= "done" then
 					copy.remove()
 					return told(looked)
 				end

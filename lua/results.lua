@@ -1,7 +1,7 @@
 -- Results of asynchronous operations. A function that takes a ResultCallback returns at once and calls it exactly once, later, from the event loop.
 -- docs/interfaces.md, "Results", has the rules for interfaces.
 --
---   Result.is:
+--   Result.discriminator:
 --     "done": it happened; value is the result
 --     "failed": it didn't happen, and retrying won't help. Interfaces say where it can have happened partly
 --     "not now": it didn't happen, but can work later. again_in_ms: when to retry, or nil if unknown
@@ -36,11 +36,11 @@
 --   results.list_all(list, told) -> all parts of a list as one, ignoring losses. list_all_with_losses(list, told): with all losses
 local M = {}
 
---: function Success(T) return { is = "done", value = T } end
---: Failed = { is = "failed", error_message = String }
---: Unavailable = { is = "not now", error_message = String, again_in_ms = Optional(Number) }
---: UnknownOutcome = { is = "unclear", error_message = String }
---: Canceled = { is = "stopped" }
+--: function Success(T) return { discriminator = "done", value = T } end
+--: Failed = { discriminator = "failed", error_message = String }
+--: Unavailable = { discriminator = "not now", error_message = String, again_in_ms = Optional(Number) }
+--: UnknownOutcome = { discriminator = "unclear", error_message = String }
+--: Canceled = { discriminator = "stopped" }
 --: ErrorResult = OneOf(Failed, Unavailable, UnknownOutcome, Canceled)
 --: function Result(T) return OneOf(Success(T), Failed, Unavailable, UnknownOutcome, Canceled) end
 --: function ResultCallback(T) return Function({ Result(T) }, {}) end
@@ -68,37 +68,37 @@ local M = {}
 --: OperationSequenceWithProgress = { set_current_operation = Function({ Operation }, {}), operation = Operation, is_stopped = Function({}, { Boolean }), report_progress = Function({ Progress }, {}) }
 --: extends(OperationSequenceWithProgress, OperationSequence)
 
-M.success_without_value = { is = "done", value = {} } --: is(M.success_without_value, Success(NoValue))
+M.success_without_value = { discriminator = "done", value = {} } --: is(M.success_without_value, Success(NoValue))
 
 function M.success(value)
 	--: is(value, T)
 	--: returns(Success(T))
-	return { is = "done", value = value }
+	return { discriminator = "done", value = value }
 end
 function M.list_page_result(items, list_more, losses)
 	--: is(losses, Optional(List(DataLoss)))
 	--: is(items, List(T)); is(list_more, Optional(Function({ ResultCallback(ListPage(T)) }, { Operation })))
 	--: returns(Success(ListPage(T)))
 	local part = { items = items, losses = losses or {}, list_more = list_more } --: is(part, ListPage(T))
-	return { is = "done", value = part }
+	return { discriminator = "done", value = part }
 end
 function M.with_losses(value, losses)
 	--: is(losses, List(DataLoss))
 	--: is(value, T)
 	--: returns(Success(WithDataLosses(T)))
 	local both = { value = value, losses = losses } --: is(both, WithDataLosses(T))
-	return { is = "done", value = both }
+	return { discriminator = "done", value = both }
 end
 function M.failed(why)
 	--: is(why, String)
 	--: returns(Failed)
-	return { is = "failed", error_message = why }
+	return { discriminator = "failed", error_message = why }
 end
 
 function M.error_message_from_result(trouble)
 	--: is(trouble, ErrorResult)
 	--: returns(String)
-	if trouble.is == "stopped" then return "it was stopped" end
+	if trouble.discriminator == "stopped" then return "it was stopped" end
 	return trouble.error_message
 end
 
@@ -145,7 +145,7 @@ function M.list_all_with_losses(list, told)
 	--: is(all, List(T)); is(losses, List(DataLoss))
 	local function hear(result)
 		--: is(result, Result(ListPage(T)))
-		if result.is ~= "done" then return told(result) end
+		if result.discriminator ~= "done" then return told(result) end
 		for _, one in ipairs(result.value.items) do all[#all + 1] = one end
 		for _, one in ipairs(result.value.losses) do losses[#losses + 1] = one end
 		local more = result.value.list_more
@@ -158,7 +158,7 @@ end
 function M.list_all(list, told)
 	--: is(list, Function({ ResultCallback(ListPage(T)) }, { Operation })); is(told, ResultCallback(List(T)))
 	--: returns(Operation)
-	return M.list_all_with_losses(list, function(result) if result.is == "done" then told({ is = "done", value = result.value.value }) else told(result) end end)
+	return M.list_all_with_losses(list, function(result) if result.discriminator == "done" then told({ discriminator = "done", value = result.value.value }) else told(result) end end)
 end
 
 function M.steady(follower)

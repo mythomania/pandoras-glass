@@ -22,19 +22,19 @@ local M = {}
 --: local Running = results.Operation
 --: About = { title = String, text = results.Content(String), page_address = String }
 --: MediumType = OneOf("sound", "film", "other")
---: Medium = { is = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.PlacedFile) }, { Running }) }
+--: Medium = { discriminator = MediumType, label = String, content_type = String, size_bytes = Optional(Number), seconds = Optional(Number), height_pixels = Optional(Number), save = Function({ folders.EntryDestination, results.ResultCallback(folders.PlacedFile) }, { Running }) }
 --: Entry = { key = results.Key(String), title = String, text = results.Content(String), page_address = String, authors = List(String), tags = List(String), published_at_unix_seconds = Optional(Number), list_media = results.ReadOnly(Function({ results.ResultCallback(List(Medium)) }, { Running })) }
 --: Feed = { read_about = results.ReadOnly(Function({ results.ResultCallback(About) }, { Running })), list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Entry)) }, { Running })), follow_new_entries = results.ReadOnly(Function({ results.Follower(Entry) }, { Running })) }
 
 function M.properties_of(entry)
 	--: is(entry, Entry)
 	--: returns(List(property.Property))
-	local all = { property.title(entry.title), { is = "text", name = "text", text = entry.text } }
+	local all = { property.title(entry.title), { discriminator = "text", name = "text", text = entry.text } }
 	--: is(all, List(property.Property))
 	for _, one in ipairs(entry.tags) do all[#all + 1] = property.tag(one) end
 	for _, one in ipairs(entry.authors) do all[#all + 1] = property.person(one) end
 	local at = entry.published_at_unix_seconds
-	if at then all[#all + 1] = { is = "time", name = "published", unix_seconds = at } end
+	if at then all[#all + 1] = { discriminator = "time", name = "published", unix_seconds = at } end
 	return all
 end
 
@@ -58,7 +58,7 @@ function M.find_one(list, key, told)
 	--: is(told, results.ResultCallback(Optional(Entry)))
 	--: returns(Running)
 	return list(function(listed)
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		for _, one in ipairs(listed.value) do if one.key == key then return told(results.success(one)) end end
 		told(results.success(nil))
 	end)
@@ -79,7 +79,7 @@ function M.following(tools, list, every_ms, follower)
 		steps.set_current_operation(list(function(result)
 			if steps.is_stopped() then return end
 			local again_ms = every_ms
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				local before, now, fresh = known, {}, {}
 				--: is(now, Set(String)); is(fresh, List(Entry))
 				for _, one in ipairs(result.value) do
@@ -97,7 +97,7 @@ function M.following(tools, list, every_ms, follower)
 					local one = fresh[i]
 					if one then own.on_event(one) end
 				end
-			elseif result.is == "not now" then
+			elseif result.discriminator == "not now" then
 				own.interrupted(result.error_message)
 				again_ms = math.max(result.again_in_ms or 0, every_ms)
 			else own.interrupted(results.error_message_from_result(result)) end

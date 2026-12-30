@@ -56,7 +56,7 @@ end
 local function or_null(inner)
 	--: is(inner, Type)
 	--: returns(Type)
-	return { is = "either", types = { inner, { is = "null" } } }
+	return { discriminator = "either", types = { inner, { discriminator = "null" } } }
 end
 
 local function type_of(value)
@@ -68,13 +68,13 @@ local function type_of(value)
 		local inner = types.as_either(type_of(own.ofType))
 		return inner and inner.types[1] or types.anything("a type without a name")
 	end
-	if kind == "LIST" then return or_null({ is = "list", element_type = type_of(own.ofType) }) end
-	return or_null({ is = "named", name = text_of(own.name) or "?" })
+	if kind == "LIST" then return or_null({ discriminator = "list", element_type = type_of(own.ofType) }) end
+	return or_null({ discriminator = "named", name = text_of(own.name) or "?" })
 end
 
-local SCALARS = { String = { is = "text" }, ID = { is = "either", types = { { is = "text" }, { is = "number", is_integer = true } } }, Boolean = { is = "boolean" }, Float = { is = "number", is_integer = false },
+local SCALARS = { String = { discriminator = "text" }, ID = { discriminator = "either", types = { { discriminator = "text" }, { discriminator = "number", is_integer = true } } }, Boolean = { discriminator = "boolean" }, Float = { discriminator = "number", is_integer = false },
 	-- 32 bits, whatever the server could do (section 3.5.1).
-	Int = { is = "number", is_integer = true, min_value = -2 ^ 31, max_value = 2 ^ 31 - 1 } }
+	Int = { discriminator = "number", is_integer = true, min_value = -2 ^ 31, max_value = 2 ^ 31 - 1 } }
 --: is(SCALARS, types.Names)
 
 function M.read(data)
@@ -110,17 +110,17 @@ function M.read(data)
 			local choices = {}
 			--: is(choices, List(String))
 			for _, each in ipairs(items_of(own.enumValues) or {}) do choices[#choices + 1] = text_of((fields_of(each) or NONE).name) end
-			names[name] = { is = "text", choices = choices }
-		elseif kind == "INPUT_OBJECT" then names[name] = { is = "record", fields = takes(own.inputFields), additional_fields_type = nil }
+			names[name] = { discriminator = "text", choices = choices }
+		elseif kind == "INPUT_OBJECT" then names[name] = { discriminator = "record", fields = takes(own.inputFields), additional_fields_type = nil }
 		elseif kind == "UNION" then
 			local each, plain = {}, {}
 			--: is(each, List(Type)); is(plain, List(String))
 			for _, possible in ipairs(items_of(own.possibleTypes) or {}) do
 				local called = text_of((fields_of(possible) or NONE).name) or "?"
-				each[#each + 1] = { is = "named", name = called }
+				each[#each + 1] = { discriminator = "named", name = called }
 				plain[#plain + 1] = called
 			end
-			names[name] = { is = "either", types = each }
+			names[name] = { discriminator = "either", types = each }
 			unions[name] = plain
 		else
 			-- Nothing is required, as only what was asked for comes.
@@ -137,7 +137,7 @@ function M.read(data)
 				end
 				if is_free then simple[#simple + 1] = { called, written(field.type) } end
 			end
-			names[name] = { is = "record", fields = fields, additional_fields_type = types.anything("") }
+			names[name] = { discriminator = "record", fields = fields, additional_fields_type = types.anything("") }
 			outputs[name] = simple
 		end
 	end
@@ -159,7 +159,7 @@ function M.read(data)
 			-- The three can have fields of the same name.
 			local label = asked[name] and root[2] .. " " .. name or name
 			asked[label] = { kind = root[2], field = name, written = how, gives = (written(field.type):gsub("[%[%]!]", "")) }
-			operations[#operations + 1] = { name = label, about = text_of(field.description) or "", takes = { is = "record", fields = wanted, additional_fields_type = nil }, gives = type_of(field.type),
+			operations[#operations + 1] = { name = label, about = text_of(field.description) or "", takes = { discriminator = "record", fields = wanted, additional_fields_type = nil }, gives = type_of(field.type),
 				-- Queries have no side effects (section 6.2.1). What a mutation does twice nobody says.
 				effect = root[2] == "mutation" and "each" or "none", is_in_parts = root[2] == "subscription", is_old = field.isDeprecated == true }
 		end
@@ -231,12 +231,12 @@ function M.parse(source)
 	local function record(fields)
 		--: is(fields, Fields)
 		--: returns(Json)
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end
 	local function list(items)
 		--: is(items, List(Json))
 		--: returns(Json)
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end
 	local kinds = {}
 	--: is(kinds, Map(String, String))
@@ -485,7 +485,7 @@ function M.connect(tools, reach, path, own, options)
 	--: is(inner, List(services.Operation))
 	for _, kind in ipairs({ "query", "subscription" }) do
 		local media = kind == "query" and "application/json" or "text/event-stream"
-		inner[#inner + 1] = { name = kind, about = "", takes = { is = "record", fields = { { name = "body", data_type = anything, is_required = true } } }, gives = anything, effect = "unknown", is_in_parts = kind ~= "query", is_old = false }
+		inner[#inner + 1] = { name = kind, about = "", takes = { discriminator = "record", fields = { { name = "body", data_type = anything, is_required = true } } }, gives = anything, effect = "unknown", is_in_parts = kind ~= "query", is_old = false }
 		inner_routes[kind] = { method = "POST", path = path, places = {}, body = { field = "body", media = "application/json", type = anything },
 			answers = { { status = "200", media = media, type = anything, headers = {} }, { status = "default", media = "application/json", type = anything, headers = {} } }, keys = {}, headers = {} }
 	end
@@ -508,11 +508,11 @@ function M.connect(tools, reach, path, own, options)
 				--: returns()
 				if not is_over then is_over = true hearing.on_ended(outcome) end
 			end
-			tools.schedule(function() finish({ is = "wrong", problems = problems or {} }) end, tools.now_ms())
-			return { cancel = function() finish({ is = "stopped", was_sent = false }) end }
+			tools.schedule(function() finish({ discriminator = "wrong", problems = problems or {} }) end, tools.now_ms())
+			return { cancel = function() finish({ discriminator = "stopped", was_sent = false }) end }
 		end
 		local text, variables = M.request(own, name, arguments, options.depth)
-		local body = { is = "object", fields = { query = text, variables = { is = "object", fields = variables } } }
+		local body = { discriminator = "object", fields = { query = text, variables = { discriminator = "object", fields = variables } } }
 		--: is(body, Json)
 		-- { data, errors } as an outcome. Some of it can have failed, and the rest is there (section 7.1).
 		local function read(value)
@@ -530,12 +530,12 @@ function M.connect(tools, reach, path, own, options)
 			end
 			local data = fields_of(fields.data)
 			local result = data and data[asked.field]
-			local is_nothing = type(result) == "table" and result.is == "null"
+			local is_nothing = type(result) == "table" and result.discriminator == "null"
 			if result == nil or #notes > 0 and is_nothing then
-				return nil, { is = "refused", code = "errors", error_message = #notes > 0 and table.concat(notes, "; ") or "no data", value = value }
+				return nil, { discriminator = "refused", code = "errors", error_message = #notes > 0 and table.concat(notes, "; ") or "no data", value = value }
 			end
 			if #notes == 0 then notes = types.validate_value(result, operation.gives, own.service_description.names) end
-			return result, { is = "answer", value = result, notes = notes }
+			return result, { discriminator = "answer", value = result, notes = notes }
 		end
 		local is_stream, on_part, collected = asked.kind == "subscription", hearing.on_partial_result, {}
 		--: is(collected, List(Json))
@@ -548,11 +548,11 @@ function M.connect(tools, reach, path, own, options)
 				if on_part then on_part(result) else collected[#collected + 1] = result end
 			end or nil,
 			on_ended = function(outcome)
-				if outcome.is == "answer" then
-					if is_stream then return hearing.on_ended({ is = "answer", value = { is = "list", items = collected }, notes = {} }) end
+				if outcome.discriminator == "answer" then
+					if is_stream then return hearing.on_ended({ discriminator = "answer", value = { discriminator = "list", items = collected }, notes = {} }) end
 					local _, own_outcome = read(outcome.value)
 					hearing.on_ended(own_outcome)
-				elseif outcome.is == "refused" and (fields_of(outcome.value) or NONE).errors ~= nil then
+				elseif outcome.discriminator == "refused" and (fields_of(outcome.value) or NONE).errors ~= nil then
 					local _, own_outcome = read(outcome.value)
 					hearing.on_ended(own_outcome)
 				else hearing.on_ended(outcome) end

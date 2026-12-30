@@ -59,23 +59,23 @@ function M.open(o, asked)
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = function()
 			local about, is_ready, other = asked.description, asked.is_ready, asked.other
 			local buttons = {
-				{ kind = "button", key = "no", text = asked.no or "Cancel", press = finish },
-				{ kind = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, is_disabled = is_ready ~= nil and not is_ready(), press = function()
+				{ discriminator = "button", key = "no", text = asked.no or "Cancel", press = finish },
+				{ discriminator = "button", key = "yes", states = asked.is_destructive and { "destructive" } or nil, text = asked.yes, is_disabled = is_ready ~= nil and not is_ready(), press = function()
 					agree()
 				end },
 			} --: is(buttons, List(things.PageElement))
-			if other then buttons[3] = { kind = "button", key = "other", states = other.is_destructive and { "destructive" } or nil, text = other.text, press = function() over(true, other.run) end } end
+			if other then buttons[3] = { discriminator = "button", key = "other", states = other.is_destructive and { "destructive" } or nil, text = other.text, press = function() over(true, other.run) end } end
 			local children = {
-				{ kind = "heading", key = "question", text = asked.question },
-				{ kind = "text", key = "about", text = type(about) == "string" and about or type(about) ~= "string" and about() or "" },
+				{ discriminator = "heading", key = "question", text = asked.question },
+				{ discriminator = "text", key = "about", text = type(about) == "string" and about or type(about) ~= "string" and about() or "" },
 			} --: is(children, List(things.PageElement))
-			if field and wanted then children[3] = { kind = "field", key = "answer", label = wanted.label, field = field, on_editing_ended = function(how) if how == "enter" then agree() end end } end
-			children[#children + 1] = { kind = "group", key = "buttons", style_rule = { layout = { kind = "across", gap_rem = 0.5 } }, children = buttons }
-			return { title = asked.question, style_sheet = o.seen().table(1), top = {}, main = { kind = "group", key = "all", style_rule = { padding_inline_rem = 1, padding_block_rem = 1, layout = { kind = "down", gap_rem = 0.75 } }, children = children } }
+			if field and wanted then children[3] = { discriminator = "field", key = "answer", label = wanted.label, field = field, on_editing_ended = function(how) if how == "enter" then agree() end end } end
+			children[#children + 1] = { discriminator = "group", key = "buttons", style_rule = { layout = { discriminator = "across", gap_rem = 0.5 } }, children = buttons }
+			return { title = asked.question, style_sheet = o.seen().table(1), top = {}, main = { discriminator = "group", key = "all", style_rule = { padding_inline_rem = 1, padding_block_rem = 1, layout = { discriminator = "down", gap_rem = 0.75 } }, children = children } }
 		end, pictures = function() return nil end }),
 		create_extension = function()
 			return { event = function(e)
-				if e.type ~= "key" then return false end
+				if e.discriminator ~= "key" then return false end
 				local name = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
 				return name ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", name, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
 			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }

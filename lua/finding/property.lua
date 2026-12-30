@@ -1,6 +1,6 @@
 -- Properties of things of any type, and conditions for searching by them. docs/finding.md explains the design.
 --
---   Property.is: "text", "number", "time", "yes or no". Names are free-form and case-sensitive. The unit is part of a number's name, as
+--   Property.discriminator: "text", "number", "time", "yes or no". Names are free-form and case-sensitive. The unit is part of a number's name, as
 --     in "size_bytes". A thing can have several properties with the same name
 --   UnreadText: a text that isn't loaded, because it's large or remote. It's listed separately from the loaded properties. read(told): the text, or nil if it turns out
 --     that there is none. It's only read if a condition depends on it
@@ -22,20 +22,20 @@ local results = require("results")
 
 local M = {}
 
---: Text = { is = "text", name = String, text = results.Content(String) }
+--: Text = { discriminator = "text", name = String, text = results.Content(String) }
 --: UnreadText = { name = String, read = results.ReadOnly(Function({ results.ResultCallback(Optional(results.Content(String))) }, { results.Operation })) }
---: NumberProperty = { is = "number", name = String, number = Number }
---: Time = { is = "time", name = String, unix_seconds = Number }
---: YesOrNo = { is = "yes or no", name = String, is_true = Boolean }
+--: NumberProperty = { discriminator = "number", name = String, number = Number }
+--: Time = { discriminator = "time", name = String, unix_seconds = Number }
+--: YesOrNo = { discriminator = "yes or no", name = String, is_true = Boolean }
 --: Property = OneOf(Text, NumberProperty, Time, YesOrNo)
---: Has = { is = "has", name = String }
---: TextContains = { is = "text has", name = Optional(String), text = results.Content(String) }
---: TextEquals = { is = "text is", name = Optional(String), text = results.Content(String) }
---: NumberFromTo = { is = "number from to", name = Optional(String), min_number = Optional(Number), max_number = Optional(Number) }
---: TimeFromBefore = { is = "time from before", name = Optional(String), from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
---: IsSo = { is = "is so", name = Optional(String), is_true = Boolean }
---: Not = { is = "not", condition = Condition }
---: AnyOf = { is = "any of", conditions = List(Condition) }
+--: Has = { discriminator = "has", name = String }
+--: TextContains = { discriminator = "text has", name = Optional(String), text = results.Content(String) }
+--: TextEquals = { discriminator = "text is", name = Optional(String), text = results.Content(String) }
+--: NumberFromTo = { discriminator = "number from to", name = Optional(String), min_number = Optional(Number), max_number = Optional(Number) }
+--: TimeFromBefore = { discriminator = "time from before", name = Optional(String), from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
+--: IsSo = { discriminator = "is so", name = Optional(String), is_true = Boolean }
+--: Not = { discriminator = "not", condition = Condition }
+--: AnyOf = { discriminator = "any of", conditions = List(Condition) }
 --: Condition = OneOf(Has, TextContains, TextEquals, NumberFromTo, TimeFromBefore, IsSo, Not, AnyOf)
 
 M.names = { tag = "tag", title = "title", note = "note", person = "person", text = "text" }
@@ -43,22 +43,22 @@ M.names = { tag = "tag", title = "title", note = "note", person = "person", text
 function M.tag(text)
 	--: is(text, String)
 	--: returns(Text)
-	return { is = "text", name = M.names.tag, text = text }
+	return { discriminator = "text", name = M.names.tag, text = text }
 end
 function M.title(text)
 	--: is(text, String)
 	--: returns(Text)
-	return { is = "text", name = M.names.title, text = text }
+	return { discriminator = "text", name = M.names.title, text = text }
 end
 function M.create_note_property(text)
 	--: is(text, String)
 	--: returns(Text)
-	return { is = "text", name = M.names.note, text = text }
+	return { discriminator = "text", name = M.names.note, text = text }
 end
 function M.person(name)
 	--: is(name, String)
 	--: returns(Text)
-	return { is = "text", name = M.names.person, text = name }
+	return { discriminator = "text", name = M.names.person, text = name }
 end
 
 function M.conditions_from_search_text(text)
@@ -66,7 +66,7 @@ function M.conditions_from_search_text(text)
 	--: returns(List(Condition))
 	local all = {}
 	--: is(all, List(Condition))
-	for word in text:gmatch("%S+") do all[#all + 1] = { is = "text has", name = nil, text = word } end
+	for word in text:gmatch("%S+") do all[#all + 1] = { discriminator = "text has", name = nil, text = word } end
 	return all
 end
 
@@ -78,12 +78,12 @@ local function holds(properties, wanted, unread, seen)
 	--: is(wanted, Condition)
 	--: is(unread, List(UnreadText)); is(seen, Function({ String }, { String }))
 	--: returns(Optional(Boolean), Optional(UnreadText))
-	if wanted.is == "not" then
+	if wanted.discriminator == "not" then
 		local is_so, open = holds(properties, wanted.condition, unread, seen)
 		if open then return nil, open end
 		return not is_so, nil
 	end
-	if wanted.is == "any of" then
+	if wanted.discriminator == "any of" then
 		local first = nil
 		--: is(first, Optional(UnreadText))
 		for _, one in ipairs(wanted.conditions) do
@@ -97,23 +97,23 @@ local function holds(properties, wanted, unread, seen)
 	local name = wanted.name
 	for _, own in ipairs(properties) do
 		if name and own.name ~= name then continue end
-		if wanted.is == "has" then return true, nil end
-		if own.is == "text" then
-			if wanted.is == "text is" and seen(own.text) == seen(wanted.text) then return true, nil end
-			if wanted.is == "text has" and seen(own.text):find(seen(wanted.text), 1, true) then return true, nil end
-		elseif own.is == "number" then
-			if wanted.is == "number from to" and own.number >= (wanted.min_number or -math.huge) and own.number <= (wanted.max_number or math.huge) then return true, nil end
-		elseif own.is == "time" then
-			if wanted.is == "time from before" and own.unix_seconds >= (wanted.from_unix_seconds or -math.huge) and own.unix_seconds < (wanted.before_unix_seconds or math.huge) then return true, nil end
+		if wanted.discriminator == "has" then return true, nil end
+		if own.discriminator == "text" then
+			if wanted.discriminator == "text is" and seen(own.text) == seen(wanted.text) then return true, nil end
+			if wanted.discriminator == "text has" and seen(own.text):find(seen(wanted.text), 1, true) then return true, nil end
+		elseif own.discriminator == "number" then
+			if wanted.discriminator == "number from to" and own.number >= (wanted.min_number or -math.huge) and own.number <= (wanted.max_number or math.huge) then return true, nil end
+		elseif own.discriminator == "time" then
+			if wanted.discriminator == "time from before" and own.unix_seconds >= (wanted.from_unix_seconds or -math.huge) and own.unix_seconds < (wanted.before_unix_seconds or math.huge) then return true, nil end
 		else
-			if wanted.is == "is so" and own.is_true == wanted.is_true then return true, nil end
+			if wanted.discriminator == "is so" and own.is_true == wanted.is_true then return true, nil end
 		end
 	end
 	for _, one in ipairs(unread) do
 		if name and one.name ~= name then continue end
-		if wanted.is == "has" then return nil, one
-		elseif wanted.is == "text has" then return nil, one
-		elseif wanted.is == "text is" then return nil, one
+		if wanted.discriminator == "has" then return nil, one
+		elseif wanted.discriminator == "text has" then return nil, one
+		elseif wanted.discriminator == "text is" then return nil, one
 		else continue end
 	end
 	return false, nil
@@ -151,7 +151,7 @@ function M.folded(properties)
 	local all = {}
 	--: is(all, List(Property))
 	for _, one in ipairs(properties) do
-		if one.is == "text" then all[#all + 1] = { is = "text", name = one.name, text = fold(one.text) } else all[#all + 1] = one end
+		if one.discriminator == "text" then all[#all + 1] = { discriminator = "text", name = one.name, text = fold(one.text) } else all[#all + 1] = one end
 	end
 	return all
 end
@@ -161,15 +161,15 @@ function M.folded_conditions(conditions)
 	local all = {}
 	--: is(all, List(Condition))
 	for _, one in ipairs(conditions) do
-		if one.is == "text has" then all[#all + 1] = { is = "text has", name = one.name, text = fold(one.text) }
-		elseif one.is == "text is" then all[#all + 1] = { is = "text is", name = one.name, text = fold(one.text) }
-		elseif one.is == "not" then
+		if one.discriminator == "text has" then all[#all + 1] = { discriminator = "text has", name = one.name, text = fold(one.text) }
+		elseif one.discriminator == "text is" then all[#all + 1] = { discriminator = "text is", name = one.name, text = fold(one.text) }
+		elseif one.discriminator == "not" then
 			local only = {} --: is(only, List(Condition))
 			local inner_one = one.condition --: is(inner_one, Optional(Condition))
 			if inner_one then only[1] = inner_one end
 			local inner = M.folded_conditions(only)[1]
-			if inner then all[#all + 1] = { is = "not", condition = inner } end
-		elseif one.is == "any of" then all[#all + 1] = { is = "any of", conditions = M.folded_conditions(one.conditions) }
+			if inner then all[#all + 1] = { discriminator = "not", condition = inner } end
+		elseif one.discriminator == "any of" then all[#all + 1] = { discriminator = "any of", conditions = M.folded_conditions(one.conditions) }
 		else all[#all + 1] = one end
 	end
 	return all
@@ -178,13 +178,13 @@ end
 function M.depends_on(condition, name)
 	--: is(condition, Condition); is(name, String)
 	--: returns(Boolean)
-	if condition.is == "not" then return M.depends_on(condition.condition, name) end
-	if condition.is == "any of" then
+	if condition.discriminator == "not" then return M.depends_on(condition.condition, name) end
+	if condition.discriminator == "any of" then
 		for _, one in ipairs(condition.conditions) do if M.depends_on(one, name) then return true end end
 		return false
 	end
-	if condition.is == "text has" then return condition.name == nil or condition.name == name end
-	if condition.is == "text is" then return condition.name == nil or condition.name == name end
+	if condition.discriminator == "text has" then return condition.name == nil or condition.name == name end
+	if condition.discriminator == "text is" then return condition.name == nil or condition.name == name end
 	return condition.name == name
 end
 
@@ -194,7 +194,7 @@ function M.texts(properties, name)
 	--: returns(List(String))
 	local all = {}
 	--: is(all, List(String))
-	for _, own in ipairs(properties) do if own.is == "text" then if own.name == name then all[#all + 1] = own.text end else continue end end
+	for _, own in ipairs(properties) do if own.discriminator == "text" then if own.name == name then all[#all + 1] = own.text end else continue end end
 	return all
 end
 

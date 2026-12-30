@@ -40,11 +40,11 @@ end
 function M.properties(about)
 	--: is(about, About)
 	--: returns(List(property.Property))
-	local out = { { is = "text", name = "origin", text = about.origin }, { is = "number", name = "hour", number = about.hour } }
+	local out = { { discriminator = "text", name = "origin", text = about.origin }, { discriminator = "number", name = "hour", number = about.hour } }
 	--: is(out, List(property.Property))
-	if about.program then out[#out + 1] = { is = "text", name = "program", text = about.program } end
-	for _, one in ipairs(about.types) do out[#out + 1] = { is = "text", name = "format", text = one } end
-	for name, is_so in pairs({ secret = about.is_secret, encrypted = about.is_encrypted, removable = about.is_removable }) do if is_so then out[#out + 1] = { is = "yes or no", name = name, is_true = true } end end
+	if about.program then out[#out + 1] = { discriminator = "text", name = "program", text = about.program } end
+	for _, one in ipairs(about.types) do out[#out + 1] = { discriminator = "text", name = "format", text = one } end
+	for name, is_so in pairs({ secret = about.is_secret, encrypted = about.is_encrypted, removable = about.is_removable }) do if is_so then out[#out + 1] = { discriminator = "yes or no", name = name, is_true = true } end end
 	return out
 end
 
@@ -53,7 +53,7 @@ function M.leaves_out(settings, program)
 	--: returns(Boolean)
 	for _, one in ipairs(settings.rules) do
 		local first = one.when[1]
-		if #one.when == 1 and first and first.is == "text is" and first.name == "program" and first.text:lower() == program:lower() and one.remember == "no" then return true end
+		if #one.when == 1 and first and first.discriminator == "text is" and first.name == "program" and first.text:lower() == program:lower() and one.remember == "no" then return true end
 	end
 	return false
 end

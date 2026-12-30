@@ -123,13 +123,13 @@ function kinds.IsOpen(watcher)
 	local function unwrap(value)
 		--: is(value, disk.IsOpen)
 		--: returns(disk.IsOpen)
-		return { is = "open", folder = kind_folder_Folder(watcher).unwrap(value.folder), place = value.place }
+		return { discriminator = "open", folder = kind_folder_Folder(watcher).unwrap(value.folder), place = value.place }
 	end
 	local function wrap(value)
 		--: is(value, disk.IsOpen)
 		--: returns(disk.IsOpen)
 		return {
-			is = "open",
+			discriminator = "open",
 			folder = kind_folder_Folder(watcher).wrap(value.folder),
 			place = value.place,
 		}
@@ -163,7 +163,7 @@ function kinds.NeedsPassword(watcher)
 		local kept = {} --: is(kept, List(disk.NeedsPassword))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "needs password",
+			discriminator = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
 			local given_noted = watching.login.create_observed_value(given)
@@ -198,13 +198,13 @@ function kinds.Opened(watcher)
 	local function unwrap(value)
 		--: is(value, disk.Opened)
 		--: returns(disk.Opened)
-		if value.is == "open" then return kinds.IsOpen(watcher).unwrap(value)
+		if value.discriminator == "open" then return kinds.IsOpen(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, disk.Opened)
 		--: returns(disk.Opened)
-		if value.is == "open" then return kinds.IsOpen(watcher).wrap(value)
+		if value.discriminator == "open" then return kinds.IsOpen(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -212,14 +212,14 @@ end
 function texts.Opened(value)
 	--: is(value, disk.Opened)
 	--: returns(String)
-		if value.is == "open" then return texts.IsOpen(value)
+		if value.discriminator == "open" then return texts.IsOpen(value)
 		else return texts.NeedsPassword(value) end
 end
 function walks.Opened(value, visitor)
 	--: is(value, disk.Opened)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "open" then walks.IsOpen(value, visitor)
+		if value.discriminator == "open" then walks.IsOpen(value, visitor)
 		else walks.NeedsPassword(value, visitor) end
 end
 

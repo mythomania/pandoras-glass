@@ -49,14 +49,14 @@ local function written(map)
 	--: returns(Json)
 	local fields = {} --: is(fields, Map(String, Json))
 	for key, one in pairs(map) do fields[key] = one end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 local function read(saved)
 	--: is(saved, Optional(Json))
 	--: returns(Map(String, String))
 	local out = {} --: is(out, Map(String, String))
-	local fields = type(saved) == "table" and saved.is == "object" and saved.fields or {}
+	local fields = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {}
 	for key, one in pairs(fields) do if type(one) == "string" then out[key] = one end end
 	return out
 end
@@ -115,14 +115,14 @@ function M.new(o, how)
 				stop()
 			end
 		end
-	end, out = function() return { is = "object", fields = { kind = KIND, at = how.at, sort = written(how.sort), filter = written(how.filter) } } end } --: is(own, stepping.Stepping)
+	end, out = function() return { discriminator = "object", fields = { kind = KIND, at = how.at, sort = written(how.sort), filter = written(how.filter) } } end } --: is(own, stepping.Stepping)
 	return own
 end
 
 function M.read(o, saved)
 	--: is(o, Options); is(saved, Json)
 	--: returns(Optional(stepping.Stepping))
-	if type(saved) ~= "table" or saved.is ~= "object" then return nil end
+	if type(saved) ~= "table" or saved.discriminator ~= "object" then return nil end
 	local fields = saved.fields
 	local at = fields.at
 	if fields.kind ~= KIND or type(at) ~= "string" then return nil end

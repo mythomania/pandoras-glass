@@ -25,16 +25,16 @@ function M.new(options)
 		--: returns(results.ResultCallback(folders.PlacedFile))
 		return function(added)
 			--: is(added, results.Result(folders.PlacedFile))
-			if added.is ~= "done" then return told(added) end
+			if added.discriminator ~= "done" then return told(added) end
 			local placed = added.value
 			options.describe(steps, placed, properties, function(described)
-				if described.is == "done" then return told(described) end
+				if described.discriminator == "done" then return told(described) end
 				local remove = placed.remove
 				if not remove then return told(described) end
 				-- Not one of the steps, as it has to happen also if they were stopped.
 				remove(function(removed)
-					if removed.is == "done" then return told(described) end
-					told({ is = "unclear", error_message = results.error_message_from_result(described) .. "; and the file is there without its properties: " .. results.error_message_from_result(removed) })
+					if removed.discriminator == "done" then return told(described) end
+					told({ discriminator = "unclear", error_message = results.error_message_from_result(described) .. "; and the file is there without its properties: " .. results.error_message_from_result(removed) })
 				end)
 			end)
 		end
@@ -53,7 +53,7 @@ function M.new(options)
 	if begin then
 		add_file_in_pieces = function(properties, told)
 			return begin({ name = name_new_file(properties), size_bytes = nil }, function(begun)
-				if begun.is ~= "done" then return told(begun) end
+				if begun.discriminator ~= "done" then return told(begun) end
 				local writing = begun.value
 				local own = { write = writing.write, cancel = writing.cancel, finish = function(finished)
 					local steps = results.create_operation_sequence()

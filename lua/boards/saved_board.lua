@@ -13,7 +13,7 @@ local M = {}
 -- By the name in boards.board. No name is there twice, and none of either side is another field of a board.
 local SAVED_NAMES = {
 	rectangle = "place", style = "look", content = "what", metadata = "belongs", above_item_id = "above", relative_points = "points", subpath = "part", source_end = "from", target_end = "to",
-	connected_item_id = "thing", supported_features = "holds",
+	connected_item_id = "thing", supported_features = "holds", discriminator = "is",
 } --: is(SAVED_NAMES, Map(String, String))
 local NAMES = {} --: is(NAMES, Map(String, String))
 for name, saved in pairs(SAVED_NAMES) do NAMES[saved] = name end
@@ -22,14 +22,14 @@ local function renamed(value, names)
 	--: is(value, Json); is(names, Map(String, String))
 	--: returns(Json)
 	if type(value) ~= "table" then return value end
-	if value.is == "list" then
+	if value.discriminator == "list" then
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(value.items) do items[i] = renamed(one, names) end
-		return { is = "list", items = items }
-	elseif value.is == "object" then
+		return { discriminator = "list", items = items }
+	elseif value.discriminator == "object" then
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(value.fields) do fields[names[name] or name] = renamed(one, names) end
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end
 	return value
 end

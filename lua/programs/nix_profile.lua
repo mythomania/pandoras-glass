@@ -162,7 +162,7 @@ return function(options)
 					local own = by_name(now)[name]
 					local remove, changes = made.profile_remove, {}
 					--: is(changes, List(plans.Change))
-					if own then changes[1] = { is = "removes", label = name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end
+					if own then changes[1] = { discriminator = "removes", label = name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end
 					told_(results.success(plan_of(changes, 0, now, nothing_more,
 						remove.call({ remove.raw("--profile"), remove.raw(profile), remove.text(name) }))))
 				end)
@@ -202,7 +202,7 @@ return function(options)
 									-- The same version can be built from other things.
 									local from, to = version_of(one.path), version_of(new.path)
 									if not from or not to or from == to then from, to = one.path, new.path end
-									changes[#changes + 1] = { is = "changes", label = one.name, previous_value = from, new_value = to, waits_for_restart = false }
+									changes[#changes + 1] = { discriminator = "changes", label = one.name, previous_value = from, new_value = to, waits_for_restart = false }
 								end
 								next_one()
 							end)
@@ -236,7 +236,7 @@ return function(options)
 						--: is(changes, List(plans.Change))
 						local is_there = false
 						for _, one in ipairs(now) do is_there = is_there or one.path == new.path end
-						if not is_there then changes[1] = { is = "adds", label = short(attribute), previous_value = nil, new_value = version_of(new.path) or new.path, waits_for_restart = false } end
+						if not is_there then changes[1] = { discriminator = "adds", label = short(attribute), previous_value = nil, new_value = version_of(new.path) or new.path, waits_for_restart = false } end
 						told_(results.success(plan_of(changes, new.download_bytes, now, function(own_steps, fail, next_)
 							look_at(own_steps, installable, fail, function(again) next_(again.path == new.path) end)
 						end, add.call({ add.raw("--profile"), add.raw(profile), add.text(installable) }))))
@@ -313,14 +313,14 @@ return function(options)
 								read(own_steps, ("%s-%d-link"):format(profile, one.number), tell, function(wanted)
 									local is_now, is_wanted, changes = by_name(now), by_name(wanted), {}
 									--: is(changes, List(plans.Change))
-									for _, own in ipairs(now) do if not is_wanted[own.name] then changes[#changes + 1] = { is = "removes", label = own.name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end end
+									for _, own in ipairs(now) do if not is_wanted[own.name] then changes[#changes + 1] = { discriminator = "removes", label = own.name, previous_value = version_of(own.path) or own.path, new_value = nil, waits_for_restart = false } end end
 									for _, own in ipairs(wanted) do
 										local before = is_now[own.name]
-										if not before then changes[#changes + 1] = { is = "adds", label = own.name, previous_value = nil, new_value = version_of(own.path) or own.path, waits_for_restart = false }
+										if not before then changes[#changes + 1] = { discriminator = "adds", label = own.name, previous_value = nil, new_value = version_of(own.path) or own.path, waits_for_restart = false }
 										elseif before.path ~= own.path then
 											local from, to = version_of(before.path), version_of(own.path)
 											if not from or not to or from == to then from, to = before.path, own.path end
-											changes[#changes + 1] = { is = "changes", label = own.name, previous_value = from, new_value = to, waits_for_restart = false }
+											changes[#changes + 1] = { discriminator = "changes", label = own.name, previous_value = from, new_value = to, waits_for_restart = false }
 										end
 									end
 									local rollback = made.profile_rollback

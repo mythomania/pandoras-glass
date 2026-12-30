@@ -373,7 +373,7 @@ function Painter:cover_nodes(nodes, by, seen, into)
 	--: is(nodes, List(Node)); is(by, Affine); is(seen, Seen); is(into, Layer)
 	--: returns()
 	for _, node in ipairs(nodes) do
-		if node.is == "shape" then
+		if node.discriminator == "shape" then
 			local part = part_of(seen, node.box, by, 1)
 			if part then
 				local area, mask = cover.new(self.memory, part.x0, part.y0, part.x1, part.y1), part.mask
@@ -388,7 +388,7 @@ function Painter:cover_nodes(nodes, by, seen, into)
 					end
 				end)
 			end
-		elseif node.is == "group" then
+		elseif node.discriminator == "group" then
 			local its = affine.multiply(by, node.transform)
 			local inner, frees = self:clipped(node, its, seen)
 			if inner then self:cover_nodes(node.nodes, its, inner, into) end
@@ -402,7 +402,7 @@ local function upright(nodes, by)
 	--: is(nodes, List(Node)); is(by, Affine)
 	--: returns(Optional(Seen))
 	local one = nodes[1]
-	if #nodes ~= 1 or not one or one.is ~= "shape" then return nil end
+	if #nodes ~= 1 or not one or one.discriminator ~= "shape" then return nil end
 	local path = one.path
 	if #path ~= 13 or path[4] ~= paths.LINE or path[7] ~= paths.LINE or path[10] ~= paths.LINE or path[13] ~= paths.CLOSE or abs(by.b) + abs(by.c) > 1e-9 then return nil end
 	local x0, y0, x1, y1 = path[2] or 0, path[3] or 0, path[8] or 0, path[9] or 0
@@ -430,7 +430,7 @@ function Painter:clip(clip, box, by, seen, frees)
 	local ink = nil --: is(ink, Optional(Box))
 	for _, node in ipairs(clip.nodes) do
 		local own = nil --: is(own, Optional(Box))
-		if node.is == "group" then own = scenes.mapped(node.transform, node.box) else own = node.box end
+		if node.discriminator == "group" then own = scenes.mapped(node.transform, node.box) else own = node.box end
 		local last = ink
 		if own and last then ink = { x0 = min(last.x0, own.x0), y0 = min(last.y0, own.y0), x1 = max(last.x1, own.x1), y1 = max(last.y1, own.y1) } elseif own then ink = own end
 	end
@@ -464,7 +464,7 @@ function Painter:clipped(group, by, seen)
 	local frees, out = {}, seen --: is(frees, List(Layer)); is(out, Optional(Seen))
 	local frame, ink, clip = group.frame, group.ink, group.clip
 	if frame and ink and (ink.x0 < frame.x0 or ink.y0 < frame.y0 or ink.x1 > frame.x1 or ink.y1 > frame.y1) then
-		local shape = { is = "shape", path = paths.rectangle(frame.x0, frame.y0, frame.x1 - frame.x0, frame.y1 - frame.y0, 0, 0), box = frame, ink = frame, fill = nil, is_even_odd = false, stroke = nil, is_stroke_first = false } --: is(shape, Shape)
+		local shape = { discriminator = "shape", path = paths.rectangle(frame.x0, frame.y0, frame.x1 - frame.x0, frame.y1 - frame.y0, 0, 0), box = frame, ink = frame, fill = nil, is_even_odd = false, stroke = nil, is_stroke_first = false } --: is(shape, Shape)
 		out = self:clip({ is_box = false, transform = { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }, nodes = { shape }, clip = nil }, nil, by, seen, frees)
 	end
 	local now = out
@@ -497,14 +497,14 @@ function Painter:pattern_layer(pattern, box, by, seen)
 	local first_x, first_y, last_x, last_y = floor(x0 / w), floor(y0 / h), ceil(x1 / w) - 1, ceil(y1 / h) - 1
 	local out = self.layers:layer(seen.x0, seen.y0, seen.x1, seen.y1)
 	local frame = { x0 = 0, y0 = 0, x1 = w, y1 = h } --: is(frame, Box)
-	local group = { is = "group", transform = content, nodes = pattern.nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = nil, ink = nil } --: is(group, Group)
+	local group = { discriminator = "group", transform = content, nodes = pattern.nodes, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = nil, box = nil, ink = nil } --: is(group, Group)
 	for _, node in ipairs(pattern.nodes) do
 		local ink = nil --: is(ink, Optional(Box))
-		if node.is == "group" then ink = scenes.mapped(node.transform, node.ink) else ink = node.ink end
+		if node.discriminator == "group" then ink = scenes.mapped(node.transform, node.ink) else ink = node.ink end
 		local was = group.ink
 		if ink and was then group.ink = { x0 = min(was.x0, ink.x0), y0 = min(was.y0, ink.y0), x1 = max(was.x1, ink.x1), y1 = max(was.y1, ink.y1) } elseif ink then group.ink = ink end
 	end
-	local outer = { is = "group", transform = its, nodes = { group }, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = pattern.is_clipped and frame or nil, box = nil, ink = scenes.mapped(content, group.ink) } --: is(outer, Group)
+	local outer = { discriminator = "group", transform = its, nodes = { group }, opacity = 1, blend = "normal", is_isolated = false, clip = nil, mask = nil, filters = {}, frame = pattern.is_clipped and frame or nil, box = nil, ink = scenes.mapped(content, group.ink) } --: is(outer, Group)
 	local whole = { x0 = seen.x0, y0 = seen.y0, x1 = seen.x1, y1 = seen.y1, mask = nil } --: is(whole, Seen)
 	local across, down = size_of(its)
 	if (last_x - first_x + 1) * (last_y - first_y + 1) <= 9 then
@@ -598,7 +598,7 @@ function Painter:filtered(group, by, seen)
 	-- What it's made of can be larger than what comes out.
 	for _, node in ipairs(group.nodes) do
 		local ink = nil --: is(ink, Optional(Box))
-		if node.is == "group" then ink = scenes.mapped(node.transform, node.ink) else ink = node.ink end
+		if node.discriminator == "group" then ink = scenes.mapped(node.transform, node.ink) else ink = node.ink end
 		local was = wanted
 		if ink and was then wanted = { x0 = min(was.x0, ink.x0), y0 = min(was.y0, ink.y0), x1 = max(was.x1, ink.x1), y1 = max(was.y1, ink.y1) } end
 	end
@@ -662,10 +662,10 @@ function Painter:group(group, around, given, target, alpha)
 		local first, all = group.nodes[1], group.opacity * alpha
 		local mask = group.mask
 		-- One shape that covers nothing of itself is just as pale by itself.
-		local is_single = #group.nodes == 1 and first ~= nil and (first.is == "image" or first.is == "shape" and not (first.fill and first.stroke))
+		local is_single = #group.nodes == 1 and first ~= nil and (first.discriminator == "image" or first.discriminator == "shape" and not (first.fill and first.stroke))
 		if group.blend == "normal" and not mask and #group.filters == 0 and not group.is_isolated and (all == 1 or is_single) then
 			for _, node in ipairs(group.nodes) do
-				if node.is == "group" then self:group(node, by, seen, target, all) elseif node.is == "shape" then self:shape(node, by, seen, target, all) else self:picture(node, by, seen, target, all) end
+				if node.discriminator == "group" then self:group(node, by, seen, target, all) elseif node.discriminator == "shape" then self:shape(node, by, seen, target, all) else self:picture(node, by, seen, target, all) end
 			end
 		else
 			local layer = nil --: is(layer, Optional(Layer))
@@ -689,7 +689,7 @@ function Painter:nodes(nodes, by, seen, target)
 	--: is(nodes, List(Node)); is(by, Affine); is(seen, Seen); is(target, Layer)
 	--: returns()
 	for _, node in ipairs(nodes) do
-		if node.is == "group" then self:group(node, by, seen, target, 1) elseif node.is == "shape" then self:shape(node, by, seen, target, 1) else self:picture(node, by, seen, target, 1) end
+		if node.discriminator == "group" then self:group(node, by, seen, target, 1) elseif node.discriminator == "shape" then self:shape(node, by, seen, target, 1) else self:picture(node, by, seen, target, 1) end
 	end
 end
 

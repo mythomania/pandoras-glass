@@ -74,7 +74,7 @@ return function(options)
 		--: is(finish, Told)
 		waiting[#waiting + 1] = function()
 			is_started = true
-			if steps.is_stopped() then return finish({ is = "stopped" }) end
+			if steps.is_stopped() then return finish({ discriminator = "stopped" }) end
 			start(steps, finish)
 		end
 		if not is_busy then
@@ -83,7 +83,7 @@ return function(options)
 		end
 		return { cancel = function()
 			steps.operation.cancel()
-			tools.schedule(function() if is_started then finish({ is = "stopped" }) end end, tools.now_ms())
+			tools.schedule(function() if is_started then finish({ discriminator = "stopped" }) end end, tools.now_ms())
 		end }
 	end
 
@@ -156,17 +156,17 @@ return function(options)
 				if not pairs_to_send then return results.deliver_later(tools, told, results.failed(why or "")) end
 				local list = {}
 				--: is(list, List(json.Json))
-				for _, each in ipairs(pairs_to_send) do if not each.is_hidden then list[#list + 1] = { is = "list", items = { each.name, each.value } } end end
+				for _, each in ipairs(pairs_to_send) do if not each.is_hidden then list[#list + 1] = { discriminator = "list", items = { each.name, each.value } } end end
 				return in_turn(told, function(steps, finish)
 					with_session(steps, finish, function(own)
 						local function send()
-							script(steps, own, SEND, { one.at, { is = "list", items = list } }, finish, function(problem)
+							script(steps, own, SEND, { one.at, { discriminator = "list", items = list } }, finish, function(problem)
 								if problem ~= "" then return finish(results.failed(problem)) end
 								settle(steps, own, finish)
 							end)
 						end
 						if count == at then return send() end
-						steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = own_address } }, function(answer, outcome) if outcome.is == "answer" then send() else finish(outcomes.error_result_from_outcome(outcome, false)) end end))
+						steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = own_address } }, function(answer, outcome) if outcome.discriminator == "answer" then send() else finish(outcomes.error_result_from_outcome(outcome, false)) end end))
 					end)
 				end)
 			end }
@@ -182,12 +182,12 @@ return function(options)
 			if not read or read.scheme ~= "http" and read.scheme ~= "https" then return finish(results.failed("it isn't the address of a web page")) end
 			with_session(steps, finish, function(own)
 				steps.set_current_operation(webdriver.navigateTo(connection, { session = own, body = { url = addresses.write(read) } }, function(_, outcome)
-					if outcome.is ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
+					if outcome.discriminator ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
 					script(steps, own, "return String((performance.getEntriesByType('navigation')[0] || {}).responseStatus || '')", {}, finish, function(status)
 						local number = tonumber(status) or 200
 						if number >= 400 then
 							count = count + 1
-							return finish((number == 503 or number == 429) and { is = "not now", error_message = status } or results.failed(status))
+							return finish((number == 503 or number == 429) and { discriminator = "not now", error_message = status } or results.failed(status))
 						end
 						settle(steps, own, finish)
 					end)
@@ -201,6 +201,6 @@ return function(options)
 		local own = session
 		session = nil
 		if not own then return results.deliver_later(tools, told, results.success_without_value) end
-		return webdriver.deleteSession(connection, { session = own }, function(_, outcome) if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
+		return webdriver.deleteSession(connection, { session = own }, function(_, outcome) if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
 	end
 end

@@ -31,7 +31,7 @@ local function text_list(list)
 	local items = {}
 	--: is(items, List(json.Json))
 	for i, one in ipairs(list) do items[i] = one end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 local function texts(value)
 	--: is(value, Optional(json.Json))
@@ -78,7 +78,7 @@ return function(tools, connection)
 		--: is(next_, Function({ Fields }, {}))
 		--: returns()
 		steps.set_current_operation(connection.call(name, arguments, { on_ended = function(outcome)
-			if outcome.is ~= "answer" then return fail(outcome) end
+			if outcome.discriminator ~= "answer" then return fail(outcome) end
 			local answer = schema.fields(outcome.value)
 			local all = schema.items(answer and answer[group])
 			next_(schema.fields(all and all[1]) or {})
@@ -135,14 +135,14 @@ return function(tools, connection)
 			-- `media` and `media-col` exclude each other (PWG 5100.3, 3.13).
 			local own = { ["media-source"] = known.trays[tray.name] }
 			--: is(own, Fields)
-			if paper then own["media-size"] = { is = "object", fields = { ["x-dimension"] = math.floor(paper.width_mm * PER_MM + 0.5), ["y-dimension"] = math.floor(paper.height_mm * PER_MM + 0.5) } } end
-			asks["media-col"] = { is = "object", fields = own }
+			if paper then own["media-size"] = { discriminator = "object", fields = { ["x-dimension"] = math.floor(paper.width_mm * PER_MM + 0.5), ["y-dimension"] = math.floor(paper.height_mm * PER_MM + 0.5) } } end
+			asks["media-col"] = { discriminator = "object", fields = own }
 		elseif paper then asks.media = known.papers[id_of(paper)] end
 		if pages then
 			local items = {}
 			--: is(items, List(json.Json))
-			for i, one in ipairs(pages) do items[i] = { is = "object", fields = { from = one.first, to = one.last } } end
-			asks["page-ranges"] = { is = "list", items = items }
+			for i, one in ipairs(pages) do items[i] = { discriminator = "object", fields = { from = one.first, to = one.last } } end
+			asks["page-ranges"] = { discriminator = "list", items = items }
 		end
 		return asks
 	end
@@ -151,7 +151,7 @@ return function(tools, connection)
 		--: is(told, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
 		return connection.call("Cancel-Job", { ["job-id"] = id }, { on_ended = function(outcome)
-			if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
+			if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
 		end })
 	end
 
@@ -162,7 +162,7 @@ return function(tools, connection)
 	end, list_jobs = function(told)
 		--: is(told, results.ResultCallback(List(printers.Job)))
 		return connection.call("Get-Jobs", { ["which-jobs"] = "not-completed", ["requested-attributes"] = text_list({ "job-id", "job-name", "job-state", "job-originating-user-name" }) }, { on_ended = function(outcome)
-			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
+			if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local answer, all = schema.fields(outcome.value), {}
 			--: is(all, List(printers.Job))
 			for _, one in ipairs(schema.items(answer and answer["job-attributes"]) or {}) do
@@ -196,15 +196,15 @@ return function(tools, connection)
 				if is_canceling then return end
 				is_canceling = true
 				-- What became of the job is what `look` hears, also if it was done already.
-				ask(results.create_operation_sequence(), "Cancel-Job", { ["job-id"] = id }, "job-attributes", true, function(outcome) is_canceling = outcome.is == "refused" end, function() end)
+				ask(results.create_operation_sequence(), "Cancel-Job", { ["job-id"] = id }, "job-attributes", true, function(outcome) is_canceling = outcome.discriminator == "refused" end, function() end)
 			end
 			local function look()
 				--: returns()
 				if is_over then return end
 				local function again() tools.schedule(look, tools.now_ms() + ASK_AGAIN_MS) end
 				ask(looking, "Get-Job-Attributes", { ["job-id"] = id, ["requested-attributes"] = text_list({ "job-state", "job-state-reasons", "job-impressions", "job-impressions-completed" }) }, "job-attributes", false, function(outcome)
-					if outcome.is == "refused" then return tell({ is = "unclear", error_message = "the printer doesn't tell what became of it: " .. outcome.error_message }) end
-					if tools.now_ms() - last_heard > GIVEN_UP_MS then return tell({ is = "unclear", error_message = "the printer has it, but doesn't answer any more" }) end
+					if outcome.discriminator == "refused" then return tell({ discriminator = "unclear", error_message = "the printer doesn't tell what became of it: " .. outcome.error_message }) end
+					if tools.now_ms() - last_heard > GIVEN_UP_MS then return tell({ discriminator = "unclear", error_message = "the printer has it, but doesn't answer any more" }) end
 					again()
 				end, function(job)
 					last_heard = tools.now_ms()
@@ -217,12 +217,12 @@ return function(tools, connection)
 					if state == "completed" then
 						tell(results.success_without_value)
 					elseif state == "canceled" then
-						if is_stopped then tell({ is = "stopped" }) else tell(results.failed(why)) end
+						if is_stopped then tell({ discriminator = "stopped" }) else tell(results.failed(why)) end
 					elseif state == "aborted" then tell(results.failed(why))
 					elseif state then
 						if is_stopped then take_back() end
 						again()
-					else tell({ is = "unclear", error_message = "the printer doesn't tell what became of it" }) end
+					else tell({ discriminator = "unclear", error_message = "the printer doesn't tell what became of it" }) end
 				end)
 			end
 			cancel = take_back
@@ -234,7 +234,7 @@ return function(tools, connection)
 			if problem then return told(results.failed(problem)) end
 			-- Fidelity: rather nothing than something else (RFC 8011, 4.2.1.1).
 			local arguments = { ["job-name"] = printers.shortened(document.title, MOST_TITLE), ["document-format"] = "application/pdf", ["ipp-attribute-fidelity"] = true,
-				["job-attributes"] = { is = "object", fields = wishes(document, known) }, document = document.content }
+				["job-attributes"] = { discriminator = "object", fields = wishes(document, known) }, document = document.content }
 			--: is(arguments, services.Arguments)
 			is_sent = true
 			ask(own_steps, "Print-Job", arguments, "job-attributes", true, function(outcome) told(outcomes.error_result_from_outcome(outcome, true)) end, function(job)

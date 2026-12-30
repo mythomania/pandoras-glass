@@ -26,8 +26,8 @@ function M.with_files(work, files, steps, told, start)
 		local name = "working-" .. count
 		steps.set_current_operation(add_folder(name, function(added)
 			-- Another program may have one of that name.
-			if added.is == "failed" and tries < 100 then return begin() end
-			if added.is ~= "done" then return told(added) end
+			if added.discriminator == "failed" and tries < 100 then return begin() end
+			if added.discriminator ~= "done" then return told(added) end
 			local own, place = added.value, work.place:child(name)
 			local function finish(result)
 				--: is(result, results.Result(T))
@@ -46,10 +46,10 @@ function M.with_files(work, files, steps, told, start)
 				--: is(i, Number)
 				--: returns()
 				local one = names[i]
-				if steps.is_stopped() then return finish({ is = "stopped" }) end
+				if steps.is_stopped() then return finish({ discriminator = "stopped" }) end
 				if not one then return start(own, place, finish) end
 				steps.set_current_operation(add_file({ name = one, content = files[one] or "" }, function(written)
-					if written.is ~= "done" then return finish(written) end
+					if written.discriminator ~= "done" then return finish(written) end
 					write(i + 1)
 				end))
 			end
@@ -63,11 +63,11 @@ function M.read(folder, name, steps, fail, next_)
 	--: is(folder, folders.Folder); is(name, String); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ String }, {}))
 	--: returns()
 	steps.set_current_operation(folders.get_entry(folder, name, function(found)
-		if found.is ~= "done" then return fail(found) end
+		if found.discriminator ~= "done" then return fail(found) end
 		local entry = found.value
-		if entry.is ~= "file" then return fail(results.failed(name .. " isn't a file")) end
+		if entry.discriminator ~= "file" then return fail(results.failed(name .. " isn't a file")) end
 		steps.set_current_operation(entry.file.read(function(content)
-			if content.is ~= "done" then return fail(content) end
+			if content.discriminator ~= "done" then return fail(content) end
 			next_(content.value)
 		end))
 	end))

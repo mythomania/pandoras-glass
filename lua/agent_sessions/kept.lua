@@ -49,7 +49,7 @@ function M.end_program(program, told)
 	--: is(program, KeptProgram); is(told, results.ResultCallback(results.NoValue))
 	--: returns()
 	program.end_program(ENDING_MS, function(result)
-		if result.is ~= "done" then return told(result) end
+		if result.discriminator ~= "done" then return told(result) end
 		program.remove_program(told)
 	end)
 end
@@ -88,9 +88,9 @@ function M.beginning(tools, program, told)
 		if ending then return fail(results.failed(M.why_ended(ending))) end
 		if is_told then return end
 		is_told = true
-		told({ is = "not now", error_message = M.why_ended(nil) })
+		told({ discriminator = "not now", error_message = M.why_ended(nil) })
 	end, wait_for_it = function()
-		if not is_told then tools.schedule(function() fail({ is = "not now", error_message = "it didn't answer in time" }) end, tools.now_ms() + STARTING_MS) end
+		if not is_told then tools.schedule(function() fail({ discriminator = "not now", error_message = "it didn't answer in time" }) end, tools.now_ms() + STARTING_MS) end
 	end, was_told = function() return is_told end }
 end
 
@@ -108,7 +108,7 @@ function M.earlier(tools, known, saved, key, entry_id)
 		if not saved then return results.deliver_later(tools, told, missing("nobody reads the saved sessions of this program")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(saved.find_one(key, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local session = found.value
 			if not session then return told(missing("the saved session isn't there")) end
 			steps.set_current_operation(running.up_to(session.list_entries, function(entry)
@@ -127,7 +127,7 @@ function M.until_now(tools, known, session, key, told)
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(session.list_entries(function(listed)
-		if listed.is ~= "done" then return told(listed, nil) end
+		if listed.discriminator ~= "done" then return told(listed, nil) end
 		local function tell(usage)
 			--: is(usage, Optional(sessions.Usage))
 			--: returns()
@@ -138,7 +138,7 @@ function M.until_now(tools, known, session, key, told)
 		end
 		local find_usage = session.find_usage
 		if not find_usage then return tell(nil) end
-		steps.set_current_operation(find_usage(function(used) if used.is == "done" then tell(used.value) else told(used, nil) end end))
+		steps.set_current_operation(find_usage(function(used) if used.discriminator == "done" then tell(used.value) else told(used, nil) end end))
 	end))
 	return steps.operation
 end
@@ -150,7 +150,7 @@ function M.note_earlier(fields, before)
 	fields.began_with_session, fields.last_entry_id = before.began_with_session, before.last_entry_id
 	local usage = before.taken_before
 	if not usage then return end
-	fields.taken_before = { is = "object", fields = { input_tokens = usage.input_tokens, cached_input_tokens = usage.cached_input_tokens, output_tokens = usage.output_tokens, estimated_us_dollars = usage.estimated_us_dollars } }
+	fields.taken_before = { discriminator = "object", fields = { input_tokens = usage.input_tokens, cached_input_tokens = usage.cached_input_tokens, output_tokens = usage.output_tokens, estimated_us_dollars = usage.estimated_us_dollars } }
 end
 function M.earlier_in(fields)
 	--: is(fields, schema.Fields)
@@ -184,7 +184,7 @@ function M.new(tools, programs, kind, directory, attach)
 		attach(program, function(result)
 			local all = new.waiting_for_it
 			new.waiting_for_it = {}
-			if result.is == "done" then new.attached_as = result.value else attached[id] = nil end
+			if result.discriminator == "done" then new.attached_as = result.value else attached[id] = nil end
 			for _, each in ipairs(all) do each(result) end
 		end)
 	end
@@ -202,7 +202,7 @@ function M.new(tools, programs, kind, directory, attach)
 			steps.operation.cancel()
 			told(result)
 		end
-		steps.set_current_operation(programs.follow_programs({ started = function() end, interrupted = function(why) finish({ is = "not now", error_message = why }) end, on_event = function(all)
+		steps.set_current_operation(programs.follow_programs({ started = function() end, interrupted = function(why) finish({ discriminator = "not now", error_message = why }) end, on_event = function(all)
 			local ours, there = {}, {}
 			--: is(ours, List(KeptProgram)); is(there, Set(String))
 			for _, one in ipairs(all) do
@@ -214,7 +214,7 @@ function M.new(tools, programs, kind, directory, attach)
 			end
 			finish(results.success(ours))
 		end }))
-		return { cancel = function() finish({ is = "stopped" }) end }
+		return { cancel = function() finish({ discriminator = "stopped" }) end }
 	end
 
 	-- Each program with what became of attaching to it.
@@ -222,12 +222,12 @@ function M.new(tools, programs, kind, directory, attach)
 		--: is(told, results.ResultCallback(List(results.Result(RunningSession))))
 		--: returns(Running)
 		return find_programs(function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local all, left = {}, #found.value
 			--: is(all, List(results.Result(RunningSession)))
 			if left == 0 then return told(results.success(all)) end
 			for i, program in ipairs(found.value) do
-				all[i] = { is = "stopped" }
+				all[i] = { discriminator = "stopped" }
 				attach_once(program, function(result)
 					all[i], left = result, left - 1
 					if left == 0 then told(results.success(all)) end
@@ -238,21 +238,21 @@ function M.new(tools, programs, kind, directory, attach)
 
 	return { list_kept = function(told)
 		return attach_all(function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local all, losses = {}, {}
 			--: is(all, List(Started)); is(losses, List(results.DataLoss))
 			for _, one in ipairs(found.value) do
-				if one.is == "done" then all[#all + 1] = one.value.started_session else losses[#losses + 1] = { lost_item_description = "a session that was running", reason = results.error_message_from_result(one) } end
+				if one.discriminator == "done" then all[#all + 1] = one.value.started_session else losses[#losses + 1] = { lost_item_description = "a session that was running", reason = results.error_message_from_result(one) } end
 			end
 			told(results.list_page_result(all, nil, losses))
 		end)
 	end, end_or_find = function(key, told)
 		return attach_all(function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local ended, unknown = nil, nil
 			--: is(ended, Optional(RunningSession)); is(unknown, Optional(String))
 			for _, one in ipairs(found.value) do
-				if one.is == "done" then
+				if one.discriminator == "done" then
 					local own = one.value
 					if own.started_session.session.key == key then
 						if own.how_is_it() ~= "ended" then return told(results.success(own.started_session)) end
@@ -261,10 +261,10 @@ function M.new(tools, programs, kind, directory, attach)
 				else unknown = results.error_message_from_result(one) end
 			end
 			-- Two that write into the same session would break it.
-			if unknown then return told({ is = "not now", error_message = "it isn't known whether it runs already: " .. unknown }) end
+			if unknown then return told({ discriminator = "not now", error_message = "it isn't known whether it runs already: " .. unknown }) end
 			if not ended then return told(results.success(nil)) end
 			attached[ended.its_program.kept_id] = nil
-			M.end_program(ended.its_program, function(result) if result.is == "done" then told(results.success(nil)) else told(result) end end)
+			M.end_program(ended.its_program, function(result) if result.discriminator == "done" then told(results.success(nil)) else told(result) end end)
 		end)
 	end, start_session_program = function(new, told)
 		local is_over, program = false, nil --: is(program, Optional(KeptProgram))
@@ -276,17 +276,17 @@ function M.new(tools, programs, kind, directory, attach)
 			told(result)
 		end
 		programs.start_program(new, function(result)
-			if result.is ~= "done" then return finish(result) end
+			if result.discriminator ~= "done" then return finish(result) end
 			local own = result.value
 			program = own
 			if is_over then return M.end_program(own, function() end) end
 			attach_once(own, function(one)
-				if one.is == "done" then finish(results.success(one.value.started_session)) else finish(one) end
+				if one.discriminator == "done" then finish(results.success(one.value.started_session)) else finish(one) end
 			end)
 		end)
 		return { cancel = function()
 			if is_over then return end
-			finish({ is = "stopped" })
+			finish({ discriminator = "stopped" })
 			local own = program
 			if own then M.end_program(own, function() end) end
 		end }

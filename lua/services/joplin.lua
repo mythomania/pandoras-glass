@@ -45,7 +45,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -96,7 +96,7 @@ function M.write_Event(value)
 	if v4 ~= nil then fields.item_type = M.write_number(v4) end
 	local v5 = value.type
 	if v5 ~= nil then fields.type = M.write_number(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Event(value)
 	--: is(value, Optional(Json))
@@ -122,7 +122,7 @@ function M.write_List_of_Event(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Event(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Event(value)
 	--: is(value, Optional(Json))
@@ -146,7 +146,7 @@ function M.write_List_events_gives(value)
 	fields.cursor = M.write_text(value.cursor)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Event(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_events_gives(value)
 	--: is(value, Optional(Json))
@@ -175,7 +175,7 @@ function M.write_Folder(value)
 	if v3 ~= nil then fields.parent_id = M.write_text(v3) end
 	local v4 = value.title
 	if v4 ~= nil then fields.title = M.write_text(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Folder(value)
 	--: is(value, Optional(Json))
@@ -199,7 +199,7 @@ function M.write_List_of_Folder(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Folder(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Folder(value)
 	--: is(value, Optional(Json))
@@ -222,7 +222,7 @@ function M.write_List_folders_gives(value)
 	--: is(fields, schema.Fields)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Folder(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_folders_gives(value)
 	--: is(value, Optional(Json))
@@ -244,7 +244,7 @@ function M.write_Add_folder_body(value)
 	local v1 = value.parent_id
 	if v1 ~= nil then fields.parent_id = M.write_text(v1) end
 	fields.title = M.write_text(value.title)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Add_folder_body(value)
 	--: is(value, Optional(Json))
@@ -291,7 +291,7 @@ function M.write_Note(value)
 	if v13 ~= nil then fields.todo_due = M.write_number(v13) end
 	local v14 = value.updated_time
 	if v14 ~= nil then fields.updated_time = M.write_number(v14) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Note(value)
 	--: is(value, Optional(Json))
@@ -335,7 +335,7 @@ function M.write_List_of_Note(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Note(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Note(value)
 	--: is(value, Optional(Json))
@@ -358,7 +358,7 @@ function M.write_List_notes_gives(value)
 	--: is(fields, schema.Fields)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Note(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_notes_gives(value)
 	--: is(value, Optional(Json))
@@ -397,7 +397,7 @@ function M.write_NoteChange(value)
 	if v9 ~= nil then fields.todo_completed = M.write_number(v9) end
 	local v10 = value.todo_due
 	if v10 ~= nil then fields.todo_due = M.write_number(v10) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_NoteChange(value)
 	--: is(value, Optional(Json))
@@ -436,7 +436,7 @@ function M.write_Tag(value)
 	if v1 ~= nil then fields.id = M.write_text(v1) end
 	local v2 = value.title
 	if v2 ~= nil then fields.title = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Tag(value)
 	--: is(value, Optional(Json))
@@ -456,7 +456,7 @@ function M.write_List_of_Tag(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Tag(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Tag(value)
 	--: is(value, Optional(Json))
@@ -479,7 +479,7 @@ function M.write_List_tags_of_note_gives(value)
 	--: is(fields, schema.Fields)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Tag(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_tags_of_note_gives(value)
 	--: is(value, Optional(Json))
@@ -508,7 +508,7 @@ function M.write_Resource(value)
 	if v4 ~= nil then fields.size = M.write_number(v4) end
 	local v5 = value.title
 	if v5 ~= nil then fields.title = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Resource(value)
 	--: is(value, Optional(Json))
@@ -534,7 +534,7 @@ function M.write_List_of_Resource(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Resource(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Resource(value)
 	--: is(value, Optional(Json))
@@ -557,7 +557,7 @@ function M.write_List_resources_gives(value)
 	--: is(fields, schema.Fields)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Resource(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_resources_gives(value)
 	--: is(value, Optional(Json))
@@ -578,7 +578,7 @@ function M.write_Add_resource_body(value)
 	--: is(fields, schema.Fields)
 	fields.data = M.write_text(value.data)
 	fields.props = M.write_text(value.props)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Add_resource_body(value)
 	--: is(value, Optional(Json))
@@ -599,7 +599,7 @@ function M.write_List_tags_gives(value)
 	--: is(fields, schema.Fields)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Tag(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_tags_gives(value)
 	--: is(value, Optional(Json))
@@ -619,7 +619,7 @@ function M.write_Add_tag_body(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.title = M.write_text(value.title)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Add_tag_body(value)
 	--: is(value, Optional(Json))
@@ -638,7 +638,7 @@ function M.write_List_notes_with_tag_gives(value)
 	--: is(fields, schema.Fields)
 	fields.has_more = M.write_boolean(value.has_more)
 	fields.items = M.write_List_of_Note(value.items)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_notes_with_tag_gives(value)
 	--: is(value, Optional(Json))
@@ -658,7 +658,7 @@ function M.write_Put_tag_on_note_body(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.id = M.write_text(value.id)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Put_tag_on_note_body(value)
 	--: is(value, Optional(Json))
@@ -682,7 +682,7 @@ function M.list_events(connection, arguments, done, hearing)
 	local v1 = arguments.cursor
 	if v1 ~= nil then own.cursor = M.write_text(v1) end
 	return connection.call("list_events", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_events_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_events_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -703,7 +703,7 @@ function M.list_folders(connection, arguments, done, hearing)
 	local v4 = arguments.order_by
 	if v4 ~= nil then own.order_by = M.write_text(v4) end
 	return connection.call("list_folders", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_folders_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_folders_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -717,7 +717,7 @@ function M.add_folder(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_folder_body(arguments.body)
 	return connection.call("add_folder", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Folder(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Folder(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -742,7 +742,7 @@ function M.list_notes(connection, arguments, done, hearing)
 	local v6 = arguments.include_conflicts
 	if v6 ~= nil then own.include_conflicts = M.write_text(v6) end
 	return connection.call("list_notes", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_notes_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_notes_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -756,7 +756,7 @@ function M.add_note(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.body = M.write_NoteChange(arguments.body)
 	return connection.call("add_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -771,7 +771,7 @@ function M.remove_note(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
 	return connection.call("remove_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -787,7 +787,7 @@ function M.get_note(connection, arguments, done, hearing)
 	local v2 = arguments.fields
 	if v2 ~= nil then own.fields = M.write_text(v2) end
 	return connection.call("get_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -802,7 +802,7 @@ function M.change_note(connection, arguments, done, hearing)
 	own.id = M.write_text(arguments.id)
 	own.body = M.write_NoteChange(arguments.body)
 	return connection.call("change_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Note(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -824,7 +824,7 @@ function M.list_tags_of_note(connection, arguments, done, hearing)
 	local v5 = arguments.order_by
 	if v5 ~= nil then own.order_by = M.write_text(v5) end
 	return connection.call("list_tags_of_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_tags_of_note_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_tags_of_note_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -845,7 +845,7 @@ function M.list_resources(connection, arguments, done, hearing)
 	local v4 = arguments.order_by
 	if v4 ~= nil then own.order_by = M.write_text(v4) end
 	return connection.call("list_resources", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_resources_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_resources_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -859,7 +859,7 @@ function M.add_resource(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_resource_body(arguments.body)
 	return connection.call("add_resource", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Resource(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Resource(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -873,7 +873,7 @@ function M.get_file_of_resource(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.id = M.write_text(arguments.id)
 	return connection.call("get_file_of_resource", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -894,7 +894,7 @@ function M.list_tags(connection, arguments, done, hearing)
 	local v4 = arguments.order_by
 	if v4 ~= nil then own.order_by = M.write_text(v4) end
 	return connection.call("list_tags", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_tags_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_tags_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -908,7 +908,7 @@ function M.add_tag(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.body = M.write_Add_tag_body(arguments.body)
 	return connection.call("add_tag", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Tag(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Tag(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -930,7 +930,7 @@ function M.list_notes_with_tag(connection, arguments, done, hearing)
 	local v5 = arguments.order_by
 	if v5 ~= nil then own.order_by = M.write_text(v5) end
 	return connection.call("list_notes_with_tag", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_notes_with_tag_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_notes_with_tag_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -945,7 +945,7 @@ function M.put_tag_on_note(connection, arguments, done, hearing)
 	own.id = M.write_text(arguments.id)
 	own.body = M.write_Put_tag_on_note_body(arguments.body)
 	return connection.call("put_tag_on_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -960,7 +960,7 @@ function M.take_tag_off_note(connection, arguments, done, hearing)
 	own.id = M.write_text(arguments.id)
 	own.note_id = M.write_text(arguments.note_id)
 	return connection.call("take_tag_off_note", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

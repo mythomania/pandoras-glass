@@ -528,7 +528,7 @@ return function(outside, start)
 			kept.on_disk.sweep()
 		end)
 		kept_title = function(at, told)
-			places.get_editable_properties(at).list(function(listed) told(listed.is == "done" and require("finding.property").texts(listed.value, require("finding.property").names.title)[1] or nil) end)
+			places.get_editable_properties(at).list(function(listed) told(listed.discriminator == "done" and require("finding.property").texts(listed.value, require("finding.property").names.title)[1] or nil) end)
 		end
 		-- With the actions that import bookmarks into the same store (docs/bookmarks.md).
 		local own_properties = require("pdog.starting.bookmarks")({ files = sys.files, random = sys.random, open_database = sys.open_database, cache = sys.own_path("cache"), home = home, config = sys.getenv("XDG_CONFIG_HOME"), tools = tools_,

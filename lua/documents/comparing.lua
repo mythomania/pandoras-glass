@@ -14,17 +14,17 @@ local M = {}
 
 --: local Block = documents.Block
 --: local TextBlock = documents.TextBlock
---: DifferentPart = { is = OneOf("same", "removed", "added"), text = String }
---: Same = { is = "same", before = TextBlock, after = TextBlock }
---: Changed = { is = "changed", before = TextBlock, after = TextBlock, parts = List(DifferentPart) }
---: Removed = { is = "removed", before = TextBlock }
---: Added = { is = "added", after = TextBlock }
+--: DifferentPart = { discriminator = OneOf("same", "removed", "added"), text = String }
+--: Same = { discriminator = "same", before = TextBlock, after = TextBlock }
+--: Changed = { discriminator = "changed", before = TextBlock, after = TextBlock, parts = List(DifferentPart) }
+--: Removed = { discriminator = "removed", before = TextBlock }
+--: Added = { discriminator = "added", after = TextBlock }
 --: Difference = OneOf(Same, Changed, Removed, Added)
 
 -- How many steps two texts may be apart before it's said that nothing between their equal ends is the same: the time and memory it takes grow with the square of it.
 local MOST_STEPS = 2000
 
---: Step = { is = OneOf("same", "removed", "added"), before = Number, after = Number }
+--: Step = { discriminator = OneOf("same", "removed", "added"), before = Number, after = Number }
 -- The shortest way from one list to the other (E. W. Myers, An O(ND) difference algorithm and its variations, 1986). before, after: which one of each list a step is about.
 local function steps_between(before, after)
 	--: is(before, List(String)); is(after, List(String))
@@ -64,25 +64,25 @@ local function steps_between(before, after)
 			local old_y = old_x - from
 			local after_x = from == k - 1 and old_x + 1 or old_x
 			while x > after_x do
-				back[#back + 1] = { is = "same", before = first + x - 1, after = first + y - 1 }
+				back[#back + 1] = { discriminator = "same", before = first + x - 1, after = first + y - 1 }
 				x, y = x - 1, y - 1
 			end
-			if from == k - 1 then back[#back + 1] = { is = "removed", before = first + old_x, after = 0 } else back[#back + 1] = { is = "added", before = 0, after = first + old_y } end
+			if from == k - 1 then back[#back + 1] = { discriminator = "removed", before = first + old_x, after = 0 } else back[#back + 1] = { discriminator = "added", before = 0, after = first + old_y } end
 			x, y = old_x, old_y
 		end
 		while x > 0 do
-			back[#back + 1] = { is = "same", before = first + x - 1, after = first + y - 1 }
+			back[#back + 1] = { discriminator = "same", before = first + x - 1, after = first + y - 1 }
 			x, y = x - 1, y - 1
 		end
 	else
-		for i = m, 1, -1 do back[#back + 1] = { is = "added", before = 0, after = first + i - 1 } end
-		for i = n, 1, -1 do back[#back + 1] = { is = "removed", before = first + i - 1, after = 0 } end
+		for i = m, 1, -1 do back[#back + 1] = { discriminator = "added", before = 0, after = first + i - 1 } end
+		for i = n, 1, -1 do back[#back + 1] = { discriminator = "removed", before = first + i - 1, after = 0 } end
 	end
 	local all = {}
 	--: is(all, List(Step))
-	for i = 1, first - 1 do all[#all + 1] = { is = "same", before = i, after = i } end
+	for i = 1, first - 1 do all[#all + 1] = { discriminator = "same", before = i, after = i } end
 	for i = #back, 1, -1 do local one = back[i] if one then all[#all + 1] = one end end
-	for i = 1, #before - last_before do all[#all + 1] = { is = "same", before = last_before + i, after = last_after + i } end
+	for i = 1, #before - last_before do all[#all + 1] = { discriminator = "same", before = last_before + i, after = last_after + i } end
 	return all
 end
 
@@ -105,7 +105,7 @@ function M.same_places(before, after)
 	--: returns(Map(Number, Number))
 	local all = {}
 	--: is(all, Map(Number, Number))
-	for _, step in ipairs(steps_between(before, after)) do if step.is == "same" then all[step.before] = step.after end end
+	for _, step in ipairs(steps_between(before, after)) do if step.discriminator == "same" then all[step.before] = step.after end end
 	return all
 end
 
@@ -118,17 +118,17 @@ function M.diff_words(before, after)
 	--: is(gone, List(String)); is(new, List(String))
 	-- What went stands before what came instead of it.
 	local function flush()
-		if #gone > 0 then parts[#parts + 1] = { is = "removed", text = table.concat(gone) } end
-		if #new > 0 then parts[#parts + 1] = { is = "added", text = table.concat(new) } end
+		if #gone > 0 then parts[#parts + 1] = { discriminator = "removed", text = table.concat(gone) } end
+		if #new > 0 then parts[#parts + 1] = { discriminator = "added", text = table.concat(new) } end
 		gone, new = {}, {}
 	end
 	for _, step in ipairs(steps_between(a, b)) do
-		if step.is == "removed" then gone[#gone + 1] = a[step.before] or ""
-		elseif step.is == "added" then new[#new + 1] = b[step.after] or ""
+		if step.discriminator == "removed" then gone[#gone + 1] = a[step.before] or ""
+		elseif step.discriminator == "added" then new[#new + 1] = b[step.after] or ""
 		else
 			flush()
 			local text, last = a[step.before] or "", parts[#parts]
-			if last and last.is == "same" then parts[#parts] = { is = "same", text = last.text .. text } else parts[#parts + 1] = { is = "same", text = text } end
+			if last and last.discriminator == "same" then parts[#parts] = { discriminator = "same", text = last.text .. text } else parts[#parts + 1] = { discriminator = "same", text = text } end
 		end
 	end
 	flush()
@@ -138,7 +138,7 @@ end
 local function kind_of(block)
 	--: is(block, TextBlock)
 	--: returns(String)
-	if block.is == "heading" then return "heading " .. block.level else return block.is end
+	if block.discriminator == "heading" then return "heading " .. block.level else return block.discriminator end
 end
 
 -- How much of both is the same, from 0 to 1.
@@ -149,7 +149,7 @@ local function likeness(parts)
 	for _, one in ipairs(parts) do
 		local count = #one.text:gsub("%s", "")
 		all = all + count
-		if one.is == "same" then same = same + count end
+		if one.discriminator == "same" then same = same + count end
 	end
 	return all == 0 and 0 or same / all
 end
@@ -184,19 +184,19 @@ function M.compare(before, after)
 			end
 			local other = best and new[best]
 			if best and other and best_parts then
-				for i = at, best - 1 do local one = new[i] if one then all[#all + 1] = { is = "added", after = one } end end
-				all[#all + 1] = { is = "changed", before = old, after = other, parts = best_parts }
+				for i = at, best - 1 do local one = new[i] if one then all[#all + 1] = { discriminator = "added", after = one } end end
+				all[#all + 1] = { discriminator = "changed", before = old, after = other, parts = best_parts }
 				at = best + 1
-			else all[#all + 1] = { is = "removed", before = old } end
+			else all[#all + 1] = { discriminator = "removed", before = old } end
 		end
-		for i = at, #new do local one = new[i] if one then all[#all + 1] = { is = "added", after = one } end end
+		for i = at, #new do local one = new[i] if one then all[#all + 1] = { discriminator = "added", after = one } end end
 		gone, new = {}, {}
 	end
 	for _, step in ipairs(steps_between(keys(a), keys(b))) do
 		local old, one = a[step.before], b[step.after]
 		if old and one then
 			flush()
-			all[#all + 1] = { is = "same", before = old, after = one }
+			all[#all + 1] = { discriminator = "same", before = old, after = one }
 		elseif old then gone[#gone + 1] = old
 		elseif one then new[#new + 1] = one end
 	end
@@ -210,18 +210,18 @@ function M.new_texts(differences)
 	local all = {}
 	--: is(all, List(documents.NewText))
 	for _, one in ipairs(differences) do
-		if one.is == "changed" then
+		if one.discriminator == "changed" then
 			local at, last = 0, nil
 			--: is(last, Optional(documents.NewText))
 			for _, part in ipairs(one.parts) do
-				if part.is == "same" then at, last = at + #part.text, nil
-				elseif part.is == "removed" then
-					local new = { is = "new text", block = one.before, from_byte = at, to_byte = at + #part.text, text = "" }
+				if part.discriminator == "same" then at, last = at + #part.text, nil
+				elseif part.discriminator == "removed" then
+					local new = { discriminator = "new text", block = one.before, from_byte = at, to_byte = at + #part.text, text = "" }
 					--: is(new, documents.NewText)
 					all[#all + 1], at = new, at + #part.text
 					last = all[#all]
 				elseif last then last.text = part.text
-				else all[#all + 1] = { is = "new text", block = one.before, from_byte = at, to_byte = at, text = part.text } end
+				else all[#all + 1] = { discriminator = "new text", block = one.before, from_byte = at, to_byte = at, text = part.text } end
 			end
 		else continue end
 	end
@@ -246,30 +246,30 @@ local function counts_of(blocks)
 		--: is(block, TextBlock)
 		--: returns()
 		for word in documents.accepted(block):gmatch("%S+") do add(words, word, word) end
-		if block.is == "heading" then add(own, "heading " .. block.level .. block.text, ("a heading of level %d"):format(block.level), block.text)
-		elseif block.is == "code" then
+		if block.discriminator == "heading" then add(own, "heading " .. block.level .. block.text, ("a heading of level %d"):format(block.level), block.text)
+		elseif block.discriminator == "code" then
 			add(own, "code " .. block.text:gsub("\n$", ""), "that something is code", block.text:sub(1, 60))
 			if block.language then add(own, "language " .. block.language, "that the code is in " .. block.language) end
 		else end
 		for _, mark in ipairs(block.marks) do
 			local under = block.text:sub(mark.from_byte + 1, mark.to_byte)
 			local short = under:sub(1, 60)
-			if mark.is == "look" then for word in under:gmatch("%S+") do add(own, mark.text_style .. word, "that something is " .. mark.text_style, word) end
-			elseif mark.is == "code" then add(own, "inline" .. under, "that something is code", short)
-			elseif mark.is == "link" then
+			if mark.discriminator == "look" then for word in under:gmatch("%S+") do add(own, mark.text_style .. word, "that something is " .. mark.text_style, word) end
+			elseif mark.discriminator == "code" then add(own, "inline" .. under, "that something is code", short)
+			elseif mark.discriminator == "link" then
 				add(own, "link" .. mark.address, "a link", mark.address)
 				if mark.title then add(own, "title" .. mark.title, "the title of a link", mark.title) end
-			elseif mark.is == "picture" then add(own, "picture", "a picture")
-			elseif mark.is == "formula" then add(own, "formula", "a formula")
-			elseif mark.is == "note" then
+			elseif mark.discriminator == "picture" then add(own, "picture", "a picture")
+			elseif mark.discriminator == "formula" then add(own, "formula", "a formula")
+			elseif mark.discriminator == "note" then
 				add(own, "note", "a note")
 				if look then look(mark.blocks) end
-			elseif mark.is == "citation" then for _, one in ipairs(mark.cited) do add(own, "cited" .. one.key, "that something is cited", one.key) end
-			elseif mark.is == "insertion" then add(own, "insertion" .. under, "that something is only suggested", short)
-			elseif mark.is == "deletion" then add(own, "deletion" .. under, "that something is suggested to go", short)
-			elseif mark.is == "comment" then add(own, "comment" .. mark.text, "a comment", mark.text)
-			elseif mark.is == "tag" then add(own, "tag" .. mark.name, "that something is a tag", mark.name)
-			elseif mark.is == "embedded" then add(own, "embedded" .. mark.address, "embedded content", mark.address)
+			elseif mark.discriminator == "citation" then for _, one in ipairs(mark.cited) do add(own, "cited" .. one.key, "that something is cited", one.key) end
+			elseif mark.discriminator == "insertion" then add(own, "insertion" .. under, "that something is only suggested", short)
+			elseif mark.discriminator == "deletion" then add(own, "deletion" .. under, "that something is suggested to go", short)
+			elseif mark.discriminator == "comment" then add(own, "comment" .. mark.text, "a comment", mark.text)
+			elseif mark.discriminator == "tag" then add(own, "tag" .. mark.name, "that something is a tag", mark.name)
+			elseif mark.discriminator == "embedded" then add(own, "embedded" .. mark.address, "embedded content", mark.address)
 			else continue end
 		end
 	end
@@ -279,14 +279,14 @@ local function counts_of(blocks)
 			if text then text_of(text)
 			else
 				local inner = documents.get_child_blocks(block)
-				if block.is == "list" then
+				if block.discriminator == "list" then
 					for _, item in ipairs(block.items) do
 						add(own, "item " .. tostring(block.is_numbered), block.is_numbered and "an item of a numbered list" or "an item of a list")
 						if item.is_checked ~= nil then add(own, "checked " .. tostring(item.is_checked), "whether an item is checked") end
 					end
-				elseif block.is == "table" then for _, row in ipairs(block.rows) do for _ in ipairs(row) do add(own, "cell", "a cell of a table") end end
-				elseif block.is == "quote" then add(own, "quote", "that something is a quote")
-				elseif block.is == "line" then add(own, "line", "a line across")
+				elseif block.discriminator == "table" then for _, row in ipairs(block.rows) do for _ in ipairs(row) do add(own, "cell", "a cell of a table") end end
+				elseif block.discriminator == "quote" then add(own, "quote", "that something is a quote")
+				elseif block.discriminator == "line" then add(own, "line", "a line across")
 				else end
 				local go = look
 				if go then go(inner) end

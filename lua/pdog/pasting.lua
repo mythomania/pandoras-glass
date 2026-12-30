@@ -328,7 +328,7 @@ function M.new(o)
 			local place = thing.strip_version(at)
 			-- Copying uses the current content. Moving only applies to the version that was cut.
 			reach.find_resource(verb == "copy" and place or at, function(there)
-				if there.is == "done" then
+				if there.discriminator == "done" then
 					local one = thing.read(o.types, there.value.type_name, there.value.value)
 					if one then found[#found + 1] = { address = place, versioned_address = there.value.address, type_name = one.type_name, name = one.name, value = one.value, can = one.can } end
 					return ask(i + 1)
@@ -336,15 +336,15 @@ function M.new(o)
 				local _, name = thing.split_entry_address(place)
 				reach.find_resource(place, function(other)
 					-- A folder has another address with each file in it, but it's still the one that was cut.
-					local own, now = nil, other.is == "done" and thing.read(o.types, other.value.type_name, other.value.value) or nil --: is(own, Optional(Thing))
+					local own, now = nil, other.discriminator == "done" and thing.read(o.types, other.value.type_name, other.value.value) or nil --: is(own, Optional(Thing))
 					local number = verb == "take" and cut and cut.numbers[o.key(place)]
 					if cut and number then own = cut.thing(number) end
-					if other.is == "done" and own and now and thing.find_part_of_type(o.types, now, "folders.folder.Folder") and thing.find_entity_tag(now) and thing.find_entity_tag(now) == thing.find_entity_tag(own) then
+					if other.discriminator == "done" and own and now and thing.find_part_of_type(o.types, now, "folders.folder.Folder") and thing.find_entity_tag(now) and thing.find_entity_tag(now) == thing.find_entity_tag(own) then
 						found[#found + 1] = { address = place, versioned_address = other.value.address, type_name = now.type_name, name = now.name, value = now.value, can = now.can }
 						return ask(i + 1)
 					end
 					local called = "“" .. (name or "It") .. "”"
-					lost[#lost + 1] = other.is == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
+					lost[#lost + 1] = other.discriminator == "done" and called .. " has changed since it was cut: not moved." or called .. " no longer exists."
 					ask(i + 1)
 				end)
 			end)

@@ -14,7 +14,7 @@ local values = require("web.values")
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 return function(reach, files_at, removed_at)
@@ -24,7 +24,7 @@ return function(reach, files_at, removed_at)
 		--: is(at, String); is(told, Function({ Optional(Json), String }, {}))
 		--: returns()
 		reach.find_resource(at, function(found)
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			told(object({ at = found.value.address }), "")
 		end)
 	end
@@ -37,7 +37,7 @@ return function(reach, files_at, removed_at)
 		given_folder(folder_at, function(folder, why)
 			if folder == nil then return told(nil, why) end
 			reach.call(files_at, "put_in_trash", object({ folder = folder, name = name, told_by = thing.find_entity_tag(one) or "" }), function(put)
-				if put.is ~= "done" then return told(nil, results.error_message_from_result(put)) end
+				if put.discriminator ~= "done" then return told(nil, results.error_message_from_result(put)) end
 				told(thing.in_folder(reach, removed_at, values.text(values.fields(put.value.value).name)), "")
 			end)
 		end)
@@ -56,7 +56,7 @@ return function(reach, files_at, removed_at)
 				if steps.is_stopped() then return told("Copying was stopped.", {}, nil) end
 				local running = reach.call(files_at, "copy", object({ folder = from, name = own_name, told_by = thing.find_entity_tag(one) or "", to = to, to_name = name }), function(copied)
 					local losses = {} --: is(losses, List(results.DataLoss))
-					if copied.is ~= "done" then return told(results.error_message_from_result(copied), losses, name .. ".part") end
+					if copied.discriminator ~= "done" then return told(results.error_message_from_result(copied), losses, name .. ".part") end
 					for _, each in ipairs(values.items(values.fields(copied.value.value).losses)) do
 						local f = values.fields(each)
 						local loss = { lost_item_description = values.text(f.what), reason = values.text(f.why) } --: is(loss, results.DataLoss)
@@ -75,7 +75,7 @@ return function(reach, files_at, removed_at)
 	local files = { trashed = function() return nil end, key = function(at) return at end, is_in_trash = function(at) return texts.starts(at, removed_at .. "/") end, put_in_trash = put_in_trash, put_back = function(one, folder_at, name, told)
 		given_folder(folder_at, function(folder, why)
 			if folder == nil then return told(why) end
-			reach.call(one.versioned_address, "move_to", object({ folder = folder, name = name }), function(moved) told(moved.is ~= "done" and results.error_message_from_result(moved) or nil) end)
+			reach.call(one.versioned_address, "move_to", object({ folder = folder, name = name }), function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
 		end)
 	end, keep_in_trash = function(_, _, told) told("The content can't be moved to the trash from here.") end, inside_at = function() return nil end, copy = copy, carry = function() return nil end } --: is(files, doing.Files)
 	return files

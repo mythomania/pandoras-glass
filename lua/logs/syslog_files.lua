@@ -124,10 +124,10 @@ return function(options)
 		--: returns()
 		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
+			if listed.discriminator ~= "done" then return fail(listed) end
 			local found = {} --: is(found, List({ age = Number, file = folders.PlacedFile, is_gz = Boolean }))
 			for _, one in ipairs(listed.value) do
-				if one.is == "file" then
+				if one.discriminator == "file" then
 					if one.name == name then found[#found + 1] = { age = -math.huge, file = one, is_gz = false }
 					elseif one.name:sub(1, #name) == name then
 						local plain, zipped = one.name:sub(#name + 1):gsub("%.gz$", "")
@@ -146,7 +146,7 @@ return function(options)
 					if not unzip then break end
 					all[#all + 1] = function(own_steps, failed, hear)
 						own_steps.set_current_operation(file.read(function(read)
-							if read.is ~= "done" then return failed(read) end
+							if read.discriminator ~= "done" then return failed(read) end
 							local content, why = unzip(read.value)
 							if not content then return failed(results.failed(own_name .. ": " .. (why or "it can't be read"))) end
 							local whole = content
@@ -156,10 +156,10 @@ return function(options)
 				else
 					all[#all + 1] = function(size_steps, size_failed, hear)
 						size_steps.set_current_operation(files.find_size(file, function(size)
-							if size.is ~= "done" then return size_failed(size) end
+							if size.discriminator ~= "done" then return size_failed(size) end
 							hear({ size = size.value, read = function(own_steps, from, to, failed, done)
 								if to <= from then return done("") end
-								own_steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.is == "done" then done(read.value) else failed(read) end end))
+								own_steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = to - from }, function(read) if read.discriminator == "done" then done(read.value) else failed(read) end end))
 							end })
 						end))
 					end
@@ -204,7 +204,7 @@ return function(options)
 			tries = tries + 1
 			attempt(function(trouble)
 				--: is(trouble, results.ErrorResult)
-				if trouble.is ~= "failed" or tries >= TRIES or steps.is_stopped() then return fail(trouble) end
+				if trouble.discriminator ~= "failed" or tries >= TRIES or steps.is_stopped() then return fail(trouble) end
 				again()
 			end)
 		end

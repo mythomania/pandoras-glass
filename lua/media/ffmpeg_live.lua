@@ -133,9 +133,9 @@ return function(options, inputs, wanted)
 				if is_over then return end
 				is_over = true
 				local words = table.concat(said):gsub("%s+$", "")
-				if is_stopped then told({ is = "stopped" }) elseif ending.code == 0 then told(results.success_without_value) else told(results.failed(words ~= "" and words or "FFmpeg ended")) end
+				if is_stopped then told({ discriminator = "stopped" }) elseif ending.code == 0 then told(results.success_without_value) else told(results.failed(words ~= "" and words or "FFmpeg ended")) end
 			end })
-		if not run then return results.deliver_later(tools, told, refusal == "not_now" and { is = "not now", error_message = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
+		if not run then return results.deliver_later(tools, told, refusal == "not_now" and { discriminator = "not now", error_message = why or "", again_in_ms = nil } or results.failed(why or "it can't be started")) end
 		local own = run
 		return { cancel = function()
 			if is_stopped or is_over then return end

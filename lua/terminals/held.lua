@@ -55,9 +55,9 @@ local function typed(text, input)
 	local out = {}
 	--: is(out, List(String))
 	for _, code in ipairs(utf8.decode(text)) do
-		local key = { is = "character", text = utf8.char(code) } --: is(key, terminal.Key)
-		if code == 10 then key = { is = "named", name = "enter" }
-		elseif code == 9 then key = { is = "named", name = "tab" }
+		local key = { discriminator = "character", text = utf8.char(code) } --: is(key, terminal.Key)
+		if code == 10 then key = { discriminator = "named", name = "enter" }
+		elseif code == 9 then key = { discriminator = "named", name = "tab" }
 		elseif code < 32 or code >= 127 and code < 160 then return nil, ("no key types the character U+%04X"):format(code) end
 		out[#out + 1] = keys.encode_key_press({ key = key, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }, input)
 	end
@@ -88,20 +88,20 @@ function M.new(options)
 	local function event(one)
 		--: is(one, Happening)
 		--: returns()
-		for _, other in ipairs(events) do if one.is == "rang" and other.is == "rang" then return end end
+		for _, other in ipairs(events) do if one.discriminator == "rang" and other.discriminator == "rang" then return end end
 		if #events < MOST_EVENTS then events[#events + 1] = one end
 	end
 	local function hear(one)
 		--: is(one, screens.Event)
 		--: returns()
-		if one.is == "rang" then event({ is = "rang" })
-		elseif one.is == "wants to copy" then if not one.is_selection then event({ is = "wants to copy", text = one.text }) end
-		elseif one.is == "notifies" then event({ is = "notified", title = one.title, text = one.text })
-		elseif one.is == "waits for a command" then waits_for = "a command"
-		elseif one.is == "command begins" then waits_for = nil
-		elseif one.is == "command ended" then
+		if one.discriminator == "rang" then event({ discriminator = "rang" })
+		elseif one.discriminator == "wants to copy" then if not one.is_selection then event({ discriminator = "wants to copy", text = one.text }) end
+		elseif one.discriminator == "notifies" then event({ discriminator = "notified", title = one.title, text = one.text })
+		elseif one.discriminator == "waits for a command" then waits_for = "a command"
+		elseif one.discriminator == "command begins" then waits_for = nil
+		elseif one.discriminator == "command ended" then
 			waits_for = nil
-			event({ is = "command ended", exit_code = one.exit_code })
+			event({ discriminator = "command ended", exit_code = one.exit_code })
 		else
 			local state = STATES[one.state]
 			progress = state and { state = state, percent = one.state ~= "unknown" and one.percent or nil } or nil
@@ -191,7 +191,7 @@ function M.new(options)
 		--: is(hearing, List(Listener))
 		for i, one in ipairs(followers) do hearing[i] = one end
 		for _, one in ipairs(hearing) do
-			one.follower.on_event({ is = "seen", screen = current })
+			one.follower.on_event({ discriminator = "seen", screen = current })
 			for _, own in ipairs(told) do one.follower.on_event(own) end
 		end
 		if waits_for == "a password" then tools.schedule(look_for_password, now + LOOK_AGAIN_MS) end
@@ -229,7 +229,7 @@ function M.new(options)
 		if is_loaded or why_not then return act(told) end
 		local steps = results.create_operation_sequence()
 		when_loaded(function()
-			if steps.is_stopped() then steps.set_current_operation(results.deliver_later(tools, told, { is = "stopped" })) else steps.set_current_operation(act(told)) end
+			if steps.is_stopped() then steps.set_current_operation(results.deliver_later(tools, told, { discriminator = "stopped" })) else steps.set_current_operation(act(told)) end
 		end)
 		return steps.operation
 	end
@@ -240,8 +240,8 @@ function M.new(options)
 		--: returns(results.Operation)
 		if ending then return results.deliver_later(tools, told, results.failed("the program has ended")) end
 		if is_gone or not program then return results.deliver_later(tools, told, results.failed("the terminal was taken away from the program")) end
-		if why_not then return results.deliver_later(tools, told, { is = "not now", error_message = why_not, again_in_ms = nil }) end
-		if not program.write(bytes) then return results.deliver_later(tools, told, { is = "not now", error_message = "the program doesn't read what is typed", again_in_ms = nil }) end
+		if why_not then return results.deliver_later(tools, told, { discriminator = "not now", error_message = why_not, again_in_ms = nil }) end
+		if not program.write(bytes) then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program doesn't read what is typed", again_in_ms = nil }) end
 		if waits_for == "a command" and bytes:find("[\r\n]") then waits_for = nil end
 		return results.deliver_later(tools, told, results.success_without_value)
 	end
@@ -276,7 +276,7 @@ function M.new(options)
 					entry.has_begun = true
 					followers[#followers + 1] = entry
 					follower.started({ can_have_missed_events = false })
-					follower.on_event({ is = "seen", screen = not is_due and last_screen or look() })
+					follower.on_event({ discriminator = "seen", screen = not is_due and last_screen or look() })
 				end)
 				if why_not and not entry.has_begun then follower.interrupted(why_not) end
 			end, tools.now_ms())
@@ -287,7 +287,7 @@ function M.new(options)
 		end,
 		read_screen = function(told)
 			return soon_after(told, function(own_told)
-				if why_not then return results.deliver_later(tools, own_told, { is = "not now", error_message = why_not, again_in_ms = nil }) end
+				if why_not then return results.deliver_later(tools, own_told, { discriminator = "not now", error_message = why_not, again_in_ms = nil }) end
 				return results.deliver_later(tools, own_told, results.success(look()))
 			end)
 		end,
@@ -348,7 +348,7 @@ function M.new(options)
 			return results.deliver_later(tools, told, results.success_without_value)
 		end,
 		remove = function(told)
-			if not ending then return results.deliver_later(tools, told, { is = "not now", error_message = "the program still runs", again_in_ms = nil }) end
+			if not ending then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "the program still runs", again_in_ms = nil }) end
 			options.remove()
 			return results.deliver_later(tools, told, results.success_without_value)
 		end,

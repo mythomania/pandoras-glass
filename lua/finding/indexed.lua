@@ -136,14 +136,14 @@ function M.new(options)
 		--: is(trouble, results.ErrorResult)
 		--: returns()
 		is_busy = false
-		if is_closed or trouble.is == "stopped" then return end
+		if is_closed or trouble.discriminator == "stopped" then return end
 		local why = results.error_message_from_result(trouble)
 		if why ~= last_why then options.log("the index isn't complete for now: " .. why) end
 		last_why = why
 		-- The index can have been made anew, or another copy of the program can have written to it.
 		is_pass_wanted = true
 		say_changed()
-		wake(trouble.is == "not now" and trouble.again_in_ms or AGAIN_MS)
+		wake(trouble.discriminator == "not now" and trouble.again_in_ms or AGAIN_MS)
 	end
 
 	local function filed_or_fail(next_)
@@ -151,7 +151,7 @@ function M.new(options)
 		--: returns(results.ResultCallback(results.NoValue))
 		return function(result)
 			--: is(result, results.Result(results.NoValue))
-			if result.is == "done" then next_() else fail(result) end
+			if result.discriminator == "done" then next_() else fail(result) end
 		end
 	end
 
@@ -168,7 +168,7 @@ function M.new(options)
 				--: is(one, filed_things.Thing)
 				--: returns()
 				some[#some + 1] = one
-				for _, own in ipairs(one.properties or {}) do size = size + (own.is == "text" and #own.text or 0) end
+				for _, own in ipairs(one.properties or {}) do size = size + (own.discriminator == "text" and #own.text or 0) end
 			end
 			local function next_thing()
 				--: returns()
@@ -187,7 +187,7 @@ function M.new(options)
 					return next_thing()
 				end
 				return source.ask_for(steps, thing, function(trouble)
-					if trouble.is ~= "failed" then return fail(trouble) end
+					if trouble.discriminator ~= "failed" then return fail(trouble) end
 					local loss = { lost_item_description = "an item's properties", reason = trouble.error_message } --: is(loss, results.DataLoss)
 					listing_losses[#listing_losses + 1] = loss
 					put({ key = one.key, stamp = "", properties = {}, unread = {} })
@@ -233,17 +233,17 @@ function M.new(options)
 		local losses, is_all = {}, true
 		--: is(losses, List(results.DataLoss)); is(is_all, Boolean)
 		steps.set_current_operation(filed.begin_pass(function(begun)
-			if begun.is ~= "done" then return again(begun) end
+			if begun.discriminator ~= "done" then return again(begun) end
 			is_whole = begun.value.is_whole
 			if is_held and not is_whole then
 				is_pass_wanted, is_busy = true, false
-				tell_served({ is = "not now", error_message = "indexing is paused", again_in_ms = AGAIN_MS })
+				tell_served({ discriminator = "not now", error_message = "indexing is paused", again_in_ms = AGAIN_MS })
 				return say_changed()
 			end
 			say_changed()
 			local known = { token = without(begun.value.token), list_stamps = function(keys, told)
 				return filed.stamps(keys, function(stamps)
-					if stamps.is ~= "done" then return told(stamps) end
+					if stamps.discriminator ~= "done" then return told(stamps) end
 					local all = {}
 					--: is(all, List(String))
 					for i, one in ipairs(stamps.value) do all[i] = without(one) end
@@ -252,7 +252,7 @@ function M.new(options)
 			end } --: is(known, changes.PreviousState)
 			local function hear(part)
 				--: is(part, results.Result(changes.ChangeSet(T)))
-				if part.is ~= "done" then return again(part) end
+				if part.discriminator ~= "done" then return again(part) end
 				local new = part.value
 				for _, one in ipairs(new.losses) do losses[#losses + 1] = one end
 				is_all = is_all and new.is_complete
@@ -284,7 +284,7 @@ function M.new(options)
 		--: is(keys, List(String))
 		--: returns()
 		steps.set_current_operation(source.find_by_keys(keys, function(found)
-			if found.is ~= "done" then
+			if found.discriminator ~= "done" then
 				put_in_queue(keys)
 				return fail(found)
 			end
@@ -305,14 +305,14 @@ function M.new(options)
 	local function read_texts()
 		--: returns()
 		steps.set_current_operation(filed.list_unread(TEXTS, function(listed)
-			if listed.is ~= "done" then return fail(listed) end
+			if listed.discriminator ~= "done" then return fail(listed) end
 			local keys = listed.value
 			if #keys == 0 then
 				are_texts_wanted = false
 				return ended()
 			end
 			steps.set_current_operation(source.find_by_keys(keys, function(found)
-				if found.is ~= "done" then return fail(found) end
+				if found.discriminator ~= "done" then return fail(found) end
 				local some, gone, failed, size, at = {}, {}, {}, 0, 0
 				--: is(some, List(filed_things.Thing)); is(gone, List(String)); is(failed, List(String))
 				local function give_up(k)
@@ -350,7 +350,7 @@ function M.new(options)
 					local function trouble(result)
 						--: is(result, results.ErrorResult)
 						--: returns()
-						if result.is ~= "failed" then return fail(result) end
+						if result.discriminator ~= "failed" then return fail(result) end
 						failed[#failed + 1] = key
 						next_key()
 					end
@@ -369,9 +369,9 @@ function M.new(options)
 								return next_key()
 							end
 							return steps.set_current_operation(text.read(function(read)
-								if read.is ~= "done" then return trouble(read) end
+								if read.discriminator ~= "done" then return trouble(read) end
 								local own = read.value
-								if own then all[#all + 1], size = { is = "text", name = text.name, text = own }, size + #own end
+								if own then all[#all + 1], size = { discriminator = "text", name = text.name, text = own }, size + #own end
 								next_text()
 							end))
 						end
@@ -418,7 +418,7 @@ function M.new(options)
 			--: returns(results.ResultCallback(filing.Answer))
 			return function(answer)
 				--: is(answer, results.Result(filing.Answer))
-				if answer.is ~= "done" then return tell(answer) end
+				if answer.discriminator ~= "done" then return tell(answer) end
 				local own, go_on = answer.value, answer.value.go_on
 				local losses, all, keys = {}, {}, {}
 				--: is(losses, List(results.DataLoss)); is(all, List(T)); is(keys, List(String))
@@ -449,7 +449,7 @@ function M.new(options)
 				end
 				if #keys == 0 then return finish() end
 				asking.set_current_operation(source.find_by_keys(keys, function(found)
-					if found.is ~= "done" then return tell(found) end
+					if found.discriminator ~= "done" then return tell(found) end
 					local others = {}
 					--: is(others, List(String))
 					local function next_one()
@@ -473,7 +473,7 @@ function M.new(options)
 						end
 						if one.stamp ~= "" then others[#others + 1] = key end
 						return source.ask_for(asking, thing, function(trouble)
-							if trouble.is ~= "failed" then return tell(trouble) end
+							if trouble.discriminator ~= "failed" then return tell(trouble) end
 							losses[#losses + 1] = { lost_item_description = "an item's properties", reason = trouble.error_message }
 							return next_one()
 						end, function(properties, unread)
@@ -503,7 +503,7 @@ function M.new(options)
 		local asking, keys = results.create_operation_sequence(), {} --: is(keys, List(String))
 		local function hear(answer)
 			--: is(answer, results.Result(filing.Answer))
-			if answer.is ~= "done" then return told(answer) end
+			if answer.discriminator ~= "done" then return told(answer) end
 			for _, one in ipairs(answer.value.found) do if #keys < most then keys[#keys + 1] = one.key end end
 			local go_on = answer.value.go_on
 			if go_on and #keys < most then return asking.set_current_operation(go_on(hear)) end
@@ -545,15 +545,15 @@ function M.new(options)
 		if following then following.cancel() end
 		local all = waiting
 		waiting = {}
-		for _, told in ipairs(all) do told({ is = "stopped" }) end
-		tell_served({ is = "stopped" })
+		for _, told in ipairs(all) do told({ discriminator = "stopped" }) end
+		tell_served({ discriminator = "stopped" })
 	end
 	return { get_state_with_data_losses = kept, list_pending_keys = waiting_now, queue = put_in_queue, list_keys = list_keys, find_by_keys = source.find_by_keys, find_below = find_below, state = function()
 		local now = kept()
 		return { has_completed_pass = now.is_whole, is_known = now.is_known, is_notified_immediately = now.is_heard, is_working = now.is_working, error_message = now.why }
 	end, count = filed.count, look_up = function(keys, names, told)
 		return filed.look_up(keys, names, function(known)
-			if known.is ~= "done" then return told(known) end
+			if known.discriminator ~= "done" then return told(known) end
 			local all = {} --: is(all, List(filed_things.IndexedItem))
 			for i, one in ipairs(known.value) do all[i] = { stamp = without(one.stamp), properties = one.properties } end
 			told(results.success(all))
@@ -568,7 +568,7 @@ function M.new(options)
 			--: is(first, List(String))
 			--: returns()
 			asking.set_current_operation(filed.list_left(most, function(listed)
-				if listed.is ~= "done" then return told(listed) end
+				if listed.discriminator ~= "done" then return told(listed) end
 				local all, taken = {}, {}
 				--: is(all, List(String)); is(taken, Set(String))
 				for _, list in ipairs({ first, listed.value }) do
@@ -581,7 +581,7 @@ function M.new(options)
 		end
 		if apart then
 			asking.set_current_operation(apart.list_waiting(most, function(listed)
-				if listed.is ~= "done" then return told(listed) end
+				if listed.discriminator ~= "done" then return told(listed) end
 				tell_with(listed.value)
 			end))
 		else tell_with(waiting_now()) end
@@ -595,7 +595,7 @@ function M.new(options)
 			for _, all in ipairs({ waiting, served }) do
 				for i, one in ipairs(all) do
 					if one == told then
-						local stopped = { is = "stopped" } --: is(stopped, results.Result(results.NoValue))
+						local stopped = { discriminator = "stopped" } --: is(stopped, results.Result(results.NoValue))
 						table.remove(all, i)
 						return told(stopped)
 					end

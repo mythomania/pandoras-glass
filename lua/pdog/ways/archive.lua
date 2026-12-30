@@ -24,7 +24,7 @@ return function(o)
 		local folder_at = disk.inside_at_of(around.resource_client, thing.strip_version(around.resource.address))
 		if not folder_at then return hear(nil, "") end
 		around.resource_client.find_resource(folder_at, function(found)
-			if found.is ~= "done" then
+			if found.discriminator ~= "done" then
 				return hear(nil, results.error_message_from_result(found))
 			end
 			local one = thing.read(around.types, found.value.type_name, found.value.value)

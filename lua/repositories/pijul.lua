@@ -32,7 +32,7 @@ local words = require("commands.words")
 --: Options = { tools = results.EventLoop, gzip = insides.Format, tar = insides.Format, program = commands.Program, place = places.Place, folder = folders.Folder, identity = String, environment = List(String) }
 --: local Steps = results.OperationSequence
 -- content: of a link where it leads
---: Entry = { is = OneOf("file", "link"), content = String, can_run = Boolean }
+--: Entry = { discriminator = OneOf("file", "link"), content = String, can_run = Boolean }
 --: Files = Map(String, Entry)
 --: Logged = { hash = String, state = String, found = keeping.Found, is_first = Boolean }
 --: Status = { path = String, what = String }
@@ -175,7 +175,7 @@ return function(options)
 			--: returns()
 			steps.set_current_operation(results.list_all(folder_there.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local at = 0
 				local function go_on()
 					--: returns()
@@ -183,13 +183,13 @@ return function(options)
 					local entry = listed.value[at]
 					if not entry then return done() end
 					local path = prefix .. entry.name
-					if entry.is == "folder" then return walk(entry, path .. "/", go_on)
-					elseif entry.is == "link" then files[path] = { is = "link", content = entry.link_target, can_run = false }
-					elseif entry.is == "file" then
+					if entry.discriminator == "folder" then return walk(entry, path .. "/", go_on)
+					elseif entry.discriminator == "link" then files[path] = { discriminator = "link", content = entry.link_target, can_run = false }
+					elseif entry.discriminator == "file" then
 						local own = entry.file
 						return steps.set_current_operation(own.read(function(content)
-							if content.is ~= "done" then return fail(content) end
-							files[path] = { is = "file", content = content.value, can_run = own.is_program == true }
+							if content.discriminator ~= "done" then return fail(content) end
+							files[path] = { discriminator = "file", content = content.value, can_run = own.is_program == true }
 							go_on()
 						end))
 					else return fail(results.failed(path .. " in the version isn't a file")) end
@@ -199,13 +199,13 @@ return function(options)
 			end))
 		end
 		steps.set_current_operation(options.gzip.look_inside(file, function(unpacked)
-			if unpacked.is ~= "done" then return fail(unpacked) end
+			if unpacked.discriminator ~= "done" then return fail(unpacked) end
 			local content = unpacked.value
-			if content.is ~= "one content" then return fail(results.failed("the version isn't one content")) end
+			if content.discriminator ~= "one content" then return fail(results.failed("the version isn't one content")) end
 			steps.set_current_operation(options.tar.look_inside(content.file, function(inside)
-				if inside.is ~= "done" then return fail(inside) end
+				if inside.discriminator ~= "done" then return fail(inside) end
 				local own = inside.value
-				if own.is ~= "folder" then return fail(results.failed("the version isn't a folder")) end
+				if own.discriminator ~= "folder" then return fail(results.failed("the version isn't a folder")) end
 				-- What can't be shown would be taken away by bringing it back.
 				if own.problems[1] then return fail(results.failed("the version can't be read: " .. own.problems[1])) end
 				walk(own.folder, "", function() next_(files) end)
@@ -226,12 +226,12 @@ return function(options)
 		local archive, name = pijul.archive, HIDDEN .. "/" .. ARCHIVE
 		look(steps, archive.call({ archive.state(state), archive.raw("--channel=" .. channel), archive.o(name) }), fail, function()
 			files_of.find_entry(steps, folder, name .. ".tar.gz", fail, function(written)
-				if not written or written.is ~= "file" then return fail(results.failed("pijul hasn't written the version")) end
+				if not written or written.discriminator ~= "file" then return fail(results.failed("pijul hasn't written the version")) end
 				local remove = written.remove
 				if not remove then return fail(results.failed("nothing can be removed from the folder")) end
 				unpack(steps, written.file, fail, function(files)
 					steps.set_current_operation(remove(function(removed)
-						if removed.is ~= "done" then return fail(removed) end
+						if removed.discriminator ~= "done" then return fail(removed) end
 						states[id], read_last[#read_last + 1] = files, id
 						if #read_last > MOST_STATES then states[table.remove(read_last, 1) or ""] = nil end
 						next_(files)
@@ -249,7 +249,7 @@ return function(options)
 		--: is(paths, List(String))
 		for path, one in pairs(before) do
 			local other = after[path]
-			if not other or other.is ~= one.is or other.content ~= one.content or other.can_run ~= one.can_run then paths[#paths + 1] = path end
+			if not other or other.discriminator ~= one.discriminator or other.content ~= one.content or other.can_run ~= one.can_run then paths[#paths + 1] = path end
 		end
 		for path in pairs(after) do if not before[path] then paths[#paths + 1] = path end end
 		table.sort(paths)
@@ -303,7 +303,7 @@ return function(options)
 						end
 						files_of.find_entry(steps, folder, one.path, fail, function(entry)
 							local is_there, was_there = false, before ~= nil and before[one.path] ~= nil
-							if entry then if entry.is == "folder" then is_there = false else is_there = true end end
+							if entry then if entry.discriminator == "folder" then is_there = false else is_there = true end end
 							if is_there or was_there then all[#all + 1] = { path = one.path, was_there = was_there, is_there = is_there } end
 							go_on()
 						end)
@@ -501,7 +501,7 @@ return function(options)
 		local function lost(trouble)
 			--: is(trouble, results.ErrorResult)
 			--: returns()
-			fail({ is = "unclear", error_message = "the merge is only partly taken back: " .. results.error_message_from_result(trouble) })
+			fail({ discriminator = "unclear", error_message = "the merge is only partly taken back: " .. results.error_message_from_result(trouble) })
 		end
 		local function reset(go_on)
 			--: is(go_on, Function({}, {}))
@@ -529,7 +529,7 @@ return function(options)
 				if #back == 1 then return unrecord() end
 				run(steps, pijul.remove.call(back), function(trouble)
 					-- They aren't noted any more if they were settled by removing them. If it's something else, the next step says so.
-					if trouble.is == "failed" then unrecord() else lost(trouble) end
+					if trouble.discriminator == "failed" then unrecord() else lost(trouble) end
 				end, unrecord)
 			end) end)
 		end) end)
@@ -586,7 +586,7 @@ return function(options)
 				for _, path in ipairs(compare(own, other)) do
 					local before, after = own[path], other[path]
 					for _, one in ipairs({ before or after, after or before }) do
-						if one.is ~= "file" then return fail(results.failed(path .. " is a link, which this can't make or take away")) end
+						if one.discriminator ~= "file" then return fail(results.failed(path .. " is a link, which this can't make or take away")) end
 					end
 					if after and after.can_run ~= (before ~= nil and before.can_run) then return fail(results.failed(path .. " can be run as a program in only one of the versions, which this can't change")) end
 				end

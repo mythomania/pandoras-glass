@@ -33,27 +33,27 @@ local M = {}
 --: AskedHere = { asked_text = String, answer_to = ResponseCallback }
 
 local DEEPEST = 256
-local NULL = { is = "null" } --: is(NULL, Json)
+local NULL = { discriminator = "null" } --: is(NULL, Json)
 local fields_of, text_of, number_of = schema.fields, schema.text, schema.number
 
 local function written(fields)
 	--: is(fields, Fields)
 	--: returns(String)
 	fields.jsonrpc = "2.0"
-	return json.write({ is = "object", fields = fields })
+	return json.write({ discriminator = "object", fields = fields })
 end
 
 function M.request(number, name, params)
 	--: is(params, Fields)
 	--: is(number, Number); is(name, String)
 	--: returns(String)
-	return written({ id = number, method = name, params = { is = "object", fields = params } })
+	return written({ id = number, method = name, params = { discriminator = "object", fields = params } })
 end
 function M.serialize_notification(name, params)
 	--: is(params, Fields)
 	--: is(name, String)
 	--: returns(String)
-	return written({ method = name, params = { is = "object", fields = params } })
+	return written({ method = name, params = { discriminator = "object", fields = params } })
 end
 function M.reply(key, result)
 	--: is(key, String); is(result, Json)
@@ -64,7 +64,7 @@ function M.refusal(key, code, why)
 	--: is(code, Number); is(why, String)
 	--: is(key, String)
 	--: returns(String)
-	local failure = { is = "object", fields = { code = code, message = why } } --: is(failure, Json)
+	local failure = { discriminator = "object", fields = { code = code, message = why } } --: is(failure, Json)
 	return written({ id = json.read(key) or NULL, error = failure })
 end
 

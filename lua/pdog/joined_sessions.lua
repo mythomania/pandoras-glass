@@ -32,12 +32,12 @@ local MOST_WAS = 4
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 -- The fields of a JSON object, or none.
 local function fields_in(value)
@@ -142,12 +142,12 @@ function M.steps_at(text, places)
 			return value
 		end
 		if type(value) ~= "table" then return value end
-		if value.is == "object" then
+		if value.discriminator == "object" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for key, one in pairs(value.fields) do fields[key] = now(one, key) end
 			return object(fields)
 		end
-		if value.is == "list" then
+		if value.discriminator == "list" then
 			local items = {} --: is(items, List(Json))
 			for i, one in ipairs(value.items) do items[i] = now(one, name) end
 			return list(items)

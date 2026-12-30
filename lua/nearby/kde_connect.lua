@@ -55,7 +55,7 @@ return function(tools, service)
 		local stopped = { cancel = function()
 			if ended then return end
 			steps.operation.cancel()
-			give_up({ is = "unclear", error_message = "it was stopped on the way" })
+			give_up({ discriminator = "unclear", error_message = "it was stopped on the way" })
 		end } --: is(stopped, results.Operation)
 		local function fail(trouble)
 			--: is(trouble, results.ErrorResult)
@@ -65,7 +65,7 @@ return function(tools, service)
 		stop_state = device_made.hear.pairStateChanged(device, function(signal, problem)
 			if not signal then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
 			if signal.pairState == PAIRED then
-				local paired = { is = "paired" } --: is(paired, nearby.Paired)
+				local paired = { discriminator = "paired" } --: is(paired, nearby.Paired)
 				return finish(results.success(paired))
 			end
 			if signal.pairState == NOT_PAIRED then finish(results.failed("the other device didn't agree")) end
@@ -76,7 +76,7 @@ return function(tools, service)
 				local own = tell
 				if ended or not own then return end
 				tell = nil
-				local step = { is = "compare", code = code, go_on = function(whether, told_again)
+				local step = { discriminator = "compare", code = code, go_on = function(whether, told_again)
 					if not whether then give_up(results.failed("it isn't the same")) end
 					local result = ended
 					if result then return results.deliver_later(tools, told_again, result) end
@@ -123,7 +123,7 @@ return function(tools, service)
 					own.stop = following.stop
 					return following.stop
 				end, function(trouble)
-					if trouble.is == "stopped" or trouble.is == "not now" then return fail(trouble) end
+					if trouble.discriminator == "stopped" or trouble.discriminator == "not now" then return fail(trouble) end
 					-- It went meanwhile.
 					next_one()
 				end, function(now)

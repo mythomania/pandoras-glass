@@ -67,10 +67,10 @@ local function converter(options, sources, targets, how, known_losses)
 				-- Its graphics are calculated without the graphics card.
 				running.ask(runner, steps, call, { has_side_effects = false, environment = { "HOME=" .. place.path, "SAL_DISABLE_OPENCL=1", "SAL_USE_VCLPLUGIN=svp" } }, finish, function(_, said)
 					steps.set_current_operation(folder.list(function(listed)
-						if listed.is ~= "done" then return finish(listed) end
+						if listed.discriminator ~= "done" then return finish(listed) end
 						local into = nil
 						--: is(into, Optional(folders.Folder))
-						for _, entry in ipairs(listed.value.items) do if entry.is == "folder" then if entry.name == "made" then into = entry end else continue end end
+						for _, entry in ipairs(listed.value.items) do if entry.discriminator == "folder" then if entry.name == "made" then into = entry end else continue end end
 						-- It returns 0 also if it couldn't read the file.
 						if not into then return finish(results.failed(said:match("Error: ([^\n]+)") or "LibreOffice made nothing")) end
 						working.read(into, "original." .. format.file_extension, steps, finish, function(content)
@@ -79,11 +79,11 @@ local function converter(options, sources, targets, how, known_losses)
 							losses[1] = known_losses[format.file_extension]
 							if not reader or not documents.format(reader.formats, original.format.name) or not documents.format(reader.formats, format.name) then return finish(results.with_losses(converted, losses)) end
 							steps.set_current_operation(reader.read(original, function(before)
-								if before.is == "stopped" then return finish(before) end
-								if before.is ~= "done" then return finish(results.with_losses(converted, losses)) end
+								if before.discriminator == "stopped" then return finish(before) end
+								if before.discriminator ~= "done" then return finish(results.with_losses(converted, losses)) end
 								steps.set_current_operation(reader.read({ content = content, format = format }, function(after)
-									if after.is == "stopped" then return finish(after) end
-									if after.is ~= "done" then return finish(results.with_losses(converted, losses)) end
+									if after.discriminator == "stopped" then return finish(after) end
+									if after.discriminator ~= "done" then return finish(results.with_losses(converted, losses)) end
 									for _, one in ipairs(comparing.find_data_losses(before.value.value.blocks, after.value.value.blocks)) do losses[#losses + 1] = one end
 									converted.is_checked = true
 									finish(results.with_losses(converted, losses))

@@ -41,7 +41,7 @@ local function desktop_palette(tools)
 					return true
 				end }
 				return { event = function(e)
-					if e.type ~= "key" then return false end
+					if e.discriminator ~= "key" then return false end
 					local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time } --: is(key, controls.Key)
 					if o.hear and o.hear(key) then return true end
 					local name = bindings.of_key(key)

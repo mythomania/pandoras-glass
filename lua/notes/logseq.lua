@@ -140,10 +140,10 @@ local function property_of(line)
 	--: returns(List(property.Property))
 	local all, name = {}, TOLD[line.name] or line.name
 	--: is(all, List(property.Property))
-	if SEVERAL[line.name] then for _, one in ipairs(values_of(line.value)) do all[#all + 1] = { is = "text", name = name, text = one.value } end
-	elseif line.value == "true" or line.value == "false" then all[1] = { is = "yes or no", name = name, is_true = line.value == "true" }
-	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { is = "number", name = name, number = tonumber(line.value) or 0 }
-	else all[1] = { is = "text", name = name, text = line.value } end
+	if SEVERAL[line.name] then for _, one in ipairs(values_of(line.value)) do all[#all + 1] = { discriminator = "text", name = name, text = one.value } end
+	elseif line.value == "true" or line.value == "false" then all[1] = { discriminator = "yes or no", name = name, is_true = line.value == "true" }
+	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { discriminator = "number", name = name, number = tonumber(line.value) or 0 }
+	else all[1] = { discriminator = "text", name = name, text = line.value } end
 	return all
 end
 local function properties_of(lines)
@@ -159,9 +159,9 @@ end
 local function value_written(one)
 	--: is(one, property.Property)
 	--: returns(Optional(String), Optional(String))
-	if one.is == "number" then return ("%.14g"):format(one.number), nil
-	elseif one.is == "yes or no" then return one.is_true and "true" or "false", nil
-	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
+	if one.discriminator == "number" then return ("%.14g"):format(one.number), nil
+	elseif one.discriminator == "yes or no" then return one.is_true and "true" or "false", nil
+	elseif one.discriminator == "time" then return nil, "dates and times there are texts without a time zone" end
 	local text, name = one.text, WRITTEN[one.name] or one.name
 	if text:find("[\r\n]") or text:find("^%s") or text:find("%s$") or text == "" then return nil, "values in Logseq have to be a single line of text" end
 	if SEVERAL[name] then
@@ -169,15 +169,15 @@ local function value_written(one)
 		return text:find("[,#]") and "[[" .. text .. "]]" or text, nil
 	end
 	local again = property_of({ name = name, value = text, from_source = 0, to_source = 0, value_from = 0 })[1]
-	if not again or again.is ~= "text" then return nil, ("Logseq would read %q as a number or a boolean, not as text"):format(text) end
+	if not again or again.discriminator ~= "text" then return nil, ("Logseq would read %q as a number or a boolean, not as text"):format(text) end
 	return text, nil
 end
 
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
 	--: returns(Boolean)
-	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
-	elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_true == b.is_true else return false end
+	if a.discriminator == "text" and b.discriminator == "text" then return a.text == b.text elseif a.discriminator == "number" and b.discriminator == "number" then return a.number == b.number
+	elseif a.discriminator == "yes or no" and b.discriminator == "yes or no" then return a.is_true == b.is_true else return false end
 end
 
 -- These lines with other properties: each without what is before it and without its end. A line that stays says exactly what it said.
@@ -275,8 +275,8 @@ local function link_mark(address, is_embedded)
 	--: is(address, String); is(is_embedded, Boolean)
 	--: returns(markdown.MarkFactory)
 	return function(from_byte, to_byte)
-		if is_embedded then return { is = "embedded", from_byte = from_byte, to_byte = to_byte, address = address } end
-		return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
+		if is_embedded then return { discriminator = "embedded", from_byte = from_byte, to_byte = to_byte, address = address } end
+		return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
 	end
 end
 local references = { trigger_characters = "[({", read = function(text, at, run)
@@ -325,13 +325,13 @@ local first_lines = { read = function(lines, number)
 end, ends_paragraph = function() return false end } --: is(first_lines, markdown.BlockRule)
 
 local OWN = { serialize_mark = function(mark, under, text, lose)
-	if mark.is == "tag" then return { opening = "", closing = "", instead = under } end
+	if mark.discriminator == "tag" then return { opening = "", closing = "", instead = under } end
 	local target = nil
 	--: is(target, Optional(String))
-	if mark.is == "link" then target = mark.address elseif mark.is == "embedded" then target = mark.address else target = nil end
+	if mark.discriminator == "link" then target = mark.address elseif mark.discriminator == "embedded" then target = mark.address else target = nil end
 	if target then
 		if target:find("^%[%[.*%]%]$") or target:find("^%(%(.*%)%)$") then
-			if mark.is == "embedded" then return { opening = "{{embed " .. target .. "}}", closing = "", instead = "" } end
+			if mark.discriminator == "embedded" then return { opening = "{{embed " .. target .. "}}", closing = "", instead = "" } end
 			if under == target:sub(3, -3) then return { opening = target, closing = "", instead = "" } end
 			return { opening = "[", closing = "](" .. target .. ")", instead = nil }
 		end
@@ -355,7 +355,7 @@ local function outline_of(document, reading, content)
 		--: is(blocks, List(documents.Block))
 		--: returns()
 		for _, block in ipairs(blocks) do
-			if block.is == "list" then
+			if block.discriminator == "list" then
 				for _, item in ipairs(block.items) do
 					local first = item.blocks[1]
 					local at = first and reading.blocks_at[first]
@@ -432,7 +432,7 @@ local function outlined(blocks, lose)
 			local marker = item.is_checked == true and "DONE " or item.is_checked == false and "TODO " or ""
 			local is_first = true
 			for _, block in ipairs(item.blocks) do
-				if block.is == "list" then
+				if block.discriminator == "list" then
 					if is_first then out[#out + 1] = ("\t"):rep(depth) .. "- " .. marker end
 					local go = items
 					go(block, depth + 1)
@@ -445,7 +445,7 @@ local function outlined(blocks, lose)
 			if is_first then out[#out + 1] = ("\t"):rep(depth) .. "- " .. marker end
 		end
 	end
-	for _, block in ipairs(blocks) do if block.is == "list" then items(block, 0) else put(block, "", 0, "") end end
+	for _, block in ipairs(blocks) do if block.discriminator == "list" then items(block, 0) else put(block, "", 0, "") end end
 	return #out > 0 and table.concat(out, "\n") or "-"
 end
 
@@ -491,7 +491,7 @@ function M.notation(options)
 		--: is(sayings, List(notebooks.Saying)); is(all, List(keepings.RawTask))
 		for _, block in ipairs(documents.texts(document.blocks)) do
 			for _, mark in ipairs(block.marks) do
-				if mark.is ~= "tag" then continue end
+				if mark.discriminator ~= "tag" then continue end
 				local at = reading.marks[mark]
 				if at then
 					links[#links + 1] = { block = block, from_byte = mark.from_byte, to_byte = mark.to_byte, property_name = nil, is_embedded = false, address = "#" .. mark.name, from_source = at.source_start_byte, to_source = at.source_end_byte }
@@ -539,7 +539,7 @@ function M.notation(options)
 				local day_due, time, repeats = timestamp(all_of_it, "DEADLINE")
 				local due = nil
 				--: is(due, Optional(tasks.DueDateOrTime))
-				if day_due and time then due = { is = "time", unix_seconds = clock.unix_seconds_from_local_time(day_due, time.hour, time.minute), zone_name = nil } elseif day_due then due = { is = "day", day = day_due } end
+				if day_due and time then due = { discriminator = "time", unix_seconds = clock.unix_seconds_from_local_time(day_due, time.hour, time.minute), zone_name = nil } elseif day_due then due = { discriminator = "day", day = day_due } end
 				local _, _, more = timestamp(all_of_it, "SCHEDULED")
 				local again = ((repeats or "") .. (more or "")):find("%+%d") ~= nil
 				all[#all + 1] = { block = own.block, title = noted.plain_text_from_line(table.concat(kept_text):gsub("%s+", " "):match("^ ?(.-) ?$") or "", PARTS), due = due, priority = letter and PRIORITIES[letter] or nil, labels = labels, is_done = OVER[word] == true,
@@ -553,10 +553,10 @@ function M.notation(options)
 		--: is(index, Index); is(key, String); is(title, String)
 		--: returns(keepings.Meaning)
 		local name = folded(title:match("^%s*(.-)%s*$") or "")
-		for _, head in ipairs(index.called[name] or {}) do if folded(head.read.title) == name then return { is = "note", key = head.key, part = nil } end end
+		for _, head in ipairs(index.called[name] or {}) do if folded(head.read.title) == name then return { discriminator = "note", key = head.key, part = nil } end end
 		local other = (index.called[name] or {})[1]
-		if other then return { is = "note", key = other.key, part = nil } end
-		return { is = "nothing yet", title = title }
+		if other then return { discriminator = "note", key = other.key, part = nil } end
+		return { discriminator = "nothing yet", title = title }
 	end
 	local function meaning(index, key, address)
 		--: is(index, Index); is(key, String); is(address, String)
@@ -566,24 +566,24 @@ function M.notation(options)
 		local id = address:match("^%(%((.*)%)%)$")
 		if id then
 			local head = (index.called["((" .. id:lower() .. "))"] or {})[1]
-			if not head then return { is = "unknown", why = "no block has this ID" } end
-			return { is = "note", key = head.key, part = id:lower() }
+			if not head then return { discriminator = "unknown", why = "no block has this ID" } end
+			return { discriminator = "note", key = head.key, part = id:lower() }
 		end
-		if address:find("^%a[%w+.%-]*:") or address:find("^//") then return { is = "address", address = address } end
+		if address:find("^%a[%w+.%-]*:") or address:find("^//") then return { discriminator = "address", address = address } end
 		local path = paths.resolve(paths.folder(key), noted.decoded(address))
-		if path and index.by_key[path] then return { is = "note", key = path, part = nil } end
-		if path and index.files[path] then return { is = "file", key = path } end
-		return { is = "unknown", why = "there is no such file" }
+		if path and index.by_key[path] then return { discriminator = "note", key = path, part = nil } end
+		if path and index.files[path] then return { discriminator = "file", key = path } end
+		return { discriminator = "unknown", why = "there is no such file" }
 	end
 
 	local function target_of(index, meant)
 		--: is(index, Index); is(meant, keepings.Meaning)
 		--: returns(Optional(String))
-		if meant.is == "note" then
+		if meant.discriminator == "note" then
 			if meant.part then return "((" .. meant.part .. "))" end
 			local head = index.by_key[meant.key]
 			return head and "[[" .. head.read.title .. "]]"
-		elseif meant.is == "nothing yet" then return "[[" .. meant.title .. "]]"
+		elseif meant.discriminator == "nothing yet" then return "[[" .. meant.title .. "]]"
 		else return nil end
 	end
 	local function problem_of_title(title)
@@ -600,11 +600,11 @@ function M.notation(options)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(text, String); is(is_embedded, Boolean)
 		--: returns(Optional(String), Optional(String))
 		if text:find("[%[%]\n]") then return nil, "this text can't be in a link in Logseq" end
-		if meant.is == "file" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", nil end
-		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.percent_encode_external_url(meant.address) .. ")", nil end
+		if meant.discriminator == "file" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", nil end
+		if meant.discriminator == "address" then return (is_embedded and "!" or "") .. "[" .. text .. "](" .. noted.percent_encode_external_url(meant.address) .. ")", nil end
 		local problem = nil
 		--: is(problem, Optional(String))
-		if meant.is == "nothing yet" then problem = problem_of_title(meant.title) else problem = nil end
+		if meant.discriminator == "nothing yet" then problem = problem_of_title(meant.title) else problem = nil end
 		local target = target_of(index, meant)
 		if problem or not target then return nil, problem or "links can't point there" end
 		if is_embedded then return "{{embed " .. target .. "}}", nil end
@@ -615,7 +615,7 @@ function M.notation(options)
 	local function relink(index, key, written, meant)
 		--: is(index, Index); is(key, String); is(written, String); is(meant, keepings.Meaning)
 		--: returns(Optional(String), Optional(String))
-		if meant.is == "file" then
+		if meant.discriminator == "file" then
 			local before = written:match("^(!?%[.*%]%()")
 			return before and before .. noted.encoded(paths.relative(paths.folder(key), meant.key)) .. ")", "a link to a file can't be changed here"
 		end
@@ -634,7 +634,7 @@ function M.notation(options)
 	local function id_of(properties)
 		--: is(properties, List(property.Property))
 		--: returns(Optional(String))
-		for _, one in ipairs(properties) do if one.name == "id" and one.is == "text" then return one.text:lower() end end
+		for _, one in ipairs(properties) do if one.name == "id" and one.discriminator == "text" then return one.text:lower() end end
 		return nil
 	end
 	-- The block of the outline that this is in.
@@ -744,7 +744,7 @@ function M.notation(options)
 		end
 		local digits = hash.hex(hash.sha1(content .. own.from_source .. clock.now_unix_seconds()))
 		local id = digits:sub(1, 8) .. "-" .. digits:sub(9, 12) .. "-4" .. digits:sub(14, 16) .. "-8" .. digits:sub(18, 20) .. "-" .. digits:sub(21, 32)
-		local said, why = say(content, read_, own.block, {}, { { is = "text", name = "id", text = id } })
+		local said, why = say(content, read_, own.block, {}, { { discriminator = "text", name = "id", text = id } })
 		if not said then return nil, nil, why end
 		return id, said, nil
 	end, link = link, relink = relink, retitle = function(index, head, title)
@@ -778,7 +778,7 @@ function M.notation(options)
 		if not text or not below or not bullet or not word or not rest then return nil, "this isn't a task" end
 		rest = rest:gsub("^%s+", "")
 		local indent = (bullet:match("^[ \t]*") or "") .. "  "
-		if doing.is == "remove" then
+		if doing.discriminator == "remove" then
 			-- With what is below it.
 			local at, last = task.to_source, task.to_source
 			while true do
@@ -792,9 +792,9 @@ function M.notation(options)
 			end
 			local after = content:match("^\r?\n()", last + 1)
 			return content:sub(1, task.from_source) .. content:sub(after or last + 1), nil
-		elseif doing.is == "finish" then
+		elseif doing.discriminator == "finish" then
 			if not task.is_done then word = "DONE" end
-		elseif doing.is == "reopen" then
+		elseif doing.discriminator == "reopen" then
 			if task.is_done then word = settings.is_now and "LATER" or "TODO" end
 		else
 			local changes = doing.changes
@@ -817,7 +817,7 @@ function M.notation(options)
 				if due then
 					local day, hour, minute = nil, nil, nil
 					--: is(day, Optional(days.Day)); is(hour, Optional(Number)); is(minute, Optional(Number))
-					if due.is == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
+					if due.discriminator == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
 					if day then
 						below = below .. break_ .. indent .. ("DEADLINE: <%04d-%02d-%02d %s%s>"):format(day.year, day.month, day.day, WEEKDAYS[days.weekday(days.number(day))] or "", hour and minute and (" %02d:%02d"):format(hour, minute) or "")
 					end
@@ -836,7 +836,7 @@ function M.open(graph, told)
 	--: returns(results.Operation)
 	local tools = graph.tools
 	return in_folder.read(tools, graph.folder, { CONFIG }, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local text = found.value[CONFIG] or ""
 		local settings = M.settings(text)
 		local keeping = in_folder.create_notebook_backend({ tools = tools, unix_time = graph.clock.now_unix_seconds, folder = graph.folder, is_note = function(path)

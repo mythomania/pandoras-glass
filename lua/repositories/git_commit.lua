@@ -82,9 +82,9 @@ return function(o)
 		--: returns()
 		local first, rest = name:match("^([^/]+)/(.+)$")
 		folder.find_one(first or name, function(found)
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			local one = found.value
-			if one and one.is == "folder" and rest then return walk(one, rest, told, told_last) end
+			if one and one.discriminator == "folder" and rest then return walk(one, rest, told, told_last) end
 			if told_last then told_last(folder, first or name, rest or "") end
 			told(not rest and one or nil, nil)
 		end)
@@ -147,7 +147,7 @@ return function(o)
 			--: returns()
 			file.read_part({ from_byte = from, count_bytes = count }, function(result)
 				if job ~= own then return end
-				if result.is ~= "done" then return fail(own, results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return fail(own, results.error_message_from_result(result)) end
 				give(own, result.value)
 			end)
 		end
@@ -157,7 +157,7 @@ return function(o)
 		walk(folder, name, function(one, why)
 			if job ~= own then return end
 			if why then return fail(own, why) end
-			if not one or one.is ~= "file" then return give(own, nil) end
+			if not one or one.discriminator ~= "file" then return give(own, nil) end
 			own.found[name] = one.file
 			part(one.file)
 		end, is_branch and function(last, wanted, rest)
@@ -187,14 +187,14 @@ return function(o)
 			return walk(own.repository.common, text, function(one, trouble)
 				if job ~= own then return end
 				if trouble then return fail(own, trouble) end
-				if not one or one.is ~= "folder" then return give(own, nil) end
+				if not one or one.discriminator ~= "folder" then return give(own, nil) end
 				local names = {} --: is(names, List(String))
 				local is_failed = false
 				local add
 				function add(result)
 					--: is(result, results.Result(results.ListPage(folders.Entry)))
 					if job ~= own or is_failed then return end
-					if result.is ~= "done" then
+					if result.discriminator ~= "done" then
 						is_failed = true
 						return fail(own, results.error_message_from_result(result))
 					end
@@ -275,9 +275,9 @@ return function(o)
 			--: is(folder, folders.Folder); is(name, String); is(told, Function({ Optional(String) }, {}))
 			--: returns()
 			folder.find_one(name, function(found)
-				local one = found.is == "done" and found.value or nil
-				if not one or one.is ~= "file" then return told(nil) end
-				one.file.read_part({ from_byte = 0, count_bytes = SMALL }, function(result) told(result.is == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
+				local one = found.discriminator == "done" and found.value or nil
+				if not one or one.discriminator ~= "file" then return told(nil) end
+				one.file.read_part({ from_byte = 0, count_bytes = SMALL }, function(result) told(result.discriminator == "done" and result.value:match("^[^\r\n%z]+") or nil) end)
 			end)
 		end
 		local function based(base, to)

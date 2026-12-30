@@ -40,7 +40,7 @@ return function(o)
 		return function(around, told)
 			--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 			around.begins(function(begins)
-				if begins.is ~= "done" then return told(nil) end
+				if begins.discriminator ~= "done" then return told(nil) end
 				if not recognized.is(begins.value, "sillytavern_chat") then return told(nil) end
 				local noted, is_closed = changes.new(), false
 				-- starts[i]: the byte at which piece i begins; before[i]: how many messages are before it. Known up to `scanned`; is_all: that is the end of the file.
@@ -55,8 +55,8 @@ return function(o)
 					--: is(from, Number); is(count, Number); is(hear, results.ResultCallback(String))
 					--: returns()
 					if type(file_at) ~= "string" then return hear(results.failed("The path no longer points to a file.")) end
-					around.resource_client.call(file_at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = count } }, function(got)
-						if got.is ~= "done" then return hear(got) end
+					around.resource_client.call(file_at, "read_part", { discriminator = "object", fields = { from_byte = from, count_bytes = count } }, function(got)
+						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 						hear(results.success(value))
@@ -80,7 +80,7 @@ return function(o)
 					--: is(hear, Function({ Optional(String) }, {}))
 					--: returns()
 					read_range(scanned, PART, function(got)
-						if got.is ~= "done" then return hear(results.error_message_from_result(got)) end
+						if got.discriminator ~= "done" then return hear(results.error_message_from_result(got)) end
 						local part, at = got.value, 1
 						while true do
 							local stop = part:find("\n", at, true)
@@ -128,7 +128,7 @@ return function(o)
 						if to - from > MOST_PIECE then return hear(results.success(front .. "*Message " .. grouped((before[at] or 0) + 1) .. " is larger than " .. MOST_PIECE / 2 ^ 20 .. " MiB and isn't shown.*\n")) end
 						if to <= from then return hear(results.success(front .. "*No messages.*\n")) end
 						read_range(from, to - from, function(got)
-							if got.is ~= "done" then return hear(got) end
+							if got.discriminator ~= "done" then return hear(got) end
 							local all = {} --: is(all, List(chats.Message))
 							for line in got.value:gmatch("[^\n]+") do
 								local one = line:find("%S") and chats.message(line)
@@ -151,7 +151,7 @@ return function(o)
 					end)
 				end
 				load(1, function(first)
-					if first.is ~= "done" then return told(nil) end
+					if first.discriminator ~= "done" then return told(nil) end
 					text = first.value
 					local function part_of(one)
 						--: is(one, thing.Resource)
@@ -164,12 +164,12 @@ return function(o)
 						-- The file can be another one by now.
 						starts, before, scanned, is_all, line_from, has_text, messages, header_text, header = {}, {}, 0, false, 0, false, 0, {}, nil
 						around.resource_client.find_resource(around.get_address(), function(found)
-							if found.is ~= "done" then return hear(found) end
+							if found.discriminator ~= "done" then return hear(found) end
 							local one = thing.read(around.types, found.value.type_name, found.value.value)
 							local now = one and thing.find_part_of_type(around.types, one, "files.file.File")
 							file_at = now and now.value.at
 							load(shown, function(got)
-								if got.is == "done" then text = got.value else end
+								if got.discriminator == "done" then text = got.value else end
 								walk_on()
 								hear(got)
 							end)
@@ -189,7 +189,7 @@ return function(o)
 							is_turning = true
 							load(to, function(got)
 								is_turning = false
-								if got.is ~= "done" then return around.show_message("Can't read the chat: " .. results.error_message_from_result(got) .. ".") end
+								if got.discriminator ~= "done" then return around.show_message("Can't read the chat: " .. results.error_message_from_result(got) .. ".") end
 								text = got.value
 								-- Another piece is read from its beginning.
 								local place = around.kept:get_scoped_state("chat"):get_scroll_position("document")
@@ -208,12 +208,12 @@ return function(o)
 							local from, to = (before[shown] or 0) + 1, before[shown + 1] or messages
 							local said = to < from and "No messages" or "Messages " .. grouped(from) .. "–" .. grouped(to) .. (is_all and " of " .. grouped(messages) or "")
 							local last = is_all and #starts or nil
-							top[#top + 1] = { kind = "group", key = "chat pieces", style_rule = own.style_sheet.both, children = {
-								{ kind = "text", key = "where", style_rule = own.style_sheet.path, text = said },
-								{ kind = "button", key = "first", style_rule = own.style_sheet.choice, text = "First", is_disabled = shown <= 1, press = function() turn(1) end },
-								{ kind = "button", key = "earlier", style_rule = own.style_sheet.choice, text = "Earlier", is_disabled = shown <= 1, press = function() turn(shown - 1) end },
-								{ kind = "button", key = "later", style_rule = own.style_sheet.choice, text = "Later", is_disabled = is_all and shown >= #starts, press = function() turn(shown + 1) end },
-								{ kind = "button", key = "last", style_rule = own.style_sheet.choice, text = "Last", is_disabled = not last or shown >= last, press = function() if last then turn(last) end end },
+							top[#top + 1] = { discriminator = "group", key = "chat pieces", style_rule = own.style_sheet.both, children = {
+								{ discriminator = "text", key = "where", style_rule = own.style_sheet.path, text = said },
+								{ discriminator = "button", key = "first", style_rule = own.style_sheet.choice, text = "First", is_disabled = shown <= 1, press = function() turn(1) end },
+								{ discriminator = "button", key = "earlier", style_rule = own.style_sheet.choice, text = "Earlier", is_disabled = shown <= 1, press = function() turn(shown - 1) end },
+								{ discriminator = "button", key = "later", style_rule = own.style_sheet.choice, text = "Later", is_disabled = is_all and shown >= #starts, press = function() turn(shown + 1) end },
+								{ discriminator = "button", key = "last", style_rule = own.style_sheet.choice, text = "Last", is_disabled = not last or shown >= last, press = function() if last then turn(last) end end },
 							} }
 							return { title = own.title, style_sheet = own.style_sheet, top = top, main = own.main }
 						end

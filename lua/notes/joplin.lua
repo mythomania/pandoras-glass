@@ -87,13 +87,13 @@ local function content_of(note, tags, folders)
 	local all, due, done = { property.title(note.title or "") }, note.todo_due, note.todo_completed
 	--: is(all, List(property.Property))
 	local folder = path_of(folders, note.parent_id or "")
-	if folder ~= "" then all[#all + 1] = { is = "text", name = FOLDER, text = folder } end
+	if folder ~= "" then all[#all + 1] = { discriminator = "text", name = FOLDER, text = folder } end
 	for _, tag in ipairs(tags) do all[#all + 1] = property.tag(tag) end
-	for name, value in pairs({ author = note.author or "", source_url = note.source_url or "" }) do if value ~= "" then all[#all + 1] = { is = "text", name = name, text = value } end end
-	if yes(note.is_todo) then all[#all + 1] = { is = "yes or no", name = by_id.names.is_to_do, is_true = true } end
-	if due and due ~= 0 then all[#all + 1] = { is = "time", name = by_id.names.due, unix_seconds = due / 1000 } end
-	if done and done ~= 0 then all[#all + 1] = { is = "time", name = by_id.names.done_at, unix_seconds = done / 1000 } end
-	if yes(note.is_conflict) then all[#all + 1] = { is = "yes or no", name = CONFLICT, is_true = true } end
+	for name, value in pairs({ author = note.author or "", source_url = note.source_url or "" }) do if value ~= "" then all[#all + 1] = { discriminator = "text", name = name, text = value } end end
+	if yes(note.is_todo) then all[#all + 1] = { discriminator = "yes or no", name = by_id.names.is_to_do, is_true = true } end
+	if due and due ~= 0 then all[#all + 1] = { discriminator = "time", name = by_id.names.due, unix_seconds = due / 1000 } end
+	if done and done ~= 0 then all[#all + 1] = { discriminator = "time", name = by_id.names.done_at, unix_seconds = done / 1000 } end
+	if yes(note.is_conflict) then all[#all + 1] = { discriminator = "yes or no", name = CONFLICT, is_true = true } end
 	return header.serialize_note(all, note.body or "")
 end
 
@@ -111,7 +111,7 @@ function M.open(options, told)
 		local function go_on()
 			--: returns()
 			page = page + 1
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			steps.set_current_operation(fetch(page, function(items, has_more)
 				for _, one in ipairs(items) do all[#all + 1] = one end
 				if has_more and #items > 0 then go_on() else next_(all) end
@@ -171,7 +171,7 @@ function M.open(options, told)
 		steps.set_current_operation(service.get_note(connection, { id = id, fields = FIELDS }, function(note, outcome)
 			local none = { by_id = {}, first = nil } --: is(none, Folders)
 			if not note then
-				if outcome.is == "refused" then return next_(nil, "", none) end
+				if outcome.discriminator == "refused" then return next_(nil, "", none) end
 				return fail(outcomes.error_result_from_outcome(outcome, false))
 			end
 			list_folders(steps, fail, function(folders)
@@ -264,7 +264,7 @@ function M.open(options, told)
 					is_alone = false
 				end
 			end
-			if times == 0 then return fail({ is = "unclear", error_message = "Joplin didn't confirm the change" }) end
+			if times == 0 then return fail({ discriminator = "unclear", error_message = "Joplin didn't confirm the change" }) end
 			tools.schedule(function()
 				local go = settle
 				go(steps, key, since, written_at, times - 1, fail, next_)
@@ -282,20 +282,20 @@ function M.open(options, told)
 		local wanted, had = {}, {}
 		--: is(wanted, Set(String)); is(had, Set(String))
 		for _, one in ipairs(said) do
-			if one.name == TAG and one.is == "text" then wanted[one.text] = true
-			elseif one.name == FOLDER and one.is == "text" then folder = one.text
-			elseif one.name == "author" and one.is == "text" then fields.author = one.text
-			elseif one.name == "source_url" and one.is == "text" then fields.source_url = one.text
+			if one.name == TAG and one.discriminator == "text" then wanted[one.text] = true
+			elseif one.name == FOLDER and one.discriminator == "text" then folder = one.text
+			elseif one.name == "author" and one.discriminator == "text" then fields.author = one.text
+			elseif one.name == "source_url" and one.discriminator == "text" then fields.source_url = one.text
 			elseif one.name == by_id.names.is_to_do then fields.is_todo = 1
-			elseif one.name == by_id.names.due and one.is == "time" then fields.todo_due = math.floor(one.unix_seconds * 1000 + 0.5)
-			elseif one.name == by_id.names.done_at and one.is == "time" then fields.todo_completed = math.floor(one.unix_seconds * 1000 + 0.5)
+			elseif one.name == by_id.names.due and one.discriminator == "time" then fields.todo_due = math.floor(one.unix_seconds * 1000 + 0.5)
+			elseif one.name == by_id.names.done_at and one.discriminator == "time" then fields.todo_completed = math.floor(one.unix_seconds * 1000 + 0.5)
 			else continue end
 		end
 		for _, one in ipairs(property.texts((header.read(was or "")), TAG)) do had[one] = true end
 		local function unclear(trouble)
 			--: is(trouble, results.ErrorResult)
 			--: returns()
-			heard({ is = "unclear", error_message = "the note was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
+			heard({ discriminator = "unclear", error_message = "the note was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
 		end
 		local function put_tags(key, written_at)
 			--: is(key, String); is(written_at, Number)
@@ -307,7 +307,7 @@ function M.open(options, told)
 			local function finish()
 				--: returns()
 				settle(steps, key, since, written_at, TIMES, unclear, function(is_alone)
-					if id and not is_alone then heard({ is = "unclear", error_message = BOTH }) else heard(results.success(keepings.create_write_result(key))) end
+					if id and not is_alone then heard({ discriminator = "unclear", error_message = BOTH }) else heard(results.success(keepings.create_write_result(key))) end
 				end)
 			end
 			if #steps_left == 0 then return finish() end
@@ -322,7 +322,7 @@ function M.open(options, told)
 					local function done(_, outcome)
 						--: is(_, Optional(json.Json)); is(outcome, services.CallOutcome)
 						--: returns()
-						if outcome.is == "answer" then go_on() else unclear(outcomes.error_result_from_outcome(outcome, true)) end
+						if outcome.discriminator == "answer" then go_on() else unclear(outcomes.error_result_from_outcome(outcome, true)) end
 					end
 					if not one.is_new then
 						if not tag then return go_on() end
@@ -362,7 +362,7 @@ function M.open(options, told)
 				if not before and not is_gone then return heard(results.failed("it already exists")) end
 				if after then return put(steps, key, after, content, folders, since, heard) end
 				steps.set_current_operation(service.remove_note(connection, { id = key }, function(_, outcome)
-					if outcome.is ~= "answer" then return heard(outcomes.error_result_from_outcome(outcome, true)) end
+					if outcome.discriminator ~= "answer" then return heard(outcomes.error_result_from_outcome(outcome, true)) end
 					settle(steps, key, since, 0, TIMES, heard, function() heard(results.success(keepings.create_write_result(""))) end)
 				end))
 			end)
@@ -372,7 +372,7 @@ function M.open(options, told)
 
 	local keeping = { list = list, write = write, write_all = nil, add_file = function(file, heard)
 		--: is(file, notebooks.NewFile); is(heard, results.ResultCallback(String))
-		local props = { is = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.Table)
+		local props = { discriminator = "object", fields = { title = file.name, filename = file.name } } --: is(props, json.Table)
 		return service.add_resource(connection, { body = { data = file.content, props = json.write(props) } }, outcomes.expect(true, heard, function(resource) heard(results.success(resource.id or "")) end))
 	end, is_heard_late = true, follow = function(tell, fail)
 		--: is(tell, Function({ Optional(String) }, {})); is(fail, Function({ results.ErrorResult }, {}))
@@ -382,7 +382,7 @@ function M.open(options, told)
 			--: returns()
 			if steps.is_stopped() then return end
 			steps.set_current_operation(service.list_events(connection, { cursor = last }, outcomes.expect(false, function(trouble)
-				if trouble.is ~= "not now" then return fail(trouble) end
+				if trouble.discriminator ~= "not now" then return fail(trouble) end
 				tools.schedule(look, tools.now_ms() + options.poll_ms)
 			end, function(answer)
 				local is_first = last == nil
@@ -407,12 +407,12 @@ function M.open(options, told)
 			if one.name == CONFLICT then return "only Joplin can mark a note as a conflict" end
 			local kind = KINDS[one.name]
 			if not kind then return "notes in Joplin can't have the property " .. one.name end
-			if one.is ~= kind or one.is == "yes or no" and not one.is_true then return ("%s is a %s in Joplin"):format(one.name, kind) end
-			if one.is == "text" and (one.text == "" or one.text:find("^%s") or one.text:find("%s$")) then return one.name .. " can't be empty there, or have spaces at the start or end" end
-			if one.name == TAG and one.is == "text" and keepings.folded(one.text) ~= one.text then return ("%q can't be a tag in Joplin: tags have to be lowercase"):format(one.text) end
-			if one.name == FOLDER and one.is == "text" and (one.text:find("^/") or one.text:find("/$") or one.text:find("//", 1, true)) then return "this isn't a valid folder path" end
+			if one.discriminator ~= kind or one.discriminator == "yes or no" and not one.is_true then return ("%s is a %s in Joplin"):format(one.name, kind) end
+			if one.discriminator == "text" and (one.text == "" or one.text:find("^%s") or one.text:find("%s$")) then return one.name .. " can't be empty there, or have spaces at the start or end" end
+			if one.name == TAG and one.discriminator == "text" and keepings.folded(one.text) ~= one.text then return ("%q can't be a tag in Joplin: tags have to be lowercase"):format(one.text) end
+			if one.name == FOLDER and one.discriminator == "text" and (one.text:find("^/") or one.text:find("/$") or one.text:find("//", 1, true)) then return "this isn't a valid folder path" end
 			return nil
-		end, only_one = { [FOLDER] = true, author = true, source_url = true, [by_id.names.is_to_do] = true, [by_id.names.due] = true, [by_id.names.done_at] = true }, always = { { is = "text", name = FOLDER, text = folder } }, shows_notes = false, has_days = false, to_dos = true }) })))
+		end, only_one = { [FOLDER] = true, author = true, source_url = true, [by_id.names.is_to_do] = true, [by_id.names.due] = true, [by_id.names.done_at] = true }, always = { { discriminator = "text", name = FOLDER, text = folder } }, shows_notes = false, has_days = false, to_dos = true }) })))
 	end)
 	return steps.operation
 end

@@ -96,7 +96,7 @@ return function(options)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({}, {}))
 		--: returns()
-		look(steps, path, function(trouble) fail(trouble.is == "failed" and results.failed(name .. " has changed since it was loaded") or trouble) end, function(now)
+		look(steps, path, function(trouble) fail(trouble.discriminator == "failed" and results.failed(name .. " has changed since it was loaded") or trouble) end, function(now)
 			if is_still(now, before) then next_() else fail(results.failed(name .. " has changed since it was loaded")) end
 		end)
 	end
@@ -109,7 +109,7 @@ return function(options)
 		--: returns()
 		look(steps, path, function(trouble)
 			-- "failed" can also have another cause, which the next operation will report.
-			if trouble.is == "failed" then next_() else fail(trouble) end
+			if trouble.discriminator == "failed" then next_() else fail(trouble) end
 		end, function() fail(results.failed(name .. " already exists")) end)
 	end
 
@@ -125,7 +125,7 @@ return function(options)
 		--: is(told, Function({ results.ErrorResult }, {}))
 		--: returns()
 		steps.set_current_operation(sftp.rename(connection, { oldpath = from, newpath = path }, function(_, outcome)
-			told(results.failed(name .. " has changed since it was loaded" .. (outcome.is == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. (from:match("[^/]*$") or from))))
+			told(results.failed(name .. " has changed since it was loaded" .. (outcome.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. (from:match("[^/]*$") or from))))
 		end))
 	end
 
@@ -136,7 +136,7 @@ return function(options)
 		--: is(told, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Attributes }, {}))
 		--: returns()
-		look(steps, path, function() told({ is = "unclear", error_message = "it was done, but the result can't be found" }) end, next_)
+		look(steps, path, function() told({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, next_)
 	end
 
 	-- attributes: of the file to replace, or nil if the name must be free. make: creates the result.
@@ -184,7 +184,7 @@ return function(options)
 					steps.set_current_operation(sftp.setstat(connection, { path = part, attrs = rights }, outcomes.expect(false, finished, put_there)))
 				end
 				if at then set_rights() else
-					steps.set_current_operation(write("", function(result) if result.is == "done" then set_rights() else finished(result) end end))
+					steps.set_current_operation(write("", function(result) if result.discriminator == "done" then set_rights() else finished(result) end end))
 				end
 				return steps.operation
 			end, cancel = function(gone)
@@ -255,7 +255,7 @@ return function(options)
 			--: is(from, String)
 			--: returns()
 			steps.set_current_operation(sftp.remove(connection, { filename = from }, outcomes.expect(true, function(trouble)
-				if from == path or trouble.is == "unclear" then return told(trouble) end
+				if from == path or trouble.discriminator == "unclear" then return told(trouble) end
 				steps.set_current_operation(sftp.rename(connection, { oldpath = from, newpath = path }, function() told(trouble) end))
 			end, function()
 				places.removed(path)
@@ -264,9 +264,9 @@ return function(options)
 		end
 		check_same(steps, path, name, before, told, function()
 			steps.set_current_operation(sftp.rename(connection, { oldpath = path, newpath = aside }, function(_, outcome)
-				if outcome.is == "refused" then return take(path) end
-				if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
-				look(steps, aside, function() told({ is = "unclear", error_message = name .. " wasn't removed, but is now called " .. (aside:match("[^/]*$") or aside) }) end, function(now)
+				if outcome.discriminator == "refused" then return take(path) end
+				if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+				look(steps, aside, function() told({ discriminator = "unclear", error_message = name .. " wasn't removed, but is now called " .. (aside:match("[^/]*$") or aside) }) end, function(now)
 					if is_still(now, before) then take(aside) else give_back(steps, aside, path, name, told) end
 				end)
 			end))
@@ -337,7 +337,7 @@ return function(options)
 			return rename(path, name, latest.attributes, to, to_name, told, function(now) told(results.success(M.placed(to, to_name, now))) end)
 		end
 		return places.register_placed_file(path, {
-			is = "file", entity_tag = told_by(attributes), name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
+			discriminator = "file", entity_tag = told_by(attributes), name = name, file = M.file(path, name, attributes, latest), is_same_place = places_of.never,
 			remove = function(told) return remove(path, name, latest.attributes, told) end,
 			rename = function(to, told) return renamed(beside .. to, to, told) end,
 			move_to = function(place, told)
@@ -352,14 +352,14 @@ return function(options)
 		--: is(attributes, Attributes)
 		--: is(leads_to, String)
 		--: returns(folders.Link)
-		return { is = "link", entity_tag = told_by(attributes), name = name, link_target = leads_to, remove = function(told) return remove(path, name, attributes, told) end }
+		return { discriminator = "link", entity_tag = told_by(attributes), name = name, link_target = leads_to, remove = function(told) return remove(path, name, attributes, told) end }
 	end
 	local function other(path, name, attributes)
 		--: is(path, String)
 		--: is(name, String)
 		--: is(attributes, Attributes)
 		--: returns(folders.OtherEntry)
-		return { is = "other", entity_tag = told_by(attributes), name = name, remove = function(told) return remove(path, name, attributes, told) end }
+		return { discriminator = "other", entity_tag = told_by(attributes), name = name, remove = function(told) return remove(path, name, attributes, told) end }
 	end
 
 	function M.subfolder(path, name)
@@ -415,7 +415,7 @@ return function(options)
 				if folders.problem_of_name(name) then return results.deliver_later(tools, told, results.success(nil)) end
 				local full = path .. "/" .. name
 				return inside(told, function(steps) steps.set_current_operation(sftp.lstat(connection, { path = full }, function(attributes, outcome)
-					if not attributes then return told(outcome.is == "refused" and outcome.code == "NO_SUCH_FILE" and results.success(nil) or outcomes.error_result_from_outcome(outcome, false)) end
+					if not attributes then return told(outcome.discriminator == "refused" and outcome.code == "NO_SUCH_FILE" and results.success(nil) or outcomes.error_result_from_outcome(outcome, false)) end
 					local kind = kind_of(attributes)
 					if kind == FILE then return told(results.success(M.placed(full, name, attributes))) end
 					if kind == FOLDER then return told(results.success(M.subfolder(full, name))) end
@@ -454,7 +454,7 @@ return function(options)
 								local first = leads_to and leads_to[1]
 								if first then items[#items + 1] = link(full, name, attributes, first.filename) end
 								-- Refused: it was removed in the meantime.
-								if not first and outcome.is ~= "refused" and outcome.is ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
+								if not first and outcome.discriminator ~= "refused" and outcome.discriminator ~= "answer" then return finish(outcomes.error_result_from_outcome(outcome, false)) end
 								count()
 							end)
 						else items[#items + 1] = other(full, name, attributes) end

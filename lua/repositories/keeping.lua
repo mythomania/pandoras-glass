@@ -67,9 +67,9 @@ return function(options, program)
 		--: is(steps, Steps)
 		--: is(told, results.ResultCallback(Version))
 		--: returns()
-		program.log(steps, nil, 1, function(trouble) told({ is = "unclear", error_message = "it was saved, but can't be read: " .. results.error_message_from_result(trouble) }) end, function(found)
+		program.log(steps, nil, 1, function(trouble) told({ discriminator = "unclear", error_message = "it was saved, but can't be read: " .. results.error_message_from_result(trouble) }) end, function(found)
 			local first = found[1]
-			if first then told(results.success(M.version(first))) else told({ is = "unclear", error_message = "it was saved, but isn't there" }) end
+			if first then told(results.success(M.version(first))) else told({ discriminator = "unclear", error_message = "it was saved, but isn't there" }) end
 		end)
 	end
 	local function needs_words(description, tell, next_)
@@ -217,7 +217,7 @@ return function(options, program)
 						--: is(trouble, results.ErrorResult)
 						--: returns()
 						program.restore(own, current, function(other)
-							tell({ is = "unclear", error_message = results.error_message_from_result(trouble) .. "; and the files can't be made as they were: " .. results.error_message_from_result(other) })
+							tell({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. "; and the files can't be made as they were: " .. results.error_message_from_result(other) })
 						end, function() tell(trouble) end)
 					end
 					program.restore(own, found.id, give_up, function() program.unsaved(own, give_up, function(differing)
@@ -333,16 +333,16 @@ return function(options, program)
 			--: returns()
 			tell(results.success(merged))
 		end
-		if how == "nothing new" then return done({ is = "nothing new" }) end
+		if how == "nothing new" then return done({ discriminator = "nothing new" }) end
 		if how == "merged" then
 			return newest(steps, function(result)
-				if result.is == "done" then done({ is = "merged", version = result.value }) else tell(result) end
+				if result.discriminator == "done" then done({ discriminator = "merged", version = result.value }) else tell(result) end
 			end)
 		end
 		local merges = program.merges
-		if not merges then return tell({ is = "unclear", error_message = "there are conflicts" }) end
+		if not merges then return tell({ discriminator = "unclear", error_message = "there are conflicts" }) end
 		merges.open(steps, tell, function(open)
-			if not open then return tell({ is = "unclear", error_message = "there are conflicts, but they can't be read" }) end
+			if not open then return tell({ discriminator = "unclear", error_message = "there are conflicts, but they can't be read" }) end
 			done(M.conflicted(merges, open))
 		end)
 	end
@@ -382,7 +382,7 @@ return function(options, program)
 			end
 			conflicts[i] = { path = path, before = side(one.before), ours = side(one.ours), theirs = side(one.theirs), settle = settle, settle_by_removing = function(told) return settle(nil, told) end }
 		end
-		return { is = "conflicted", conflicts = conflicts, finish = function(description, told)
+		return { discriminator = "conflicted", conflicts = conflicts, finish = function(description, told)
 			return running.queued(runner, function(steps, tell)
 				--: is(steps, Steps)
 				--: is(tell, results.ResultCallback(Version))
@@ -460,7 +460,7 @@ return function(options, program)
 					local own = results.create_operation_sequence()
 					branches.add(own, name, tell, function() branches.list(own, tell, function(found)
 						for _, one in ipairs(found) do if one.name == name then return tell(results.success(branch_of(branches, one))) end end
-						tell({ is = "unclear", error_message = "the branch was made, but isn't there" })
+						tell({ discriminator = "unclear", error_message = "the branch was made, but isn't there" })
 					end) end)
 				end) end)
 			end, told)
@@ -482,9 +482,9 @@ return function(options, program)
 					--: is(steps, Steps)
 					--: is(tell, results.ResultCallback(repositories.Got))
 					ask(steps, address, login, tell, function(for_what)
-						local got = { is = "done" }
+						local got = { discriminator = "done" }
 						--: is(got, repositories.Got)
-						if for_what then got = { is = "needs login", for_what = for_what, go_on = function(own, more) return asking(ask, own)(more) end } end
+						if for_what then got = { discriminator = "needs login", for_what = for_what, go_on = function(own, more) return asking(ask, own)(more) end } end
 						tell(results.success(got))
 					end)
 				end, told)

@@ -629,11 +629,11 @@ end
 function Cards:covered(source)
 	--: is(source, covers.Source)
 	--: returns(Optional(Kind))
-	local is = source.is
-	if is.kind == "box" then
+	local is = source.cover_shape
+	if is.discriminator == "box" then
 		local b, r = is.at, is.r
 		return { kind = COVERS.box, at = self:write_floats({ b.x0, b.y0, b.x1, b.y1, r.tlx, r.tly, r.trx, r.try, r.brx, r.bry, r.blx, r.bly }) }
-	elseif is.kind == "soft" and #is.slices <= interface.MOST_SLICES then
+	elseif is.discriminator == "soft" and #is.slices <= interface.MOST_SLICES then
 		local list = { #is.slices, is.s }
 		--: is(list, List(Number))
 		for _, slice in ipairs(is.slices) do
@@ -649,8 +649,8 @@ end
 local function extent(source)
 	--: is(source, covers.Source)
 	--: returns(Number, Number, Number, Number)
-	local is = source.is
-	if is.kind == "hole" then return extent(is.source) end
+	local is = source.cover_shape
+	if is.discriminator == "hole" then return extent(is.source) end
 	return floor(is.at.x0), floor(is.at.y0), ceil(is.at.x1), ceil(is.at.y1)
 end
 
@@ -718,8 +718,8 @@ function Target:around(left_out, x0, y0, x1, y1, cover, hole, nested, paint, col
 	--: is(cover, Kind); is(hole, Kind); is(nested, Boolean); is(paint, Kind)
 	--: is(color, Number); is(solid, Number); is(picture, Number); is(behind, Number)
 	--: returns()
-	local is, a, b, c, d = left_out.is, 0, 0, 0, 0
-	if is.kind == "box" and not self.scene then
+	local is, a, b, c, d = left_out.cover_shape, 0, 0, 0, 0
+	if is.discriminator == "box" and not self.scene then
 		-- Between its round corners it's as wide as the box.
 		local at, r = is.at, is.r
 		a, b, c, d = max(x0, ceil(at.x0)), max(y0, ceil(at.y0 + max(r.tly, r.try))), min(x1, floor(at.x1)), min(y1, floor(at.y1 - max(r.bry, r.bly)))
@@ -740,8 +740,8 @@ function Target:through(source, paint, color, solid, picture, behind)
 	local a, b, c, d = extent(source)
 	local x0, y0, x1, y1 = max(a, self.x0), max(b, self.y0), min(c, self.x1), min(d, self.y1)
 	if x0 >= x1 or y0 >= y1 then return end
-	local is, cards = source.is, self.cards
-	if is.kind == "hole" then
+	local is, cards = source.cover_shape, self.cards
+	if is.discriminator == "hole" then
 		local cover = cards:covered(is.source)
 		local hole = cover and cards:covered(is.hole)
 		if cover and hole then return self:around(is.hole, x0, y0, x1, y1, cover, hole, is.nested, paint, color, solid, picture, behind) end
@@ -848,7 +848,7 @@ function Target:image(px, w, h, x, y)
 	--: is(w, Number); is(h, Number); is(x, Number); is(y, Number)
 	--: returns()
 	if w <= 0 or h <= 0 or max(x, self.x0) >= min(x + w, self.x1) or max(y, self.y0) >= min(y + h, self.y1) then return end
-	local laid = { kind = "picture", by = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { px = px, w = w, h = h },
+	local laid = { discriminator = "picture", by = { a = 1, b = 0, c = 0, d = 1, e = -x, f = -y }, image = { px = px, w = w, h = h },
 		across = { { p0 = 0, p1 = w, u0 = 0, u1 = w, times = 1 } }, down = { { p0 = 0, p1 = h, u0 = 0, u1 = h, times = 1 } }, again = false }
 	--: is(laid, paints.Laid)
 	local paint, page = self.cards:laid(laid)
@@ -927,7 +927,7 @@ function Target:paint(source, paint, by)
 	--: returns()
 	local cards = self.cards
 	local scene = self.scene
-	if scene and paint.kind == "steps" then
+	if scene and paint.discriminator == "steps" then
 		local noted = paint.image_pyramid.changes
 		scene.looked[noted] = noted.version
 	else
@@ -936,14 +936,14 @@ function Target:paint(source, paint, by)
 	local where = { x0 = self.x0, y0 = self.y0, x1 = self.x1, y1 = self.y1, left = self.all_x0, top = self.all_y0, right = self.all_x1, bottom = self.all_y1,
 		is_going_on = self.is_going_on, is_bending = self.is_bending, later = nil }
 	--: is(where, scaled.Where)
-	if paint.kind == "planes" then
+	if paint.discriminator == "planes" then
 		local film = paint.planes
 		local own = cards.paints:plan_planes(paint, by, where, function(w, h) return cards:put_planes(film, w, h) end)
 		if not own then return end
-		if own.kind == "scaled" then return self:scaled(source, own) end
-		local place, is = cards:put_picture(own.image.px, own.image.w, own.image.h), source.is
+		if own.discriminator == "scaled" then return self:scaled(source, own) end
+		local place, is = cards:put_picture(own.image.px, own.image.w, own.image.h), source.cover_shape
 		cards.next_planes, cards.next_w, cards.next_h = paint.next_planes, own.image.w, own.image.h
-		if is.kind == "box" and not scene and has_square_corners(is.r) then
+		if is.discriminator == "box" and not scene and has_square_corners(is.r) then
 			local box = is.at
 			if box.x0 % 1 == 0 and box.y0 % 1 == 0 and box.x1 % 1 == 0 and box.y1 % 1 == 0 then
 				return self:copied(place.page.id, own.x, own.y, max(box.x0, own.x), max(box.y0, own.y), min(box.x1, own.x + own.image.w), min(box.y1, own.y + own.image.h))
@@ -955,8 +955,8 @@ function Target:paint(source, paint, by)
 	end
 	local plan = cards.paints:plan(paint, by, where)
 	if not plan then return end
-	if plan.kind == "scaled" then return self:scaled(source, plan) end
-	if plan.kind == "picture" then
+	if plan.discriminator == "scaled" then return self:scaled(source, plan) end
+	if plan.discriminator == "picture" then
 		local own, page = cards:laid(plan)
 		self:through(source, own, 0, 1, page, 0)
 		return
@@ -965,18 +965,18 @@ function Target:paint(source, paint, by)
 	local list = { cards:colors(t), t.size, t.count, t.lo, t.first, t.last }
 	--: is(list, List(Number))
 	local kind = PAINTS.linear
-	if plan.kind == "linear" then
+	if plan.discriminator == "linear" then
 		list[7], list[8], list[9], list[10] = plan.from, plan.dx, plan.dy, plan.repeats and 1 or 0
 	else
 		local b = plan.by
 		list[7], list[8], list[9], list[10], list[11], list[12] = b.a, b.b, b.c, b.d, b.e, b.f
-		if plan.kind == "radial" then
+		if plan.discriminator == "radial" then
 			kind, list[13] = PAINTS.radial, plan.repeats and 1 or 0
 		else
 			kind, list[13] = PAINTS.conic, plan.angle
 		end
 	end
-	self:through(source, { kind = kind, at = cards:write(list, plan.kind == "linear" and LINEAR or plan.kind == "radial" and CIRCLES or { true, true }) }, 0, 1, 0, 0)
+	self:through(source, { kind = kind, at = cards:write(list, plan.discriminator == "linear" and LINEAR or plan.discriminator == "radial" and CIRCLES or { true, true }) }, 0, 1, 0, 0)
 end
 
 -- Groups ----------------------------------------------------------------------------------------------------------------

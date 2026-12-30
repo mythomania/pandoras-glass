@@ -56,7 +56,7 @@ function M.read(tools, all, told)
 	--: returns(results.Operation)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(all.list(function(listed)
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local first = M.find_default_table_name(listed.value)
 		if not first then return told(results.failed("There is no table.")) end
 		-- An empty one says little about a file that has others.
@@ -67,13 +67,13 @@ function M.read(tools, all, told)
 			--: is(i, Number)
 			--: returns()
 			steps.set_current_operation(all.open(names[i] or first, function(opened)
-				if opened.is ~= "done" then return told(opened) end
+				if opened.discriminator ~= "done" then return told(opened) end
 				local table_ = opened.value
 				local function read(shape)
 					--: is(shape, Optional(tables.Shape))
 					--: returns()
-					steps.set_current_operation(table_.read_rows({ conditions = {}, order = {}, row_position = { is = "first" }, count = ROWS, from_column = 1, to_column = math.min(#table_.columns, COLUMNS) }, function(rows)
-						if rows.is ~= "done" then return told(rows) end
+					steps.set_current_operation(table_.read_rows({ conditions = {}, order = {}, row_position = { discriminator = "first" }, count = ROWS, from_column = 1, to_column = math.min(#table_.columns, COLUMNS) }, function(rows)
+						if rows.discriminator ~= "done" then return told(rows) end
 						local all_rows, begins = rows.value.rows, {}
 						--: is(begins, List(tables.Row))
 						if #all_rows == 0 and i < #names then return try(i + 1) end
@@ -84,8 +84,8 @@ function M.read(tools, all, told)
 				local read_shape = table_.read_shape
 				if not read_shape then return read(nil) end
 				steps.set_current_operation(read_shape(function(shape)
-					if shape.is == "stopped" then return told(shape) end
-					read(shape.is == "done" and shape.value or nil)
+					if shape.discriminator == "stopped" then return told(shape) end
+					read(shape.discriminator == "done" and shape.value or nil)
 				end))
 			end))
 		end

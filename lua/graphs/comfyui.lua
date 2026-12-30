@@ -66,12 +66,12 @@ local EMPTY = {} --: is(EMPTY, List(Json))
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Fields)
-	return type(value) == "table" and value.is == "object" and value.fields or NONE
+	return type(value) == "table" and value.discriminator == "object" and value.fields or NONE
 end
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return type(value) == "table" and value.is == "list" and value.items or EMPTY
+	return type(value) == "table" and value.discriminator == "list" and value.items or EMPTY
 end
 local function number_of(value)
 	--: is(value, Optional(Json))
@@ -95,7 +95,7 @@ end
 local function type_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(String))
-	if type(value) == "table" then return value.is == "list" and "COMBO" or nil end
+	if type(value) == "table" then return value.discriminator == "list" and "COMBO" or nil end
 	return id_of(value)
 end
 
@@ -127,7 +127,7 @@ local function shown(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) == "string" then return value end
-	if type(value) == "table" and value.is == "null" then return "" end
+	if type(value) == "table" and value.discriminator == "null" then return "" end
 	return json.write(value)
 end
 
@@ -153,7 +153,7 @@ local function values_of(value, names)
 	--: is(value, Optional(Json)); is(names, List(String))
 	--: returns(List(Value))
 	local out = {} --: is(out, List(Value))
-	if type(value) == "table" and value.is == "object" then
+	if type(value) == "table" and value.discriminator == "object" then
 		for _, name in ipairs(value.order or {}) do
 			local one = value.fields[name]
 			-- How videos were shown, not a setting.
@@ -243,7 +243,7 @@ local function prompt_of(own, order)
 		local kind, given = text_of(fields.class_type), fields.inputs
 		if not kind then continue end
 		local inputs, values = {}, {} --: is(inputs, List(Port)); is(values, List(Value))
-		for _, name in ipairs(type(given) == "table" and given.is == "object" and given.order or {}) do
+		for _, name in ipairs(type(given) == "table" and given.discriminator == "object" and given.order or {}) do
 			local value = fields_of(given)[name]
 			local items = items_of(value)
 			local from, port = items[1], items[2]
@@ -274,7 +274,7 @@ function M.read(text)
 	if not source then return nil, "it isn't valid JSON" end
 	-- Seeds have more digits than a Number.
 	local value, why = json.read_in_order(entries.exact(source), nil)
-	if type(value) ~= "table" or value.is ~= "object" then return nil, why or "it isn't a graph" end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil, why or "it isn't a graph" end
 	if value.fields.nodes and value.fields.links then return workflow_of(value.fields), nil end
 	return prompt_of(value.fields, value.order or {}), nil
 end

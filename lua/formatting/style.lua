@@ -31,8 +31,8 @@ local M = {}
 -- Which places: those that have one of the names in each list that is given.
 --: Where = { inside = Optional(Names), after = Optional(Names), before = Optional(Names) }
 --: Place = { inside = String, after = String, before = String }
---: Condition = { is = String, number = Number, names = Names, where = Optional(Where), of = List(Condition) }
---: Style = { is = String, choice = String, where = Optional(Where), answer = String, number = Number, condition = Optional(Condition), of = List(Style) }
+--: Condition = { discriminator = String, number = Number, names = Names, where = Optional(Where), of = List(Condition) }
+--: Style = { discriminator = String, choice = String, where = Optional(Where), answer = String, number = Number, condition = Optional(Condition), of = List(Style) }
 
 local ANSWERS = {
 	gap = { "none", "space", "line", "blank", "keep", "line or blank", "aligned" },
@@ -66,12 +66,12 @@ end
 local function answer(choice, where, text, number)
 	--: is(choice, String); is(where, Optional(Where)); is(text, String); is(number, Number)
 	--: returns(Style)
-	return { is = "answer", choice = choice, where = where, answer = text, number = number, condition = nil, of = {} }
+	return { discriminator = "answer", choice = choice, where = where, answer = text, number = number, condition = nil, of = {} }
 end
 local function several(is, of)
 	--: is(is, String); is(of, List(Style))
 	--: returns(Style)
-	return { is = is, choice = "", where = nil, answer = "", number = 0, condition = nil, of = of }
+	return { discriminator = is, choice = "", where = nil, answer = "", number = 0, condition = nil, of = of }
 end
 
 function M.gap(where, text)
@@ -125,13 +125,13 @@ end
 function M.when(condition, style)
 	--: is(condition, Condition); is(style, Style)
 	--: returns(Style)
-	return { is = "when", choice = "", where = nil, answer = "", number = 0, condition = condition, of = { style } }
+	return { discriminator = "when", choice = "", where = nil, answer = "", number = 0, condition = condition, of = { style } }
 end
 
 local function condition(is, number, names, of)
 	--: is(is, String); is(number, Number); is(names, String); is(of, List(Condition))
 	--: returns(Condition)
-	return { is = is, number = number, names = names_of(names), where = nil, of = of }
+	return { discriminator = is, number = number, names = names_of(names), where = nil, of = of }
 end
 function M.fits(width)
 	--: is(width, Number)
@@ -208,7 +208,7 @@ end
 function M.broken_at(where)
 	--: is(where, Where)
 	--: returns(Condition)
-	return { is = "broken at", number = 0, names = names_of(""), where = where, of = {} }
+	return { discriminator = "broken at", number = 0, names = names_of(""), where = where, of = {} }
 end
 function M.no(of)
 	--: is(of, Condition)
@@ -253,7 +253,7 @@ end
 local function shown(one)
 	--: is(one, Condition)
 	--: returns(String)
-	local parts = { one.is } --: is(parts, List(String))
+	local parts = { one.discriminator } --: is(parts, List(String))
 	if one.number ~= 0 then parts[#parts + 1] = tostring(one.number) end
 	if #one.names.list > 0 then parts[#parts + 1] = shown_names(one.names) end
 	if one.where then parts[#parts + 1] = shown_where(one.where) end
@@ -264,20 +264,20 @@ M.format_condition = shown
 
 -- What a style says at one place: only the answers for it, and none that can't be reached. nil if there is none.
 -- numbers: of the ties that were met
---: Said = { is = String, answer = String, number = Number, tie = Number, is_general = Boolean, condition = Optional(Condition), of = List(Said), is_certain = Boolean }
+--: Said = { discriminator = String, answer = String, number = Number, tie = Number, is_general = Boolean, condition = Optional(Condition), of = List(Said), is_certain = Boolean }
 --: Ties = { numbers = Map(Style, Number), count = Number }
 
 local function said(style, choice, place, tie, ties)
 	--: is(style, Style); is(choice, String); is(place, Place); is(tie, Number); is(ties, Ties)
 	--: returns(Optional(Said))
-	if style.is == "answer" then
+	if style.discriminator == "answer" then
 		local where = style.where
 		if style.choice ~= choice or not covers(where, place) then return nil end
 		local is_general = where ~= nil and not (where.inside and where.after and where.before)
-		return { is = "answer", answer = style.answer, number = style.number, tie = tie, is_general = is_general, condition = nil, of = {}, is_certain = true }
+		return { discriminator = "answer", answer = style.answer, number = style.number, tie = tie, is_general = is_general, condition = nil, of = {}, is_certain = true }
 	end
 	local own = tie
-	if style.is == "tie" then
+	if style.discriminator == "tie" then
 		if not ties.numbers[style] then
 			ties.count = ties.count + 1
 			ties.numbers[style] = ties.count
@@ -290,17 +290,17 @@ local function said(style, choice, place, tie, ties)
 		if inner then
 			of[#of + 1] = inner
 			is_certain = is_certain or inner.is_certain
-			if inner.is_certain and style.is ~= "together" then break end
+			if inner.is_certain and style.discriminator ~= "together" then break end
 		end
 	end
 	local only = of[1]
 	if not only then return nil end
-	if style.is == "when" then
-		return { is = "when", answer = "", number = 0, tie = own, is_general = false, condition = style.condition, of = of, is_certain = false }
+	if style.discriminator == "when" then
+		return { discriminator = "when", answer = "", number = 0, tie = own, is_general = false, condition = style.condition, of = of, is_certain = false }
 	elseif #of == 1 then
 		return only
 	end
-	return { is = style.is == "together" and "together" or "first", answer = "", number = 0, tie = own, is_general = false, condition = nil, of = of, is_certain = is_certain }
+	return { discriminator = style.discriminator == "together" and "together" or "first", answer = "", number = 0, tie = own, is_general = false, condition = nil, of = of, is_certain = is_certain }
 end
 function M.new_ties()
 	--: returns(Ties)
@@ -321,7 +321,7 @@ function M.cases(one)
 	local function add(inner, conditions)
 		--: is(inner, Said); is(conditions, List(Condition))
 		--: returns()
-		if inner.is == "answer" then
+		if inner.discriminator == "answer" then
 			out[#out + 1] = { answer = inner.answer, number = inner.number, tie = inner.tie, is_general = inner.is_general, conditions = conditions }
 			return
 		end
@@ -345,15 +345,15 @@ end
 local function holds(one, truth)
 	--: is(one, Condition); is(truth, Truth)
 	--: returns(Boolean)
-	if one.is == "no" then
+	if one.discriminator == "no" then
 		local inner = one.of[1]
 		return inner ~= nil and not holds(inner, truth)
-	elseif one.is == "all" then
+	elseif one.discriminator == "all" then
 		for _, inner in ipairs(one.of) do
 			if not holds(inner, truth) then return false end
 		end
 		return true
-	elseif one.is == "any" then
+	elseif one.discriminator == "any" then
 		for _, inner in ipairs(one.of) do
 			if holds(inner, truth) then return true end
 		end
@@ -366,14 +366,14 @@ end
 local function decide(one, truth)
 	--: is(one, Said); is(truth, Truth)
 	--: returns(Optional(Said), Optional(Said))
-	if one.is == "answer" then return one, nil end
+	if one.discriminator == "answer" then return one, nil end
 	if one.condition and not holds(one.condition, truth) then return nil, nil end
 	local found = nil --: is(found, Optional(Said))
 	for _, inner in ipairs(one.of) do
 		local own, other = decide(inner, truth)
 		if other then return own, other end
 		if own then
-			if one.is ~= "together" then return own, nil end
+			if one.discriminator ~= "together" then return own, nil end
 			if found and (found.answer ~= own.answer or found.number ~= own.number) then return found, own end
 			found = found or own
 		end
@@ -408,19 +408,19 @@ local WIDER = { ["first line fits"] = 1, fits = 2 } --: is(WIDER, Map(String, Nu
 local function implies(a, b)
 	--: is(a, Condition); is(b, Condition)
 	--: returns(Boolean)
-	local x, y = WIDER[a.is], WIDER[b.is]
+	local x, y = WIDER[a.discriminator], WIDER[b.discriminator]
 	if x and y then return y <= x and b.number >= a.number end
-	if a.is ~= b.is then return false end
-	if a.is == "last opens" or a.is == "next fits" then return b.number >= a.number end
-	if a.is == "next spans" or a.is == "last spans" then return b.number <= a.number end
-	if a.is == "next is" or a.is == "last is" or a.is == "inside" or a.is == "only" or a.is == "ends with" then return is_part(a.names, b.names) end
-	if a.is == "more than" then return b.number <= a.number and is_part(a.names, b.names) end
+	if a.discriminator ~= b.discriminator then return false end
+	if a.discriminator == "last opens" or a.discriminator == "next fits" then return b.number >= a.number end
+	if a.discriminator == "next spans" or a.discriminator == "last spans" then return b.number <= a.number end
+	if a.discriminator == "next is" or a.discriminator == "last is" or a.discriminator == "inside" or a.discriminator == "only" or a.discriminator == "ends with" then return is_part(a.names, b.names) end
+	if a.discriminator == "more than" then return b.number <= a.number and is_part(a.names, b.names) end
 	return false
 end
 local function excludes(a, b)
 	--: is(a, Condition); is(b, Condition)
 	--: returns(Boolean)
-	return a.is == b.is and (a.is == "next is" or a.is == "last is" or a.is == "inside" or a.is == "ends with") and is_apart(a.names, b.names)
+	return a.discriminator == b.discriminator and (a.discriminator == "next is" or a.discriminator == "last is" or a.discriminator == "inside" or a.discriminator == "ends with") and is_apart(a.names, b.names)
 end
 
 -- More conditions than this at one place aren't gone through.
@@ -434,7 +434,7 @@ local function every_truth(some, neighbors, each)
 	local function collect(one)
 		--: is(one, Condition)
 		--: returns()
-		if one.is == "no" or one.is == "all" or one.is == "any" then
+		if one.discriminator == "no" or one.discriminator == "all" or one.discriminator == "any" then
 			for _, inner in ipairs(one.of) do collect(inner) end
 		elseif not known[shown(one)] then
 			known[shown(one)] = true
@@ -456,7 +456,7 @@ local function every_truth(some, neighbors, each)
 		--: returns(Boolean)
 		local own = atoms[index]
 		if not own then return false end
-		local kinds = own.is == "next is" and neighbors.next or own.is == "last is" and neighbors.last or nil
+		local kinds = own.discriminator == "next is" and neighbors.next or own.discriminator == "last is" and neighbors.last or nil
 		if kinds then
 			local is_some, is_other = false, false
 			for kind in pairs(kinds) do
@@ -564,7 +564,7 @@ function M.faults(style, questions)
 		--: returns()
 		if one.where then check_where(one.where) end
 		if one.condition then check_condition(one.condition) end
-		if one.is == "answer" then
+		if one.discriminator == "answer" then
 			local answers, is_there = ANSWERS[one.choice] or questions.spellings[one.choice], false
 			if not answers then
 				fault("unknown", "there is no choice " .. one.choice)
@@ -628,7 +628,7 @@ function M.faults(style, questions)
 		local own = ask("run", { inside = join.parent, after = join.field, before = join.child }, "of " .. join.child .. " as " .. join.field .. " of " .. join.parent, { next = nil, last = nil }, nil)
 		for _, case in ipairs(M.cases(own)) do
 			local only = case.conditions[1]
-			if only and (#case.conditions > 1 or only.is ~= "same operator" or case.answer ~= "joined") then
+			if only and (#case.conditions > 1 or only.discriminator ~= "same operator" or case.answer ~= "joined") then
 				fault("not allowed", "whether " .. join.child .. " as " .. join.field .. " of " .. join.parent .. " is joined to it depends on something, and only same_operator() can join two")
 				break
 			end
@@ -704,7 +704,7 @@ function M.faults(style, questions)
 		--: is(one, Condition)
 		--: returns()
 		local where = one.where
-		if one.is == "broken at" and where and not asked[shown(one)] then
+		if one.discriminator == "broken at" and where and not asked[shown(one)] then
 			asked[shown(one)] = true
 			local text = shown(one)
 			for _, known in ipairs(questions.places) do

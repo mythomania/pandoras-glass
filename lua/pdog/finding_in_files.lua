@@ -331,14 +331,14 @@ return function(o)
 			for _, id in ipairs(TYPED) do
 				local field, label = typed[id], LABELS[id] or ""
 				if field then
-					lines[#lines + 1] = { kind = "text", key = id .. "_label", style_rule = sheet[id .. "_label"], text = label }
-					lines[#lines + 1] = { kind = "field", key = id, style_rule = sheet[id], label = label, field = field, on_editing_ended = function(how)
+					lines[#lines + 1] = { discriminator = "text", key = id .. "_label", style_rule = sheet[id .. "_label"], text = label }
+					lines[#lines + 1] = { discriminator = "field", key = id, style_rule = sheet[id], label = label, field = field, on_editing_ended = function(how)
 						if how == "enter" and (id == "find" or id == "include" or id == "exclude") then search() end
 					end }
 				end
 			end
 			for _, id in ipairs(CHECKS) do
-				options[#options + 1] = { kind = "check", key = id, text = LABELS[id] or "", checked_state = checks[id] and "true" or "false", set = function(so)
+				options[#options + 1] = { discriminator = "check", key = id, text = LABELS[id] or "", checked_state = checks[id] and "true" or "false", set = function(so)
 					checks[id] = so
 					search_soon()
 					around.on_state_changed()
@@ -349,7 +349,7 @@ return function(o)
 			local function button(key, text, off, press)
 				--: is(key, String); is(text, String); is(off, Boolean); is(press, Function({}, {}))
 				--: returns()
-				below[#below + 1] = { kind = "button", key = key, style_rule = sheet.choice, text = text, is_disabled = off, press = press }
+				below[#below + 1] = { discriminator = "button", key = key, style_rule = sheet.choice, text = text, is_disabled = off, press = press }
 			end
 			if deletes then
 				-- First, so that a second click on "Delete matches…" deletes nothing. It has the same key, so that it gets the keyboard focus from there.
@@ -359,21 +359,21 @@ return function(o)
 				if replaces() then button("apply", "Replace", not can_apply(), apply) else button("delete", around.label("delete_matches"), not is_ready(), function() set_deletes(true) end) end
 				button("close", around.label("close_search"), false, close)
 			end
-			below[#below + 1] = { kind = "text", key = "status", style_rule = sheet.status, text = status(), live = "status" }
+			below[#below + 1] = { discriminator = "text", key = "status", style_rule = sheet.status, text = status(), live = "status" }
 			-- Only where it makes a difference that somebody notices.
 			local info, now = indexing and indexing.info(), skipped
 			if indexing and info and not info.is_done then
-				below[#below + 1] = { kind = "text", key = "index_state", style_rule = sheet.status, text = info.said }
+				below[#below + 1] = { discriminator = "text", key = "index_state", style_rule = sheet.status, text = info.said }
 				button("indexed", around.label("indexed_folders"), false, indexing.open)
 			elseif indexing and not info and not is_searching and now and now.bytes > WORTH_INDEXING and indexing.can_add() then
-				below[#below + 1] = { kind = "text", key = "index_about", style_rule = sheet.status, text = ("Read %.0f MB. An index would take about %.0f MB."):format(now.bytes / 1e6, now.bytes * INDEX_SIZE / 1e6) }
+				below[#below + 1] = { discriminator = "text", key = "index_about", style_rule = sheet.status, text = ("Read %.0f MB. An index would take about %.0f MB."):format(now.bytes / 1e6, now.bytes * INDEX_SIZE / 1e6) }
 				button("index", around.label("index_folder"), false, indexing.add)
 			end
-			local top = { { kind = "group", key = "typed", style_rule = sheet.typed, children = lines }, { kind = "group", key = "options", style_rule = sheet.options, children = options },
-				{ kind = "group", key = "below", style_rule = sheet.options, children = below } } --: is(top, List(things.PageElement))
+			local top = { { discriminator = "group", key = "typed", style_rule = sheet.typed, children = lines }, { discriminator = "group", key = "options", style_rule = sheet.options, children = options },
+				{ discriminator = "group", key = "below", style_rule = sheet.options, children = below } } --: is(top, List(things.PageElement))
 			local trouble = own and own:find_error_message()
-			if trouble then top[#top + 1] = { kind = "text", key = "trouble", style_rule = sheet.status, text = trouble, live = "alert" } end
-			if not own then return { title = around.resource.name, style_sheet = sheet, top = top, main = { kind = "text", key = "nothing", text = "" } } end
+			if trouble then top[#top + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.status, text = trouble, live = "alert" } end
+			if not own then return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "text", key = "nothing", text = "" } } end
 			return { title = around.resource.name, style_sheet = sheet, top = top, main = own:main(), sidebar = own:create_side_panel(sheet.row) }
 		end
 
@@ -393,7 +393,7 @@ return function(o)
 			local out = {} --: is(out, Map(String, Json))
 			for _, id in ipairs(TYPED) do out[id] = typed_in(id) end
 			for _, id in ipairs(CHECKS) do out[id] = checks[id] == true end
-			return { is = "object", fields = out }
+			return { discriminator = "object", fields = out }
 		end, actions = function()
 			noted:read("page")
 			local out = {} --: is(out, List(invoking.Action))

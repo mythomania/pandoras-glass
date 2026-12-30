@@ -19,33 +19,33 @@ local task_watched = require("tasks.task_watched")
 --: Saying = { block = document_watched.Block, properties = List(property_watched.Property) }
 --: TaskThere = { block = Optional(document_watched.Block), task = task_watched.Task }
 --: Page = { note = Note, document = document_watched.Document, links = List(Link), sayings = List(Saying), tasks = List(TaskThere), board = Optional(board_watched.File) }
---: ToNote = { is = "note", part = Optional(watching.Content), open = Function({ results.ResultCallback(notebook.Spot) }, { results.Operation }) }
---: ToAddress = { is = "address", address = watching.Content }
---: ToNothing = { is = "nothing yet", title = watching.Content }
+--: ToNote = { discriminator = "note", part = Optional(watching.Content), open = Function({ results.ResultCallback(notebook.Spot) }, { results.Operation }) }
+--: ToAddress = { discriminator = "address", address = watching.Content }
+--: ToNothing = { discriminator = "nothing yet", title = watching.Content }
 --: Target = OneOf(ToNote, notebook.ToFile, ToAddress, ToNothing, notebook.ToUnknown)
 --: Link = { block = Optional(document_watched.TextBlock), from_byte = Number, to_byte = Number, property_name = Optional(String), is_embedded = Boolean, to = Target }
 --: Spot = { page = Page, block = Optional(document_watched.Block), is_part_lost = Boolean }
 --: Reference = { page = Page, link = Link }
---: GoalNote = { is = "note", page = Page, block = Optional(document_watched.Block) }
+--: GoalNote = { discriminator = "note", page = Page, block = Optional(document_watched.Block) }
 --: Goal = OneOf(GoalNote, notebook.ToFile, ToAddress, ToNothing)
---: NewNote = { is = "new note", title = Optional(watching.Content), day = Optional(days.Day), blocks = List(document_watched.Block), properties = List(property_watched.Property), board = Optional(board_watched.File), links = Optional(List(NewNoteLink)) }
---: GoalNew = { is = "new note", note = NewNote, block = Optional(document_watched.Block) }
+--: NewNote = { discriminator = "new note", title = Optional(watching.Content), day = Optional(days.Day), blocks = List(document_watched.Block), properties = List(property_watched.Property), board = Optional(board_watched.File), links = Optional(List(NewNoteLink)) }
+--: GoalNew = { discriminator = "new note", note = NewNote, block = Optional(document_watched.Block) }
 --: GoalOfNew = OneOf(GoalNote, notebook.ToFile, ToAddress, ToNothing, GoalNew)
 --: NewNoteLink = { block = document_watched.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = GoalOfNew }
---: NewBoard = { is = "new board", page = Page, board = board_watched.File }
---: NewContent = { is = "new content", page = Page, document = document_watched.Document, should_merge = Optional(Boolean) }
---: NewTitle = { is = "new title", note = Note, title = watching.Content }
---: NewProperties = { is = "new properties", note = Note, taken = List(property_watched.Property), put = List(property_watched.Property) }
---: NewHeading = { is = "new heading", page = Page, block = document_watched.TextBlock, text = watching.Content }
---: NewSayings = { is = "new sayings", page = Page, block = document_watched.Block, taken = List(property_watched.Property), put = List(property_watched.Property) }
---: NewLink = { is = "new link", page = Page, block = document_watched.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
---: Removal = { is = "removal", note = Note }
+--: NewBoard = { discriminator = "new board", page = Page, board = board_watched.File }
+--: NewContent = { discriminator = "new content", page = Page, document = document_watched.Document, should_merge = Optional(Boolean) }
+--: NewTitle = { discriminator = "new title", note = Note, title = watching.Content }
+--: NewProperties = { discriminator = "new properties", note = Note, taken = List(property_watched.Property), put = List(property_watched.Property) }
+--: NewHeading = { discriminator = "new heading", page = Page, block = document_watched.TextBlock, text = watching.Content }
+--: NewSayings = { discriminator = "new sayings", page = Page, block = document_watched.Block, taken = List(property_watched.Property), put = List(property_watched.Property) }
+--: NewLink = { discriminator = "new link", page = Page, block = document_watched.TextBlock, from_byte = Number, to_byte = Number, is_embedded = Boolean, to = Goal }
+--: Removal = { discriminator = "removal", note = Note }
 --: Edit = OneOf(NewNote, NewContent, NewBoard, NewTitle, NewProperties, NewHeading, NewSayings, NewLink, Removal)
 --: Changed = { notes = List(Note), count_others = Number, losses = List(results.DataLoss), undo = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
 --: Foreseen = { pages = List(Page), count_others = Number, losses = List(results.DataLoss) }
---: NoteAdded = { is = "added", note = Note }
---: NoteChanged = { is = "changed", note = Note }
---: NoteRemoved = { is = "removed", note = Note }
+--: NoteAdded = { discriminator = "added", note = Note }
+--: NoteChanged = { discriminator = "changed", note = Note }
+--: NoteRemoved = { discriminator = "removed", note = Note }
 --: Happening = OneOf(NoteAdded, NoteChanged, NoteRemoved)
 --: AttachedFile_read = { does = "notebook.AttachedFile.read", on = notebook.AttachedFile, result = Optional(results.Result(watching.Content)) }
 --: Note_read = { does = "notebook.Note.read", on = Note, result = Optional(results.Result(Page)) }
@@ -395,7 +395,7 @@ function kinds.ToNote(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.ToNote)
 		--: returns(ToNote)
-		local own = { is = "note", part = watching.optional(watching.content(keeps(watcher, "ToNote.part"))).create_observed_value(value.part), open = value.open } --: is(own, ToNote)
+		local own = { discriminator = "note", part = watching.optional(watching.content(keeps(watcher, "ToNote.part"))).create_observed_value(value.part), open = value.open } --: is(own, ToNote)
 		if keeps(watcher, "ToNote.part") then ToNote_whole[own] = value end
 		return own
 	end
@@ -411,7 +411,7 @@ function kinds.ToNote(watcher)
 		local kept = {} --: is(kept, List(notebook.ToNote))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "note",
+			discriminator = "note",
 			part = value.part,
 			open = watching.wrap_async_function(own_open, kinds.Spot(watcher), watcher.began, function(result)
 				local call = { does = "notebook.ToNote.open", on = on(), result = result } --: is(call, ToNote_open)
@@ -443,13 +443,13 @@ function kinds.ToFile(watcher)
 	local function unwrap(value)
 		--: is(value, notebook.ToFile)
 		--: returns(notebook.ToFile)
-		return { is = "file", file = kinds.AttachedFile(watcher).unwrap(value.file) }
+		return { discriminator = "file", file = kinds.AttachedFile(watcher).unwrap(value.file) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.ToFile)
 		--: returns(notebook.ToFile)
 		return {
-			is = "file",
+			discriminator = "file",
 			file = kinds.AttachedFile(watcher).wrap(value.file),
 		}
 	end
@@ -473,7 +473,7 @@ function kinds.ToAddress(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.ToAddress)
 		--: returns(ToAddress)
-		local own = { is = "address", address = watching.content(keeps(watcher, "ToAddress.address")).create_observed_value(value.address) } --: is(own, ToAddress)
+		local own = { discriminator = "address", address = watching.content(keeps(watcher, "ToAddress.address")).create_observed_value(value.address) } --: is(own, ToAddress)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -490,7 +490,7 @@ function kinds.ToNothing(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.ToNothing)
 		--: returns(ToNothing)
-		local own = { is = "nothing yet", title = watching.content(keeps(watcher, "ToNothing.title")).create_observed_value(value.title) } --: is(own, ToNothing)
+		local own = { discriminator = "nothing yet", title = watching.content(keeps(watcher, "ToNothing.title")).create_observed_value(value.title) } --: is(own, ToNothing)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -518,28 +518,28 @@ function kinds.Target(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Target)
 		--: returns(Target)
-		if value.is == "note" then return kinds.ToNote(watcher).create_observed_value(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).create_observed_value(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).create_observed_value(value)
-		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).create_observed_value(value)
+		if value.discriminator == "note" then return kinds.ToNote(watcher).create_observed_value(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).create_observed_value(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).create_observed_value(value)
+		elseif value.discriminator == "nothing yet" then return kinds.ToNothing(watcher).create_observed_value(value)
 		else return kinds.ToUnknown(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Target)
 		--: returns(notebook.Target)
-		if value.is == "note" then return kinds.ToNote(watcher).unwrap(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).unwrap(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).unwrap(value)
-		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).unwrap(value)
+		if value.discriminator == "note" then return kinds.ToNote(watcher).unwrap(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).unwrap(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).unwrap(value)
+		elseif value.discriminator == "nothing yet" then return kinds.ToNothing(watcher).unwrap(value)
 		else return kinds.ToUnknown(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notebook.Target)
 		--: returns(notebook.Target)
-		if value.is == "note" then return kinds.ToNote(watcher).wrap(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).wrap(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
-		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).wrap(value)
+		if value.discriminator == "note" then return kinds.ToNote(watcher).wrap(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).wrap(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).wrap(value)
+		elseif value.discriminator == "nothing yet" then return kinds.ToNothing(watcher).wrap(value)
 		else return kinds.ToUnknown(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -547,20 +547,20 @@ end
 function texts.Target(value)
 	--: is(value, Target)
 	--: returns(String)
-		if value.is == "note" then return texts.ToNote(value)
-		elseif value.is == "file" then return texts.ToFile(value)
-		elseif value.is == "address" then return texts.ToAddress(value)
-		elseif value.is == "nothing yet" then return texts.ToNothing(value)
+		if value.discriminator == "note" then return texts.ToNote(value)
+		elseif value.discriminator == "file" then return texts.ToFile(value)
+		elseif value.discriminator == "address" then return texts.ToAddress(value)
+		elseif value.discriminator == "nothing yet" then return texts.ToNothing(value)
 		else return texts.ToUnknown(value) end
 end
 function walks.Target(value, visitor)
 	--: is(value, Target)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "note" then walks.ToNote(value, visitor)
-		elseif value.is == "file" then walks.ToFile(value, visitor)
-		elseif value.is == "address" then return
-		elseif value.is == "nothing yet" then return
+		if value.discriminator == "note" then walks.ToNote(value, visitor)
+		elseif value.discriminator == "file" then walks.ToFile(value, visitor)
+		elseif value.discriminator == "address" then return
+		elseif value.discriminator == "nothing yet" then return
 		else return end
 end
 
@@ -684,19 +684,19 @@ function kinds.GoalNote(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.GoalNote)
 		--: returns(GoalNote)
-		local own = { is = "note", page = kinds.Page(watcher).create_observed_value(value.page), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNote)
+		local own = { discriminator = "note", page = kinds.Page(watcher).create_observed_value(value.page), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNote)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.GoalNote)
 		--: returns(notebook.GoalNote)
-		return { is = "note", page = kinds.Page(watcher).unwrap(value.page), block = value.block }
+		return { discriminator = "note", page = kinds.Page(watcher).unwrap(value.page), block = value.block }
 	end
 	local function wrap(value)
 		--: is(value, notebook.GoalNote)
 		--: returns(notebook.GoalNote)
 		return {
-			is = "note",
+			discriminator = "note",
 			page = kinds.Page(watcher).wrap(value.page),
 			block = value.block,
 		}
@@ -721,25 +721,25 @@ function kinds.Goal(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Goal)
 		--: returns(Goal)
-		if value.is == "note" then return kinds.GoalNote(watcher).create_observed_value(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).create_observed_value(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).create_observed_value(value)
+		if value.discriminator == "note" then return kinds.GoalNote(watcher).create_observed_value(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).create_observed_value(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).create_observed_value(value)
 		else return kinds.ToNothing(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Goal)
 		--: returns(notebook.Goal)
-		if value.is == "note" then return kinds.GoalNote(watcher).unwrap(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).unwrap(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).unwrap(value)
+		if value.discriminator == "note" then return kinds.GoalNote(watcher).unwrap(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).unwrap(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).unwrap(value)
 		else return kinds.ToNothing(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notebook.Goal)
 		--: returns(notebook.Goal)
-		if value.is == "note" then return kinds.GoalNote(watcher).wrap(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).wrap(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
+		if value.discriminator == "note" then return kinds.GoalNote(watcher).wrap(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).wrap(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).wrap(value)
 		else return kinds.ToNothing(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -747,18 +747,18 @@ end
 function texts.Goal(value)
 	--: is(value, Goal)
 	--: returns(String)
-		if value.is == "note" then return texts.GoalNote(value)
-		elseif value.is == "file" then return texts.ToFile(value)
-		elseif value.is == "address" then return texts.ToAddress(value)
+		if value.discriminator == "note" then return texts.GoalNote(value)
+		elseif value.discriminator == "file" then return texts.ToFile(value)
+		elseif value.discriminator == "address" then return texts.ToAddress(value)
 		else return texts.ToNothing(value) end
 end
 function walks.Goal(value, visitor)
 	--: is(value, Goal)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "note" then walks.GoalNote(value, visitor)
-		elseif value.is == "file" then walks.ToFile(value, visitor)
-		elseif value.is == "address" then return
+		if value.discriminator == "note" then walks.GoalNote(value, visitor)
+		elseif value.discriminator == "file" then walks.ToFile(value, visitor)
+		elseif value.discriminator == "address" then return
 		else return end
 end
 
@@ -768,19 +768,19 @@ function kinds.NewNote(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewNote)
 		--: returns(NewNote)
-		local own = { is = "new note", title = watching.optional(watching.content(keeps(watcher, "NewNote.title"))).create_observed_value(value.title), day = value.day, blocks = watching.list(kind_document_Block(watcher)).create_observed_value(value.blocks), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), board = watching.optional(kind_board_File(watcher)).create_observed_value(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).create_observed_value(value.links) } --: is(own, NewNote)
+		local own = { discriminator = "new note", title = watching.optional(watching.content(keeps(watcher, "NewNote.title"))).create_observed_value(value.title), day = value.day, blocks = watching.list(kind_document_Block(watcher)).create_observed_value(value.blocks), properties = watching.list(kind_property_Property(watcher)).create_observed_value(value.properties), board = watching.optional(kind_board_File(watcher)).create_observed_value(value.board), links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).create_observed_value(value.links) } --: is(own, NewNote)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewNote)
 		--: returns(notebook.NewNote)
-		return { is = "new note", title = value.title, day = value.day, blocks = value.blocks, properties = value.properties, board = value.board, links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).unwrap(value.links) }
+		return { discriminator = "new note", title = value.title, day = value.day, blocks = value.blocks, properties = value.properties, board = value.board, links = watching.optional(watching.list(kinds.NewNoteLink(watcher))).unwrap(value.links) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewNote)
 		--: returns(notebook.NewNote)
 		return {
-			is = "new note",
+			discriminator = "new note",
 			title = value.title,
 			day = value.day,
 			blocks = value.blocks,
@@ -809,19 +809,19 @@ function kinds.GoalNew(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.GoalNew)
 		--: returns(GoalNew)
-		local own = { is = "new note", note = kinds.NewNote(watcher).create_observed_value(value.note), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNew)
+		local own = { discriminator = "new note", note = kinds.NewNote(watcher).create_observed_value(value.note), block = watching.optional(kind_document_Block(watcher)).create_observed_value(value.block) } --: is(own, GoalNew)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.GoalNew)
 		--: returns(notebook.GoalNew)
-		return { is = "new note", note = kinds.NewNote(watcher).unwrap(value.note), block = value.block }
+		return { discriminator = "new note", note = kinds.NewNote(watcher).unwrap(value.note), block = value.block }
 	end
 	local function wrap(value)
 		--: is(value, notebook.GoalNew)
 		--: returns(notebook.GoalNew)
 		return {
-			is = "new note",
+			discriminator = "new note",
 			note = kinds.NewNote(watcher).wrap(value.note),
 			block = value.block,
 		}
@@ -846,28 +846,28 @@ function kinds.GoalOfNew(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.GoalOfNew)
 		--: returns(GoalOfNew)
-		if value.is == "note" then return kinds.GoalNote(watcher).create_observed_value(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).create_observed_value(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).create_observed_value(value)
-		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).create_observed_value(value)
+		if value.discriminator == "note" then return kinds.GoalNote(watcher).create_observed_value(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).create_observed_value(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).create_observed_value(value)
+		elseif value.discriminator == "nothing yet" then return kinds.ToNothing(watcher).create_observed_value(value)
 		else return kinds.GoalNew(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, notebook.GoalOfNew)
 		--: returns(notebook.GoalOfNew)
-		if value.is == "note" then return kinds.GoalNote(watcher).unwrap(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).unwrap(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).unwrap(value)
-		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).unwrap(value)
+		if value.discriminator == "note" then return kinds.GoalNote(watcher).unwrap(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).unwrap(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).unwrap(value)
+		elseif value.discriminator == "nothing yet" then return kinds.ToNothing(watcher).unwrap(value)
 		else return kinds.GoalNew(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notebook.GoalOfNew)
 		--: returns(notebook.GoalOfNew)
-		if value.is == "note" then return kinds.GoalNote(watcher).wrap(value)
-		elseif value.is == "file" then return kinds.ToFile(watcher).wrap(value)
-		elseif value.is == "address" then return kinds.ToAddress(watcher).wrap(value)
-		elseif value.is == "nothing yet" then return kinds.ToNothing(watcher).wrap(value)
+		if value.discriminator == "note" then return kinds.GoalNote(watcher).wrap(value)
+		elseif value.discriminator == "file" then return kinds.ToFile(watcher).wrap(value)
+		elseif value.discriminator == "address" then return kinds.ToAddress(watcher).wrap(value)
+		elseif value.discriminator == "nothing yet" then return kinds.ToNothing(watcher).wrap(value)
 		else return kinds.GoalNew(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -875,20 +875,20 @@ end
 function texts.GoalOfNew(value)
 	--: is(value, GoalOfNew)
 	--: returns(String)
-		if value.is == "note" then return texts.GoalNote(value)
-		elseif value.is == "file" then return texts.ToFile(value)
-		elseif value.is == "address" then return texts.ToAddress(value)
-		elseif value.is == "nothing yet" then return texts.ToNothing(value)
+		if value.discriminator == "note" then return texts.GoalNote(value)
+		elseif value.discriminator == "file" then return texts.ToFile(value)
+		elseif value.discriminator == "address" then return texts.ToAddress(value)
+		elseif value.discriminator == "nothing yet" then return texts.ToNothing(value)
 		else return texts.GoalNew(value) end
 end
 function walks.GoalOfNew(value, visitor)
 	--: is(value, GoalOfNew)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "note" then walks.GoalNote(value, visitor)
-		elseif value.is == "file" then walks.ToFile(value, visitor)
-		elseif value.is == "address" then return
-		elseif value.is == "nothing yet" then return
+		if value.discriminator == "note" then walks.GoalNote(value, visitor)
+		elseif value.discriminator == "file" then walks.ToFile(value, visitor)
+		elseif value.discriminator == "address" then return
+		elseif value.discriminator == "nothing yet" then return
 		else walks.GoalNew(value, visitor) end
 end
 
@@ -937,19 +937,19 @@ function kinds.NewBoard(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewBoard)
 		--: returns(NewBoard)
-		local own = { is = "new board", page = kinds.Page(watcher).create_observed_value(value.page), board = kind_board_File(watcher).create_observed_value(value.board) } --: is(own, NewBoard)
+		local own = { discriminator = "new board", page = kinds.Page(watcher).create_observed_value(value.page), board = kind_board_File(watcher).create_observed_value(value.board) } --: is(own, NewBoard)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewBoard)
 		--: returns(notebook.NewBoard)
-		return { is = "new board", page = kinds.Page(watcher).unwrap(value.page), board = value.board }
+		return { discriminator = "new board", page = kinds.Page(watcher).unwrap(value.page), board = value.board }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewBoard)
 		--: returns(notebook.NewBoard)
 		return {
-			is = "new board",
+			discriminator = "new board",
 			page = kinds.Page(watcher).wrap(value.page),
 			board = value.board,
 		}
@@ -974,19 +974,19 @@ function kinds.NewContent(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewContent)
 		--: returns(NewContent)
-		local own = { is = "new content", page = kinds.Page(watcher).create_observed_value(value.page), document = kind_document_Document(watcher).create_observed_value(value.document), should_merge = value.should_merge } --: is(own, NewContent)
+		local own = { discriminator = "new content", page = kinds.Page(watcher).create_observed_value(value.page), document = kind_document_Document(watcher).create_observed_value(value.document), should_merge = value.should_merge } --: is(own, NewContent)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewContent)
 		--: returns(notebook.NewContent)
-		return { is = "new content", page = kinds.Page(watcher).unwrap(value.page), document = kind_document_Document(watcher).unwrap(value.document), should_merge = value.should_merge }
+		return { discriminator = "new content", page = kinds.Page(watcher).unwrap(value.page), document = kind_document_Document(watcher).unwrap(value.document), should_merge = value.should_merge }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewContent)
 		--: returns(notebook.NewContent)
 		return {
-			is = "new content",
+			discriminator = "new content",
 			page = kinds.Page(watcher).wrap(value.page),
 			document = kind_document_Document(watcher).wrap(value.document),
 			should_merge = value.should_merge,
@@ -1013,19 +1013,19 @@ function kinds.NewTitle(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewTitle)
 		--: returns(NewTitle)
-		local own = { is = "new title", note = kinds.Note(watcher).create_observed_value(value.note), title = watching.content(keeps(watcher, "NewTitle.title")).create_observed_value(value.title) } --: is(own, NewTitle)
+		local own = { discriminator = "new title", note = kinds.Note(watcher).create_observed_value(value.note), title = watching.content(keeps(watcher, "NewTitle.title")).create_observed_value(value.title) } --: is(own, NewTitle)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewTitle)
 		--: returns(notebook.NewTitle)
-		return { is = "new title", note = kinds.Note(watcher).unwrap(value.note), title = value.title }
+		return { discriminator = "new title", note = kinds.Note(watcher).unwrap(value.note), title = value.title }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewTitle)
 		--: returns(notebook.NewTitle)
 		return {
-			is = "new title",
+			discriminator = "new title",
 			note = kinds.Note(watcher).wrap(value.note),
 			title = value.title,
 		}
@@ -1050,19 +1050,19 @@ function kinds.NewProperties(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewProperties)
 		--: returns(NewProperties)
-		local own = { is = "new properties", note = kinds.Note(watcher).create_observed_value(value.note), taken = watching.list(kind_property_Property(watcher)).create_observed_value(value.taken), put = watching.list(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewProperties)
+		local own = { discriminator = "new properties", note = kinds.Note(watcher).create_observed_value(value.note), taken = watching.list(kind_property_Property(watcher)).create_observed_value(value.taken), put = watching.list(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewProperties)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewProperties)
 		--: returns(notebook.NewProperties)
-		return { is = "new properties", note = kinds.Note(watcher).unwrap(value.note), taken = value.taken, put = value.put }
+		return { discriminator = "new properties", note = kinds.Note(watcher).unwrap(value.note), taken = value.taken, put = value.put }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewProperties)
 		--: returns(notebook.NewProperties)
 		return {
-			is = "new properties",
+			discriminator = "new properties",
 			note = kinds.Note(watcher).wrap(value.note),
 			taken = value.taken,
 			put = value.put,
@@ -1088,19 +1088,19 @@ function kinds.NewHeading(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewHeading)
 		--: returns(NewHeading)
-		local own = { is = "new heading", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_TextBlock(watcher).create_observed_value(value.block), text = watching.content(keeps(watcher, "NewHeading.text")).create_observed_value(value.text) } --: is(own, NewHeading)
+		local own = { discriminator = "new heading", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_TextBlock(watcher).create_observed_value(value.block), text = watching.content(keeps(watcher, "NewHeading.text")).create_observed_value(value.text) } --: is(own, NewHeading)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewHeading)
 		--: returns(notebook.NewHeading)
-		return { is = "new heading", page = kinds.Page(watcher).unwrap(value.page), block = value.block, text = value.text }
+		return { discriminator = "new heading", page = kinds.Page(watcher).unwrap(value.page), block = value.block, text = value.text }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewHeading)
 		--: returns(notebook.NewHeading)
 		return {
-			is = "new heading",
+			discriminator = "new heading",
 			page = kinds.Page(watcher).wrap(value.page),
 			block = value.block,
 			text = value.text,
@@ -1126,19 +1126,19 @@ function kinds.NewSayings(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewSayings)
 		--: returns(NewSayings)
-		local own = { is = "new sayings", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_Block(watcher).create_observed_value(value.block), taken = watching.list(kind_property_Property(watcher)).create_observed_value(value.taken), put = watching.list(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewSayings)
+		local own = { discriminator = "new sayings", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_Block(watcher).create_observed_value(value.block), taken = watching.list(kind_property_Property(watcher)).create_observed_value(value.taken), put = watching.list(kind_property_Property(watcher)).create_observed_value(value.put) } --: is(own, NewSayings)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewSayings)
 		--: returns(notebook.NewSayings)
-		return { is = "new sayings", page = kinds.Page(watcher).unwrap(value.page), block = value.block, taken = value.taken, put = value.put }
+		return { discriminator = "new sayings", page = kinds.Page(watcher).unwrap(value.page), block = value.block, taken = value.taken, put = value.put }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewSayings)
 		--: returns(notebook.NewSayings)
 		return {
-			is = "new sayings",
+			discriminator = "new sayings",
 			page = kinds.Page(watcher).wrap(value.page),
 			block = value.block,
 			taken = value.taken,
@@ -1165,19 +1165,19 @@ function kinds.NewLink(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NewLink)
 		--: returns(NewLink)
-		local own = { is = "new link", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).create_observed_value(value.to) } --: is(own, NewLink)
+		local own = { discriminator = "new link", page = kinds.Page(watcher).create_observed_value(value.page), block = kind_document_TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).create_observed_value(value.to) } --: is(own, NewLink)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NewLink)
 		--: returns(notebook.NewLink)
-		return { is = "new link", page = kinds.Page(watcher).unwrap(value.page), block = value.block, from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).unwrap(value.to) }
+		return { discriminator = "new link", page = kinds.Page(watcher).unwrap(value.page), block = value.block, from_byte = value.from_byte, to_byte = value.to_byte, is_embedded = value.is_embedded, to = kinds.Goal(watcher).unwrap(value.to) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NewLink)
 		--: returns(notebook.NewLink)
 		return {
-			is = "new link",
+			discriminator = "new link",
 			page = kinds.Page(watcher).wrap(value.page),
 			block = value.block,
 			from_byte = value.from_byte,
@@ -1207,19 +1207,19 @@ function kinds.Removal(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Removal)
 		--: returns(Removal)
-		local own = { is = "removal", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, Removal)
+		local own = { discriminator = "removal", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, Removal)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Removal)
 		--: returns(notebook.Removal)
-		return { is = "removal", note = kinds.Note(watcher).unwrap(value.note) }
+		return { discriminator = "removal", note = kinds.Note(watcher).unwrap(value.note) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.Removal)
 		--: returns(notebook.Removal)
 		return {
-			is = "removal",
+			discriminator = "removal",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
@@ -1243,40 +1243,40 @@ function kinds.Edit(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Edit)
 		--: returns(Edit)
-		if value.is == "new note" then return kinds.NewNote(watcher).create_observed_value(value)
-		elseif value.is == "new content" then return kinds.NewContent(watcher).create_observed_value(value)
-		elseif value.is == "new board" then return kinds.NewBoard(watcher).create_observed_value(value)
-		elseif value.is == "new title" then return kinds.NewTitle(watcher).create_observed_value(value)
-		elseif value.is == "new properties" then return kinds.NewProperties(watcher).create_observed_value(value)
-		elseif value.is == "new heading" then return kinds.NewHeading(watcher).create_observed_value(value)
-		elseif value.is == "new sayings" then return kinds.NewSayings(watcher).create_observed_value(value)
-		elseif value.is == "new link" then return kinds.NewLink(watcher).create_observed_value(value)
+		if value.discriminator == "new note" then return kinds.NewNote(watcher).create_observed_value(value)
+		elseif value.discriminator == "new content" then return kinds.NewContent(watcher).create_observed_value(value)
+		elseif value.discriminator == "new board" then return kinds.NewBoard(watcher).create_observed_value(value)
+		elseif value.discriminator == "new title" then return kinds.NewTitle(watcher).create_observed_value(value)
+		elseif value.discriminator == "new properties" then return kinds.NewProperties(watcher).create_observed_value(value)
+		elseif value.discriminator == "new heading" then return kinds.NewHeading(watcher).create_observed_value(value)
+		elseif value.discriminator == "new sayings" then return kinds.NewSayings(watcher).create_observed_value(value)
+		elseif value.discriminator == "new link" then return kinds.NewLink(watcher).create_observed_value(value)
 		else return kinds.Removal(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Edit)
 		--: returns(notebook.Edit)
-		if value.is == "new note" then return kinds.NewNote(watcher).unwrap(value)
-		elseif value.is == "new content" then return kinds.NewContent(watcher).unwrap(value)
-		elseif value.is == "new board" then return kinds.NewBoard(watcher).unwrap(value)
-		elseif value.is == "new title" then return kinds.NewTitle(watcher).unwrap(value)
-		elseif value.is == "new properties" then return kinds.NewProperties(watcher).unwrap(value)
-		elseif value.is == "new heading" then return kinds.NewHeading(watcher).unwrap(value)
-		elseif value.is == "new sayings" then return kinds.NewSayings(watcher).unwrap(value)
-		elseif value.is == "new link" then return kinds.NewLink(watcher).unwrap(value)
+		if value.discriminator == "new note" then return kinds.NewNote(watcher).unwrap(value)
+		elseif value.discriminator == "new content" then return kinds.NewContent(watcher).unwrap(value)
+		elseif value.discriminator == "new board" then return kinds.NewBoard(watcher).unwrap(value)
+		elseif value.discriminator == "new title" then return kinds.NewTitle(watcher).unwrap(value)
+		elseif value.discriminator == "new properties" then return kinds.NewProperties(watcher).unwrap(value)
+		elseif value.discriminator == "new heading" then return kinds.NewHeading(watcher).unwrap(value)
+		elseif value.discriminator == "new sayings" then return kinds.NewSayings(watcher).unwrap(value)
+		elseif value.discriminator == "new link" then return kinds.NewLink(watcher).unwrap(value)
 		else return kinds.Removal(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notebook.Edit)
 		--: returns(notebook.Edit)
-		if value.is == "new note" then return kinds.NewNote(watcher).wrap(value)
-		elseif value.is == "new content" then return kinds.NewContent(watcher).wrap(value)
-		elseif value.is == "new board" then return kinds.NewBoard(watcher).wrap(value)
-		elseif value.is == "new title" then return kinds.NewTitle(watcher).wrap(value)
-		elseif value.is == "new properties" then return kinds.NewProperties(watcher).wrap(value)
-		elseif value.is == "new heading" then return kinds.NewHeading(watcher).wrap(value)
-		elseif value.is == "new sayings" then return kinds.NewSayings(watcher).wrap(value)
-		elseif value.is == "new link" then return kinds.NewLink(watcher).wrap(value)
+		if value.discriminator == "new note" then return kinds.NewNote(watcher).wrap(value)
+		elseif value.discriminator == "new content" then return kinds.NewContent(watcher).wrap(value)
+		elseif value.discriminator == "new board" then return kinds.NewBoard(watcher).wrap(value)
+		elseif value.discriminator == "new title" then return kinds.NewTitle(watcher).wrap(value)
+		elseif value.discriminator == "new properties" then return kinds.NewProperties(watcher).wrap(value)
+		elseif value.discriminator == "new heading" then return kinds.NewHeading(watcher).wrap(value)
+		elseif value.discriminator == "new sayings" then return kinds.NewSayings(watcher).wrap(value)
+		elseif value.discriminator == "new link" then return kinds.NewLink(watcher).wrap(value)
 		else return kinds.Removal(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -1284,28 +1284,28 @@ end
 function texts.Edit(value)
 	--: is(value, Edit)
 	--: returns(String)
-		if value.is == "new note" then return texts.NewNote(value)
-		elseif value.is == "new content" then return texts.NewContent(value)
-		elseif value.is == "new board" then return texts.NewBoard(value)
-		elseif value.is == "new title" then return texts.NewTitle(value)
-		elseif value.is == "new properties" then return texts.NewProperties(value)
-		elseif value.is == "new heading" then return texts.NewHeading(value)
-		elseif value.is == "new sayings" then return texts.NewSayings(value)
-		elseif value.is == "new link" then return texts.NewLink(value)
+		if value.discriminator == "new note" then return texts.NewNote(value)
+		elseif value.discriminator == "new content" then return texts.NewContent(value)
+		elseif value.discriminator == "new board" then return texts.NewBoard(value)
+		elseif value.discriminator == "new title" then return texts.NewTitle(value)
+		elseif value.discriminator == "new properties" then return texts.NewProperties(value)
+		elseif value.discriminator == "new heading" then return texts.NewHeading(value)
+		elseif value.discriminator == "new sayings" then return texts.NewSayings(value)
+		elseif value.discriminator == "new link" then return texts.NewLink(value)
 		else return texts.Removal(value) end
 end
 function walks.Edit(value, visitor)
 	--: is(value, Edit)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "new note" then walks.NewNote(value, visitor)
-		elseif value.is == "new content" then walks.NewContent(value, visitor)
-		elseif value.is == "new board" then walks.NewBoard(value, visitor)
-		elseif value.is == "new title" then walks.NewTitle(value, visitor)
-		elseif value.is == "new properties" then walks.NewProperties(value, visitor)
-		elseif value.is == "new heading" then walks.NewHeading(value, visitor)
-		elseif value.is == "new sayings" then walks.NewSayings(value, visitor)
-		elseif value.is == "new link" then walks.NewLink(value, visitor)
+		if value.discriminator == "new note" then walks.NewNote(value, visitor)
+		elseif value.discriminator == "new content" then walks.NewContent(value, visitor)
+		elseif value.discriminator == "new board" then walks.NewBoard(value, visitor)
+		elseif value.discriminator == "new title" then walks.NewTitle(value, visitor)
+		elseif value.discriminator == "new properties" then walks.NewProperties(value, visitor)
+		elseif value.discriminator == "new heading" then walks.NewHeading(value, visitor)
+		elseif value.discriminator == "new sayings" then walks.NewSayings(value, visitor)
+		elseif value.discriminator == "new link" then walks.NewLink(value, visitor)
 		else walks.Removal(value, visitor) end
 end
 
@@ -1402,19 +1402,19 @@ function kinds.NoteAdded(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NoteAdded)
 		--: returns(NoteAdded)
-		local own = { is = "added", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteAdded)
+		local own = { discriminator = "added", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteAdded)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NoteAdded)
 		--: returns(notebook.NoteAdded)
-		return { is = "added", note = kinds.Note(watcher).unwrap(value.note) }
+		return { discriminator = "added", note = kinds.Note(watcher).unwrap(value.note) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NoteAdded)
 		--: returns(notebook.NoteAdded)
 		return {
-			is = "added",
+			discriminator = "added",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
@@ -1438,19 +1438,19 @@ function kinds.NoteChanged(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NoteChanged)
 		--: returns(NoteChanged)
-		local own = { is = "changed", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteChanged)
+		local own = { discriminator = "changed", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteChanged)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NoteChanged)
 		--: returns(notebook.NoteChanged)
-		return { is = "changed", note = kinds.Note(watcher).unwrap(value.note) }
+		return { discriminator = "changed", note = kinds.Note(watcher).unwrap(value.note) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NoteChanged)
 		--: returns(notebook.NoteChanged)
 		return {
-			is = "changed",
+			discriminator = "changed",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
@@ -1474,19 +1474,19 @@ function kinds.NoteRemoved(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.NoteRemoved)
 		--: returns(NoteRemoved)
-		local own = { is = "removed", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteRemoved)
+		local own = { discriminator = "removed", note = kinds.Note(watcher).create_observed_value(value.note) } --: is(own, NoteRemoved)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, notebook.NoteRemoved)
 		--: returns(notebook.NoteRemoved)
-		return { is = "removed", note = kinds.Note(watcher).unwrap(value.note) }
+		return { discriminator = "removed", note = kinds.Note(watcher).unwrap(value.note) }
 	end
 	local function wrap(value)
 		--: is(value, notebook.NoteRemoved)
 		--: returns(notebook.NoteRemoved)
 		return {
-			is = "removed",
+			discriminator = "removed",
 			note = kinds.Note(watcher).wrap(value.note),
 		}
 	end
@@ -1510,22 +1510,22 @@ function kinds.Happening(watcher)
 	local function create_observed_value(value)
 		--: is(value, notebook.Happening)
 		--: returns(Happening)
-		if value.is == "added" then return kinds.NoteAdded(watcher).create_observed_value(value)
-		elseif value.is == "changed" then return kinds.NoteChanged(watcher).create_observed_value(value)
+		if value.discriminator == "added" then return kinds.NoteAdded(watcher).create_observed_value(value)
+		elseif value.discriminator == "changed" then return kinds.NoteChanged(watcher).create_observed_value(value)
 		else return kinds.NoteRemoved(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, notebook.Happening)
 		--: returns(notebook.Happening)
-		if value.is == "added" then return kinds.NoteAdded(watcher).unwrap(value)
-		elseif value.is == "changed" then return kinds.NoteChanged(watcher).unwrap(value)
+		if value.discriminator == "added" then return kinds.NoteAdded(watcher).unwrap(value)
+		elseif value.discriminator == "changed" then return kinds.NoteChanged(watcher).unwrap(value)
 		else return kinds.NoteRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notebook.Happening)
 		--: returns(notebook.Happening)
-		if value.is == "added" then return kinds.NoteAdded(watcher).wrap(value)
-		elseif value.is == "changed" then return kinds.NoteChanged(watcher).wrap(value)
+		if value.discriminator == "added" then return kinds.NoteAdded(watcher).wrap(value)
+		elseif value.discriminator == "changed" then return kinds.NoteChanged(watcher).wrap(value)
 		else return kinds.NoteRemoved(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -1533,16 +1533,16 @@ end
 function texts.Happening(value)
 	--: is(value, Happening)
 	--: returns(String)
-		if value.is == "added" then return texts.NoteAdded(value)
-		elseif value.is == "changed" then return texts.NoteChanged(value)
+		if value.discriminator == "added" then return texts.NoteAdded(value)
+		elseif value.discriminator == "changed" then return texts.NoteChanged(value)
 		else return texts.NoteRemoved(value) end
 end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "added" then walks.NoteAdded(value, visitor)
-		elseif value.is == "changed" then walks.NoteChanged(value, visitor)
+		if value.discriminator == "added" then walks.NoteAdded(value, visitor)
+		elseif value.discriminator == "changed" then walks.NoteChanged(value, visitor)
 		else walks.NoteRemoved(value, visitor) end
 end
 

@@ -49,7 +49,7 @@ local BEHIND_MS = 20
 local function object(fields_)
 	--: is(fields_, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields_ }
+	return { discriminator = "object", fields = fields_ }
 end
 
 function M.new(o)
@@ -273,21 +273,21 @@ function M.new(o)
 					state.content = edits.taken_back(state.content, edit)
 					local before = edit.selections_before[#edit.selections_before]
 					if before then state.anchor, state.caret = before.anchor, before.caret end
-					wait(one, { is = "new", edit = edit })
+					wait(one, { discriminator = "new", edit = edit })
 				end
 				begin(one, state)
 			elseif how == "new" then
 				settle_one(one)
-				wait(one, { is = "new", edit = edit })
+				wait(one, { discriminator = "new", edit = edit })
 			elseif how == "more" then
 				-- Both contain the complete step.
 				local waiting = one.waiting
-				if not waiting then wait(one, { is = "more", edit = edit })
-				elseif waiting.is == "new" then one.waiting = { is = "new", edit = edit }
-				else one.waiting = { is = "more", edit = edit } end
+				if not waiting then wait(one, { discriminator = "more", edit = edit })
+				elseif waiting.discriminator == "new" then one.waiting = { discriminator = "new", edit = edit }
+				else one.waiting = { discriminator = "more", edit = edit } end
 			else
 				settle_one(one)
-				if how == "undo" then write(one, { is = "undo" }) else write(one, { is = "redo" }) end
+				if how == "undo" then write(one, { discriminator = "undo" }) else write(one, { discriminator = "redo" }) end
 			end
 			if one.waiting and not is_waiting then
 				is_waiting = true
@@ -363,7 +363,7 @@ function M.new(o)
 					local own = fresh[number]
 					if own then texts[name] = own.before else texts[name] = number end
 				end
-				by_key[key] = object({ texts = object(texts), how = one.how, more = #one.more > 0 and { is = "list", items = one.more } or nil, is_unsaved = one.is_unsaved, seen = one.seen })
+				by_key[key] = object({ texts = object(texts), how = one.how, more = #one.more > 0 and { discriminator = "list", items = one.more } or nil, is_unsaved = one.is_unsaved, seen = one.seen })
 			end
 			return object(by_key)
 		end,

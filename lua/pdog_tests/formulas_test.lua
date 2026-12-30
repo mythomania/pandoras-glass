@@ -50,7 +50,7 @@ end
 local function written(node)
 	--: is(node, trees.Node)
 	--: returns(String)
-	if node.is == "text" then
+	if node.discriminator == "text" then
 		local parent, text = node.parent, node.text
 		local cps = utf8.decode(text)
 		local only = #cps == 1 and cps[1]

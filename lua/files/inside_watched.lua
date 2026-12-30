@@ -113,13 +113,13 @@ function kinds.OneContent(watcher)
 	local function unwrap(value)
 		--: is(value, inside.OneContent)
 		--: returns(inside.OneContent)
-		return { is = "one content", file = kind_file_File(watcher).unwrap(value.file) }
+		return { discriminator = "one content", file = kind_file_File(watcher).unwrap(value.file) }
 	end
 	local function wrap(value)
 		--: is(value, inside.OneContent)
 		--: returns(inside.OneContent)
 		return {
-			is = "one content",
+			discriminator = "one content",
 			file = kind_file_File(watcher).wrap(value.file),
 		}
 	end
@@ -143,13 +143,13 @@ function kinds.FolderInside(watcher)
 	local function unwrap(value)
 		--: is(value, inside.FolderInside)
 		--: returns(inside.FolderInside)
-		return { is = "folder", folder = kind_folder_Folder(watcher).unwrap(value.folder), problems = value.problems, loses_if_changed = value.loses_if_changed }
+		return { discriminator = "folder", folder = kind_folder_Folder(watcher).unwrap(value.folder), problems = value.problems, loses_if_changed = value.loses_if_changed }
 	end
 	local function wrap(value)
 		--: is(value, inside.FolderInside)
 		--: returns(inside.FolderInside)
 		return {
-			is = "folder",
+			discriminator = "folder",
 			folder = kind_folder_Folder(watcher).wrap(value.folder),
 			problems = value.problems,
 			loses_if_changed = value.loses_if_changed,
@@ -175,13 +175,13 @@ function kinds.FilesInside(watcher)
 	local function unwrap(value)
 		--: is(value, inside.FilesInside)
 		--: returns(inside.FilesInside)
-		return { is = "files", collection = kind_collection_Collection(watcher).unwrap(value.collection), problems = value.problems, loses_if_changed = value.loses_if_changed }
+		return { discriminator = "files", collection = kind_collection_Collection(watcher).unwrap(value.collection), problems = value.problems, loses_if_changed = value.loses_if_changed }
 	end
 	local function wrap(value)
 		--: is(value, inside.FilesInside)
 		--: returns(inside.FilesInside)
 		return {
-			is = "files",
+			discriminator = "files",
 			collection = kind_collection_Collection(watcher).wrap(value.collection),
 			problems = value.problems,
 			loses_if_changed = value.loses_if_changed,
@@ -207,15 +207,15 @@ function kinds.Inside(watcher)
 	local function unwrap(value)
 		--: is(value, inside.Inside)
 		--: returns(inside.Inside)
-		if value.is == "one content" then return kinds.OneContent(watcher).unwrap(value)
-		elseif value.is == "folder" then return kinds.FolderInside(watcher).unwrap(value)
+		if value.discriminator == "one content" then return kinds.OneContent(watcher).unwrap(value)
+		elseif value.discriminator == "folder" then return kinds.FolderInside(watcher).unwrap(value)
 		else return kinds.FilesInside(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, inside.Inside)
 		--: returns(inside.Inside)
-		if value.is == "one content" then return kinds.OneContent(watcher).wrap(value)
-		elseif value.is == "folder" then return kinds.FolderInside(watcher).wrap(value)
+		if value.discriminator == "one content" then return kinds.OneContent(watcher).wrap(value)
+		elseif value.discriminator == "folder" then return kinds.FolderInside(watcher).wrap(value)
 		else return kinds.FilesInside(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -223,16 +223,16 @@ end
 function texts.Inside(value)
 	--: is(value, inside.Inside)
 	--: returns(String)
-		if value.is == "one content" then return texts.OneContent(value)
-		elseif value.is == "folder" then return texts.FolderInside(value)
+		if value.discriminator == "one content" then return texts.OneContent(value)
+		elseif value.discriminator == "folder" then return texts.FolderInside(value)
 		else return texts.FilesInside(value) end
 end
 function walks.Inside(value, visitor)
 	--: is(value, inside.Inside)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "one content" then walks.OneContent(value, visitor)
-		elseif value.is == "folder" then walks.FolderInside(value, visitor)
+		if value.discriminator == "one content" then walks.OneContent(value, visitor)
+		elseif value.discriminator == "folder" then walks.FolderInside(value, visitor)
 		else walks.FilesInside(value, visitor) end
 end
 

@@ -165,10 +165,10 @@ function M.compile(style, grammar, listed, looks)
 		--: is(condition, styles.Condition); is(node, Number)
 		--: returns(Boolean)
 		local most, from, to = condition.number, first[node] or 0, last[node] or 0
-		if condition.is == "fits" then
+		if condition.discriminator == "fits" then
 			local column = at_column + wide(from, to)
 			return is_one_line(from, to) and column <= most and rest_fits(to, column, most)
-		elseif condition.is == "first line fits" then
+		elseif condition.discriminator == "first line fits" then
 			local stop = line_last[from] or 0
 			if stop >= to and is_one_line(from, to) then
 				local column = at_column + wide(from, to)
@@ -214,7 +214,7 @@ function M.compile(style, grammar, listed, looks)
 	local function test_of(condition)
 		--: is(condition, styles.Condition)
 		--: returns(Test)
-		local is = condition.is
+		local is = condition.discriminator
 		if is == "no" or is == "all" or is == "any" then
 			local inner = {} --: is(inner, List(Test))
 			for _, one in ipairs(condition.of) do inner[#inner + 1] = test_of(one) end
@@ -381,7 +381,7 @@ function M.compile(style, grammar, listed, looks)
 			if not only then
 				own = is_joined and 1 or own or 0
 				break
-			elseif #case.conditions == 1 and only.is == "same operator" and is_joined and not own then
+			elseif #case.conditions == 1 and only.discriminator == "same operator" and is_joined and not own then
 				own = 2
 			else
 				problem("whether " .. at.before .. " is joined to " .. at.inside .. " can only depend on same_operator()")

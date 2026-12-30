@@ -33,7 +33,7 @@ function M.new(sought)
 	end
 	-- Spaces are folded into one, and those at a line break can't be told from others.
 	local conditions = {} --: is(conditions, List(property.Condition))
-	for part in (needs or ""):gmatch("%S+") do conditions[#conditions + 1] = { is = "text has", name = property.names.text, text = part } end
+	for part in (needs or ""):gmatch("%S+") do conditions[#conditions + 1] = { discriminator = "text has", name = property.names.text, text = part } end
 
 	local function next_match(text, from)
 		--: is(text, String); is(from, Number)

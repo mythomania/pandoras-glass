@@ -25,7 +25,7 @@
 --     table(): as it is to be shown now. renew(row): the same row as it is now. called(key): what it's called now, after it was saved; nil: it isn't there any more
 --     Put: row, as the table told it. first: the column that its values begin with. text: what somebody has typed for this value, as they wrote it; nil: it wasn't typed, such as when pasted
 --   Changes: changed: cells: of which column, what it was and what it's to be; one that is to be what it was is only looked at, whether it still is. added: values, from the first column on, and the key of the row that they come before, nil: at the end. removed: with some cells as they were
---   Value: a String (UTF-8), a Number, a Boolean, or by `is`: "nothing"; "bytes": size: how many there are if they weren't read, and `bytes` is "" then: nobody can write or copy such a value; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
+--   Value: a String (UTF-8), a Number, a Boolean, or by `discriminator`: "nothing"; "bytes": size: how many there are if they weren't read, and `bytes` is "" then: nobody can write or copy such a value; "integer": one that a Number can't hold exactly, with its digits; "moment": a date and a time as they are written,
 --     "2024-01-31T08:00:00", without a time zone; "null": written there as null, where a missing one ("nothing") is something else; "nested": a record or a list, which a cell can't change: text: a short look at it, never all of it, so two of them are never known to be the same; "formula": source: as it's written there. result: its value when it was calculated last, or nil if nobody has done that since something changed
 --   All values have an order: nothing, null, false, true, numbers, moments, texts by their bytes, bytes, nested. A formula counts as its result. A row that has no such column has nothing there
 --
@@ -50,13 +50,13 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Operation
---: Nothing = { is = "nothing" }
---: Bytes = { is = "bytes", bytes = results.Content(String), size = Optional(Number) }
---: Integer = { is = "integer", digits = results.Content(String) }
---: Moment = { is = "moment", text = results.Content(String) }
---: Null = { is = "null" }
---: Nested = { is = "nested", text = results.Content(String) }
---: Formula = { is = "formula", source = results.Content(String), cached_value = Optional(Value) }
+--: Nothing = { discriminator = "nothing" }
+--: Bytes = { discriminator = "bytes", bytes = results.Content(String), size = Optional(Number) }
+--: Integer = { discriminator = "integer", digits = results.Content(String) }
+--: Moment = { discriminator = "moment", text = results.Content(String) }
+--: Null = { discriminator = "null" }
+--: Nested = { discriminator = "nested", text = results.Content(String) }
+--: Formula = { discriminator = "formula", source = results.Content(String), cached_value = Optional(Value) }
 --: Special = OneOf(Nothing, Null, Bytes, Integer, Moment, Nested, Formula)
 --: Value = OneOf(results.Content(String), Number, Boolean, Special)
 --: ValueType = OneOf("text", "number", "boolean", "nothing", "null", "bytes", "integer", "moment", "nested", "formula")
@@ -64,11 +64,11 @@ local M = {}
 --: Column = { id = String, name = String, letter = Optional(String), interpreted_type = Optional(Reads), is_fixed = Optional(Boolean), holds = Optional(ValueType) }
 --: CellStyle = { text = Optional(String), typing = Optional(String), fill = Optional(Number), ink = Optional(Number), is_bold = Optional(Boolean), is_slanted = Optional(Boolean), align = Optional(String), upright = Optional(OneOf("top", "middle")), is_wrapped = Optional(Boolean), format = Optional(String), is_outdated = Optional(Boolean) }
 -- columns: those with another value here. others: what somebody else has written there since, by column; it has to be settled before saving.
---: Unsaved = { is = OneOf("changed", "new", "removed"), columns = Set(Number), conflicting_values_by_column = Map(Number, Value) }
+--: Unsaved = { discriminator = OneOf("changed", "new", "removed"), columns = Set(Number), conflicting_values_by_column = Map(Number, Value) }
 --: Row = { key = results.Key(String), sort_position = Optional(Number), number = Optional(Number), values = List(Value), cell_styles = Optional(List(CellStyle)), is_hidden = Optional(Boolean), height_in_default_rows = Optional(Number), is_high_fixed = Optional(Boolean), unsaved = Optional(Unsaved) }
 --: RowPage = { rows = List(Row), start_fraction = Number, end_fraction = Number, is_first = Boolean, is_last = Boolean }
 -- key: for "after", "before" and "from". part: for "about".
---: RowPosition = { is = OneOf("first", "last", "after", "before", "from", "about"), key = Optional(String), fraction = Optional(Number) }
+--: RowPosition = { discriminator = OneOf("first", "last", "after", "before", "from", "about"), key = Optional(String), fraction = Optional(Number) }
 --: Order = { column = String, is_descending = Boolean }
 --: RowsRequest = { conditions = List(property.Condition), order = List(Order), row_position = RowPosition, count = Number, from_column = Optional(Number), to_column = Optional(Number) }
 --: MergedCellRange = { from_number = Number, to_number = Number, from_column = Number, to_column = Number }
@@ -93,7 +93,7 @@ local M = {}
 --: Summary = { count_of_numbers = Number, sum = Number, lowest = Optional(Number), highest = Optional(Number) }
 --: Group = { value = Value, count_of_rows = Number, columns = List(Summary) }
 
-M.NOTHING = { is = "nothing" } --: is(M.NOTHING, Value)
+M.NOTHING = { discriminator = "nothing" } --: is(M.NOTHING, Value)
 
 -- What isn't there is nothing. (`or` would take false for that, too.)
 function M.value_or_nothing(value)
@@ -108,7 +108,7 @@ function M.get_value_type(value)
 	if type(value) == "string" then return "text"
 	elseif type(value) == "number" then return "number"
 	elseif type(value) == "boolean" then return "boolean"
-	else return value.is end
+	else return value.discriminator end
 end
 
 -- What counts when it's compared: a formula as its result.
@@ -117,7 +117,7 @@ local function plain(value)
 	--: returns(Value)
 	if value == nil then return M.NOTHING end
 	if type(value) == "table" then
-		if value.is == "formula" then return plain(value.cached_value) else return value end
+		if value.discriminator == "formula" then return plain(value.cached_value) else return value end
 	end
 	return value
 end
@@ -127,7 +127,7 @@ local function inside(value)
 	--: returns(Optional(String))
 	if type(value) == "string" then return value
 	elseif type(value) == "table" then
-		if value.is == "bytes" then return value.bytes elseif value.is == "moment" or value.is == "nested" then return value.text else return nil end
+		if value.discriminator == "bytes" then return value.bytes elseif value.discriminator == "moment" or value.discriminator == "nested" then return value.text else return nil end
 	else return nil end
 end
 
@@ -148,7 +148,7 @@ local function digits_of(value)
 	--: is(value, Value)
 	--: returns(Optional(String))
 	if type(value) == "number" then return value % 1 == 0 and ("%.0f"):format(value) or nil end
-	if type(value) == "table" then if value.is == "integer" then return value.digits else return nil end end
+	if type(value) == "table" then if value.discriminator == "integer" then return value.digits else return nil end end
 	return nil
 end
 
@@ -176,9 +176,9 @@ function M.is_same_value(a, b)
 	local first, second = a == nil and M.NOTHING or a, b == nil and M.NOTHING or b
 	if first == nil or second == nil or M.get_value_type(first) ~= M.get_value_type(second) then return false end
 	if type(first) == "table" and type(second) == "table" then
-		if first.is == "formula" and second.is == "formula" then return first.source == second.source end
-		if first.is == "nested" then return false end
-		if first.is == "bytes" and second.is == "bytes" then return first.size == second.size and first.bytes == second.bytes end
+		if first.discriminator == "formula" and second.discriminator == "formula" then return first.source == second.source end
+		if first.discriminator == "nested" then return false end
+		if first.discriminator == "bytes" and second.discriminator == "bytes" then return first.size == second.size and first.bytes == second.bytes end
 	end
 	return M.compare(first, second) == 0
 end
@@ -249,7 +249,7 @@ local function moment_of(text)
 		time = hour .. ":" .. minute .. (second ~= "" and second or ":00")
 		if (tonumber(hour) or 99) > 23 or (tonumber(minute) or 99) > 59 or (tonumber(time:sub(7)) or 99) > 59 then return nil end
 	end
-	local moment = { is = "moment", text = text:sub(1, 10) .. "T" .. time } --: is(moment, Value)
+	local moment = { discriminator = "moment", text = text:sub(1, 10) .. "T" .. time } --: is(moment, Value)
 	return moment
 end
 
@@ -273,7 +273,7 @@ function M.read(value, reads)
 	if reads == "number" then
 		local number = number_of(own)
 		if number and number % 1 == 0 and math.abs(number) >= 2 ^ 53 and own:find("^%-?%d+$") then
-			local whole = { is = "integer", digits = own } --: is(whole, Value)
+			local whole = { discriminator = "integer", digits = own } --: is(whole, Value)
 			return whole
 		end
 		return number or own
@@ -320,15 +320,15 @@ function M.properties(columns, values, from_column)
 		local name = column and column.id or M.letters(first + i)
 		local value = plain(given)
 		local seen = M.read(value, column and column.interpreted_type)
-		if type(seen) == "number" then add({ is = "number", name = name, number = seen })
-		elseif type(seen) == "boolean" then add({ is = "yes or no", name = name, is_true = seen })
+		if type(seen) == "number" then add({ discriminator = "number", name = name, number = seen })
+		elseif type(seen) == "boolean" then add({ discriminator = "yes or no", name = name, is_true = seen })
 		elseif type(seen) == "table" then
-			if seen.is == "integer" then add({ is = "number", name = name, number = tonumber(seen.digits) or 0 })
-			elseif seen.is == "moment" then add({ is = "time", name = name, unix_seconds = seconds_of(seen.text) }) else name = name end
+			if seen.discriminator == "integer" then add({ discriminator = "number", name = name, number = tonumber(seen.digits) or 0 })
+			elseif seen.discriminator == "moment" then add({ discriminator = "time", name = name, unix_seconds = seconds_of(seen.text) }) else name = name end
 		end
 		-- Whoever looks for "12" finds it, whatever kind of value it is.
 		local kind = M.get_value_type(value)
-		if kind ~= "nothing" and kind ~= "bytes" then add({ is = "text", name = name, text = M.text(value) }) end
+		if kind ~= "nothing" and kind ~= "bytes" then add({ discriminator = "text", name = name, text = M.text(value) }) end
 	end
 	return all
 end
@@ -342,8 +342,8 @@ end
 local function is_about(condition, name)
 	--: is(condition, property.Condition); is(name, String)
 	--: returns(Boolean)
-	if condition.is == "not" then return is_about(condition.condition, name) end
-	if condition.is == "any of" then
+	if condition.discriminator == "not" then return is_about(condition.condition, name) end
+	if condition.discriminator == "any of" then
 		for _, one in ipairs(condition.conditions) do if is_about(one, name) then return true end end
 		return false
 	end
@@ -376,7 +376,7 @@ function M.open_all(these, told)
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(these.list(function(listed)
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local all, names = {}, listed.value.tables
 		--: is(all, List(Table))
 		local function go(i)
@@ -385,7 +385,7 @@ function M.open_all(these, told)
 			local one = names[i]
 			if not one then return told(results.success(all)) end
 			steps.set_current_operation(these.open(one.name, function(opened)
-				if opened.is ~= "done" then return told(opened) end
+				if opened.discriminator ~= "done" then return told(opened) end
 				all[i] = opened.value
 				go(i + 1)
 			end))
@@ -405,14 +405,14 @@ function M.list_rows(table_, conditions)
 		return function(told)
 			--: is(told, results.ResultCallback(results.ListPage(Row)))
 			return table_.read_rows({ conditions = conditions, order = {}, row_position = place, count = AT_ONCE }, function(read)
-				if read.is ~= "done" then return told(read) end
+				if read.discriminator ~= "done" then return told(read) end
 				local rows = read.value.rows
 				local last = rows[#rows]
-				told(results.list_page_result(rows, not read.value.is_last and last and list_from({ is = "after", key = last.key }) or nil))
+				told(results.list_page_result(rows, not read.value.is_last and last and list_from({ discriminator = "after", key = last.key }) or nil))
 			end)
 		end
 	end
-	return list_from({ is = "first" })
+	return list_from({ discriminator = "first" })
 end
 
 function M.sort(rows, column, is_descending)
@@ -434,12 +434,12 @@ function M.text(value)
 	if type(value) == "string" then return value
 	elseif type(value) == "number" then return value % 1 == 0 and math.abs(value) < 2 ^ 53 and ("%.0f"):format(value) or ("%.15g"):format(value)
 	elseif type(value) == "boolean" then return tostring(value)
-	elseif value.is == "nothing" then return ""
-	elseif value.is == "null" then return "null"
-	elseif value.is == "nested" then return value.text
-	elseif value.is == "bytes" then return ("%d bytes"):format(value.size or #value.bytes)
-	elseif value.is == "integer" then return value.digits
-	elseif value.is == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
+	elseif value.discriminator == "nothing" then return ""
+	elseif value.discriminator == "null" then return "null"
+	elseif value.discriminator == "nested" then return value.text
+	elseif value.discriminator == "bytes" then return ("%d bytes"):format(value.size or #value.bytes)
+	elseif value.discriminator == "integer" then return value.digits
+	elseif value.discriminator == "moment" then return (value.text:gsub("T00:00:00$", ""):gsub("T", " "))
 	else return M.text(M.value_or_nothing(value.cached_value)) end
 end
 
@@ -471,7 +471,7 @@ function M.group(table_, conditions, by, told)
 	end
 	local function hear(part)
 		--: is(part, results.Result(results.ListPage(Row)))
-		if part.is ~= "done" then return told(part) end
+		if part.discriminator ~= "done" then return told(part) end
 		for _, row in ipairs(part.value.items) do add(row) end
 		local more = part.value.list_more
 		if more then return steps.set_current_operation(more(hear)) end
@@ -491,7 +491,7 @@ function M.problem_of(name, kinds, values)
 		for _, one in ipairs(kinds) do is_there = is_there or one == kind end
 		if not is_there then return ("%s can't hold a value of the kind %s"):format(name, kind) end
 		if type(value) == "table" then
-			if value.is == "bytes" then if value.size then return "bytes that weren't read can't be written" end else continue end
+			if value.discriminator == "bytes" then if value.size then return "bytes that weren't read can't be written" end else continue end
 		end
 		if type(value) == "number" and (value ~= value or value == math.huge or value == -math.huge) then return "this isn't a number that can be written" end
 	end
@@ -506,7 +506,7 @@ function M.typing(value)
 		local short = ("%.15g"):format(value)
 		return tonumber(short) == value and short or ("%.17g"):format(value)
 	elseif type(value) == "table" then
-		if value.is == "bytes" or value.is == "nested" then return nil elseif value.is == "formula" then return "=" .. value.source else return M.text(value) end
+		if value.discriminator == "bytes" or value.discriminator == "nested" then return nil elseif value.discriminator == "formula" then return "=" .. value.source else return M.text(value) end
 	end
 	return M.text(value)
 end
@@ -519,7 +519,7 @@ local function number_in(text)
 	if not whole or whole:find("^0%d") then return nil end
 	local number = tonumber((text:gsub("^%+", "")))
 	if not number or number == math.huge or number == -math.huge then return nil end
-	if text:find("^[+-]?%d+$") and math.abs(number) >= 2 ^ 53 then return { is = "integer", digits = (text:gsub("^%+", "")) } end
+	if text:find("^[+-]?%d+$") and math.abs(number) >= 2 ^ 53 then return { discriminator = "integer", digits = (text:gsub("^%+", "")) } end
 	return number
 end
 local function moment_in(text)
@@ -534,7 +534,7 @@ local function moment_in(text)
 	if not hours then hours, minutes, seconds = rest:match("^[T ](%d%d):(%d%d):(%d%d)$") end
 	if rest == "" then hours, minutes, seconds = "00", "00", "00" end
 	if not hours or not minutes or not seconds or hours > "23" or minutes > "59" or seconds > "59" then return nil end
-	return { is = "moment", text = ("%s-%s-%sT%s:%s:%s"):format(year, month, day, hours, minutes, seconds) }
+	return { discriminator = "moment", text = ("%s-%s-%sT%s:%s:%s"):format(year, month, day, hours, minutes, seconds) }
 end
 
 function M.parse_input(text, column, kinds, before)
@@ -551,11 +551,11 @@ function M.parse_input(text, column, kinds, before)
 	if text == "" then return holds.nothing and M.NOTHING or text, nil end
 	-- As in spreadsheets: what comes behind it is a text, whatever it looks like.
 	if text:sub(1, 1) == "'" then return text:sub(2), nil end
-	if text:sub(1, 1) == "=" and #text > 1 and holds.formula then return { is = "formula", source = text:sub(2), cached_value = nil }, nil end
+	if text:sub(1, 1) == "=" and #text > 1 and holds.formula then return { discriminator = "formula", source = text:sub(2), cached_value = nil }, nil end
 	if column.holds == "text" then return text, nil end
 	local meant, plain_text = nil, text:match("^%s*(.-)%s*$") or ""
 	--: is(meant, Optional(Value))
-	if holds.null and plain_text == "null" then return { is = "null" }, nil end
+	if holds.null and plain_text == "null" then return { discriminator = "null" }, nil end
 	local lower = plain_text:lower()
 	if holds.boolean and (lower == "true" or lower == "false") then return lower == "true", nil end
 	meant = number_in(plain_text)

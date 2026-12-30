@@ -32,9 +32,9 @@ local function world(all)
 			for one in pairs(all) do
 				if one:sub(1, #from) == from then
 					local name, rest = one:sub(#from + 1):match("^([^/]+)(.*)$")
-					if rest == "" then by_name[name] = { is = "file", name = name, file = file(one) } else
+					if rest == "" then by_name[name] = { discriminator = "file", name = name, file = file(one) } else
 						local inner = own.folder(from .. name)
-						by_name[name] = { is = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
+						by_name[name] = { discriminator = "folder", name = name, entity_tag = "", list = inner.list, find_one = inner.find_one }
 					end
 				end
 			end
@@ -111,7 +111,7 @@ function T.open_and_closed_texts()
 	texts.save("/", function(...) count, why = ... end)
 	eq(count, 1) eq(own.all["/a"], "one\r\n2\r\n") eq(own.all["/b"], "other") eq(why, "“b”: Another app changed this file.") eq(texts.unsaved("/"), 1)
 	-- Changed cells aren't in the text.
-	local function object(all) return { is = "object", fields = all } end
+	local function object(all) return { discriminator = "object", fields = all } end
 	written.closed("/t.csv", object({ view = object({ as = "table", draft = "x" }) }), true, true)
 	texts.apply({ title = "", texts = { { address = "/t.csv", content = "one" } }, entries = { part(1, 0, 3, "2") } }, { true }, told)
 	eq(back, nil) eq(why, "“t.csv” has unsaved changes in its table.")

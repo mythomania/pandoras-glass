@@ -69,8 +69,8 @@ function M.list_below(tools, folder)
 		if not list then return results.deliver_later(tools, told, part_of(left, none)) end
 		return list(function(listed)
 			--: is(listed, results.Result(results.ListPage(folders.Entry)))
-			if listed.is == "stopped" then return told(listed) end
-			if listed.is ~= "done" then
+			if listed.discriminator == "stopped" then return told(listed) end
+			if listed.discriminator ~= "done" then
 				if #names == 0 then return told(listed) end
 				return told(part_of(left.below, { { lost_item_description = M.LOST_FOLDER, content = table.concat(names, "/"), reason = results.error_message_from_result(listed) } }))
 			end
@@ -84,7 +84,7 @@ function M.list_below(tools, folder)
 				local entry = entries[i]
 				if entry then
 					known[i] = { entry = entry, folder_names = names }
-					if entry.is == "folder" then
+					if entry.discriminator == "folder" then
 						local inner = {}
 						--: is(inner, List(String))
 						for k, name in ipairs(names) do inner[k] = name end
@@ -109,14 +109,14 @@ local function asking(read_text, read_properties, wanted)
 		--: is(steps, results.OperationSequence); is(one, FolderSearchResult); is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ List(property.Property), Optional(List(property.UnreadText)) }, {}))
 		local entry = one.entry
-		local own = { property.title(entry.name), { is = "yes or no", name = "is_folder", is_true = entry.is == "folder" } }
+		local own = { property.title(entry.name), { discriminator = "yes or no", name = "is_folder", is_true = entry.discriminator == "folder" } }
 		--: is(own, List(property.Property))
-		if entry.is ~= "file" then return next_(own, nil) end
+		if entry.discriminator ~= "file" then return next_(own, nil) end
 		local file = entry.file
 		local size, changed_at, is_program = file.size_bytes, file.changed_at_unix_seconds, file.is_program
-		if size then own[#own + 1] = { is = "number", name = "size_bytes", number = size } end
-		if changed_at then own[#own + 1] = { is = "time", name = "changed_at", unix_seconds = changed_at } end
-		if is_program ~= nil then own[#own + 1] = { is = "yes or no", name = "is_program", is_true = is_program } end
+		if size then own[#own + 1] = { discriminator = "number", name = "size_bytes", number = size } end
+		if changed_at then own[#own + 1] = { discriminator = "time", name = "changed_at", unix_seconds = changed_at } end
+		if is_program ~= nil then own[#own + 1] = { discriminator = "yes or no", name = "is_program", is_true = is_program } end
 		local more_of = read_properties
 		if wanted and property.fits(own, wanted) then more_of = nil end
 		return file_finding.ask_for(steps, file, entry.name, read_text, fail, function(said, unread)
@@ -168,7 +168,7 @@ function M.source(options)
 	local function stamp_of(entry)
 		--: is(entry, folders.Entry)
 		--: returns(String)
-		local own = entry.is == "file" and changes.stamp(entry.file, tools.unix_time()) or entry.is ~= "file" and entry.is or ""
+		local own = entry.discriminator == "file" and changes.stamp(entry.file, tools.unix_time()) or entry.discriminator ~= "file" and entry.discriminator or ""
 		return own ~= "" and own .. about(entry) or ""
 	end
 	local function path_of(found)
@@ -196,13 +196,13 @@ function M.source(options)
 		local function hear(part)
 			--: is(part, results.Result(results.ListPage(FolderSearchResult)))
 			local hear_keys = tell
-			if part.is ~= "done" or not hear_keys then return end
+			if part.discriminator ~= "done" or not hear_keys then return end
 			local keys, more = {}, part.value.list_more
 			--: is(keys, List(String))
 			for i, one in ipairs(part.value.items) do
 				local entry = one.entry
 				keys[i] = in_it(path, path_of(one))
-				if entry.is == "folder" and about(entry) == "" then follow_one(keys[i] or "", entry) else continue end
+				if entry.discriminator == "folder" and about(entry) == "" then follow_one(keys[i] or "", entry) else continue end
 			end
 			if #keys > 0 then hear_keys(keys, false) end
 			if more then more(hear) end
@@ -239,10 +239,10 @@ function M.source(options)
 			wait(own, new)
 		end
 		folder.find_one(name, function(found)
-			if found.is ~= "done" or not tell then return end
+			if found.discriminator ~= "done" or not tell then return end
 			local entry = found.value
 			if not entry then return unfollow(own) end
-			if entry.is ~= "folder" or about(entry) ~= "" then return unfollow(own) end
+			if entry.discriminator ~= "folder" or about(entry) ~= "" then return unfollow(own) end
 			if not followed[own] then follow_below(own, entry) end
 		end)
 	end
@@ -278,7 +278,7 @@ function M.source(options)
 			--: returns(results.ResultCallback(results.ListPage(FolderSearchResult)))
 			return function(part)
 				--: is(part, results.Result(results.ListPage(FolderSearchResult)))
-				if part.is ~= "done" then return tell_part(part) end
+				if part.discriminator ~= "done" then return tell_part(part) end
 				local listed, by_key, new, more = {}, {}, changes.none(true), part.value.list_more
 				--: is(listed, List(changes.StampedKey)); is(by_key, Map(String, FolderSearchResult)); is(new, changes.ChangeSet(FolderSearchResult))
 				new.losses = part.value.losses
@@ -288,7 +288,7 @@ function M.source(options)
 				for i, one in ipairs(part.value.items) do
 					local path, entry = path_of(one), one.entry
 					listed[i], by_key[path] = { key = path, stamp = stamp_of(one.entry) }, one
-					if entry.is == "folder" and about(entry) == "" then
+					if entry.discriminator == "folder" and about(entry) == "" then
 						there[path] = true
 						follow_one(path, entry)
 					else continue end
@@ -343,9 +343,9 @@ function M.source(options)
 					return finish()
 				end
 				lookups[#lookups + 1] = folder.find_one(path:match("[^/]*$") or "", function(found)
-					if found.is ~= "done" then own.trouble = found else
+					if found.discriminator ~= "done" then own.trouble = found else
 						local entry = found.value
-						own.folder = entry and entry.is == "folder" and entry or nil
+						own.folder = entry and entry.discriminator == "folder" and entry or nil
 					end
 					finish()
 				end)
@@ -357,7 +357,7 @@ function M.source(options)
 				local folder = own.folder
 				if not folder then return told(own.trouble or results.success(nil)) end
 				steps.set_current_operation(folder.find_one(key:match("[^/]*$") or "", function(found)
-					if found.is ~= "done" then return told(found) end
+					if found.discriminator ~= "done" then return told(found) end
 					local entry, folder_names = found.value, {} --: is(folder_names, List(String))
 					if not entry then return told(results.success(nil)) end
 					for name in path:gmatch("[^/]+") do folder_names[#folder_names + 1] = tostring(name) end

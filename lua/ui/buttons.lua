@@ -97,19 +97,19 @@ function M.row(o)
 			is.entered = function() o.on_hint_changed(hint) end
 			is.on_pointer_leave = function() o.on_hint_changed(nil) end
 		end
-		local text = { kind = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = halo, is_single_line = true } --: is(text, elements.Element)
+		local text = { discriminator = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = halo, is_single_line = true } --: is(text, elements.Element)
 		local content = text --: is(content, elements.Element)
 		if sign and is_alone then content = sign
 		elseif sign then
 			local both = { sign, text } --: is(both, List(elements.Element))
-			content = { kind = "group", arrange = BOTH, children = both }
+			content = { discriminator = "group", arrange = BOTH, children = both }
 		end
-		children[i] = { kind = "group", key = id, is = is, arrange = is_alone and WITH_SIGN or PADDED, children = {
-			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.corner_radius_px, colors.active, colors.ink }, background_corner_radius = colors.corner_radius_px },
+		children[i] = { discriminator = "group", key = id, is = is, arrange = is_alone and WITH_SIGN or PADDED, children = {
+			{ discriminator = "drawing", w = 0, h = 0, draw = plate, args = { is_on and colors.active or colors.fill, is_on and (colors.active_line or colors.ink) or colors.line, colors.corner_radius_px, colors.active, colors.ink }, background_corner_radius = colors.corner_radius_px },
 			content } }
 	end
 	local room, fits = o.room, o.fits
-	return { kind = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = room and fits and limited(room, fits) or ROW, children = children }
+	return { discriminator = "group", key = o.label, is = { role = "toolbar", name = o.label }, arrange = room and fits and limited(room, fits) or ROW, children = children }
 end
 
 return M

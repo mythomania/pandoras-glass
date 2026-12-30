@@ -82,11 +82,11 @@ end
 local function least_of(condition)
 	--: is(condition, property.Condition)
 	--: returns(Optional(Number))
-	if condition.is == "text is" then
+	if condition.discriminator == "text is" then
 		if condition.name ~= "severity" then return nil end
 		for i, one in ipairs(logs.SEVERITIES) do if one == condition.text then return i end end
 		return nil
-	elseif condition.is == "any of" then
+	elseif condition.discriminator == "any of" then
 		local least = nil
 		--: is(least, Optional(Number))
 		for _, one in ipairs(condition.conditions) do
@@ -143,8 +143,8 @@ function M.new(options)
 			local hidden = text:find("not seeing messages", 1, true) and text or nil
 			-- It returns 1 also if nothing has the words that it looks for, but then it has nothing else to say.
 			if ending.code == 0 or ending.code == 1 and (text == "" or hidden) then return ended(nil, hidden) end
-			if ending.stopped then return ended({ is = "stopped" }) end
-			if not ending.code then return ended({ is = "not now", error_message = "journalctl was ended", again_in_ms = nil }) end
+			if ending.stopped then return ended({ discriminator = "stopped" }) end
+			if not ending.code then return ended({ discriminator = "not now", error_message = "journalctl was ended", again_in_ms = nil }) end
 			ended(results.failed(text ~= "" and text or ("journalctl ended with %d"):format(ending.code or 0)))
 		end })
 		if own then
@@ -190,9 +190,9 @@ function M.new(options)
 		for _, one in ipairs(conditions) do
 			local own = least_of(one)
 			if own then least = math.min(least or own, own) end
-			if one.is == "text is" then
+			if one.discriminator == "text is" then
 				if one.name == "program_name" then of_program[#of_program + 1] = one end
-			elseif one.is == "text has" then
+			elseif one.discriminator == "text has" then
 				if one.name == "program_name" then of_program[#of_program + 1] = one end
 				-- It takes only one, and nothing that goes over lines.
 				if one.name == "text" and not has_text and one.text ~= "" and not one.text:find("%c") then
@@ -236,7 +236,7 @@ function M.new(options)
 			-- It only finds a program by its whole name, as it's written. The names that it has are listed at once, however many entries there are.
 			local steps, has_one = results.create_operation_sequence(), false
 			steps.set_current_operation(run_lines({ own_words.field("SYSLOG_IDENTIFIER") }, function(name)
-				if property.fits({ { is = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
+				if property.fits({ { discriminator = "text", name = "program_name", text = name } }, of_program) then wanted[#wanted + 1], has_one = own_words.identifier(name), true end
 			end, function(trouble)
 				if trouble then return hear(trouble) end
 				if not has_one then return hear(results.list_page_result({}, nil)) end

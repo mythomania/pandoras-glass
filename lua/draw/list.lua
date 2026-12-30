@@ -36,26 +36,26 @@ local sin, cos, abs, sqrt = math.sin, math.cos, math.abs, math.sqrt
 --: local Colored = layouts.ColoredRange
 --: local Glyphs = images.M
 -- Recorded operations, each with its bounds x0, y0, x1, y1.
---: Fill = { kind = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
---: RoundRect = { kind = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
---: Stroke = { kind = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
---: Text = { kind = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, color_override = Optional(TextColorOverride), halo = Optional(Halo) }
+--: Fill = { discriminator = "fill", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, color = Number }
+--: RoundRect = { discriminator = "round_rect", x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, w = Number, h = Number, r = Number, fill = Optional(Number), bw = Number, border = Optional(Number) }
+--: Stroke = { discriminator = "stroke", x0 = Number, y0 = Number, x1 = Number, y1 = Number, points = List(Number), t = Number, color = Number }
+--: Text = { discriminator = "text", x0 = Number, y0 = Number, x1 = Number, y1 = Number, layout = Layout, x = Number, y = Number, color = Number, color_override = Optional(TextColorOverride), halo = Optional(Halo) }
 -- An outline around letters that keeps them readable on any background. wide: its width relative to the text size.
 --: Halo = { color = Number, width_em = Number }
 -- size: its layout's.
---: TextLine = { kind = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.DrawableLine, x = Number, y = Number, color = Number, color_override = Optional(TextColorOverride), colors = Optional(List(Colored)), halo = Optional(Halo) }
---: Picture = { kind = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number, is_opaque = Boolean }
+--: TextLine = { discriminator = "line", x0 = Number, y0 = Number, x1 = Number, y1 = Number, size = Number, line = layouts.DrawableLine, x = Number, y = Number, color = Number, color_override = Optional(TextColorOverride), colors = Optional(List(Colored)), halo = Optional(Halo) }
+--: Picture = { discriminator = "image", x0 = Number, y0 = Number, x1 = Number, y1 = Number, image = raster.Image, x = Number, y = Number, is_opaque = Boolean }
 --: local Affine = harfbuzz.Affine
 --: local Painter = painters.Painter
 --: Paint = OneOf(Number, paints.Paint)
---: Shape = { kind = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
+--: Shape = { discriminator = "shape", x0 = Number, y0 = Number, x1 = Number, y1 = Number, shape = shapes.Shape, paint = Paint }
 -- map: nil: identity. movable: x0 and so on are then the bounds that it can't leave.
---: Group = { kind = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, clip_shape = Optional(shapes.Shape), what = painters.What }
+--: Group = { discriminator = "group", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, blends = Boolean, is_open = Boolean, x = Number, y = Number, map = Optional(Affine), movable = Optional(movables.Movable), solid = Number, blend = String, clip_shape = Optional(shapes.Shape), what = painters.What }
 -- at: as draw.bend has it, in logical pixels
 --: At = Function({ Number, Number }, { Number, Number })
---: Bent = { kind = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, map_to_source = At, is_moving = Boolean }
+--: Bent = { discriminator = "bent", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, map_to_source = At, is_moving = Boolean }
 -- edge: the content's box, in logical pixels; beyond it, its outermost pixels go on
---: Filtered = { kind = "filtered", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, filter = filters.Filter, content_rect = Rect }
+--: Filtered = { discriminator = "filtered", x0 = Number, y0 = Number, x1 = Number, y1 = Number, contents = Contents, filter = filters.Filter, content_rect = Rect }
 --: Op = OneOf(Fill, RoundRect, Stroke, Text, TextLine, Picture, Shape, Group, Bent, Filtered)
 --: extends(Fill, boxes.Box); extends(RoundRect, boxes.Box); extends(Stroke, boxes.Box); extends(Text, boxes.Box); extends(TextLine, boxes.Box); extends(Picture, boxes.Box); extends(Shape, boxes.Box); extends(Group, boxes.Box); extends(Bent, boxes.Box); extends(Filtered, boxes.Box)
 -- The content of a list, shared by all lists that contain it. is_closed: nothing can be added. what: identity for painters that cache its rendering. tree: over the operations, once there
@@ -82,7 +82,7 @@ local function nothing()
 	--: returns(Contents)
 	local ops = {}
 	--: is(ops, List(Op))
-	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { is = "what" }, tree = nil, has_opaque = false }
+	return { ops = ops, x0 = huge, y0 = huge, x1 = -huge, y1 = -huge, is_closed = false, what = { discriminator = "what" }, tree = nil, has_opaque = false }
 end
 
 local DisplayList = {}
@@ -138,7 +138,7 @@ end
 
 function DisplayList:fill(x, y, w, h, color)
 	if w <= 0 or h <= 0 then return end
-	add(self, { kind = "fill", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h, color = color })
+	add(self, { discriminator = "fill", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h, color = color })
 end
 
 -- Corner radius r; fill or border may be nil; border width bw.
@@ -148,7 +148,7 @@ function DisplayList:round_rect(x, y, w, h, r, fill, bw, border)
 	--: is(border, Optional(Number))
 	--: returns()
 	if w <= 0 or h <= 0 then return end
-	add(self, { kind = "round_rect", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h,
+	add(self, { discriminator = "round_rect", x0 = x, y0 = y, x1 = x + w, y1 = y + h, x = x, y = y, w = w, h = h,
 		r = r, fill = fill, bw = bw or 0, border = border })
 end
 
@@ -165,7 +165,7 @@ function DisplayList:stroke(points, t, color)
 		end
 	end
 	if x0 > x1 then return end
-	add(self, { kind = "stroke", x0 = x0 - t / 2, y0 = y0 - t / 2, x1 = x1 + t / 2, y1 = y1 + t / 2,
+	add(self, { discriminator = "stroke", x0 = x0 - t / 2, y0 = y0 - t / 2, x1 = x1 + t / 2, y1 = y1 + t / 2,
 		points = points, t = t, color = color })
 end
 
@@ -187,7 +187,7 @@ function DisplayList:text(layout, x, y, color, over, halo)
 	--: returns()
 	local ink, more = layout:ink(), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
-	add(self, { kind = "text", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
+	add(self, { discriminator = "text", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
 		layout = layout, x = x, y = y, color = color, color_override = over, halo = halo })
 end
 
@@ -204,7 +204,7 @@ function DisplayList:text_line(layout, line, x, y, color, over, colors, halo)
 	--: returns()
 	local ink, more = layouts.line_ink(line, layout.size), beyond(halo, layout.size)
 	if ink.x0 > ink.x1 then return end
-	add(self, { kind = "line", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
+	add(self, { discriminator = "line", x0 = x + ink.x0 - more, y0 = y + ink.y0 - more, x1 = x + ink.x1 + more, y1 = y + ink.y1 + more,
 		size = layout.size, line = line, x = x, y = y, color = color, color_override = over, colors = colors, halo = halo })
 end
 
@@ -215,7 +215,7 @@ function DisplayList:image(img, x, y, w, h, is_opaque)
 	--: is(img, raster.Image)
 	--: is(is_opaque, Optional(Boolean))
 	--: returns()
-	add(self, { kind = "image", x0 = x, y0 = y, x1 = x + w, y1 = y + h, image = img, x = x, y = y, is_opaque = is_opaque or false })
+	add(self, { discriminator = "image", x0 = x, y0 = y, x1 = x + w, y1 = y + h, image = img, x = x, y = y, is_opaque = is_opaque or false })
 	if is_opaque then self.contents.has_opaque = true end
 end
 
@@ -226,7 +226,7 @@ function DisplayList:shape(shape, paint)
 	--: returns()
 	local x0, y0, x1, y1 = shapes.bounds(shape)
 	if x0 >= x1 or y0 >= y1 then return end
-	add(self, { kind = "shape", x0 = x0, y0 = y0, x1 = x1, y1 = y1, shape = shape, paint = paint })
+	add(self, { discriminator = "shape", x0 = x0, y0 = y0, x1 = x1, y1 = y1, shape = shape, paint = paint })
 end
 
 -- Draws a list as a whole:
@@ -280,8 +280,8 @@ function DisplayList:group(list, as)
 	if movable then x0, y0, x1, y1 = -FAR, -FAR, FAR, FAR end
 	local x, y = at and at[1] or 0, at and at[2] or 0
 	if blend ~= "normal" or is_open and list.blends then self.blends = true end
-	add(self, { kind = "group", x0 = x0 + x, y0 = y0 + y, x1 = x1 + x, y1 = y1 + y, contents = close(list), blends = list.blends, is_open = is_open, x = x, y = y, map = map,
-		movable = movable, solid = solid, blend = blend, clip_shape = cut, what = (cut or solid < 1) and { is = "what" } or list.contents.what })
+	add(self, { discriminator = "group", x0 = x0 + x, y0 = y0 + y, x1 = x1 + x, y1 = y1 + y, contents = close(list), blends = list.blends, is_open = is_open, x = x, y = y, map = map,
+		movable = movable, solid = solid, blend = blend, clip_shape = cut, what = (cut or solid < 1) and { discriminator = "what" } or list.contents.what })
 	if list.contents.has_opaque then self.contents.has_opaque = true end
 end
 
@@ -290,7 +290,7 @@ function DisplayList:bend(list, box, at, is_moving)
 	--: is(list, DisplayList); is(box, Rect); is(at, At); is(is_moving, Boolean)
 	--: returns()
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
-	add(self, { kind = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), map_to_source = at, is_moving = is_moving })
+	add(self, { discriminator = "bent", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), map_to_source = at, is_moving = is_moving })
 end
 
 -- Draws what a list shows in a box, blurred or with other colors (draw.filter). edge: the box of the list's content, beyond which its outermost pixels go on.
@@ -298,7 +298,7 @@ function DisplayList:filter(list, box, how, edge)
 	--: is(list, DisplayList); is(box, Rect); is(how, filters.Filter); is(edge, Rect)
 	--: returns()
 	if box.w <= 0 or box.h <= 0 or list.x0 >= list.x1 or list.y0 >= list.y1 then return end
-	add(self, { kind = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), filter = how, content_rect = edge })
+	add(self, { discriminator = "filtered", x0 = box.x, y0 = box.y, x1 = box.x + box.w, y1 = box.y + box.h, contents = close(list), filter = how, content_rect = edge })
 end
 
 -- Device pixels that what is drawn within a logical box at origin (ox, oy)
@@ -382,7 +382,7 @@ local function draw_lines(on, glyphs, op, x, y, scale, color, is_over, wide)
 	--: is(op, OneOf(Text, TextLine))
 	--: is(wide, Optional(Number))
 	--: returns()
-	if op.kind == "line" then
+	if op.discriminator == "line" then
 		draw_line(on, glyphs, op.line, op.size * scale, x, y, scale, color, not is_over and op.colors or nil, wide and wide * op.size * scale)
 		return
 	end
@@ -452,7 +452,7 @@ local function draw_bent_line(on, glyphs, line, size, x, y, place, usual, colors
 							pictures[m] = new
 						end
 						local left, top, w, h = at + m.left / k, down - m.top / k, m.w / k, m.h / k
-						shapes.draw(on, { x = left, y = top, w = w, h = h }, { kind = "picture", image = image, x = left, y = top, w = w, h = h }, place)
+						shapes.draw(on, { x = left, y = top, w = w, h = h }, { discriminator = "picture", image = image, x = left, y = top, w = w, h = h }, place)
 					end
 				else
 					local contours = face.font:outline(g.gid)
@@ -475,8 +475,8 @@ local function misses(source, on)
 	--: is(source, covers.Source)
 	--: is(on, Painter)
 	--: returns(Boolean)
-	local is = source.is
-	if is.kind == "hole" then return misses(is.source, on) end
+	local is = source.cover_shape
+	if is.discriminator == "hole" then return misses(is.source, on) end
 	return is.at.x0 >= on.x1 or is.at.x1 <= on.x0 or is.at.y0 >= on.y1 or is.at.y1 <= on.y0
 end
 
@@ -496,16 +496,16 @@ local function draw_whole(on, x0, y0, x1, y1, place, cut, solid, blend, blends, 
 	on:clip(x0, y0, x1, y1)
 	local source = nil
 	if cut then source = shapes.source(on, cut, place) end
-	local is = source and source.is
-	if is and is.kind == "hole" then
+	local is = source and source.cover_shape
+	if is and is.discriminator == "hole" then
 		-- A hole that is elsewhere leaves nothing out. Windows have several, such as those for the controls around them.
 		if misses(is.hole, on) then source = is.source end
 	else
 		-- Without a hole.
 	end
-	if source and source.is.kind == "box" then
+	if source and source.cover_shape.discriminator == "box" then
 		-- A cut of whole pixels without round corners is a clip.
-		local r, at = source.is.r, source.is.at
+		local r, at = source.cover_shape.r, source.cover_shape.at
 		if r.tlx + r.trx + r.brx + r.blx == 0 and at.x0 % 1 == 0 and at.y0 % 1 == 0 and at.x1 % 1 == 0 and at.y1 % 1 == 0 then
 			on:clip(max(x0, at.x0), max(y0, at.y0), min(x1, at.x1), min(y1, at.y1))
 			source, cut = nil, nil
@@ -639,16 +639,16 @@ local function draw_bent(on, op, place, glyphs, depth)
 	--: is(glyphs, Glyphs)
 	--: returns()
 	local by = place.by
-	if op.kind == "fill" then
+	if op.discriminator == "fill" then
 		shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h }, op.color, place)
-	elseif op.kind == "round_rect" then
+	elseif op.discriminator == "round_rect" then
 		local r, bw, border, fill = max(0, min(op.r, op.w / 2, op.h / 2)), op.bw, op.border, op.fill
 		if not border then bw = 0 end
 		if fill then
 			shapes.draw(on, { x = op.x + bw, y = op.y + bw, w = op.w - 2 * bw, h = op.h - 2 * bw, corner_radius = max(0, r - bw) }, fill, place)
 		end
 		if border and bw > 0 then shapes.draw(on, { x = op.x, y = op.y, w = op.w, h = op.h, corner_radius = r, border = bw }, border, place) end
-	elseif op.kind == "stroke" then
+	elseif op.discriminator == "stroke" then
 		local device, p = {}, op.points
 		for i = 1, #p - 1, 2 do
 			local x, y = p[i] or 0, p[i + 1] or 0
@@ -656,7 +656,7 @@ local function draw_bent(on, op, place, glyphs, depth)
 		end
 		-- The line width stays uniform, also when skewed.
 		on:stroke(device, op.t * sqrt(abs(by.a * by.d - by.b * by.c)), op.color)
-	elseif op.kind == "text" or op.kind == "line" then
+	elseif op.discriminator == "text" or op.discriminator == "line" then
 		if by.b == 0 and by.c == 0 and by.a == by.d and by.a > 0 then
 			-- For pure scaling, it's rendered at the new scale.
 			draw_text(on, glyphs, op, op.x + by.e / by.a, op.y + by.f / by.a, by.a)
@@ -666,7 +666,7 @@ local function draw_bent(on, op, place, glyphs, depth)
 			--: is(on, Painter)
 			--: is(is_over, Boolean)
 			--: returns()
-			if op.kind == "line" then
+			if op.discriminator == "line" then
 				draw_bent_line(on, glyphs, op.line, op.size, op.x, op.y, place, color, not is_over and op.colors or nil)
 			else
 				for _, line in ipairs(op.layout.lines) do
@@ -683,14 +683,14 @@ local function draw_bent(on, op, place, glyphs, depth)
 			local x0, y0, x1, y1 = box_at(place, op.x + r.x, op.y + r.y, op.x + r.x + r.w, op.y + r.y + r.h)
 			draw_whole(on, x0, y0, x1, y1, place, cut, 1, "normal", false, true, depth, function(on) lines(on, other.color, true) end)
 		end
-	elseif op.kind == "image" then
+	elseif op.discriminator == "image" then
 		local w, h = op.x1 - op.x0, op.y1 - op.y0
-		shapes.draw(on, { x = op.x, y = op.y, w = w, h = h }, { kind = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
-	elseif op.kind == "shape" then
+		shapes.draw(on, { x = op.x, y = op.y, w = w, h = h }, { discriminator = "picture", image = op.image, x = op.x, y = op.y, w = w, h = h }, place)
+	elseif op.discriminator == "shape" then
 		shapes.draw(on, op.shape, op.paint, place)
-	elseif op.kind == "bent" then
+	elseif op.discriminator == "bent" then
 		draw_distorted(on, op, place, glyphs, depth)
-	elseif op.kind == "filtered" then
+	elseif op.discriminator == "filtered" then
 		draw_filtered(on, op, place, glyphs, depth)
 	else
 		draw_group(on, op, place, glyphs, depth)
@@ -704,25 +704,25 @@ local function draw_op(on, op, place, ox, oy, scale, glyphs, depth)
 	--: is(place, Optional(painters.Place))
 	--: is(glyphs, Glyphs)
 	--: returns()
-	if op.kind == "fill" then
+	if op.discriminator == "fill" then
 		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
 		on:fill(x0, y0, x1 - x0, y1 - y0, op.color)
-	elseif op.kind == "round_rect" then
+	elseif op.discriminator == "round_rect" then
 		local x0, y0, x1, y1 = device_rect(ox + op.x, oy + op.y, op.w, op.h, scale)
 		on:round_rect(x0, y0, x1 - x0, y1 - y0, op.r * scale, op.fill, op.bw * scale, op.border)
-	elseif op.kind == "stroke" then
+	elseif op.discriminator == "stroke" then
 		local device = {}
 		for i, v in ipairs(op.points) do device[i] = ((i % 2 == 1 and ox or oy) + v) * scale end
 		on:stroke(device, op.t * scale, op.color)
-	elseif op.kind == "text" or op.kind == "line" then
+	elseif op.discriminator == "text" or op.discriminator == "line" then
 		draw_text(on, glyphs, op, ox + op.x, oy + op.y, scale)
-	elseif op.kind == "image" then
+	elseif op.discriminator == "image" then
 		on:image(op.image.px, op.image.w, op.image.h, round((ox + op.x) * scale), round((oy + op.y) * scale), op.is_opaque)
-	elseif op.kind == "shape" then
+	elseif op.discriminator == "shape" then
 		shapes.draw(on, op.shape, op.paint, place or shapes.placement_from_origin_and_scale(ox, oy, scale))
-	elseif op.kind == "bent" then
+	elseif op.discriminator == "bent" then
 		draw_distorted(on, op, place or shapes.placement_from_origin_and_scale(ox, oy, scale), glyphs, depth)
-	elseif op.kind == "filtered" then
+	elseif op.discriminator == "filtered" then
 		draw_filtered(on, op, place or shapes.placement_from_origin_and_scale(ox, oy, scale), glyphs, depth)
 	else
 		draw_group(on, op, place or shapes.placement_from_origin_and_scale(ox, oy, scale), glyphs, depth)
@@ -799,10 +799,10 @@ local function overwritten(own, ox, oy, scale, a, b, c, d)
 		if bottom - top > to - from then from, to = top, bottom end
 	end
 	for _, op in ipairs(own.ops) do
-		if op.kind == "image" then
+		if op.discriminator == "image" then
 			local x, y = round((ox + op.x) * scale), round((oy + op.y) * scale)
 			if op.is_opaque and x <= a and x + op.image.w >= c then found(y, y + op.image.h) end
-		elseif op.kind == "group" and not op.map and not op.movable and op.solid >= 1 and op.blend == "normal" then
+		elseif op.discriminator == "group" and not op.map and not op.movable and op.solid >= 1 and op.blend == "normal" then
 			local x, y, cut, top, bottom = ox + op.x, oy + op.y, op.clip_shape, b, d
 			if cut then
 				local x0, y0, w, h, r = cut.x, cut.y, cut.w, cut.h, cut.corner_radius or 0

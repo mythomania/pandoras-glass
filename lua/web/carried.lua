@@ -29,20 +29,20 @@ local M = {}
 --: local Json = json.Json
 --: Does = OneOf("reads", "can repeat", "changes")
 --: Sensitivity = OneOf("nothing private", "content", "a password")
---: Written = { is = "done", value = String, sensitivity = Sensitivity }
---: Bytes = { is = "bytes", bytes = String, sensitivity = Sensitivity }
+--: Written = { discriminator = "done", value = String, sensitivity = Sensitivity }
+--: Bytes = { discriminator = "bytes", bytes = String, sensitivity = Sensitivity }
 --: Told = OneOf(Written, Bytes, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
---: HeardOne = { is = "heard", value = String, sensitivity = Sensitivity }
---: Started = { is = "started", can_have_missed_events = Boolean }
---: Interrupted = { is = "interrupted", error_message = String }
+--: HeardOne = { discriminator = "heard", value = String, sensitivity = Sensitivity }
+--: Started = { discriminator = "started", can_have_missed_events = Boolean }
+--: Interrupted = { discriminator = "interrupted", error_message = String }
 --: EncodedSubscriptionEvent = OneOf(HeardOne, Started, Interrupted)
 --: RemoteMethod = { side_effects = Does, item_method_name = Optional(String), destroys = Optional(Boolean), is_immutable = Optional(Boolean), call = Function({ Optional(Json), String, Function({ Told }, {}) }, { results.Operation }), follow = Optional(Function({ String, Function({ EncodedSubscriptionEvent }, {}) }, { results.Operation })) }
 --: Entry = { address = String, type_name = String, text = String, sensitivity = Sensitivity, calls = Map(String, RemoteMethod) }
 --: CallRequest = { address = String, name = String, side_effects = Does, argument_json = Optional(String), version = String }
 -- type: of a thing that was asked for by its address.
---: HeardDone = { is = "done", value = Optional(Json), type_name = Optional(String) }
+--: HeardDone = { discriminator = "done", value = Optional(Json), type_name = Optional(String) }
 --: DecodedResult = OneOf(HeardDone, results.Failed, results.Unavailable, results.UnknownOutcome, results.Canceled)
---: HeardValue = { is = "heard", value = Json }
+--: HeardValue = { discriminator = "heard", value = Json }
 --: DecodedSubscriptionEvent = OneOf(HeardValue, Started, Interrupted)
 --: Endpoint = { register_object = Function({ String, String, String, Map(String, RemoteMethod) }, { Entry }), find_object = Function({ String }, { Optional(Entry) }), create_item_path = Function({ String, Optional(String), Number }, { String }), ask = Function({ CallRequest, Function({ DecodedResult }, {}) }, { results.Operation }), follow = Optional(Function({ String, String, Function({ DecodedSubscriptionEvent }, {}) }, { results.Operation })) }
 --: function JsonCodec(T) return { write = Function({ T, String }, { String }), read = Function({ Optional(Json) }, { T }), key = Function({ T }, { Optional(String) }), version = String, bytes = Optional(Function({ T }, { String })) } end
@@ -197,12 +197,12 @@ function M.give(call, kind, way, hear)
 	--: is(hear, Function({ Told }, {}))
 	--: returns(results.Operation)
 	return call(function(result)
-		if result.is ~= "done" then return hear(result) end
+		if result.discriminator ~= "done" then return hear(result) end
 		local bytes = kind.bytes
 		M.reset_sensitivity()
-		if bytes then return hear({ is = "bytes", bytes = bytes(result.value), sensitivity = M.get_sensitivity() }) end
+		if bytes then return hear({ discriminator = "bytes", bytes = bytes(result.value), sensitivity = M.get_sensitivity() }) end
 		local value = kind.write(result.value, way)
-		hear({ is = "done", value = value, sensitivity = M.get_sensitivity() })
+		hear({ discriminator = "done", value = value, sensitivity = M.get_sensitivity() })
 	end)
 end
 
@@ -221,11 +221,11 @@ function M.give_followed(follow, kind, way, hear)
 	--: is(way, String)
 	--: is(hear, Function({ EncodedSubscriptionEvent }, {}))
 	--: returns(results.Operation)
-	return follow({ started = function(gap) hear({ is = "started", can_have_missed_events = gap.can_have_missed_events }) end, interrupted = function(why) hear({ is = "interrupted", error_message = why }) end,
+	return follow({ started = function(gap) hear({ discriminator = "started", can_have_missed_events = gap.can_have_missed_events }) end, interrupted = function(why) hear({ discriminator = "interrupted", error_message = why }) end,
 		on_event = function(value)
 			M.reset_sensitivity()
 			local text = kind.write(value, way)
-			hear({ is = "heard", value = text, sensitivity = M.get_sensitivity() })
+			hear({ discriminator = "heard", value = text, sensitivity = M.get_sensitivity() })
 		end })
 end
 
@@ -243,8 +243,8 @@ function M.follow(side, at, name, kind, follower)
 		return { cancel = function() end }
 	end
 	return follow(at, name, function(heard)
-		if heard.is == "started" then return follower.started({ can_have_missed_events = heard.can_have_missed_events }) end
-		if heard.is == "interrupted" then return follower.interrupted(heard.error_message) end
+		if heard.discriminator == "started" then return follower.started({ can_have_missed_events = heard.can_have_missed_events }) end
+		if heard.discriminator == "interrupted" then return follower.interrupted(heard.error_message) end
 		local worked, ok = pcall(function()
 			follower.on_event(kind.read(heard.value))
 			return true
@@ -265,7 +265,7 @@ function M.ask(side, at, name, does, given, kind, told)
 	--: is(told, results.ResultCallback(T))
 	--: returns(results.Operation)
 	return side.ask({ address = at, name = name, side_effects = does, argument_json = given, version = kind.version }, function(heard)
-		if heard.is ~= "done" then return told(heard) end
+		if heard.discriminator ~= "done" then return told(heard) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
 		pcall(function()
 			result = results.success(kind.read(heard.value))

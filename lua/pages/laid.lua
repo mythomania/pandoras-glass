@@ -87,7 +87,7 @@ local function label_box(box, what)
 	--: returns(Box)
 	local style = properties.inherited(box.style)
 	style.display = "block"
-	local lines = { is = "lines", pieces = { { is = "text", text = what.label, style = style, element = box.element, is_opaque = false } }, number = 0 }
+	local lines = { discriminator = "lines", pieces = { { discriminator = "text", text = what.label, style = style, element = box.element, is_opaque = false } }, number = 0 }
 	--: is(lines, boxes.Lines)
 	return { style = style, element = nil, is_own = false, what = lines, marker = nil }
 end
@@ -129,7 +129,7 @@ function M.new(boxed, options)
 		local pieces = {}
 		--: is(pieces, List(inline.Piece))
 		for i, piece in ipairs(lines.pieces) do
-			if piece.is == "atom" then pieces[i] = { is = "atom", style = piece.style, element = piece.element, atom = atom_of(piece.box) } else pieces[i] = piece end
+			if piece.discriminator == "atom" then pieces[i] = { discriminator = "atom", style = piece.style, element = piece.element, atom = atom_of(piece.box) } else pieces[i] = piece end
 		end
 		local made = inline.read(pieces, box.style, { fonts = options.fonts, is_old = options.is_old, language = boxes.language })
 		prepared[lines] = made
@@ -228,7 +228,7 @@ function M.new(boxed, options)
 		if known then return known end
 		local made = tables.new({ inner_widths = inner_widths, inside = inside, block_widths = block_widths, block = function(box, width)
 			--: is(box, Box); is(width, Number)
-			local blocks = { is = "blocks", all = { box } }
+			local blocks = { discriminator = "blocks", all = { box } }
 			--: is(blocks, boxes.Blocks)
 			return inside({ style = box.style, element = nil, is_own = false, what = blocks, marker = nil }, width)
 		end })
@@ -242,13 +242,13 @@ function M.new(boxed, options)
 		local known = known_inner[box]
 		if known then return known[1], known[2] end
 		local what, least, most = box.what, 0, 0
-		if what.is == "lines" then least, most = read(box, what).widths()
-		elseif what.is == "blocks" then
+		if what.discriminator == "lines" then least, most = read(box, what).widths()
+		elseif what.discriminator == "blocks" then
 			for _, one in ipairs(what.all) do
 				local a, b = block_widths(one)
 				least, most = max(least, a), max(most, b)
 			end
-		elseif what.is == "table" then least, most = table_layer().widths(box)
+		elseif what.discriminator == "table" then least, most = table_layer().widths(box)
 		else
 			local w = size_of(box, what, huge)
 			least, most = w, w
@@ -267,7 +267,7 @@ function M.new(boxed, options)
 		if not box.is_own then return inner_widths(box) end
 		local least, most = inner_widths(box)
 		local margins = placed.resolve_length(style.margin_left, 0) + placed.resolve_length(style.margin_right, 0)
-		local is_thing, is_table = what.is == "replaced", what.is == "table"
+		local is_thing, is_table = what.discriminator == "replaced", what.discriminator == "table"
 		if is_thing then
 			if style.width and style.width.percent ~= 0 or style.most_w and style.most_w.percent ~= 0 then least = 0 end
 		elseif not is_table then
@@ -314,13 +314,13 @@ function M.new(boxed, options)
 		for _, one in ipairs(markers) do
 			local marker, style = one.marker, one.marker.style
 			if marker.symbol == "" then
-				local text = inline.read({ { is = "text", text = marker.text, style = style, element = nil, is_opaque = false } }, style, { fonts = options.fonts, is_old = false, language = boxes.language })
+				local text = inline.read({ { discriminator = "text", text = marker.text, style = style, element = nil, is_opaque = false } }, style, { fonts = options.fonts, is_old = false, language = boxes.language })
 				local laid = text.lay(huge)
 				local own = placed.new(0, baseline - (laid.first or 0), laid.w, laid.h)
 				local wide = 0
 				for _, line in ipairs(laid.lines) do for _, bit in ipairs(line.texts) do wide = max(wide, bit.x + bit.w) end end
 				own.x = one.is_rtl and one.edge - into.x or one.edge - into.x - wide
-				local content = { is = "lines", laid = laid, number = 0, atoms = {} }
+				local content = { discriminator = "lines", laid = laid, number = 0, atoms = {} }
 				--: is(content, placed.LinesIn)
 				own.content, own.style, own.is_visible = content, nil, style.is_visible
 				into.children[#into.children + 1] = own
@@ -330,7 +330,7 @@ function M.new(boxed, options)
 				local is_arrow = marker.symbol == "open" or marker.symbol == "closed"
 				local back = is_arrow and size * 0.66 + 8 or floor(ascent * 2 / 3) + 8
 				local own = placed.new(one.is_rtl and one.edge - into.x + back - floor((floor(ascent * 2 / 3) + 1) / 2) - 2 or one.edge - into.x - back, baseline, size, 0)
-				local content = { is = "symbol", name = marker.symbol }
+				local content = { discriminator = "symbol", name = marker.symbol }
 				--: is(content, placed.Symbol)
 				own.content, own.is_visible = content, style.is_visible
 				local bare = properties.inherited(style)
@@ -348,20 +348,20 @@ function M.new(boxed, options)
 		--: is(box, Box)
 		--: returns(Number, Number)
 		local from, to, what = huge, 0, box.what
-		if what.is == "lines" then
+		if what.discriminator == "lines" then
 			from, to = what.number, what.number
 			for _, piece in ipairs(what.pieces) do
-				if piece.is == "atom" then
+				if piece.discriminator == "atom" then
 					local _, last = numbers(piece.box)
 					to = max(to, last)
 				else end
 			end
-		elseif what.is == "blocks" then
+		elseif what.discriminator == "blocks" then
 			for _, one in ipairs(what.all) do
 				local a, b = numbers(one)
 				from, to = min(from, a), max(to, b)
 			end
-		elseif what.is == "table" then
+		elseif what.discriminator == "table" then
 			for _, one in ipairs(what.captions) do
 				local a, b = numbers(one)
 				from, to = min(from, a), max(to, b)
@@ -466,14 +466,14 @@ function M.new(boxed, options)
 			--: returns()
 			local style, what = box.style, box.what
 			if not box.is_own then
-				if what.is == "lines" then
+				if what.discriminator == "lines" then
 					local from, to = numbers(box)
 					add_leaf(x, wide, from, to, nil, function()
 						local own = inside(box, wide)
 						own.x = x
 						return own
 					end)
-				elseif what.is == "blocks" then for _, one in ipairs(what.all) do add(one, x, wide, high, outside) end else end
+				elseif what.discriminator == "blocks" then for _, one in ipairs(what.all) do add(one, x, wide, high, outside) end else end
 				return
 			end
 			local edges = placed.edges(style, wide)
@@ -483,10 +483,10 @@ function M.new(boxed, options)
 			-- How wide it is.
 			local w, h = room, 0
 			local is_simple = left ~= nil and right ~= nil and not outside.is_centered_inside and not outside.is_rtl
-			if what.is == "table" then
+			if what.discriminator == "table" then
 				-- Where it is may not depend on that, and it means to look at all that is in it.
 				if not is_simple then w = table_layer().width(box, room) end
-			elseif what.is == "replaced" then w, h = size_of(box, what, wide)
+			elseif what.discriminator == "replaced" then w, h = size_of(box, what, wide)
 			else
 				w = style.width and outer(style, style.width, wide, across) or max(across, room)
 				local highest = style.most_w
@@ -505,7 +505,7 @@ function M.new(boxed, options)
 			elseif not right and outside.is_rtl and free < 0 then at = at + free end
 			-- MathML Core, 2.1.2: one that stands alone is in the middle.
 			local is_formula = false
-			if what.is == "replaced" then is_formula = what.kind == "formula" else end
+			if what.discriminator == "replaced" then is_formula = what.kind == "formula" else end
 			if is_formula and is_simple then at = at + max(0, free / 2) end
 
 			join(margin, placed.resolve_length(style.margin_top, wide), style.has_usual_top)
@@ -518,16 +518,16 @@ function M.new(boxed, options)
 
 			local height = style.height
 			if height and height.percent ~= 0 and not high then height = nil end
-			local is_whole = what.is == "table" or what.is == "replaced" or height ~= nil or style.least_h.px > 0 or style.least_h.percent > 0 and high ~= nil or style.most_h ~= nil or style.opacity < 1 or holds(style)
+			local is_whole = what.discriminator == "table" or what.discriminator == "replaced" or height ~= nil or style.least_h.px > 0 or style.least_h.percent > 0 and high ~= nil or style.most_h ~= nil or style.opacity < 1 or holds(style)
 			if is_whole then
 				local from, to = numbers(box)
-				if what.is == "table" then
+				if what.discriminator == "table" then
 					add_leaf(at, w, from, to, box.element, function()
 						local own = table_layer().lay(box, room)
 						own.x, own.opacity = at, style.opacity
 						return own
 					end)
-				elseif what.is == "replaced" then
+				elseif what.discriminator == "replaced" then
 					add_leaf(at, w, from, to, box.element, function()
 						local own = thing(box, what, w, h, wide)
 						own.x = at
@@ -602,14 +602,14 @@ function M.new(boxed, options)
 			end
 			if not margin.is_edge and edge_of(box) ~= "" then margin.is_edge, margin.usual = true, 0 end
 			local inner_x, inner_w = at + edges.left, w - across
-			if what.is == "lines" then
+			if what.discriminator == "lines" then
 				local from, to = numbers(box)
 				add_leaf(inner_x, inner_w, from, to, nil, function()
 					local own = inside(box, inner_w)
 					own.x = inner_x
 					return own
 				end)
-			elseif what.is == "blocks" then for _, one in ipairs(what.all) do add(one, inner_x, inner_w, nil, style) end else end
+			elseif what.discriminator == "blocks" then for _, one in ipairs(what.all) do add(one, inner_x, inner_w, nil, style) end else end
 			if marker and not mine.has_leaf then
 				-- Nothing is in it, but it has its line all the same.
 				local tallest, ascent = line_of(style)
@@ -703,10 +703,10 @@ function M.new(boxed, options)
 		--: is(box, Box); is(width, Number)
 		--: returns(Placed)
 		local what = box.what
-		if what.is == "lines" then
+		if what.discriminator == "lines" then
 			local laid = read(box, what).lay(width)
 			local own = placed.new(0, 0, width, laid.h)
-			local content = { is = "lines", laid = laid, number = what.number, atoms = {} }
+			local content = { discriminator = "lines", laid = laid, number = what.number, atoms = {} }
 			--: is(content, placed.LinesIn)
 			for _, line in ipairs(laid.lines) do
 				for _, bit in ipairs(line.atoms) do
@@ -717,7 +717,7 @@ function M.new(boxed, options)
 			own.content, own.content_w, own.first, own.last = content, laid.w, laid.first, laid.last
 			return own
 		end
-		local all = what.is == "blocks" and what.all or { box }
+		local all = what.discriminator == "blocks" and what.all or { box }
 		--: is(all, List(Box))
 		return place(flow_of(all, width, nil, box.style, {}, edge_of(box)), width, true, true)
 	end
@@ -734,7 +734,7 @@ function M.new(boxed, options)
 		local marker = box.marker
 		if marker then
 			local font = options.fonts.of(style.families, style.weight, style.is_italic)
-			local content = { is = "symbol", name = marker.symbol }
+			local content = { discriminator = "symbol", name = marker.symbol }
 			--: is(content, placed.Symbol)
 			own.content, own.first, own.last = content, font.metrics(properties.shown_size(style)).ascent, font.metrics(properties.shown_size(style)).ascent
 			own.content_x, own.content_y = -1, own.first or 0
@@ -747,7 +747,7 @@ function M.new(boxed, options)
 			if label.first then own.first, own.last = label.first + edges.top, (label.last or label.first) + edges.top end
 			return own
 		end
-		local content = { is = "thing", kind = what.kind, element = what.element, label = what.label }
+		local content = { discriminator = "thing", kind = what.kind, element = what.element, label = what.label }
 		--: is(content, placed.Thing)
 		own.content = content
 		if what.kind == "formula" then
@@ -772,11 +772,11 @@ function M.new(boxed, options)
 			local own = nil
 			--: is(own, Optional(Placed))
 			local is_flat = false
-			if what.is == "replaced" then
+			if what.discriminator == "replaced" then
 				local w, h = size_of(box, what, room)
 				own = thing(box, what, w, h, room)
 				is_flat = what.kind ~= "formula" and not box.marker and #own.children == 0
-			elseif what.is == "table" then
+			elseif what.discriminator == "table" then
 				own = table_layer().lay(box, max(0, room - left - right))
 				own.last = own.first
 			else
@@ -800,7 +800,7 @@ function M.new(boxed, options)
 			if own_key then atom_places[own_key] = offset end
 			-- What is to be ticked stands on its border, not on its margin.
 			local is_check = false
-			if what.is == "replaced" then is_check = what.kind == "check" else end
+			if what.discriminator == "replaced" then is_check = what.kind == "check" else end
 			return { w = offset.w, h = offset.h, baseline = is_check and offset.h - bottom or is_flat and offset.h or top + (own.last or own.h) }
 		end
 		local atom = { widths = function() return block_widths(box) end, lay = lay }

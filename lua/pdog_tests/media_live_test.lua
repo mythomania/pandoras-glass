@@ -15,9 +15,9 @@ local WIDTH, HEIGHT = 40, 20
 local IMPLS, CHECKS = {}, {}
 function IMPLS.of_our_own(world)
 	return function(seconds)
-		local film = { seconds = seconds, sounds = { { sound = { is = "louder", sound = { is = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {},
-			picture = { is = "sequence", parts = { { seconds = 100, picture = { is = "laid", below = { is = "framed", picture = { is = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH, height_px = HEIGHT },
-				above = { is = "framed", picture = { is = "color", color = { red = 1, green = 0, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH / 2, height_px = HEIGHT / 2 } } } } } }
+		local film = { seconds = seconds, sounds = { { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {},
+			picture = { discriminator = "sequence", parts = { { seconds = 100, picture = { discriminator = "laid", below = { discriminator = "framed", picture = { discriminator = "color", color = { red = 0, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH, height_px = HEIGHT },
+				above = { discriminator = "framed", picture = { discriminator = "color", color = { red = 1, green = 0, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = WIDTH / 2, height_px = HEIGHT / 2 } } } } } }
 		return assert(require("media.film_live")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = 20, samples_per_second = 16000, channels = 2 }))
 	end
 end
@@ -56,22 +56,22 @@ function CHECKS.is_stopped(world, of)
 		local running
 		running = of(100).follow({ picture = function() running.cancel() end, sound = nil, missed = function() end }, told)
 		return running
-	end).is, "stopped")
+	end).discriminator, "stopped")
 end
 
 -- What happens now can be changed as any picture.
 function CHECKS.the_newest_picture(world, of)
 	local source, ended = of(100), nil
 	local newest = live.newest(world.tools, source, function(result) ended = result end)
-	local picture = { is = "flipped", exchanged = "left and right", picture = { is = "given", source = newest.source } }
+	local picture = { discriminator = "flipped", exchanged = "left and right", picture = { discriminator = "given", source = newest.source } }
 	local image = world.value(function(told) return painting.paint({ tools = world.tools, memory = memory, painter = painter(world) }, { picture = picture, scale = 1, at_seconds = 7 }, told) end)
 	near(image.values:get(4 * (WIDTH - 3)) / 65535, 1, 0.02)
 	near(image.values:get(4 * 3) / 65535, 0, 0.02)
 	newest.running.cancel()
 	world.run(function() return ended end)
-	eq(ended.is, "stopped")
+	eq(ended.discriminator, "stopped")
 	-- The last one stays.
-	eq(world.ask(function(told) return newest.source.read(0, told) end).is, "done")
+	eq(world.ask(function(told) return newest.source.read(0, told) end).discriminator, "done")
 end
 function CHECKS.is_kept(world, of)
 	local source = of(100)

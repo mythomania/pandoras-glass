@@ -71,14 +71,14 @@ function M.new(o)
 		local function add(entry, path, on)
 			--: is(entry, folders.Entry); is(path, String); is(on, Optional(Number))
 			--: returns(Optional(String))
-			if entry.is == "folder" then
+			if entry.discriminator == "folder" then
 				local own = o.file_system_of(path)
 				if on and own and own ~= on then return "“" .. o.shown(path) .. "” is on another file system. Unmount it first." end
 				sum.folders = sum.folders + 1
 				left[#left + 1] = { path = path, folder = entry, on = own }
 			else
-				if entry.is == "link" then sum.links = sum.links + 1 else sum.files = sum.files + 1 end
-				local file = entry.is == "file" and entry or nil
+				if entry.discriminator == "link" then sum.links = sum.links + 1 else sum.files = sum.files + 1 end
+				local file = entry.discriminator == "file" and entry or nil
 				if file then sum.bytes = sum.bytes + (file.file.size_bytes or 0) end
 			end
 			return nil
@@ -87,8 +87,8 @@ function M.new(o)
 			local one = table.remove(left)
 			if not one then return counted(nil) end
 			steps.set_current_operation(results.list_all(one.folder.list, function(listed)
-				if listed.is == "stopped" then return end
-				if listed.is ~= "done" then return counted("Can't read “" .. o.shown(one.path) .. "”: " .. results.error_message_from_result(listed)) end
+				if listed.discriminator == "stopped" then return end
+				if listed.discriminator ~= "done" then return counted("Can't read “" .. o.shown(one.path) .. "”: " .. results.error_message_from_result(listed)) end
 				for _, entry in ipairs(listed.value) do
 					local why = add(entry, one.path .. "/" .. entry.name, one.on)
 					if why then return counted(why) end
@@ -104,11 +104,11 @@ function M.new(o)
 			local parent, name = split(item.path)
 			if not parent or not name then return counted("The root folder can't be deleted.") end
 			steps.set_current_operation(folders.find_seen(o.folder(parent), name, seen_of(item), function(found)
-				if found.is == "stopped" then return end
-				if found.is ~= "done" then return counted(results.error_message_from_result(found)) end
+				if found.discriminator == "stopped" then return end
+				if found.discriminator ~= "done" then return counted(results.error_message_from_result(found)) end
 				local entry = found.value
 				seen[i] = { path = item.path, told_by = entry.entity_tag, through = item.through }
-				sum.kind, sum.leads_to = entry.is, entry.is == "link" and entry.link_target or ""
+				sum.kind, sum.leads_to = entry.discriminator, entry.discriminator == "link" and entry.link_target or ""
 				local why = add(entry, item.path, o.file_system_of(parent))
 				if why then return counted(why) end
 				begin(i + 1)
@@ -157,7 +157,7 @@ function M.new(o)
 			if o.trash.is_in_trash(item.path) then steps.set_current_operation(o.trash.delete(item.path, seen, told))
 			else
 				steps.set_current_operation(folders.remove_at(o.folder(parent or "/"), name or "", seen, function(removed)
-					told(removed.is ~= "done" and results.error_message_from_result(removed) or nil)
+					told(removed.discriminator ~= "done" and results.error_message_from_result(removed) or nil)
 				end))
 			end
 		end

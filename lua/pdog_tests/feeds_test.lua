@@ -88,18 +88,18 @@ function CHECKS.what_there_is_to_hear(world, own)
 	local entry = world.value(own.feed.list_entries).items[1]
 	local media = world.value(entry.list_media)
 	eq(#media, 1)
-	eq(media[1].is, "sound")
+	eq(media[1].discriminator, "sound")
 	assert(media[1].size_bytes == nil or media[1].size_bytes == #SOUND)
 	local there = world.directory()
 	local result, last = nil, nil
 	local running = media[1].save({ folder = world.folder(there.path), name = "saved.mp3" }, function(one) result = one end)
 	if running.follow_progress then running.follow_progress(function(progress) last = progress.completed_count end) end
 	world.run(function() return result end)
-	eq(result.is, "done", result.why)
+	eq(result.discriminator, "done", result.why)
 	assert(there.read("saved.mp3") == SOUND, "it isn't what it was")
 	eq(last, #SOUND)
 	-- What is there stays.
-	eq(world.ask(function(told) return media[1].save({ folder = world.folder(there.path), name = "saved.mp3" }, told) end).is, "failed")
+	eq(world.ask(function(told) return media[1].save({ folder = world.folder(there.path), name = "saved.mp3" }, told) end).discriminator, "failed")
 end
 
 function CHECKS.hearing_of_new_ones(world, own)
@@ -124,10 +124,10 @@ end
 
 function CHECKS.what_is_not_a_feed(world, own)
 	own.site.is_busy = true
-	eq(world.ask(own.feed.list_entries).is, "not now")
+	eq(world.ask(own.feed.list_entries).discriminator, "not now")
 	own.site.is_busy = false
 	own.site.serving.close()
-	eq(world.ask(own.feed.list_entries).is, "not now")
+	eq(world.ask(own.feed.list_entries).discriminator, "not now")
 end
 
 neighbors.add_watched(IMPLS, "as_atom", require("feeds.feed_watched").Feed, "feed")

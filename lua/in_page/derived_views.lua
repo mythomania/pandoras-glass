@@ -50,7 +50,7 @@ function M.new(o)
 			if hear then hear(is) end
 		end
 		o.after(MOST_MS, function() answer(false) end)
-		o.documents(function(there) there.read_beginning({ format = one.format, file = o.file_of(around.viewed_part) }, function(result) answer(result.is == "done") end) end)
+		o.documents(function(there) there.read_beginning({ format = one.format, file = o.file_of(around.viewed_part) }, function(result) answer(result.discriminator == "done") end) end)
 	end
 	local own = { other = function(one)
 		known[#known + 1] = one

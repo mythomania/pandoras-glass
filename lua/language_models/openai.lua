@@ -21,7 +21,7 @@ local ENDS = { stop = "finished", length = "too long", content_filter = "refused
 local function object(fields)
 	--: is(fields, schema.Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 return function(options)
@@ -38,15 +38,15 @@ return function(options)
 				local parts, texts = {}, {}
 				--: is(parts, List(Json)); is(texts, List(String))
 				for i, part in ipairs(one.parts) do
-					if part.is == "text" then
+					if part.discriminator == "text" then
 						parts[i] = object({ type = "text", text = part.text })
 						texts[#texts + 1] = part.text
 					else parts[i] = object({ type = "image_url", image_url = object({ url = ("data:%s;base64,%s"):format(part.content_type, hash.base64(part.content)) }) }) end
 				end
 				-- Not all of them know parts, so these are only for what needs them.
-				messages[#messages + 1] = object({ role = one.by == "person" and "user" or "assistant", content = #texts == #parts and table.concat(texts, "\n") or { is = "list", items = parts } })
+				messages[#messages + 1] = object({ role = one.by == "person" and "user" or "assistant", content = #texts == #parts and table.concat(texts, "\n") or { discriminator = "list", items = parts } })
 			end
-			return events.ask(how, { model = name, messages = { is = "list", items = messages }, stream = true, max_tokens = question.most_tokens }, function(fields)
+			return events.ask(how, { model = name, messages = { discriminator = "list", items = messages }, stream = true, max_tokens = question.most_tokens }, function(fields)
 				if fields.error ~= nil then return { trouble = events.error_result_from_response(500, fields, {}) } end
 				local choice = schema.fields((schema.items(fields.choices) or {})[1])
 				local delta = choice and schema.fields(choice.delta)
@@ -57,7 +57,7 @@ return function(options)
 	end
 	return { list_models = function(told)
 		return events.get_json(how, options.base .. "/models", function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(model.Model))
 			for _, one in ipairs(schema.items(result.value.data) or {}) do

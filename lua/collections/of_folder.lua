@@ -25,12 +25,12 @@ local function list(list_found, seen, told)
 	--: is(told, results.ResultCallback(results.ListPage(files.File)))
 	--: returns(Running)
 	return list_found(function(listed)
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local found, list_more = {}, listed.value.list_more
 		--: is(found, List(files.File))
 		for _, one in ipairs(listed.value.items) do
 			local entry = one.entry
-			if entry.is == "file" then
+			if entry.discriminator == "file" then
 				local file, is_known = entry.file, false
 				if (entry.count_places or 1) > 1 then
 					local before = seen
@@ -71,7 +71,7 @@ return function(options)
 			if not set then return steps.set_current_operation(results.deliver_later(tools, told, results.failed("files there can't have properties"))) end
 			seen[this_property.name] = true
 			steps.set_current_operation(set(this_property, function(done)
-				if done.is ~= "done" then return told(done) end
+				if done.discriminator ~= "done" then return told(done) end
 				go_on()
 			end))
 		end

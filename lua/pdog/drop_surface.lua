@@ -26,7 +26,7 @@ local M = {}
 -- How often it's checked whether a screen was added (ms).
 local AGAIN_MS = 10000
 
-local EMPTY = { kind = "drawing", w = 0, h = 0, draw = function() end, args = {} } --: is(EMPTY, elements.Element)
+local EMPTY = { discriminator = "drawing", w = 0, h = 0, draw = function() end, args = {} } --: is(EMPTY, elements.Element)
 
 function M.new(o)
 	--: is(o, Options)
@@ -42,7 +42,7 @@ function M.new(o)
 			noted:read("over")
 			return is_over and o.seen().line or nil, 0
 		end)
-		local where = { is = "pinned", level = "behind windows", edges = { top = true, right = true, bottom = true, left = true }, room = { is = "ignores" }, screen = name ~= "" and name or nil, keyboard = "never" } --: is(where, places.Pinned)
+		local where = { discriminator = "pinned", level = "behind windows", edges = { top = true, right = true, bottom = true, left = true }, room = { discriminator = "ignores" }, screen = name ~= "" and name or nil, keyboard = "never" } --: is(where, places.Pinned)
 		local window, why = o.windows:open({ title = "Drop on the desktop", person = o.person, ui_state = keeping.new(nil), bare = true, size = function() return 1, 1 end, min_w = 1, min_h = 1,
 			frame = function(root) return root end, paused = function() end, log = o.log, root = function() return line(EMPTY, false, true) end,
 			passing = { find_draggable_content = function() return nil, nil end, create_clipboard_data_source = function() return nil end, find_accepted_media_type = function(given) return o.takes(given) end, on_drag_over_changed = function(now)

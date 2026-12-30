@@ -49,10 +49,10 @@ function M.read_all(source, seconds_at_once, take, told)
 	local total = math.floor(seconds * rate + 0.5)
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		local count = math.min(total - at, math.max(1, math.floor(seconds_at_once * rate)))
 		steps.set_current_operation(source.read({ first = at, count = count }, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			take(result.value, at)
 			at = at + count
 			steps.report_progress({ completed_count = at / rate, total = seconds, unit = "seconds" })

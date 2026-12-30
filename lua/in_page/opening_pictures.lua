@@ -46,7 +46,7 @@ local function now_of(around, part, told)
 	--: is(around, Around); is(part, Thing); is(told, Function({ Optional(Thing), Optional(String) }, {}))
 	--: returns()
 	around.resource_client.find_resource(around.resource.address, function(found)
-		if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+		if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 		local one = thing.read(around.types, found.value.type_name, found.value.value)
 		told(one and thing.find_part_of_type(around.types, one, part.type_name) or nil, nil)
 	end)
@@ -75,7 +75,7 @@ return function(o)
 		return function(at, name, told)
 			o.folder_at(at, function(into, why)
 				if not into then return told(why) end
-				own.save_as_new_file({ id = id, folder = into, name = name }, function(added) if added.is == "done" then told(nil) else told(results.error_message_from_result(added)) end end)
+				own.save_as_new_file({ id = id, folder = into, name = name }, function(added) if added.discriminator == "done" then told(nil) else told(results.error_message_from_result(added)) end end)
 			end)
 		end
 	end
@@ -87,7 +87,7 @@ return function(o)
 			now_of(around, around.viewed_part, function(now, _)
 				if not now then return told(nil, "The file no longer exists.") end
 				own.replace({ id = id, file = file_of(now) }, function(done)
-					if done.is ~= "done" then return told(nil, results.error_message_from_result(done)) end
+					if done.discriminator ~= "done" then return told(nil, results.error_message_from_result(done)) end
 					told(replaces(own, done.value.id, around), done.value.is_in_trash and "The original is in the trash." or "")
 				end)
 			end)
@@ -127,10 +127,10 @@ return function(o)
 						edits(function(own)
 							own.create_edited_image({ file = file_of(part), crop_rectangle = seen, should_remove_metadata = false, is_png = true, shapes = shapes }, function(made)
 								if is_over then return end
-								if made.is ~= "done" then return hear(nil, results.error_message_from_result(made)) end
+								if made.discriminator ~= "done" then return hear(nil, results.error_message_from_result(made)) end
 								own.read(made.value.id, function(read)
 									if is_over then return end
-									if read.is ~= "done" then return hear(nil, results.error_message_from_result(read)) end
+									if read.discriminator ~= "done" then return hear(nil, results.error_message_from_result(read)) end
 									local drawn = browser.URL.createObjectURL(browser.Blob.new({ o.bytes.bytes_of(read.value) }))
 									hear({ width = seen.width, height = seen.height, count = 1, has_alpha = whole.has_alpha, finest = 0, address = drawn, tiles = nil, close = function() browser.URL.revokeObjectURL(drawn) end }, nil)
 								end)
@@ -149,15 +149,15 @@ return function(o)
 					local format = as and as.format
 					edits(function(own)
 						own.create_edited_image({ file = file_of(part), crop_rectangle = area, should_remove_metadata = false, is_png = format == "png", is_jpeg = format == "jpeg", format = format, quality_preset = as and as.quality_preset, most_bytes = as and as.most_bytes, number = as and as.number, enlarged_by = by > 1 and by or nil, shapes = shapes }, function(made)
-							if made.is ~= "done" then return give(nil, made.is == "failed" and made.error_message or nil) end
+							if made.discriminator ~= "done" then return give(nil, made.discriminator == "failed" and made.error_message or nil) end
 							local one = made.value
-							give({ content = adds(own, one.id), read = function(hear) own.read(one.id, function(read) hear(read.is == "done" and read.value or nil) end) end, is_png = one.is_png, format = one.format, data_loss_message = one.message, replace = replaces(own, one.id, around) }, nil)
+							give({ content = adds(own, one.id), read = function(hear) own.read(one.id, function(read) hear(read.discriminator == "done" and read.value or nil) end) end, is_png = one.is_png, format = one.format, data_loss_message = one.message, replace = replaces(own, one.id, around) }, nil)
 						end)
 					end)
 				end, create_copy_without_metadata = edits and function(area, shapes, give)
 					edits(function(own)
 						own.create_edited_image({ file = file_of(part), crop_rectangle = area, should_remove_metadata = true, is_png = false, shapes = shapes }, function(made)
-							if made.is == "done" then give(adds(own, made.value.id), made.value.is_png, made.value.message or "") else give(nil, false, results.error_message_from_result(made)) end
+							if made.discriminator == "done" then give(adds(own, made.value.id), made.value.is_png, made.value.message or "") else give(nil, false, results.error_message_from_result(made)) end
 						end)
 					end)
 				end or nil } --: is(opened, picture.OpenedImage)
@@ -166,7 +166,7 @@ return function(o)
 				if edits and not look then
 					edits(function(own)
 						own.read_format_info(file_of(part), function(result)
-							if result.is ~= "done" or look then return end
+							if result.discriminator ~= "done" or look then return end
 							look = result.value
 							opened.is_png = result.value.is_png
 							local jpeg = result.value.jpeg

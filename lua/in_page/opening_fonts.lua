@@ -36,10 +36,10 @@ return function(o)
 			local file, is_closed = o.file_of(around.viewed_part), false
 			there.describe({ file = file, index = 1 }, function(result)
 				--: is(result, results.Result(font_views.FontDescription))
-				if result.is ~= "done" then return told(nil, results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return told(nil, results.error_message_from_result(result)) end
 				local first = result.value
 				local shown = o.specimen({ address = o.address_of(around.viewed_part), names = function(codes, hear)
-					there.names({ codes = codes }, function(named) if named.is == "done" and not is_closed then hear(named.value.names) else hear({}) end end)
+					there.names({ codes = codes }, function(named) if named.discriminator == "done" and not is_closed then hear(named.value.names) else hear({}) end end)
 				end, copy = function(text)
 					around.copy(selections.text(text))
 					around.show_message("Copied.")
@@ -62,7 +62,7 @@ return function(o)
 			--: is(there, font_views.FontViews)
 			there.letters(o.file_of(of.viewed_part), function(result)
 				--: is(result, results.Result(font_views.Letters))
-				if result.is ~= "done" then return told(nil) end
+				if result.discriminator ~= "done" then return told(nil) end
 				local own = result.value
 				if own.path == "" then return told(own.text ~= "" and { picture = nil, text = own.text } or nil) end
 				local around = math.max(own.width, own.height) / FILLED

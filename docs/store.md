@@ -50,7 +50,7 @@ This was tried by searching the bytes of the files for 3,477 erased words, with 
 
 ### Searching
 
-`store.find({ kind = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/finding/by_value.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
+`store.find_objects({ object_type = "song", conditions = property.typed("blue gar") })` takes conditions as described in finding.md, along with a kind and links. An index in the store's own file (`lua/finding/by_value.lua`) leads to the matches. Queries with only "not" or an empty text check every thing of the kind.
 
 Text is found anywhere, also inside words. `lua/unicode/folding.lua` defines which characters count as equal: case, accents, width, styled forms, Hiragana and Katakana. か/が, っ/つ and й/и stay distinct. Lists are sorted by the same rules.
 
@@ -71,7 +71,7 @@ A part is a thing of its own, so it can be tagged, linked, corrected and undone.
 
 A part of a text is located again after edits by its words and up to 96 bytes of context on each side. If the words occur several times, context decides, then distance. If the words themselves were edited, whatever is between the same context is used. If nothing fits, the part is reported as lost.
 
-A query `with_parts` counts what is on a thing as its own: `{ kind = "page", links = { shows = { id, other } }, conditions = property.typed("剣") }` finds manga pages that show both characters and contain the word, on any part.
+A query `with_parts` counts what is on a thing as its own: `{ object_type = "page", links = { shows = { id, other } }, conditions = property.typed("剣") }` finds manga pages that show both characters and contain the word, on any part.
 
 Deleting a thing deletes its parts in the same change, and `restore` brings back exactly those. Nothing can be added to a deleted thing.
 

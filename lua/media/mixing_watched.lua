@@ -7,12 +7,12 @@ local values_watched = require("media.values_watched")
 local sounds = require("media.sounds")
 local sounds_watched = require("media.sounds_watched")
 
---: LouderStep = { is = "louder", samples = sounds_watched.Samples, first = Number, times = values.Value }
---: MixedStep = { is = "mixed", all = List(sounds_watched.Samples) }
---: FilteredStep = { is = "filtered", samples = sounds_watched.Samples, kept = sounds.Kept, hz = Number }
---: RearrangedStep = { is = "rearranged", samples = sounds_watched.Samples, channels = List(List(Number)) }
---: ResampledStep = { is = "resampled", samples = sounds_watched.Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
---: StretchedStep = { is = "stretched", samples = sounds_watched.Samples, speed = Number, count = Number }
+--: LouderStep = { discriminator = "louder", samples = sounds_watched.Samples, first = Number, times = values.Value }
+--: MixedStep = { discriminator = "mixed", all = List(sounds_watched.Samples) }
+--: FilteredStep = { discriminator = "filtered", samples = sounds_watched.Samples, kept = sounds.Kept, hz = Number }
+--: RearrangedStep = { discriminator = "rearranged", samples = sounds_watched.Samples, channels = List(List(Number)) }
+--: ResampledStep = { discriminator = "resampled", samples = sounds_watched.Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
+--: StretchedStep = { discriminator = "stretched", samples = sounds_watched.Samples, speed = Number, count = Number }
 --: Step = OneOf(mixing.ToneStep, mixing.NoiseStep, LouderStep, MixedStep, FilteredStep, RearrangedStep, ResampledStep, StretchedStep)
 --: Mixer_why_not = { does = "mixing.Mixer.why_not", on = mixing.Mixer, given = Step, answer = Optional(watching.ReturnValue(Optional(String))) }
 --: Mixer_mix = { does = "mixing.Mixer.mix", on = mixing.Mixer, given = Step, result = Optional(results.Result(sounds_watched.Samples)) }
@@ -92,7 +92,7 @@ function kinds.LouderStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.LouderStep)
 		--: returns(LouderStep)
-		local own = { is = "louder", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), first = value.first, times = value.times } --: is(own, LouderStep)
+		local own = { discriminator = "louder", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), first = value.first, times = value.times } --: is(own, LouderStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -109,7 +109,7 @@ function kinds.MixedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.MixedStep)
 		--: returns(MixedStep)
-		local own = { is = "mixed", all = watching.list(kind_sounds_Samples(watcher)).create_observed_value(value.all) } --: is(own, MixedStep)
+		local own = { discriminator = "mixed", all = watching.list(kind_sounds_Samples(watcher)).create_observed_value(value.all) } --: is(own, MixedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -126,7 +126,7 @@ function kinds.FilteredStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.FilteredStep)
 		--: returns(FilteredStep)
-		local own = { is = "filtered", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), kept = value.kept, hz = value.hz } --: is(own, FilteredStep)
+		local own = { discriminator = "filtered", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), kept = value.kept, hz = value.hz } --: is(own, FilteredStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -143,7 +143,7 @@ function kinds.RearrangedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.RearrangedStep)
 		--: returns(RearrangedStep)
-		local own = { is = "rearranged", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), channels = value.channels } --: is(own, RearrangedStep)
+		local own = { discriminator = "rearranged", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), channels = value.channels } --: is(own, RearrangedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -160,7 +160,7 @@ function kinds.ResampledStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.ResampledStep)
 		--: returns(ResampledStep)
-		local own = { is = "resampled", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), samples_per_second = value.samples_per_second, count = value.count, from = value.from, step = value.step } --: is(own, ResampledStep)
+		local own = { discriminator = "resampled", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), samples_per_second = value.samples_per_second, count = value.count, from = value.from, step = value.step } --: is(own, ResampledStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -177,7 +177,7 @@ function kinds.StretchedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.StretchedStep)
 		--: returns(StretchedStep)
-		local own = { is = "stretched", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), speed = value.speed, count = value.count } --: is(own, StretchedStep)
+		local own = { discriminator = "stretched", samples = kind_sounds_Samples(watcher).create_observed_value(value.samples), speed = value.speed, count = value.count } --: is(own, StretchedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -194,13 +194,13 @@ function kinds.Step(watcher)
 	local function create_observed_value(value)
 		--: is(value, mixing.Step)
 		--: returns(Step)
-		if value.is == "tone" then return kinds.ToneStep(watcher).create_observed_value(value)
-		elseif value.is == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
-		elseif value.is == "louder" then return kinds.LouderStep(watcher).create_observed_value(value)
-		elseif value.is == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
-		elseif value.is == "filtered" then return kinds.FilteredStep(watcher).create_observed_value(value)
-		elseif value.is == "rearranged" then return kinds.RearrangedStep(watcher).create_observed_value(value)
-		elseif value.is == "resampled" then return kinds.ResampledStep(watcher).create_observed_value(value)
+		if value.discriminator == "tone" then return kinds.ToneStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "louder" then return kinds.LouderStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "filtered" then return kinds.FilteredStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "rearranged" then return kinds.RearrangedStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "resampled" then return kinds.ResampledStep(watcher).create_observed_value(value)
 		else return kinds.StretchedStep(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -208,13 +208,13 @@ end
 function texts.Step(value)
 	--: is(value, Step)
 	--: returns(String)
-		if value.is == "tone" then return texts.ToneStep(value)
-		elseif value.is == "noise" then return texts.NoiseStep(value)
-		elseif value.is == "louder" then return texts.LouderStep(value)
-		elseif value.is == "mixed" then return texts.MixedStep(value)
-		elseif value.is == "filtered" then return texts.FilteredStep(value)
-		elseif value.is == "rearranged" then return texts.RearrangedStep(value)
-		elseif value.is == "resampled" then return texts.ResampledStep(value)
+		if value.discriminator == "tone" then return texts.ToneStep(value)
+		elseif value.discriminator == "noise" then return texts.NoiseStep(value)
+		elseif value.discriminator == "louder" then return texts.LouderStep(value)
+		elseif value.discriminator == "mixed" then return texts.MixedStep(value)
+		elseif value.discriminator == "filtered" then return texts.FilteredStep(value)
+		elseif value.discriminator == "rearranged" then return texts.RearrangedStep(value)
+		elseif value.discriminator == "resampled" then return texts.ResampledStep(value)
 		else return texts.StretchedStep(value) end
 end
 

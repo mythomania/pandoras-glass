@@ -139,18 +139,18 @@ local function box_in(node, seen, at)
 	local ops = node.list and node.list.ops or {}
 	local first = ops[1]
 	-- One with round corners is cut to them.
-	if first and first.kind == "group" and first.clip_shape and #ops == 1 then ops = first.contents.ops else end
+	if first and first.discriminator == "group" and first.clip_shape and #ops == 1 then ops = first.contents.ops else end
 	for _, op in ipairs(ops) do
-		if op.kind == "round_rect" then
+		if op.discriminator == "round_rect" then
 			if op.bw == 2 then box.colors[3], box.numbers[5] = hex(op.border), op.r else
 				box.colors[1], box.numbers[5] = hex(op.fill), op.r
 				if op.bw == 1 then box.colors[2] = hex(op.border) end
 			end
-		elseif op.kind == "shape" then
+		elseif op.discriminator == "shape" then
 			local shape, paint = op.shape, op.paint
-			if type(paint) == "table" and paint.kind == "picture" and (shape.w or 0) <= 0 then
+			if type(paint) == "table" and paint.discriminator == "picture" and (shape.w or 0) <= 0 then
 				-- Nothing is seen of it.
-			elseif type(paint) == "table" and paint.kind == "picture" then
+			elseif type(paint) == "table" and paint.discriminator == "picture" then
 				local numbers = { node.sx + (shape.x or 0), node.sy + (shape.y or 0), shape.w or 0, shape.h or 0 }
 				--: is(numbers, List(Number))
 				seen[#seen + 1] = { kind = "picture", name = "", numbers = numbers, colors = {} }
@@ -197,12 +197,12 @@ local function walk(node, seen, last)
 	if node.y == -math.huge or el.is and el.is.role == "scrollbar" then return end
 	if el.is and el.is.role == "dialog" and seen ~= last then return walk(node, last, last) end
 
-	if el.kind == "drawing" then box_in(node, seen, #seen + 1) elseif el.kind == "text" then
+	if el.discriminator == "drawing" then box_in(node, seen, #seen + 1) elseif el.discriminator == "text" then
 		if not el.editor then lines_in(node, el.text, el.color, seen) end
 	else
 		local before = #seen + 1
 		for _, child in ipairs(node.nodes) do
-			if child.el.kind == "drawing" and not child.el.is then box_in(child, seen, before)
+			if child.el.discriminator == "drawing" and not child.el.is then box_in(child, seen, before)
 			-- Browsers don't say where they write what is chosen.
 			elseif not (el.is and el.is.role == "combobox") then walk(child, seen, last) end
 		end
@@ -256,7 +256,7 @@ local function window(case, page, kept, w, rtl, scale)
 	-- Where data/tests/browser.js leaves the pointer, too, if something fills the page and so is there. A table doesn't: in a window it reaches down to
 	-- the edge, in a page to its last row.
 	local main, fills = page.main, false
-	if main.kind == "plane" then fills = true elseif main.kind == "field" then fills = main.field.edited_text.multiline else fills = false end
+	if main.discriminator == "plane" then fills = true elseif main.discriminator == "field" then fills = main.field.edited_text.multiline else fills = false end
 	local function away()
 		--: returns()
 		if fills then t.input:move(w - 1, (case.high or HIGH) - 1) else t.input:move(0, 0) end
@@ -823,15 +823,15 @@ local function sample(sheet, kept)
 	first.name, second.name = "first", "second"
 	local field = kept:field("name", { text = "Some words", now_ms = function() return 0 end })
 	return { title = "Sample", style_sheet = sheet, top = {
-		{ kind = "heading", key = "heading", text = "What there is" },
-		{ kind = "text", key = "text", style_rule = sheet.words, text = "A text of several words, which needs more than one line on a small screen, and a mountain" },
-		{ kind = "group", key = "group", style_rule = sheet.frame, states = { "warm" }, children = {
-			{ kind = "button", key = "button", style_rule = sheet.push, text = "Do it", press = nothing },
-			{ kind = "button", key = "off", text = "Not now", is_disabled = true, press = nothing },
-			{ kind = "field", key = "field", label = "Name", field = field },
-			{ kind = "text", key = "inner", style_rule = sheet.inner, text = "Inside" },
+		{ discriminator = "heading", key = "heading", text = "What there is" },
+		{ discriminator = "text", key = "text", style_rule = sheet.words, text = "A text of several words, which needs more than one line on a small screen, and a mountain" },
+		{ discriminator = "group", key = "group", style_rule = sheet.frame, states = { "warm" }, children = {
+			{ discriminator = "button", key = "button", style_rule = sheet.push, text = "Do it", press = nothing },
+			{ discriminator = "button", key = "off", text = "Not now", is_disabled = true, press = nothing },
+			{ discriminator = "field", key = "field", label = "Name", field = field },
+			{ discriminator = "text", key = "inner", style_rule = sheet.inner, text = "Inside" },
 		} },
-	}, main = { kind = "table", key = "table", name = "Rows", style_rule = sheet.rows, row_look = sheet.line, columns = { { name = "First" }, { name = "Second" } },
+	}, main = { discriminator = "table", key = "table", name = "Rows", style_rule = sheet.rows, row_look = sheet.line, columns = { { name = "First" }, { name = "Second" } },
 		source = source, list = list, row_states = function(id) return id == "three" and { "warm" } or {} end,
 		row = function(id) return { { style_rule = first, text = "Number " .. id }, { style_rule = second, text = "and what belongs to it" } } end } }
 end
@@ -864,36 +864,36 @@ local function others(sheet, kept)
 			{ key = "on", text = "Wrap lines", checked_state = "true", press = nothing, line = true }, { key = "of", text = "Numbers", checked_state = "false", press = nothing },
 			{ key = "more", text = "More of it", items = function() return { { key = "deep", text = "Deeper", press = nothing } } end } }
 	end
-	local dialog = { kind = "dialog", key = "ask", style_rule = sheet.ask, name = "Really?", open = false, close = nothing, children = {
-		{ kind = "text", key = "asked", text = "Something is asked here" }, { kind = "button", key = "yes", text = "Yes", press = nothing, closes = "ask" } } }
+	local dialog = { discriminator = "dialog", key = "ask", style_rule = sheet.ask, name = "Really?", open = false, close = nothing, children = {
+		{ discriminator = "text", key = "asked", text = "Something is asked here" }, { discriminator = "button", key = "yes", text = "Yes", press = nothing, closes = "ask" } } }
 	--: is(dialog, things.Dialog)
 	local choice = kept:choice("spots")
 	choice:select_only({ "two" })
 	local spots = lists.new({ name = "Spots", source = few, source_queries = kept:get_item_queries():create_queries_for_source(few), choice = choice, open = nothing })
 	return { title = "Others", style_sheet = sheet, top = {
-		{ kind = "group", key = "bar", style_rule = sheet.bar, children = {
-			{ kind = "button", key = "menu", style_rule = sheet.push, text = "Menu", menu = items },
-			{ kind = "button", key = "ask-it", style_rule = sheet.push, text = "Ask", picture = "cat", opens = "ask", press = function()
+		{ discriminator = "group", key = "bar", style_rule = sheet.bar, children = {
+			{ discriminator = "button", key = "menu", style_rule = sheet.push, text = "Menu", menu = items },
+			{ discriminator = "button", key = "ask-it", style_rule = sheet.push, text = "Ask", picture = "cat", opens = "ask", press = function()
 				dialog.open = true
 				opened:record_change("dialog")
 			end },
-			{ kind = "link", key = "link", style_rule = sheet.link_to, text = "A place", target_url = "/there" },
-			{ kind = "link", key = "way", style_rule = sheet.link_to, text = "Another place", picture = "cat", target_url = "#here" },
+			{ discriminator = "link", key = "link", style_rule = sheet.link_to, text = "A place", target_url = "/there" },
+			{ discriminator = "link", key = "way", style_rule = sheet.link_to, text = "Another place", picture = "cat", target_url = "#here" },
 		} },
-	}, main = { kind = "group", key = "all", style_rule = sheet.frame, children = {
-		{ kind = "picture", key = "cat", style_rule = sheet.seen, picture = "cat", label = "A cat" },
-		{ kind = "check", key = "yes-or-no", style_rule = sheet.tick, text = "Yes or no", checked_state = "true", set = nothing },
-		{ kind = "check", key = "partly", style_rule = sheet.tick, text = "Only partly, with words enough for more than one line where there is little room", checked_state = "mixed", set = nothing },
-		{ kind = "check", key = "never", text = "Never", checked_state = "false", off = true, set = nothing },
-		{ kind = "one_of", key = "pick", style_rule = sheet.pick, label = "Pick", source = few, value = "Beta", set = nothing },
-		{ kind = "one_of", key = "all-of", style_rule = spread, label = "All", source = few, value = "Gamma", set = nothing },
-		{ kind = "unfold", key = "unfold", style_rule = sheet.more, text = "Unfold it", open = true, set = nothing, inside = { kind = "text", key = "hidden", style_rule = sheet.inner, text = "What is inside" } },
-		{ kind = "unfold", key = "folded", text = "Folded", open = false, set = nothing, inside = { kind = "text", key = "unseen", text = "Not seen" } },
-		{ kind = "field", key = "long", style_rule = sheet.area, label = "Words", field = long },
-		{ kind = "plane", key = "map", style_rule = sheet.map, label = "Map", w = 400, h = 240, picture = "cat", plane = kept:plane("map"), list = spots,
+	}, main = { discriminator = "group", key = "all", style_rule = sheet.frame, children = {
+		{ discriminator = "picture", key = "cat", style_rule = sheet.seen, picture = "cat", label = "A cat" },
+		{ discriminator = "check", key = "yes-or-no", style_rule = sheet.tick, text = "Yes or no", checked_state = "true", set = nothing },
+		{ discriminator = "check", key = "partly", style_rule = sheet.tick, text = "Only partly, with words enough for more than one line where there is little room", checked_state = "mixed", set = nothing },
+		{ discriminator = "check", key = "never", text = "Never", checked_state = "false", off = true, set = nothing },
+		{ discriminator = "one_of", key = "pick", style_rule = sheet.pick, label = "Pick", source = few, value = "Beta", set = nothing },
+		{ discriminator = "one_of", key = "all-of", style_rule = spread, label = "All", source = few, value = "Gamma", set = nothing },
+		{ discriminator = "unfold", key = "unfold", style_rule = sheet.more, text = "Unfold it", open = true, set = nothing, inside = { discriminator = "text", key = "hidden", style_rule = sheet.inner, text = "What is inside" } },
+		{ discriminator = "unfold", key = "folded", text = "Folded", open = false, set = nothing, inside = { discriminator = "text", key = "unseen", text = "Not seen" } },
+		{ discriminator = "field", key = "long", style_rule = sheet.area, label = "Words", field = long },
+		{ discriminator = "plane", key = "map", style_rule = sheet.map, label = "Map", w = 400, h = 240, picture = "cat", plane = kept:plane("map"), list = spots,
 			marks = { { key = "one", style_rule = sheet.spot, x = 20, y = 30, w = 120, h = 90 }, { key = "two", x = 201, y = 101, w = 99, h = 77 } } },
-		{ kind = "table", key = "small", name = "Small", style_rule = sheet.rows, row_look = sheet.line, columns = { { name = "What" }, { name = "Which" } }, source = few,
-			row = function(id) return { { style_rule = cell, text = id }, { style_rule = last, page_element = { kind = "check", key = "each", text = "It is", checked_state = id == "Beta" and "true" or "false", set = nothing } } } end },
+		{ discriminator = "table", key = "small", name = "Small", style_rule = sheet.rows, row_look = sheet.line, columns = { { name = "What" }, { name = "Which" } }, source = few,
+			row = function(id) return { { style_rule = cell, text = id }, { style_rule = last, page_element = { discriminator = "check", key = "each", text = "It is", checked_state = id == "Beta" and "true" or "false", set = nothing } } } end },
 	} }, dialogs = { dialog } }
 end
 
@@ -910,10 +910,10 @@ local function plain_others()
 end
 
 local ARRANGED = {
-	down = { kind = "down", gap_rem = 0.5 }, across = { kind = "across", gap_rem = 0.75 }, tiles = { kind = "tiles", gap_rem = 0.25, min_column_width_rem = 9 },
-	places = { kind = "places", gap_rem = 0.5, columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "fixed", size = 6 } },
+	down = { discriminator = "down", gap_rem = 0.5 }, across = { discriminator = "across", gap_rem = 0.75 }, tiles = { discriminator = "tiles", gap_rem = 0.25, min_column_width_rem = 9 },
+	places = { discriminator = "places", gap_rem = 0.5, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "fixed", size = 6 } },
 		lines = { { "push", "push", "inner" }, { "field", "button", "inner" } } },
-	line = { kind = "places", gap_rem = 1, columns = { { kind = "fit" }, { kind = "share", flex_factor = 2 } }, lines = { { "first", "second" } } },
+	line = { discriminator = "places", gap_rem = 1, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 2 } }, lines = { { "first", "second" } } },
 }
 --: is(ARRANGED, Map(String, lays.LayoutStyle))
 
@@ -1259,7 +1259,7 @@ local function covers_a_share(columns, lines)
 		for _, line in ipairs(lines) do
 			if line[c] ~= line[c - 1] then one = true elseif line[c] ~= "." then both = true end
 		end
-		if a and b and both and ((a.kind == "share") ~= (b.kind == "share") or a.kind == "share" and one) then return true end
+		if a and b and both and ((a.discriminator == "share") ~= (b.discriminator == "share") or a.discriminator == "share" and one) then return true end
 	end
 	return false
 end
@@ -1272,7 +1272,7 @@ local function covers_what_fits(columns, lines, c)
 	for _, line in ipairs(lines) do
 		if line[c] ~= line[c - 1] then one = true elseif line[c] ~= "." then both = true end
 	end
-	return a ~= nil and b ~= nil and a.kind == "fit" and b.kind == "fit" and both and one
+	return a ~= nil and b ~= nil and a.discriminator == "fit" and b.discriminator == "fit" and both and one
 end
 
 -- names: what is in it, each with a rule of its own, for places.
@@ -1281,14 +1281,14 @@ local function any_lay(names)
 	--: returns(lays.LayoutStyle)
 	local gap = maybe(0.6) and quarter(1) or nil
 	local which = random(names[1] and 4 or 3)
-	if which == 1 then return { kind = "down", gap_rem = gap } elseif which == 2 then return { kind = "across", gap_rem = gap }
-	elseif which == 3 then return { kind = "tiles", gap_rem = gap, min_column_width_rem = random(4, 14) } end
+	if which == 1 then return { discriminator = "down", gap_rem = gap } elseif which == 2 then return { discriminator = "across", gap_rem = gap }
+	elseif which == 3 then return { discriminator = "tiles", gap_rem = gap, min_column_width_rem = random(4, 14) } end
 	local columns, lines, count = {}, {}, random(1, 3)
 	--: is(columns, List(types.Size))
 	--: is(lines, List(List(String)))
 	for c = 1, count do
 		local size = random(3)
-		columns[c] = size == 1 and { kind = "fixed", size = random(2, 8) } or size == 2 and { kind = "fit" } or { kind = "share", flex_factor = random(3) }
+		columns[c] = size == 1 and { discriminator = "fixed", size = random(2, 8) } or size == 2 and { discriminator = "fit" } or { discriminator = "share", flex_factor = random(3) }
 	end
 	-- Each name in some of the next places of its line, sometimes over two lines.
 	local i = 1
@@ -1305,13 +1305,13 @@ local function any_lay(names)
 	end
 	if for_firefox and covers_a_share(columns, lines) then
 		for c, column in ipairs(columns) do
-			columns[c] = column.kind == "share" and { kind = "fit" } or column
+			columns[c] = column.discriminator == "share" and { discriminator = "fit" } or column
 		end
 	end
 	for c = 2, for_firefox and #columns or 0 do
-		if covers_what_fits(columns, lines, c) then columns[c] = { kind = "fixed", size = 4 } end
+		if covers_what_fits(columns, lines, c) then columns[c] = { discriminator = "fixed", size = 4 } end
 	end
-	return { kind = "places", gap_rem = gap, columns = columns, lines = lines }
+	return { discriminator = "places", gap_rem = gap, columns = columns, lines = lines }
 end
 
 -- A few words of a look. holds: whether it can be arranged, and what is in it.
@@ -1398,7 +1398,7 @@ end
 local function is_tiles(lay)
 	--: is(lay, Optional(lays.LayoutStyle))
 	--: returns(Boolean)
-	return lay ~= nil and lay.kind == "tiles"
+	return lay ~= nil and lay.discriminator == "tiles"
 end
 
 -- Firefox gets no tiles in groups. Elsewhere they have no widest width there: how many columns that makes in something that
@@ -1448,7 +1448,7 @@ local function any_thing(made, path, around, deep)
 		only_tiles_that_agree(rule, made.fields)
 		made.sheet[key] = rule
 		made.targets[#made.targets + 1] = { does = "hover", path = path .. "/" .. key, id = key }
-		return { kind = "group", key = key, style_rule = rule, states = states, children = children }
+		return { discriminator = "group", key = key, style_rule = rule, states = states, children = children }
 	end
 	local rule = any_rule(kind, around, nil)
 	made.sheet[key] = rule
@@ -1457,19 +1457,19 @@ local function any_thing(made, path, around, deep)
 		rule.padding_inline_rem, rule.padding_inline_start_rem, rule.padding_inline_end_rem, rule.line = 0, nil, nil, nil
 		for _, w in ipairs(rule.conditional_styles or {}) do w.padding_inline_rem, w.padding_inline_start_rem, w.padding_inline_end_rem, w.line = nil, nil, nil, nil end
 	end
-	if kind == "heading" then return { kind = "heading", key = key, style_rule = rule, states = states, text = some(5) }
-	elseif kind == "text" then return { kind = "text", key = key, style_rule = rule, states = states, text = some(14) }
+	if kind == "heading" then return { discriminator = "heading", key = key, style_rule = rule, states = states, text = some(5) }
+	elseif kind == "text" then return { discriminator = "text", key = key, style_rule = rule, states = states, text = some(14) }
 	elseif kind == "button" then
 		local off = maybe(0.2)
 		if not off then
 			for _, what in ipairs({ "hover", "press", "focus" }) do made.targets[#made.targets + 1] = { does = what, path = path .. "/" .. key, id = key } end
 		end
-		return { kind = "button", key = key, style_rule = rule, states = states, text = some(4), is_disabled = off, press = nothing }
+		return { discriminator = "button", key = key, style_rule = rule, states = states, text = some(4), is_disabled = off, press = nothing }
 	end
 	for _, what in ipairs({ "hover", "press", "focus" }) do
 		made.targets[#made.targets + 1] = { does = what, path = path .. "/" .. key .. "/field", id = key }
 	end
-	return { kind = "field", key = key, style_rule = rule, states = states, label = key,
+	return { discriminator = "field", key = key, style_rule = rule, states = states, label = key,
 		field = made.kept:field(key, { text = "abc", now_ms = function() return 0 end }) }
 end
 
@@ -1521,7 +1521,7 @@ function any_other(made, path, around, deep)
 	end
 	if kind == "check" then
 		targets(path)
-		return { kind = "check", key = key, style_rule = rule, states = states, text = some(8), checked_state = ({ "true", "false", "mixed" })[random(3)] or "", set = nothing }
+		return { discriminator = "check", key = key, style_rule = rule, states = states, text = some(8), checked_state = ({ "true", "false", "mixed" })[random(3)] or "", set = nothing }
 	elseif kind == "one_of" or kind == "choices" then
 		local source, spread = count_source({ "one", "two of them", "three" }), kind == "choices"
 		if spread then rule.spread = true else
@@ -1529,21 +1529,21 @@ function any_other(made, path, around, deep)
 			-- A press opens the list, and a browser has it in a window of its own.
 			made.targets[#made.targets + 1] = { does = maybe(0.5) and "hover" or "focus", path = path, id = key }
 		end
-		return { kind = "one_of", key = key, style_rule = rule, states = states, label = key, source = source, value = maybe(0.8) and "two of them" or nil, set = nothing }
+		return { discriminator = "one_of", key = key, style_rule = rule, states = states, label = key, source = source, value = maybe(0.8) and "two of them" or nil, set = nothing }
 	elseif kind == "link" then
 		targets(path)
-		return { kind = "link", key = key, style_rule = rule, states = states, text = some(4), picture = picture and "cat" or nil, target_url = "#" .. key }
+		return { discriminator = "link", key = key, style_rule = rule, states = states, text = some(4), picture = picture and "cat" or nil, target_url = "#" .. key }
 	elseif kind == "field" then
 		if deep < 3 then like_a_field(rule) end
 		targets(path .. "/all/all/field")
-		return { kind = "field", key = key, style_rule = rule, states = states, label = key,
+		return { discriminator = "field", key = key, style_rule = rule, states = states, label = key,
 			field = made.kept:field(key, { text = "abc\ndef", now_ms = function() return 0 end, multiline = true }) }
 	elseif kind == "unfold" then
 		local inner = { key, "unfold" }
 		--: is(inner, List(String))
 		for _, one in ipairs(around) do inner[#inner + 1] = one end
 		targets(path .. "/summary")
-		return { kind = "unfold", key = key, style_rule = rule, states = states, text = some(3), open = maybe(0.7), set = nothing, inside = any_thing(made, path, inner, deep - 1) }
+		return { discriminator = "unfold", key = key, style_rule = rule, states = states, text = some(3), open = maybe(0.7), set = nothing, inside = any_thing(made, path, inner, deep - 1) }
 	elseif kind == "plane" then
 		for _, one in ipairs({ rule, unpack(rule.conditional_styles or {}) }) do one.padding_inline_rem, one.padding_block_rem, one.padding_inline_start_rem, one.padding_inline_end_rem, one.top, one.bottom = nil, nil, nil, nil, nil, nil end
 		targets(path .. "/all")
@@ -1560,10 +1560,10 @@ function any_other(made, path, around, deep)
 			marks[i] = { key = name, style_rule = own, states = maybe(0.3) and { "warm" } or nil, x = random(0, w - 4), y = random(0, w / 5), w = random(1, w / 4), h = random(1, w / 4) }
 			for _, what in ipairs({ "hover", "press" }) do made.targets[#made.targets + 1] = { does = what, path = path .. "/all/all/" .. name, id = key .. "/" .. name } end
 		end
-		return { kind = "plane", key = key, style_rule = rule, states = states, label = key, w = w, h = w * 3 / 5, picture = maybe(0.7) and "cat" or nil, plane = made.kept:plane(key), marks = marks }
-	elseif kind == "picture" then return { kind = "picture", key = key, style_rule = rule, states = states, picture = "cat", label = key } end
+		return { discriminator = "plane", key = key, style_rule = rule, states = states, label = key, w = w, h = w * 3 / 5, picture = maybe(0.7) and "cat" or nil, plane = made.kept:plane(key), marks = marks }
+	elseif kind == "picture" then return { discriminator = "picture", key = key, style_rule = rule, states = states, picture = "cat", label = key } end
 	targets(path)
-	return { kind = "button", key = key, style_rule = rule, states = states, text = some(3), picture = picture and "cat" or nil,
+	return { discriminator = "button", key = key, style_rule = rule, states = states, text = some(3), picture = picture and "cat" or nil,
 		menu = menu and function() return { { key = "one", text = "One", press = nothing } } end or nil, press = nothing }
 end
 
@@ -1586,7 +1586,7 @@ local function any_table(made)
 	end
 	local row, whole = any_rule("row", { "table" }, names), any_rule("table", {}, nil)
 	if maybe(0.4) then
-		if maybe(0.5) then whole.layout = { kind = "tiles", gap_rem = maybe(0.5) and quarter(1) or nil, min_column_width_rem = random(8, 20) } else whole.layout = { kind = "down", gap_rem = quarter(1) } end
+		if maybe(0.5) then whole.layout = { discriminator = "tiles", gap_rem = maybe(0.5) and quarter(1) or nil, min_column_width_rem = random(8, 20) } else whole.layout = { discriminator = "down", gap_rem = quarter(1) } end
 	end
 
 	made.sheet["line"], made.sheet["rows"] = row, whole
@@ -1602,7 +1602,7 @@ local function any_table(made)
 	local columns = {}
 	--: is(columns, List(things.Column))
 	for i, name in ipairs(names) do columns[i] = { name = name } end
-	return { kind = "table", key = "main-table", name = "Rows", style_rule = whole, row_look = row, columns = columns, source = source, list = list,
+	return { discriminator = "table", key = "main-table", name = "Rows", style_rule = whole, row_look = row, columns = columns, source = source, list = list,
 		row_states = function(id) return id == "row-2" and { "warm" } or {} end,
 		row = function(id)
 			local out, i = {}, id:match("%d+") or ""
@@ -1631,12 +1631,12 @@ local function random_case(kind, seed)
 		local side = nil
 		--: is(side, Optional(things.Group))
 		local fills = false
-		if main.kind == "plane" then fills = true elseif main.kind == "field" then fills = main.field.edited_text.multiline else fills = false end
+		if main.discriminator == "plane" then fills = true elseif main.discriminator == "field" then fills = main.field.edited_text.multiline else fills = false end
 		if fills then
 			local beside = {}
 			--: is(beside, List(things.PageElement))
 			for i = 1, random(1, 5) do beside[i] = any_thing(made, "/side/all/all/beside", { "beside" }, 2) end
-			side = { kind = "group", key = "beside", children = beside }
+			side = { discriminator = "group", key = "beside", children = beside }
 		end
 		for _, one in ipairs({ "heading", "text", "button", "field", "group", "row", "cell", "check", "box", "one_of", "choices", "link", "unfold", "summary", "picture", "plane", "mark" }) do
 			if maybe(0.4) then
@@ -1673,14 +1673,14 @@ local function arrow_cases()
 	--: returns(List(Case))
 	return { { name = "a field below an arrow", sizes = { 640 }, high = 600, act = { does = "press", path = "/beside/field/field", id = "field" }, page = function(kept)
 		local sheet = plain()
-		sheet.beside = { layout = { kind = "places", gap_rem = 0, columns = { { kind = "fixed", size = 6 }, { kind = "fixed", size = 2 } }, lines = { { "push", "name" } } } }
+		sheet.beside = { layout = { discriminator = "places", gap_rem = 0, columns = { { discriminator = "fixed", size = 6 }, { discriminator = "fixed", size = 2 } }, lines = { { "push", "name" } } } }
 		-- So that the arrow is in the middle of the field.
 		sheet.push, sheet.name = { padding_inline_rem = 2.75 }, { padding_inline_rem = 0, conditional_styles = { { active = true, fill = color(0x803020) } } }
 		looks.sheet(sheet)
-		return { title = "Arrow", style_sheet = sheet, top = { { kind = "group", key = "beside", style_rule = sheet.beside, children = {
-			{ kind = "button", key = "push", style_rule = sheet.push, text = "sunrises", menu = function() return { { key = "one", text = "One", press = nothing } } end },
-			{ kind = "field", key = "field", style_rule = sheet.name, label = "Name", field = kept:field("name", { text = "", now_ms = function() return 0 end }) },
-		} } }, main = { kind = "text", key = "main", text = "Main" } }
+		return { title = "Arrow", style_sheet = sheet, top = { { discriminator = "group", key = "beside", style_rule = sheet.beside, children = {
+			{ discriminator = "button", key = "push", style_rule = sheet.push, text = "sunrises", menu = function() return { { key = "one", text = "One", press = nothing } } end },
+			{ discriminator = "field", key = "field", style_rule = sheet.name, label = "Name", field = kept:field("name", { text = "", now_ms = function() return 0 end }) },
+		} } }, main = { discriminator = "text", key = "main", text = "Main" } }
 	end } }
 end
 
@@ -1691,27 +1691,27 @@ local STOPS = { { at = 0, color = RED }, { at = 0.3, color = HALF }, { at = 1, c
 --: is(STOPS, List(looks.Stop))
 local TWO = { { at = 0, color = RED }, { at = 0.1, color = BLUE } }
 --: is(TWO, List(looks.Stop))
-local DIAGONAL = { kind = "linear", angle = 45, stops = STOPS }
+local DIAGONAL = { discriminator = "linear", angle = 45, stops = STOPS }
 --: is(DIAGONAL, looks.Layer)
-local FAINT = { kind = "linear", angle = 90, stops = { { at = 0, color = HALF }, { at = 1, color = looks.NONE } } }
+local FAINT = { discriminator = "linear", angle = 90, stops = { { at = 0, color = HALF }, { at = 1, color = looks.NONE } } }
 --: is(FAINT, looks.Layer)
 
 --: Drawn = { name = String, says = looks.Rule }
 local PAINTS = {
 	{ name = "a gradient", says = { background_layers = { DIAGONAL } } },
 	{ name = "a gradient in round corners with a line", says = { background_layers = { DIAGONAL }, corner_radius_rem = 0.75, line = BLUE } },
-	{ name = "stripes", says = { background_layers = { { kind = "linear", angle = 120, stops = TWO, repeats = true } } } },
-	{ name = "a gradient from the middle", says = { background_layers = { { kind = "radial", x = 0.3, y = 0.6, rx = 0.5, ry = 0.7, stops = STOPS } } } },
-	{ name = "rings", says = { background_layers = { { kind = "radial", x = 0.5, y = 0.5, rx = 0.6, ry = 1.2, stops = { { at = 0, color = RED }, { at = 0.4, color = BLUE } }, repeats = true } } } },
-	{ name = "a gradient around", says = { background_layers = { { kind = "conic", x = 0.4, y = 0.5, angle = 30, stops = STOPS } } } },
-	{ name = "a whole picture", says = { background_layers = { { kind = "picture", picture = "cat", mode = "fit" } } } },
-	{ name = "a picture that fills", says = { max_width_rem = 6, background_layers = { { kind = "picture", picture = "cat", mode = "cover" } } } },
-	{ name = "a picture as tiles", says = { background_layers = { { kind = "picture", picture = "cat", mode = "tile" } } } },
-	{ name = "a picture as large tiles", says = { background_layers = { { kind = "picture", picture = "cat", mode = "tile", image_width_rem = 4 } }, corner_radius_rem = 1 } },
-	{ name = "two over a color", says = { fill = BLUE, background_layers = { { kind = "picture", picture = "cat", mode = "tile" }, FAINT } } },
-	{ name = "a frame", says = { background_layers = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
-	{ name = "a frame with repeated sides", says = { background_layers = { { kind = "picture", picture = "cat", mode = "tiled_nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
-	{ name = "a frame over a shadow inside", says = { background_layers = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
+	{ name = "stripes", says = { background_layers = { { discriminator = "linear", angle = 120, stops = TWO, repeats = true } } } },
+	{ name = "a gradient from the middle", says = { background_layers = { { discriminator = "radial", x = 0.3, y = 0.6, rx = 0.5, ry = 0.7, stops = STOPS } } } },
+	{ name = "rings", says = { background_layers = { { discriminator = "radial", x = 0.5, y = 0.5, rx = 0.6, ry = 1.2, stops = { { at = 0, color = RED }, { at = 0.4, color = BLUE } }, repeats = true } } } },
+	{ name = "a gradient around", says = { background_layers = { { discriminator = "conic", x = 0.4, y = 0.5, angle = 30, stops = STOPS } } } },
+	{ name = "a whole picture", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "fit" } } } },
+	{ name = "a picture that fills", says = { max_width_rem = 6, background_layers = { { discriminator = "picture", picture = "cat", mode = "cover" } } } },
+	{ name = "a picture as tiles", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "tile" } } } },
+	{ name = "a picture as large tiles", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "tile", image_width_rem = 4 } }, corner_radius_rem = 1 } },
+	{ name = "two over a color", says = { fill = BLUE, background_layers = { { discriminator = "picture", picture = "cat", mode = "tile" }, FAINT } } },
+	{ name = "a frame", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame with repeated sides", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "tiled_nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } } } },
+	{ name = "a frame over a shadow inside", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.375, 0.5, 0.375, 0.5 } } },
 		shadows = { { x = 0, y = 0.5, blur = 1, color = SHADE_OF, inside = true } } } },
 	{ name = "something in front", says = { front = { FAINT } } },
 	{ name = "something in front within a line", says = { front = { DIAGONAL }, line = RED, corner_radius_rem = 0.5 } },
@@ -1722,20 +1722,20 @@ local PAINTS = {
 	{ name = "solid", says = { solid = 0.4 } }, { name = "turned", says = { turned = 12 } }, { name = "scaled down", says = { scaled = 0.75 } },
 	{ name = "scaled up and turned", says = { scaled = 1.25, turned = -20 } }, { name = "multiplied", says = { blend = "multiply" } },
 	{ name = "blended by difference", says = { blend = "difference" } }, { name = "blended as a color", says = { blend = "color" } },
-	{ name = "cut round", says = { clip_shape = { kind = "round", corner_radius_rem = 1 } } }, { name = "cut to an ellipse", says = { clip_shape = { kind = "ellipse" } } },
-	{ name = "cut to points", says = { clip_shape = { kind = "points", points = { { 0, 0 }, { 1, 0.25 }, { 0.75, 1 }, { 0.1, 0.8 } } }, shadows = { { x = 0, y = 0, blur = 0.5, color = SHADE_OF } } } },
+	{ name = "cut round", says = { clip_shape = { discriminator = "round", corner_radius_rem = 1 } } }, { name = "cut to an ellipse", says = { clip_shape = { discriminator = "ellipse" } } },
+	{ name = "cut to points", says = { clip_shape = { discriminator = "points", points = { { 0, 0 }, { 1, 0.25 }, { 0.75, 1 }, { 0.1, 0.8 } } }, shadows = { { x = 0, y = 0, blur = 0.5, color = SHADE_OF } } } },
 }
 --: is(PAINTS, List(Drawn))
 -- For all kinds; what one of them can't have is left out.
 local SEVERAL = {
 	{ name = "a shadow", says = { corner_radius_rem = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
-	{ name = "things behind", says = { background_layers = { { kind = "picture", picture = "cat", mode = "tile" }, FAINT }, corner_radius_rem = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
-	{ name = "a frame", says = { background_layers = { { kind = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
+	{ name = "things behind", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "tile" }, FAINT }, corner_radius_rem = 0.5, shadows = { { x = 0.125, y = 0.125, blur = 0.5, color = SHADE_OF } } } },
+	{ name = "a frame", says = { background_layers = { { discriminator = "picture", picture = "cat", mode = "nine_patch", insets = { 6, 8, 6, 8 }, sides = { 0.25, 0.25, 0.25, 0.25 } } } } },
 	{ name = "something in front", says = { front = { FAINT }, line = RED } },
 	{ name = "a ring", says = { ring = RED, corner_radius_rem = 0.5 } },
 	{ name = "a ring below something in front", says = { ring = RED, front = { DIAGONAL } } },
 	{ name = "turned and translucent", says = { turned = 5, solid = 0.6, scaled = 0.9 } },
-	{ name = "cut and blended", says = { clip_shape = { kind = "ellipse" }, blend = "multiply", max_width_rem = 8 } },
+	{ name = "cut and blended", says = { clip_shape = { discriminator = "ellipse" }, blend = "multiply", max_width_rem = 8 } },
 }
 --: is(SEVERAL, List(Drawn))
 
@@ -1788,7 +1788,7 @@ local function paint_cases()
 			plane:give(nothing, { x = 60, y = 50, w = 120, h = 77 })
 			-- There is no focus here.
 			plane.is_focus_requested = false
-			return { title = "Drawing", style_sheet = sheet, top = {}, main = { kind = "plane", key = "map", label = "Map", w = 400, h = 240, picture = "cat", plane = plane,
+			return { title = "Drawing", style_sheet = sheet, top = {}, main = { discriminator = "plane", key = "map", label = "Map", w = 400, h = 240, picture = "cat", plane = plane,
 				marks = { { key = "one", x = 20, y = 30, w = 120, h = 90 } } } }
 		end }
 	end
@@ -1827,7 +1827,7 @@ local function top_cases()
 						local sheet = unwritten(plain())
 						sheet.page = say(sheet.page or {}, page, { background_layers = { DIAGONAL } })
 						-- With room around what is in it, or nothing of it would be seen.
-						sheet.top = say(say({ padding_inline_rem = 3, padding_block_rem = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { background_layers = { { kind = "picture", picture = "cat", mode = "fit" } } })
+						sheet.top = say(say({ padding_inline_rem = 3, padding_block_rem = 2 }, fill, { fill = color(0xe0e0e0) }), behind, { background_layers = { { discriminator = "picture", picture = "cat", mode = "fit" } } })
 						return sample(sheet, kept)
 					end }
 			end
@@ -1851,7 +1851,7 @@ local function side_cases()
 		for _, main in ipairs({ "plane", "field" }) do
 			cases[#cases + 1] = { name = ("%s beside a %s"):format(long and "much" or "little", main), sizes = { 390, 640, 767, 768, 1000 }, high = 600, painted = true, page = function(kept)
 				local sheet = unwritten(plain())
-				sheet.beside = { fill = color(0xdbe7ff), line = RED, padding_inline_rem = 1, padding_block_rem = 0.5, layout = { kind = "down", gap_rem = 0.5 } }
+				sheet.beside = { fill = color(0xdbe7ff), line = RED, padding_inline_rem = 1, padding_block_rem = 0.5, layout = { discriminator = "down", gap_rem = 0.5 } }
 				-- With room beside it, so that the page is seen there.
 				sheet.top = { max_width_rem = 30, fill = HALF, padding_block_rem = 0.5 }
 				looks.sheet(sheet)
@@ -1859,12 +1859,12 @@ local function side_cases()
 				local children = {}
 				--: is(children, List(things.PageElement))
 				for i = 1, long and 40 or 2 do
-					children[i] = { kind = "group", key = ("part %d"):format(i), children = { { kind = "text", key = "words", text = ("Some words. "):rep(i % 9 + 1) },
-						{ kind = "button", key = "press", text = ("Press %d"):format(i), press = nothing } } }
+					children[i] = { discriminator = "group", key = ("part %d"):format(i), children = { { discriminator = "text", key = "words", text = ("Some words. "):rep(i % 9 + 1) },
+						{ discriminator = "button", key = "press", text = ("Press %d"):format(i), press = nothing } } }
 				end
-				all.sidebar = { kind = "group", key = "beside", style_rule = sheet.beside, children = children }
-				if main == "plane" then all.main = { kind = "plane", key = "map", label = "Map", w = 400, h = 640, picture = "cat", plane = kept:plane("map") }
-				else all.main = { kind = "field", key = "writing", label = "Writing", field = kept:field("writing", { text = ("Many more words. "):rep(4), multiline = true, now_ms = function() return 0 end }) } end
+				all.sidebar = { discriminator = "group", key = "beside", style_rule = sheet.beside, children = children }
+				if main == "plane" then all.main = { discriminator = "plane", key = "map", label = "Map", w = 400, h = 640, picture = "cat", plane = kept:plane("map") }
+				else all.main = { discriminator = "field", key = "writing", label = "Writing", field = kept:field("writing", { text = ("Many more words. "):rep(4), multiline = true, now_ms = function() return 0 end }) } end
 				return all
 			end }
 		end
@@ -1947,11 +1947,11 @@ local function weight_cases()
 		local children = {}
 		--: is(children, List(things.PageElement))
 		for i, name in ipairs({ "thin", "usual", "bold", "black", "sometimes" }) do
-			local one = { kind = "text", key = name, style_rule = sheet[name], text = "IIII" }
+			local one = { discriminator = "text", key = name, style_rule = sheet[name], text = "IIII" }
 			--: is(one, things.Text)
 			children[i] = one
 		end
-		return { title = "Weights", style_sheet = sheet, top = {}, main = { kind = "group", key = "all", children = children } }
+		return { title = "Weights", style_sheet = sheet, top = {}, main = { discriminator = "group", key = "all", children = children } }
 	end }
 	return cases
 end

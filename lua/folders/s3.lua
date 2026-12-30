@@ -50,7 +50,7 @@ return function(options)
 		--: is(found, Found)
 		--: returns(folders.PlacedFile)
 		local latest = { object_summary = found } --: is(latest, s3_objects.LatestObjectState)
-		return places.register_placed_file(key, { is = "file", entity_tag = found.tag, name = found.name, file = objects.file(key, found, latest), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, latest.object_summary, told) end })
+		return places.register_placed_file(key, { discriminator = "file", entity_tag = found.tag, name = found.name, file = objects.file(key, found, latest), is_same_place = places_of.never, count_places = 1, remove = function(told) return objects.delete(key, latest.object_summary, told) end })
 	end
 
 	function M.subfolder(path, name)

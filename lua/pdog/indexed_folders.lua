@@ -155,7 +155,7 @@ function M.new(o)
 		one.index.count(function(now)
 			one.is_counting = false
 			if one.stopped then return end
-			one.counts = now.is == "done" and now.value or one.counts
+			one.counts = now.discriminator == "done" and now.value or one.counts
 			one.bytes = o.size_of(one.name) + o.size_of(one.name .. "-wal")
 			noted:record_change("folders")
 			if one.is_due then count_soon(one) end
@@ -192,7 +192,7 @@ function M.new(o)
 		local one = open[path]
 		if not one then return end
 		open[path], one.stopped = nil, true
-		one.index.delete_index(function(done) if done.is == "failed" then o.log("An index couldn't be deleted: " .. done.error_message) else return end end)
+		one.index.delete_index(function(done) if done.discriminator == "failed" then o.log("An index couldn't be deleted: " .. done.error_message) else return end end)
 	end
 
 	-- Opens and drops indexes until they're those of the settings.
@@ -317,7 +317,7 @@ function M.new(o)
 		local one = covering(path)
 		if one and path ~= one.entry.path then
 			local outer = one.entry.path
-			one.index.erase_deleted_items({ path:sub(outer == "/" and 2 or #outer + 2) }, function(done) if done.is == "failed" then o.log("The index still has something of a deleted file: " .. done.error_message) else return end end)
+			one.index.erase_deleted_items({ path:sub(outer == "/" and 2 or #outer + 2) }, function(done) if done.discriminator == "failed" then o.log("The index still has something of a deleted file: " .. done.error_message) else return end end)
 		end
 		local folders, all = folders_now(), {} --: is(all, List(declared.Change))
 		for _, each in ipairs(settings.folders) do if is_in(each.path, path) then all[#all + 1] = folders.create_remove_change(each.path) end end

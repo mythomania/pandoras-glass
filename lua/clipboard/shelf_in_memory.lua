@@ -65,7 +65,7 @@ local function new()
 		--: is(out, List(Copy))
 		for _, one in ipairs(all) do
 			local copy = one.copy
-			if #out < shelves.MOST and not one.is_hidden and property.fits({ property.title(copy.title), { is = "text", name = "text", text = copy.text or "" }, { is = "text", name = "program", text = copy.program or "" } }, conditions, nil) then out[#out + 1] = copy end
+			if #out < shelves.MOST and not one.is_hidden and property.fits({ property.title(copy.title), { discriminator = "text", name = "text", text = copy.text or "" }, { discriminator = "text", name = "program", text = copy.program or "" } }, conditions, nil) then out[#out + 1] = copy end
 		end
 		told(out)
 	end, one = function(name, told)

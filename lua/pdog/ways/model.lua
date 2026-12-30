@@ -68,7 +68,7 @@ end
 local function view_json(view)
 	--: is(view, cameras.View)
 	--: returns(Json)
-	return { is = "object", fields = { x = view.target[1] or 0, y = view.target[2] or 0, z = view.target[3] or 0, yaw = view.yaw, pitch = view.pitch, distance = view.distance,
+	return { discriminator = "object", fields = { x = view.target[1] or 0, y = view.target[2] or 0, z = view.target[3] or 0, yaw = view.yaw, pitch = view.pitch, distance = view.distance,
 		field = view.field, half = view.orthographic_half_height or 0 } }
 end
 
@@ -203,18 +203,18 @@ function M.new(o)
 				--: is(p, controls.Pointing)
 				--: returns(Boolean)
 				local seen = view
-				if p.is == "wheel" and seen then
+				if p.discriminator == "wheel" and seen then
 					-- With Ctrl it never comes here: the control's zoom has it (ui.input).
 					if p.dy == 0 or around.drag_of("content:" .. (p.shift and "shift+" or "") .. "wheel") ~= "zoom view" then return false end
 					wheel(p.dy, p.x, p.y)
 					return true
-				elseif p.is == "press" and seen then
+				elseif p.discriminator == "press" and seen then
 					if p.button == "right" then return false end
 					local does = around.drag_of("content:" .. (p.button == "middle" and "middle+" or p.shift and "shift+" or p.ctrl and "ctrl+" or "") .. "drag")
 					if does ~= "turn view" and does ~= "pan view" then return false end
 					held, held_x, held_y = does, p.x, p.y
 					return true
-				elseif p.is == "move" and held and seen then
+				elseif p.discriminator == "move" and held and seen then
 					local dx, dy = (p.x - held_x) / max(1, p.h), (p.y - held_y) / max(1, p.h)
 					held_x, held_y = p.x, p.y
 					if dx ~= 0 or dy ~= 0 then
@@ -226,7 +226,7 @@ function M.new(o)
 						look(held == "turn view" and cameras.orbit_view(seen, -dx * TURN, dy * TURN) or cameras.move(seen, -dx, dy))
 					end
 					return true
-				elseif p.is == "release" and held then
+				elseif p.discriminator == "release" and held then
 					held = nil
 					return true
 				end
@@ -340,7 +340,7 @@ function M.new(o)
 				local choices = { { id = "0", label = "Orbit", is_checked = standing == 0 } }
 				--: is(choices, List(choosers.Choice))
 				for index, camera in ipairs(opened.cameras) do choices[#choices + 1] = { id = ("%d"):format(index), label = camera.name, is_checked = standing == index } end
-				return { { label = "", is = "one", choices = choices } }
+				return { { label = "", discriminator = "one", choices = choices } }
 			end, pick = function(id)
 				if id == "0" then return reset() end
 				for index in ipairs(opened.cameras) do if id == ("%d"):format(index) then return stand(index) end end
@@ -397,10 +397,10 @@ function M.new(o)
 				local now = showing
 				local load = now and now.load
 				if load then
-					top[#top + 1] = { kind = "text", key = "still", style_rule = sheet.trouble, text = STILL }
-					top[#top + 1] = { kind = "group", key = "still ways", style_rule = sheet.both, children = { { kind = "button", key = "model_load_anyway", style_rule = sheet.choice, text = around.label("model_load_anyway"), press = load } } }
+					top[#top + 1] = { discriminator = "text", key = "still", style_rule = sheet.trouble, text = STILL }
+					top[#top + 1] = { discriminator = "group", key = "still ways", style_rule = sheet.both, children = { { discriminator = "button", key = "model_load_anyway", style_rule = sheet.choice, text = around.label("model_load_anyway"), press = load } } }
 				end
-				return { title = name, style_sheet = sheet, top = top, main = { kind = "document", key = "model", document = "model", label = name } }
+				return { title = name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "model", document = "model", label = name } }
 			end, documents = function() return document end, size = function(w, h)
 				return min(WIDE, w or WIDE), min(HIGH, h or HIGH)
 			end, zoom = function(by)
@@ -427,7 +427,7 @@ function M.new(o)
 				return nil
 			end, serialize_state = function()
 				local seen = view
-				return seen and view_json(seen) or around.saved_state or { is = "null" }
+				return seen and view_json(seen) or around.saved_state or { discriminator = "null" }
 			end, choosers = function() return has_cameras and { chooser } or {} end, actions = function()
 				if not view then return {} end
 				local all = { action("reset_view", reset), action("turn_left", function() turn(-STEP, 0) end), action("turn_right", function() turn(STEP, 0) end),

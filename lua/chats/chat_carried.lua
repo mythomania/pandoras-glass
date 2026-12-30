@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "32246d0e"
+local VERSION = "58df6ea3"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local SentFile_of = weak.create() --: is(SentFile_of, weak.WeakTable(carried.Entry, chat.SentFile))
@@ -234,13 +234,13 @@ function M.Said(side)
 		--: is(value, chat.Said)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"said\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"said\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Said)
 		local f = values.fields(value)
-		return { is = "said", message = M.Message(side).read(f.message) }
+		return { discriminator = "said", message = M.Message(side).read(f.message) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -256,13 +256,13 @@ function M.Edited(side)
 		--: is(value, chat.Edited)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"edited\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"edited\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Edited)
 		local f = values.fields(value)
-		return { is = "edited", message = M.Message(side).read(f.message) }
+		return { discriminator = "edited", message = M.Message(side).read(f.message) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -278,13 +278,13 @@ function M.Removed(side)
 		--: is(value, chat.Removed)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"removed\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"removed\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Removed)
 		local f = values.fields(value)
-		return { is = "removed", message = M.Message(side).read(f.message) }
+		return { discriminator = "removed", message = M.Message(side).read(f.message) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -300,13 +300,13 @@ function M.Reacted(side)
 		--: is(value, chat.Reacted)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"reacted\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"reacted\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Reacted)
 		local f = values.fields(value)
-		return { is = "reacted", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
+		return { discriminator = "reacted", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -322,13 +322,13 @@ function M.TakenBack(side)
 		--: is(value, chat.TakenBack)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"reaction taken back\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"reaction taken back\""), carried.field("message", M.Message(side).write(value.message, way .. "/message")), carried.field("reaction", M.Reaction(side).write(value.reaction, way .. "/reaction")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.TakenBack)
 		local f = values.fields(value)
-		return { is = "reaction taken back", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
+		return { discriminator = "reaction taken back", message = M.Message(side).read(f.message), reaction = M.Reaction(side).read(f.reaction) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -344,16 +344,16 @@ function M.Happening(side)
 		--: is(value, chat.Happening)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "said" then return M.Said(side).write(value, way) end
-		if value.is == "edited" then return M.Edited(side).write(value, way) end
-		if value.is == "removed" then return M.Removed(side).write(value, way) end
-		if value.is == "reacted" then return M.Reacted(side).write(value, way) end
+		if value.discriminator == "said" then return M.Said(side).write(value, way) end
+		if value.discriminator == "edited" then return M.Edited(side).write(value, way) end
+		if value.discriminator == "removed" then return M.Removed(side).write(value, way) end
+		if value.discriminator == "reacted" then return M.Reacted(side).write(value, way) end
 		return M.TakenBack(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(chat.Happening)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "said" then return M.Said(side).read(value) end
 		if which == "edited" then return M.Edited(side).read(value) end
 		if which == "removed" then return M.Removed(side).read(value) end
@@ -364,10 +364,10 @@ function M.Happening(side)
 	local function key(value)
 		--: is(value, chat.Happening)
 		--: returns(Optional(String))
-		if value.is == "said" then return M.Said(side).key(value) end
-		if value.is == "edited" then return M.Edited(side).key(value) end
-		if value.is == "removed" then return M.Removed(side).key(value) end
-		if value.is == "reacted" then return M.Reacted(side).key(value) end
+		if value.discriminator == "said" then return M.Said(side).key(value) end
+		if value.discriminator == "edited" then return M.Edited(side).key(value) end
+		if value.discriminator == "removed" then return M.Removed(side).key(value) end
+		if value.discriminator == "reacted" then return M.Reacted(side).key(value) end
 		return M.TakenBack(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }

@@ -62,14 +62,14 @@ end
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Map(String, Json)))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return nil
 end
 
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Json)))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return nil
 end
 
@@ -404,7 +404,7 @@ local function read(file, told, is_brief)
 		return steps.operation
 	end
 	steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 20 }, function(head)
-		if head.is ~= "done" then return told(head) end
+		if head.discriminator ~= "done" then return told(head) end
 		local begins = head.value
 		if #begins ~= 20 or begins:sub(1, 4) ~= "glTF" or begins:sub(17, 20) ~= "JSON" then return told(results.success(nil)) end
 		local length = little(begins, 13)
@@ -412,7 +412,7 @@ local function read(file, told, is_brief)
 		if length > size - 20 then return told(results.failed("the file is truncated")) end
 		if length > MOST_JSON then return told(results.failed(("its description has %d MiB, more than %d MiB"):format(math.ceil(length / 2 ^ 20), MOST_JSON / 2 ^ 20))) end
 		steps.set_current_operation(file.read_part({ from_byte = 20, count_bytes = length }, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local text = got.value
 			if #text ~= length then return told(results.failed("the file is truncated")) end
 			if not json.is_utf8(text) then return told(results.failed("its description isn't UTF-8")) end
@@ -428,7 +428,7 @@ local function read(file, told, is_brief)
 			local after = 20 + length
 			if is_brief or after + 8 > size then return finish(nil) end
 			steps.set_current_operation(file.read_part({ from_byte = after, count_bytes = 8 }, function(chunk)
-				local begun = chunk.is == "done" and chunk.value or ""
+				local begun = chunk.discriminator == "done" and chunk.value or ""
 				if #begun ~= 8 or begun:sub(5, 8) ~= "BIN\0" then return finish(nil) end
 				finish({ at = after + 8, size = math.min(little(begun, 1), size - after - 8) })
 			end))
@@ -449,7 +449,7 @@ function M.read_metadata_json(file, _, told)
 	--: is(_, Optional(String))
 	--: returns(results.Operation)
 	return read(file, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local own = found.value
 		local shown = nil --: is(shown, Optional(Shown))
 		if own then shown = { json = entries.write(own.entries), open = own.open } end
@@ -462,11 +462,11 @@ function M.icon(file, told)
 	--: returns(results.Operation)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(read(file, function(found)
-		local own = found.is == "done" and found.value or nil
+		local own = found.discriminator == "done" and found.value or nil
 		local range = own and own.facts.thumbnail
 		if not range then return told(results.success(nil)) end
 		steps.set_current_operation(file.read_part({ from_byte = range.at, count_bytes = range.size }, function(got)
-			if got.is ~= "done" or #got.value ~= range.size then return told(results.success(nil)) end
+			if got.discriminator ~= "done" or #got.value ~= range.size then return told(results.success(nil)) end
 			told(results.success(got.value))
 		end))
 	end, false))
@@ -481,17 +481,17 @@ function M.find_by(others)
 		if not name or not M.is_named(name) then return others.read(file, name, told) end
 		return read(file, function(found)
 			-- Without them, the file can still be found by its name.
-			if found.is == "failed" then return told(results.success(nil)) end
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator == "failed" then return told(results.success(nil)) end
+			if found.discriminator ~= "done" then return told(found) end
 			local own = found.value
 			if not own then return told(results.success(nil)) end
-			local out = { { is = "text", name = "format", text = "VRM" } } --: is(out, List(property.Property))
+			local out = { { discriminator = "text", name = "format", text = "VRM" } } --: is(out, List(property.Property))
 			local function add(key, text)
 				--: is(key, String); is(text, Optional(String))
 				--: returns()
 				-- Not in the middle of a character.
 				if text and #text > MOST_TO_FIND then text = text:sub(1, MOST_TO_FIND):gsub("[\192-\255]?[\128-\191]*$", "") end
-				if text then out[#out + 1] = { is = "text", name = key, text = text } end
+				if text then out[#out + 1] = { discriminator = "text", name = key, text = text } end
 			end
 			add(property.names.title, own.facts.name)
 			for _, author in ipairs(own.facts.authors) do add("author", author) end

@@ -3,7 +3,7 @@
 --
 --   claude_lines.new(known, session_id) -> read(line, find_session) -> a list of Pieces, for a line that is an "assistant" or "user", or in files a "system", and says nothing else
 --     find_session(tool_id) -> the Session of what was delegated with it, or nil
---   Piece.is: "entry": entry. "begins": an Action, called tool_id. "ends": what became of it: files: what really changed, nil if it isn't said
+--   Piece.discriminator: "entry": entry. "begins": an Action, called tool_id. "ends": what became of it: files: what really changed, nil if it isn't said
 --   claude_lines.doing(tool_name, input, directory, session) -> a session.Doing
 --   claude_lines.finished(known, entry, ends) -> the Action after that
 --   claude_lines.time(text) -> Unix seconds, or nil
@@ -18,9 +18,9 @@ local M = {}
 
 --: local Json = json.Json
 --: local Fields = schema.Fields
---: Told = { is = "entry", entry = sessions.Entry }
---: Begins = { is = "begins", tool_id = String, entry = sessions.Entry }
---: Ends = { is = "ends", tool_id = String, how = sessions.How, result = String, files = Optional(List(sessions.FileChange)) }
+--: Told = { discriminator = "entry", entry = sessions.Entry }
+--: Begins = { discriminator = "begins", tool_id = String, entry = sessions.Entry }
+--: Ends = { discriminator = "ends", tool_id = String, how = sessions.How, result = String, files = Optional(List(sessions.FileChange)) }
 --: Piece = OneOf(Told, Begins, Ends)
 
 local fields_of, items_of, text_of = schema.fields, schema.items, schema.text
@@ -62,7 +62,7 @@ local function with_edits(path, edits)
 		local own = fields_of(one) or NONE
 		parts[#parts + 1] = { old_text = text_of(own.old_string) or "", new_text = text_of(own.new_string) or "" }
 	end
-	return { is = "changes", files = { { is = "edited", path = path, parts = parts } } }
+	return { discriminator = "changes", files = { { discriminator = "edited", path = path, parts = parts } } }
 end
 
 function M.parse_tool_call(tool_name, input, directory, session)
@@ -73,13 +73,13 @@ function M.parse_tool_call(tool_name, input, directory, session)
 	--: returns(sessions.Doing)
 	local own = fields_of(input) or NONE
 	local path, command, content, task = text_of(own.file_path), text_of(own.command), text_of(own.content), text_of(own.prompt)
-	if tool_name == "Bash" and command then return { is = "runs", command = command, directory = directory } end
-	if tool_name == "Write" and path and content then return { is = "changes", files = { { is = "written", path = path, content = content } } } end
+	if tool_name == "Bash" and command then return { discriminator = "runs", command = command, directory = directory } end
+	if tool_name == "Write" and path and content then return { discriminator = "changes", files = { { discriminator = "written", path = path, content = content } } } end
 	if tool_name == "Edit" and path then return with_edits(path, { input }) end
 	if tool_name == "MultiEdit" and path then return with_edits(path, items_of(own.edits) or {}) end
 	-- It has had both names.
-	if (tool_name == "Agent" or tool_name == "Task") and task then return { is = "delegates", task = task, session = session } end
-	return { is = "other", name = tool_name, given = json.write(input) }
+	if (tool_name == "Agent" or tool_name == "Task") and task then return { discriminator = "delegates", task = task, session = session } end
+	return { discriminator = "other", name = tool_name, given = json.write(input) }
 end
 
 function M.finished(known, entry, ends)
@@ -88,10 +88,10 @@ function M.finished(known, entry, ends)
 	--: is(ends, Ends)
 	--: returns(sessions.Entry)
 	local id = known.entry_id(entry)
-	if entry.is ~= "action" or not id then return entry end
+	if entry.discriminator ~= "action" or not id then return entry end
 	local files = ends.files
-	local changed = { is = "changes", files = files or {} } --: is(changed, sessions.Doing)
-	return known.action(id, files and entry.does.is == "changes" and ends.how == "done" and changed or entry.does, ends.how, ends.result)
+	local changed = { discriminator = "changes", files = files or {} } --: is(changed, sessions.Doing)
+	return known.action(id, files and entry.does.discriminator == "changes" and ends.how == "done" and changed or entry.does, ends.how, ends.result)
 end
 
 -- What a result says besides the text for the agent: only that has the change as it was made.
@@ -101,14 +101,14 @@ local function files_in(value)
 	local own = fields_of(value) or NONE
 	local path, hunks, content = text_of(own.filePath), items_of(own.structuredPatch), text_of(own.content)
 	if not path or not hunks then return nil end
-	if #hunks == 0 then return content and { { is = "written", path = path, content = content } } or nil end
+	if #hunks == 0 then return content and { { discriminator = "written", path = path, content = content } } or nil end
 	local lines = {}
 	--: is(lines, List(String))
 	for _, one in ipairs(hunks) do
 		lines[#lines + 1] = "@@"
 		for _, line in ipairs(items_of((fields_of(one) or NONE).lines) or {}) do if type(line) == "string" then lines[#lines + 1] = line end end
 	end
-	return { { is = "edited", path = path, parts = patches.replacements_from_diff_lines(lines) } }
+	return { { discriminator = "edited", path = path, parts = patches.replacements_from_diff_lines(lines) } }
 end
 
 -- How the file and the program say it when somebody refused it.
@@ -144,17 +144,17 @@ function M.new(known, session_id)
 		local function tell(entry)
 			--: is(entry, sessions.Entry)
 			--: returns()
-			all[#all + 1] = { is = "entry", entry = entry }
+			all[#all + 1] = { discriminator = "entry", entry = entry }
 		end
 		if kind == "system" then
 			local what = text_of(line.subtype) or "system"
 			if what == "compact_boundary" then tell(known.notice(id(1), "What was said before was summed up for the agent", false))
 			elseif what == "api_error" then tell(known.notice(id(1), "The service failed: " .. json.write(line.error or ""), true))
-			elseif not QUIET[what] then tell(known.unknown(id(1), what, json.write({ is = "object", fields = line }))) end
+			elseif not QUIET[what] then tell(known.unknown(id(1), what, json.write({ discriminator = "object", fields = line }))) end
 			return all
 		end
 		local content = message.content
-		local whole = { is = "object", fields = { type = "text", text = content or "" } } --: is(whole, Json)
+		local whole = { discriminator = "object", fields = { type = "text", text = content or "" } } --: is(whole, Json)
 		local blocks = items_of(content) or { whole }
 		for i, block in ipairs(blocks) do
 			local own = fields_of(block) or NONE
@@ -172,7 +172,7 @@ function M.new(known, session_id)
 					if thought ~= "" then tell(known.thought(id(i), thought)) end
 				elseif what == "tool_use" then
 					local tool_id, name = text_of(own.id) or "", text_of(own.name) or ""
-					all[#all + 1] = { is = "begins", tool_id = tool_id, entry = known.action(id(i), M.parse_tool_call(name, own.input or "", text_of(line.cwd), find_session(tool_id)), "running", nil) }
+					all[#all + 1] = { discriminator = "begins", tool_id = tool_id, entry = known.action(id(i), M.parse_tool_call(name, own.input or "", text_of(line.cwd), find_session(tool_id)), "running", nil) }
 				else tell(known.unknown(id(i), what, json.write(block))) end
 			elseif what == "text" and text then
 				local is_added = line.isMeta == true or line.isSynthetic == true or line.isCompactSummary == true
@@ -188,7 +188,7 @@ function M.new(known, session_id)
 					if said:find(INTERRUPTED) or line.interruptedByCancel == true or (fields_of(result) or NONE).interrupted == true then how = "stopped"
 					elseif was_refused(line) then how = "refused" end
 				end
-				all[#all + 1] = { is = "ends", tool_id = text_of(own.tool_use_id) or "", how = how, result = said, files = files_in(result) }
+				all[#all + 1] = { discriminator = "ends", tool_id = text_of(own.tool_use_id) or "", how = how, result = said, files = files_in(result) }
 			else tell(known.unknown(id(i), what, json.write(block))) end
 		end
 		return all

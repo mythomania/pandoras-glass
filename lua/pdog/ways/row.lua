@@ -42,9 +42,9 @@ local TIME = "_unix_seconds"
 local function text_of(row, name)
 	--: is(row, Json); is(name, String)
 	--: returns(Optional(String))
-	if type(row) ~= "table" or row.is ~= "object" then return nil end
+	if type(row) ~= "table" or row.discriminator ~= "object" then return nil end
 	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
-		local own = type(one) == "table" and one.is == "object" and one.fields or nil
+		local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local text = own and own.name == name and own.text
 		if type(text) == "string" then return text end
 	end
@@ -55,17 +55,17 @@ end
 local function write(kind, written, row, left_out, last)
 	--: is(kind, arranging.Kind); is(written, Optional(arranging.PropertyFormatter)); is(row, Json); is(left_out, Set(String)); is(last, Optional(List(String)))
 	--: returns(Optional(String))
-	if type(row) ~= "table" or row.is ~= "object" then return nil end
+	if type(row) ~= "table" or row.discriminator ~= "object" then return nil end
 	local named, names, is_time = {}, {}, {} --: is(named, Map(String, OneOf(String, Number))); is(names, List(String)); is(is_time, Set(String))
 	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
-		local own = type(one) == "table" and one.is == "object" and one.fields or nil
+		local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local called = own and own.name
 		if not own or type(called) ~= "string" or left_out[called] then continue end
 		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_true
-		if own.is == "text" and type(text) == "string" then named[called] = text
-		elseif own.is == "number" and type(number) == "number" then named[called] = number
-		elseif own.is == "time" and type(time) == "number" then named[called], is_time[called] = time, true
-		elseif own.is == "yes or no" and type(is_so) == "boolean" then named[called] = is_so and "Yes" or "No"
+		if own.discriminator == "text" and type(text) == "string" then named[called] = text
+		elseif own.discriminator == "number" and type(number) == "number" then named[called] = number
+		elseif own.discriminator == "time" and type(time) == "number" then named[called], is_time[called] = time, true
+		elseif own.discriminator == "yes or no" and type(is_so) == "boolean" then named[called] = is_so and "Yes" or "No"
 		else continue end
 		names[#names + 1] = called
 	end
@@ -127,7 +127,7 @@ return function(of)
 			-- Without a hash, as the list's rows are (pdog.ways.list): the row as it is when it's opened.
 			local parent_at = list_at .. "/list/" .. percent.key(named)
 			reach.find_resource(parent_at, function(found)
-				if is_closed or parent_key ~= named or found.is ~= "done" then return end
+				if is_closed or parent_key ~= named or found.discriminator ~= "done" then return end
 				local one = thing.read(around.types, of.shows, found.value.value)
 				if not one then return end
 				one.address, one.versioned_address = parent_at, parent_at
@@ -143,7 +143,7 @@ return function(of)
 			local by = parent_thing
 			local new = write(of.kind, around.written, row, left_out, parent and by and { parent.label, by.name } or nil)
 			now = row
-			if not new or type(row) ~= "table" or row.is ~= "object" then return false end
+			if not new or type(row) ~= "table" or row.discriminator ~= "object" then return false end
 			local can = {} --: is(can, Set(String))
 			for _, one in ipairs(values.is_list(row.fields.can) and values.items(row.fields.can) or {}) do if type(one) == "string" then can[one] = true end end
 			text, is_gone, around.resource.can = new, false, can
@@ -160,22 +160,22 @@ return function(of)
 			--: returns()
 			reach.find_resource(at, function(found)
 				if is_closed then return end
-				local row = found.is == "done" and found.value.value or nil
+				local row = found.discriminator == "done" and found.value.value or nil
 				if row == nil or not take(row) then miss() end
 				done()
 			end)
 		end
 		local following = reach.follow(list_at, "follow_changes", function(event)
 			if is_closed then return end
-			if event.is == "started" then
+			if event.discriminator == "started" then
 				if event.can_have_missed_events and shown then look(show) end
 				return
 			end
-			if event.is ~= "heard" then return end
+			if event.discriminator ~= "heard" then return end
 			local changes = json.read_any(event.value)
-			if type(changes) ~= "table" or changes.is ~= "object" then return end
+			if type(changes) ~= "table" or changes.discriminator ~= "object" then return end
 			for _, row in ipairs(values.is_list(changes.fields.rows) and values.items(changes.fields.rows) or {}) do
-				local fields = type(row) == "table" and row.is == "object" and row.fields or nil
+				local fields = type(row) == "table" and row.discriminator == "object" and row.fields or nil
 				if fields and fields.key == key then take(row) end
 			end
 			for _, one in ipairs(values.is_list(changes.fields.deleted_keys) and values.items(changes.fields.deleted_keys) or {}) do
@@ -196,7 +196,7 @@ return function(of)
 				hear(results.success(text))
 			end
 			local saved = around.saved_state --: is(saved, Optional(json.Json))
-			if saved == nil then saved = { is = "object", fields = { as = "tree" } } end
+			if saved == nil then saved = { discriminator = "object", fields = { as = "tree" } } end
 			local function part_of(one)
 				--: is(one, thing.Resource)
 				--: returns(thing.Resource)

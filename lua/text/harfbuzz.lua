@@ -71,20 +71,20 @@ local WHOLE_LETTERS = { Zyyy = true, Zinh = true, Latn = true, Grek = true, Cyrl
 --: Stops = { list = List(Stop), extend = String }
 -- x' = a x + c y + e, y' = b x + d y + f. Applied to all until its pop.
 --: Affine = { a = Number, b = Number, c = Number, d = Number, e = Number, f = Number }
---: PushTransform = { kind = "push_transform", by = Affine }
---: PopTransform = { kind = "pop_transform" }
---: PushClipGlyph = { kind = "push_clip_glyph", gid = Number }
---: PushClipBox = { kind = "push_clip_box", x0 = Number, y0 = Number, x1 = Number, y1 = Number }
---: PopClip = { kind = "pop_clip" }
---: Solid = { kind = "color", color = Color }
+--: PushTransform = { discriminator = "push_transform", by = Affine }
+--: PopTransform = { discriminator = "pop_transform" }
+--: PushClipGlyph = { discriminator = "push_clip_glyph", gid = Number }
+--: PushClipBox = { discriminator = "push_clip_box", x0 = Number, y0 = Number, x1 = Number, y1 = Number }
+--: PopClip = { discriminator = "pop_clip" }
+--: Solid = { discriminator = "color", color = Color }
 -- format: "png ", "BGRA" or "svg ".
---: Picture = { kind = "image", data = String, w = Number, h = Number, format = String, extents = Optional(Extents) }
---: Linear = { kind = "linear", stops = Stops, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x2 = Number, y2 = Number }
---: Radial = { kind = "radial", stops = Stops, x0 = Number, y0 = Number, r0 = Number, x1 = Number, y1 = Number, r1 = Number }
+--: Picture = { discriminator = "image", data = String, w = Number, h = Number, format = String, extents = Optional(Extents) }
+--: Linear = { discriminator = "linear", stops = Stops, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x2 = Number, y2 = Number }
+--: Radial = { discriminator = "radial", stops = Stops, x0 = Number, y0 = Number, r0 = Number, x1 = Number, y1 = Number, r1 = Number }
 -- start, finish: radians.
---: Sweep = { kind = "sweep", stops = Stops, x = Number, y = Number, start = Number, finish = Number }
---: PushGroup = { kind = "push_group" }
---: PopGroup = { kind = "pop_group", mode = String }
+--: Sweep = { discriminator = "sweep", stops = Stops, x = Number, y = Number, start = Number, finish = Number }
+--: PushGroup = { discriminator = "push_group" }
+--: PopGroup = { discriminator = "pop_group", mode = String }
 --: Paint = OneOf(PushTransform, PopTransform, PushClipGlyph, PushClipBox, PopClip, Solid, Picture, Linear, Radial, Sweep, PushGroup, PopGroup)
 
 --: Variations = Map(String, Number)
@@ -641,33 +641,33 @@ return function(hb, memory)
 	local function make_paint_funcs()
 		local f = made(hb.hb_paint_funcs_create(), "paint_funcs")
 		hb.hb_paint_funcs_set_push_transform_func(f, function(_, xx, yx, xy, yy, dx, dy)
-			add({ kind = "push_transform", by = { a = xx, b = yx, c = xy, d = yy, e = dx, f = dy } })
+			add({ discriminator = "push_transform", by = { a = xx, b = yx, c = xy, d = yy, e = dx, f = dy } })
 		end)
-		hb.hb_paint_funcs_set_pop_transform_func(f, function() add({ kind = "pop_transform" }) end)
-		hb.hb_paint_funcs_set_push_clip_glyph_func(f, function(_, glyph) add({ kind = "push_clip_glyph", gid = glyph }) end)
+		hb.hb_paint_funcs_set_pop_transform_func(f, function() add({ discriminator = "pop_transform" }) end)
+		hb.hb_paint_funcs_set_push_clip_glyph_func(f, function(_, glyph) add({ discriminator = "push_clip_glyph", gid = glyph }) end)
 		hb.hb_paint_funcs_set_push_clip_rectangle_func(f, function(_, x0, y0, x1, y1)
-			add({ kind = "push_clip_box", x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
+			add({ discriminator = "push_clip_box", x0 = x0, y0 = y0, x1 = x1, y1 = y1 })
 		end)
-		hb.hb_paint_funcs_set_pop_clip_func(f, function() add({ kind = "pop_clip" }) end)
-		hb.hb_paint_funcs_set_color_func(f, function(_, fg, value) add({ kind = "color", color = color(value, fg) }) end)
+		hb.hb_paint_funcs_set_pop_clip_func(f, function() add({ discriminator = "pop_clip" }) end)
+		hb.hb_paint_funcs_set_color_func(f, function(_, fg, value) add({ discriminator = "color", color = color(value, fg) }) end)
 		hb.hb_paint_funcs_set_image_func(f, function(_, blob, w, h, format, _, box)
 			local data = blob and hb.hb_blob_get_data(blob)
-			add({ kind = "image", data = data and data:text(0, data:size()) or "", w = w, h = h, format = tag_string(format),
+			add({ discriminator = "image", data = data and data:text(0, data:size()) or "", w = w, h = h, format = tag_string(format),
 				extents = box and extents(box) })
 			return true
 		end)
 		hb.hb_paint_funcs_set_linear_gradient_func(f, function(_, line, x0, y0, x1, y1, x2, y2)
-			add({ kind = "linear", stops = stops_of(line), x0 = x0, y0 = y0, x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
+			add({ discriminator = "linear", stops = stops_of(line), x0 = x0, y0 = y0, x1 = x1, y1 = y1, x2 = x2, y2 = y2 })
 		end)
 		hb.hb_paint_funcs_set_radial_gradient_func(f, function(_, line, x0, y0, r0, x1, y1, r1)
-			add({ kind = "radial", stops = stops_of(line), x0 = x0, y0 = y0, r0 = r0, x1 = x1, y1 = y1, r1 = r1 })
+			add({ discriminator = "radial", stops = stops_of(line), x0 = x0, y0 = y0, r0 = r0, x1 = x1, y1 = y1, r1 = r1 })
 		end)
 		hb.hb_paint_funcs_set_sweep_gradient_func(f, function(_, line, x, y, start, finish)
-			add({ kind = "sweep", stops = stops_of(line), x = x, y = y, start = start, finish = finish })
+			add({ discriminator = "sweep", stops = stops_of(line), x = x, y = y, start = start, finish = finish })
 		end)
-		hb.hb_paint_funcs_set_push_group_func(f, function() add({ kind = "push_group" }) end)
+		hb.hb_paint_funcs_set_push_group_func(f, function() add({ discriminator = "push_group" }) end)
 		hb.hb_paint_funcs_set_pop_group_func(f, function(_, mode)
-			add({ kind = "pop_group", mode = COMPOSITE_MODES[mode] or "src_over" })
+			add({ discriminator = "pop_group", mode = COMPOSITE_MODES[mode] or "src_over" })
 		end)
 		hb.hb_paint_funcs_make_immutable(f)
 		return f

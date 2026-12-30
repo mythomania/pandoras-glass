@@ -116,7 +116,7 @@ function M.create_server(o)
 				local n = one.asked
 				one.keeper.refresh(function(result)
 					if kept[path] ~= one then return end
-					one.done, one.pass_why = math.max(one.done, n), result.is == "done" and "" or results.error_message_from_result(result)
+					one.done, one.pass_why = math.max(one.done, n), result.discriminator == "done" and "" or results.error_message_from_result(result)
 					changed(one)
 				end)
 				out[1] = tostring(n)
@@ -174,7 +174,7 @@ function M.create_client(o)
 		--: is(one, Asked)
 		--: returns()
 		filed.kept("again", {}, function(answer)
-			if answer.is ~= "done" then return tell(one, answer) end
+			if answer.discriminator ~= "done" then return tell(one, answer) end
 			one.n = tonumber(answer.value[1]) or 0
 			tell_asked(nil)
 		end)
@@ -216,8 +216,8 @@ function M.create_client(o)
 		--: returns()
 		if is_closed or is_started then return end
 		filed.kept("start", o.index_maintainer_arguments, function(answer)
-			if is_closed or is_started or answer.is == "stopped" then return end
-			if answer.is ~= "done" then return fail(results.error_message_from_result(answer), answer.is == "not now" and answer.again_in_ms or AGAIN_MS) end
+			if is_closed or is_started or answer.discriminator == "stopped" then return end
+			if answer.discriminator ~= "done" then return fail(results.error_message_from_result(answer), answer.discriminator == "not now" and answer.again_in_ms or AGAIN_MS) end
 			if not take(answer.value, 1) then return fail(NOT_KEPT, AGAIN_MS) end
 			is_started = true
 			if is_held ~= nil then filed.kept("hold", { yes(is_held == true) }, nothing) end
@@ -232,7 +232,7 @@ function M.create_client(o)
 		if list[3] == "ended" then
 			if not is_started then return end
 			is_started = false
-			tell_asked({ is = "not now", error_message = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS })
+			tell_asked({ discriminator = "not now", error_message = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS })
 			return fail("the indexing process ended unexpectedly", 0)
 		end
 		if is_started and take(list, 3) then o.on_state_changed() end
@@ -252,7 +252,7 @@ function M.create_client(o)
 		local one = { told = told, n = nil, is_over = false } --: is(one, Asked)
 		asked[#asked + 1] = one
 		if is_started then ask_again(one) end
-		return { cancel = function() tell(one, { is = "stopped" }) end }
+		return { cancel = function() tell(one, { discriminator = "stopped" }) end }
 	end, hold = function(so)
 		--: is(so, Boolean)
 		is_held = so
@@ -265,7 +265,7 @@ function M.create_client(o)
 		if is_started then filed.kept("stop", {}, nothing) end
 		local all = asked
 		asked = {}
-		for _, one in ipairs(all) do tell(one, { is = "stopped" }) end
+		for _, one in ipairs(all) do tell(one, { discriminator = "stopped" }) end
 	end }
 end
 

@@ -119,7 +119,7 @@ function M.helper(options)
 			run, why = started.program:run({ program = started.program.name, arguments = checker.words(new.name, new.content), path_capabilities = started.readable_paths }, { directory = started.directory, environment = started.environment, input = true, network = false }, {
 				output = function(bytes) take(output, bytes) end, on_stderr = function(bytes) take(said, bytes) end, on_exit = function(ending)
 					is_over = true
-					if ending.stopped and not is_given_up then return told({ is = "stopped" }) end
+					if ending.stopped and not is_given_up then return told({ discriminator = "stopped" }) end
 					local code = ending.code
 					if is_given_up or not code then return told(results.success({})) end
 					local found, trouble = checker.read({ output = table.concat(output), said = table.concat(said), code = code }, M.lines(new.content))

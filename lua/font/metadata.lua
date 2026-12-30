@@ -60,7 +60,7 @@ function M.sections(face, all_names, known)
 	if #all_names > 1 then
 		local list = {} --: is(list, List(Json))
 		for i, one in ipairs(all_names) do list[i] = one end
-		out[#out + 1] = entries.source("Fonts in this collection", json.write({ is = "list", items = list }))
+		out[#out + 1] = entries.source("Fonts in this collection", json.write({ discriminator = "list", items = list }))
 	end
 	return out
 end

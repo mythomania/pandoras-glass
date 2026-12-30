@@ -106,7 +106,7 @@ local M = {}
 --:   id = String,
 --:   label = String,
 --:   name = String,
---:   is = OneOf("text", "time", "number"),
+--:   discriminator = OneOf("text", "time", "number"),
 --:   choices = List(Choice),
 --:   of = Optional(String),
 --: }
@@ -280,12 +280,12 @@ M.columns = {
 --: is(M.columns, List(Part))
 
 M.FOLDER = { id = "folder", label = "Folders", parts = M.columns, sort = M.SORT, layout = M.LAYOUT, has_folders = true, words_in = property.names.title, squares_by = "contained", groups = {
-	{ id = "kinds", label = "Type", name = "kind", is = "text", choices = file_kinds },
-	{ id = "modified", label = "Date modified", name = "changed_at", is = "time", choices = M.TIMES },
-	{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = M.SIZES },
-	{ id = "length", label = "Length", name = "length_seconds", is = "number", choices = M.LENGTHS, of = "video audio" },
-	{ id = "resolution", label = "Resolution", name = "megapixels", is = "number", choices = M.RESOLUTIONS, of = "image video" },
-	{ id = "repository", label = "Repository status", name = "repository_status", is = "text", choices = M.STATUSES },
+	{ id = "kinds", label = "Type", name = "kind", discriminator = "text", choices = file_kinds },
+	{ id = "modified", label = "Date modified", name = "changed_at", discriminator = "time", choices = M.TIMES },
+	{ id = "size", label = "Size", name = "size_bytes", discriminator = "number", choices = M.SIZES },
+	{ id = "length", label = "Length", name = "length_seconds", discriminator = "number", choices = M.LENGTHS, of = "video audio" },
+	{ id = "resolution", label = "Resolution", name = "megapixels", discriminator = "number", choices = M.RESOLUTIONS, of = "image video" },
+	{ id = "repository", label = "Repository status", name = "repository_status", discriminator = "text", choices = M.STATUSES },
 } }
 --: is(M.FOLDER, Kind)
 
@@ -337,7 +337,7 @@ local function read_value(known, name)
 	--: returns(Optional(Value))
 	for _, one in ipairs(known) do
 		if one.name == name then
-			if one.is == "number" then return one.number elseif one.is == "text" then return one.text elseif one.is == "time" then return one.unix_seconds end
+			if one.discriminator == "number" then return one.number elseif one.discriminator == "text" then return one.text elseif one.discriminator == "time" then return one.unix_seconds end
 		end
 	end
 	return nil
@@ -394,10 +394,10 @@ function M.supply(all, read)
 		return tostring(10 + (places[kind_of(key)] or 80)) .. " " .. (all.is_folder(all.index[key] or 0) and "" or kinds.file_extension_from_name(key))
 	end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 		local i = all.index[key] or 0
-		local out, size, changed = { property.title(key), { is = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i)
+		local out, size, changed = { property.title(key), { discriminator = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i)
 		--: is(out, List(property.Property))
-		if size then out[#out + 1] = { is = "number", name = "size_bytes", number = size } end
-		if changed then out[#out + 1] = { is = "time", name = "changed_at", unix_seconds = changed } end
+		if size then out[#out + 1] = { discriminator = "number", name = "size_bytes", number = size } end
+		if changed then out[#out + 1] = { discriminator = "time", name = "changed_at", unix_seconds = changed } end
 		for _, one in ipairs(read and read.known(key) or {}) do out[#out + 1] = one end
 		return out
 	end, text = function(key, part, count)
@@ -539,7 +539,7 @@ function M.summed(kind, supply, keys, written)
 	--: returns(Summed)
 	local counted = {} --: is(counted, List(String))
 	for _, group in ipairs(kind.groups) do
-		if group.is ~= "text" then continue end
+		if group.discriminator ~= "text" then continue end
 		local counts = {} --: is(counts, Map(String, Number))
 		for _, key in ipairs(keys) do
 			local text = supply.said(key, group.name)
@@ -603,27 +603,27 @@ function M.conditions(kind, filter, clock, pieces)
 	if pieces then
 		for _, piece in ipairs(pieces(filter.text or "")) do
 			local own = piece.conditions
-			if own then for _, one in ipairs(own) do out[#out + 1] = one end else out[#out + 1] = { is = "text has", name = kind.words_in, text = piece.word } end
+			if own then for _, one in ipairs(own) do out[#out + 1] = one end else out[#out + 1] = { discriminator = "text has", name = kind.words_in, text = piece.word } end
 		end
-	else for word in (filter.text or ""):gmatch("%S+") do out[#out + 1] = { is = "text has", name = kind.words_in, text = word } end end
+	else for word in (filter.text or ""):gmatch("%S+") do out[#out + 1] = { discriminator = "text has", name = kind.words_in, text = word } end end
 	for _, group in ipairs(kind.groups) do
 		local chosen = filter[group.id] or ""
-		if group.is == "text" then
+		if group.discriminator == "text" then
 			local any = {} --: is(any, List(property.Condition))
-			for id in chosen:gmatch("%S+") do any[#any + 1] = { is = "text is", name = group.name, text = id } end
-			if #any > 0 then out[#out + 1] = { is = "any of", conditions = any } end
+			for id in chosen:gmatch("%S+") do any[#any + 1] = { discriminator = "text is", name = group.name, text = id } end
+			if #any > 0 then out[#out + 1] = { discriminator = "any of", conditions = any } end
 			continue
 		end
 		for _, one in ipairs(group.choices) do
 			if one.id ~= chosen then continue end
 			local from, to = one.days, one.to_days
-			if group.is == "time" then out[#out + 1] = { is = "time from before", name = group.name, from_unix_seconds = from and clock.midnight - from * DAY or nil, before_unix_seconds = to and clock.midnight - to * DAY or nil }
+			if group.discriminator == "time" then out[#out + 1] = { discriminator = "time from before", name = group.name, from_unix_seconds = from and clock.midnight - from * DAY or nil, before_unix_seconds = to and clock.midnight - to * DAY or nil }
 			elseif one.has == false then
 				local any = {} --: is(any, List(property.Condition))
-				for word in (group.of or ""):gmatch("%S+") do any[#any + 1] = { is = "text is", name = "kind", text = word } end
-				if #any > 0 then out[#out + 1] = { is = "any of", conditions = any } end
-				out[#out + 1] = { is = "not", condition = { is = "has", name = group.name } }
-			else out[#out + 1] = { is = "number from to", name = group.name, min_number = one.from, max_number = one.to } end
+				for word in (group.of or ""):gmatch("%S+") do any[#any + 1] = { discriminator = "text is", name = "kind", text = word } end
+				if #any > 0 then out[#out + 1] = { discriminator = "any of", conditions = any } end
+				out[#out + 1] = { discriminator = "not", condition = { discriminator = "has", name = group.name } }
+			else out[#out + 1] = { discriminator = "number from to", name = group.name, min_number = one.from, max_number = one.to } end
 		end
 	end
 	return property.folded_conditions(out)
@@ -633,8 +633,8 @@ end
 local function is_about(condition, name)
 	--: is(condition, property.Condition); is(name, String)
 	--: returns(Boolean)
-	if condition.is == "not" then return is_about(condition.condition, name) end
-	if condition.is == "any of" then
+	if condition.discriminator == "not" then return is_about(condition.condition, name) end
+	if condition.discriminator == "any of" then
 		for _, one in ipairs(condition.conditions) do if is_about(one, name) then return true end end
 		return false
 	end

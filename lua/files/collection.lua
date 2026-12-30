@@ -41,11 +41,11 @@ function M.list_names(list, told)
 	--: is(names, List(String)); is(seen, Set(String))
 	steps.set_current_operation(results.list_all(list, function(listed)
 		--: is(listed, results.Result(List(files.File)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local at = 0
 		local function next_one()
 			--: returns()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			at = at + 1
 			local file = listed.value[at]
 			if not file then

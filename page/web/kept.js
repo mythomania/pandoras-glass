@@ -24,7 +24,7 @@ export function is_old_wanted() {
 }
 
 /**
- * @template {{ is: string }} R
+ * @template {{ discriminator: string }} R
  * @param {(told: (result: R) => void) => Operation} call
  * @param {(result: R, is_old: boolean) => void} told
  * @returns {Operation}
@@ -32,7 +32,7 @@ export function is_old_wanted() {
 export function both(call, told) {
 	let is_told = false;
 	only_old(() => call((result) => {
-		if (!is_told && result.is === "done") told(result, true);
+		if (!is_told && result.discriminator === "done") told(result, true);
 	}));
 	return call((result) => {
 		is_told = true;

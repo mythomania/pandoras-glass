@@ -112,7 +112,7 @@ end
 function texts.Field(value)
 	--: is(value, page.Field)
 	--: returns(String)
-	return watching.fields("Field", watching.field("is", texts.FieldType(value.is)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("value", watching.quoted(value.value)) .. watching.field("choices", watching.list_text(texts.Choice)(value.choices)) .. watching.field("can_be_several", watching.boolean_text(value.can_be_several)) .. watching.field("is_required", watching.boolean_text(value.is_required)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
+	return watching.fields("Field", watching.field("discriminator", texts.FieldType(value.discriminator)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("value", watching.quoted(value.value)) .. watching.field("choices", watching.list_text(texts.Choice)(value.choices)) .. watching.field("can_be_several", watching.boolean_text(value.can_be_several)) .. watching.field("is_required", watching.boolean_text(value.is_required)) .. watching.field("is_chosen", watching.boolean_text(value.is_chosen)))
 end
 
 function kinds.Answer(watcher)

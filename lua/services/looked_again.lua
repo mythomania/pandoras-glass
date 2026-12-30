@@ -31,7 +31,7 @@ function M.follow(tools, look, listen, key, follower)
 			--: is(result, results.Result(T))
 			is_looking = false
 			if is_stopped then return end
-			if result.is ~= "done" then
+			if result.discriminator ~= "done" then
 				steady.interrupted(results.error_message_from_result(result))
 				last = nil
 				return tools.schedule(look_now, tools.now_ms() + AGAIN_MS)

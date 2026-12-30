@@ -33,15 +33,15 @@ function M.value_param(kind, name, recent)
 	--: is(kind, property_kind.PropertyType); is(name, String); is(recent, List(property.Property))
 	--: returns(invoking.Param)
 	local choices, has = {}, {} --: is(choices, List(Choice)); is(has, Set(String))
-	if kind.is == "one of" and not kind.is_list then for i, one in ipairs(kind.choices) do choices[i] = { value = one, label = one } end
-	elseif kind.is == "yes or no" and not kind.is_list then choices = { { value = "yes", label = "Yes" }, { value = "no", label = "No" } }
+	if kind.discriminator == "one of" and not kind.is_list then for i, one in ipairs(kind.choices) do choices[i] = { value = one, label = one } end
+	elseif kind.discriminator == "yes or no" and not kind.is_list then choices = { { value = "yes", label = "Yes" }, { value = "no", label = "No" } }
 	else
 		for _, one in ipairs(recent) do
 			local text = property_kind.to_text(one)
 			if one.name == name and not has[text] and property_kind.value(kind, name, text) then choices[#choices + 1], has[text] = { value = text, label = property_kind.format_value(one) }, true end
 		end
 	end
-	local label = property_kind.label(kind) .. (kind.is == "date" and ", e.g. 2026-12-27" or "") .. (kind.is_list and ", with commas between them" or "")
+	local label = property_kind.label(kind) .. (kind.discriminator == "date" and ", e.g. 2026-12-27" or "") .. (kind.is_list and ", with commas between them" or "")
 	local own = { name = "value", value_type = "property value", label = "Value of “" .. name .. "”: " .. label:sub(1, 1):lower() .. label:sub(2), choices = choices, list_choices_for_input = function(words)
 		local text = trimmed(words)
 		local all = text ~= "" and property_kind.value(kind, name, text) or nil
@@ -88,7 +88,7 @@ function M.action(kinds, names, told, changed)
 			for part in text:gmatch("[^,]+") do if trimmed(part) ~= "" then among[#among + 1] = trimmed(part) end end
 			if #among < 2 then return out end
 			for _, is_list in ipairs({ false, true }) do
-				local own = { is = "one of", choices = among, is_list = is_list } --: is(own, property_kind.PropertyType)
+				local own = { discriminator = "one of", choices = among, is_list = is_list } --: is(own, property_kind.PropertyType)
 				out[#out + 1] = { value = property_kind.write(own), label = property_kind.label(own), secondary_text = property_kind.write(own) }
 			end
 			return out

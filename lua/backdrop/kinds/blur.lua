@@ -4,7 +4,7 @@ local kinds = require("backdrop.kind")
 local function filter_of(effect)
 	--: is(effect, kinds.Effect)
 	--: returns(filters.Blur)
-	return { kind = "blur", radius = effect.values.radius or 16, method = effect.method or "gaussian", pass_count = effect.values.passes }
+	return { discriminator = "blur", radius = effect.values.radius or 16, method = effect.method or "gaussian", pass_count = effect.values.passes }
 end
 
 local kind = { id = "blur", label = "Blur", methods = { "gaussian", "box", "dual" }, values = {

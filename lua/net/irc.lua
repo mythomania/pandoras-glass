@@ -97,19 +97,19 @@ function M.read(text)
 	end
 	local operations = {}
 	--: is(operations, List(services.Operation))
-	local reply = { is = "record", fields = { { name = "reply", data_type = { is = "text" }, is_required = true }, { name = "parameters", data_type = { is = "list", element_type = { is = "text" } }, is_required = true } }, additional_fields_type = { is = "text" } }
+	local reply = { discriminator = "record", fields = { { name = "reply", data_type = { discriminator = "text" }, is_required = true }, { name = "parameters", data_type = { discriminator = "list", element_type = { discriminator = "text" } }, is_required = true } }, additional_fields_type = { discriminator = "text" } }
 	--: is(reply, types.Type)
 	for name, parameters in pairs(takes) do
 		if not OWN[name] then
 			local fields = {}
 			--: is(fields, List(types.Field))
 			for _, one in ipairs(parameters) do
-				local own = { is = "text" }
+				local own = { discriminator = "text" }
 				--: is(own, types.Type)
-				if one.mark ~= "" then own = { is = "list", element_type = { is = "text" } } end
+				if one.mark ~= "" then own = { discriminator = "list", element_type = { discriminator = "text" } } end
 				fields[#fields + 1] = { name = one.name, data_type = own, is_required = one.is_required }
 			end
-			operations[#operations + 1] = { name = name, about = abouts[name] or "", takes = { is = "record", fields = fields, additional_fields_type = nil }, gives = { is = "list", element_type = reply }, effect = ONLY_LOOKS[name] and "none" or EFFECTS[name] or "unknown", is_in_parts = false, is_old = false }
+			operations[#operations + 1] = { name = name, about = abouts[name] or "", takes = { discriminator = "record", fields = fields, additional_fields_type = nil }, gives = { discriminator = "list", element_type = reply }, effect = ONLY_LOOKS[name] and "none" or EFFECTS[name] or "unknown", is_in_parts = false, is_old = false }
 		end
 	end
 	table.sort(operations, function(a, b) return a.name < b.name end)
@@ -170,7 +170,7 @@ local function listed(texts)
 		local code = c:byte() or 0
 		return string.char(0xC0 + math.floor(code / 64), 0x80 + code % 64)
 	end) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 local function open(tools, reach, speech, who, happened)
@@ -202,8 +202,8 @@ local function open(tools, reach, speech, who, happened)
 			if own then own:close() end
 			local reason, current = farewell or why, now
 			now = nil
-			if current then current.ended({ is = "unclear", error_message = reason }) end
-			for _, one in ipairs(queue) do one.ended({ is = "not now", error_message = reason, after_ms = nil }) end
+			if current then current.ended({ discriminator = "unclear", error_message = reason }) end
+			for _, one in ipairs(queue) do one.ended({ discriminator = "not now", error_message = reason, after_ms = nil }) end
 			queue = {}
 			if is_open then lost(reason) else done(nil, reason, outcome) end
 		end
@@ -259,13 +259,13 @@ local function open(tools, reach, speech, who, happened)
 				local current = now
 				if current and last == tostring(count) then
 					now = nil
-					local own, value = trouble, { is = "list", items = answers }
+					local own, value = trouble, { discriminator = "list", items = answers }
 					--: is(value, Json)
 					if own then
 						-- RFC 2812, section 5: "Please wait a while and try again."
-						if own.name == "RPL_TRYAGAIN" or own.name == "ERR_UNAVAILRESOURCE" then current.ended({ is = "not now", error_message = trouble_why, after_ms = nil })
-						else current.ended({ is = "refused", code = own.name, error_message = trouble_why, value = value }) end
-					else current.ended({ is = "answer", value = value, notes = {} }) end
+						if own.name == "RPL_TRYAGAIN" or own.name == "ERR_UNAVAILRESOURCE" then current.ended({ discriminator = "not now", error_message = trouble_why, after_ms = nil })
+						else current.ended({ discriminator = "refused", code = own.name, error_message = trouble_why, value = value }) end
+					else current.ended({ discriminator = "answer", value = value, notes = {} }) end
 					begin()
 				end
 				return
@@ -284,7 +284,7 @@ local function open(tools, reach, speech, who, happened)
 					if name ~= "" and one ~= nil and #known.names == #rest then fields[name] = one end
 				end
 				fields.reply, fields.parameters = known.name, texts
-				local value = { is = "object", fields = fields }
+				local value = { discriminator = "object", fields = fields }
 				--: is(value, Json)
 				local is_error = command >= "400" and command < "600" or known.name == "RPL_TRYAGAIN"
 				if not is_open then
@@ -296,19 +296,19 @@ local function open(tools, reach, speech, who, happened)
 					if is_error and command ~= "422" then
 						local why = last
 						-- A name that is taken now may be free later.
-						if command == "433" or command == "436" or command == "437" then return finish(why, { is = "not now", error_message = why, after_ms = nil }) end
-						return finish(why, { is = "refused", code = known.name, error_message = why, value = value })
+						if command == "433" or command == "436" or command == "437" then return finish(why, { discriminator = "not now", error_message = why, after_ms = nil }) end
+						return finish(why, { discriminator = "refused", code = known.name, error_message = why, value = value })
 					end
 					return
 				end
-				if not now then return happened({ is = "changed", event_name = known.name, value = value }) end
+				if not now then return happened({ discriminator = "changed", event_name = known.name, value = value }) end
 				answers[#answers + 1] = value
 				if is_error and not trouble then trouble, trouble_why = known, last end
 				return
 			end
 			local from = message.from:match("^[^!]*") or ""
 			if command == "NICK" and from == nick then nick = parameters[1] or nick end
-			happened({ is = "changed", event_name = command, value = { is = "object", fields = { from = message.from, parameters = listed(parameters) } } })
+			happened({ discriminator = "changed", event_name = command, value = { discriminator = "object", fields = { from = message.from, parameters = listed(parameters) } } })
 		end
 		local function got(piece)
 			--: is(piece, String)
@@ -380,7 +380,7 @@ function M.connect(tools, reach, speech, who)
 		end
 		local own_text = text
 		if problems or not own_text then
-			tools.schedule(function() ended({ is = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
+			tools.schedule(function() ended({ discriminator = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())
 		else
 			kept.with(function(session)
 				if is_over then return end
@@ -392,10 +392,10 @@ function M.connect(tools, reach, speech, who)
 				--: is(reason, String)
 				--: is(again_ms, Number)
 				--: is(outcome, Optional(services.CallOutcome))
-				ended(outcome or { is = "not now", error_message = reason, after_ms = again_ms })
+				ended(outcome or { discriminator = "not now", error_message = reason, after_ms = again_ms })
 			end)
 		end
-		return { cancel = function() ended({ is = "stopped", was_sent = not drop() }) end }
+		return { cancel = function() ended({ discriminator = "stopped", was_sent = not drop() }) end }
 	end, follow = kept.follow, close = function() kept.close(function(session) session.close() end) end }
 end
 

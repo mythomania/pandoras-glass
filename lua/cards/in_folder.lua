@@ -20,7 +20,7 @@ local function make(tools, placed, file, text)
 	local replace, remove, is_replaced = file.replace, placed.remove, false
 	return { key = placed.name, text = text, replace = replace and function(new, told)
 		return replace(new, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			is_replaced = true
 			told(results.success(make(tools, placed, result.value, new)))
 		end)
@@ -48,10 +48,10 @@ local function in_folder(options)
 		--: is(new, changes.ChangeSet(card.Card))
 		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all, there, left, at = {}, {}, {}, 0
 			--: is(all, Map(String, folders.PlacedFile)); is(there, List(changes.StampedKey)); is(left, List(changes.StampedKey))
-			for _, one in ipairs(listed.value) do if one.is == "file" then if is_card(one.name) then
+			for _, one in ipairs(listed.value) do if one.discriminator == "file" then if is_card(one.name) then
 				all[one.name] = one
 				there[#there + 1] = { key = one.name, stamp = changes.stamp(one.file, tools.unix_time()) }
 			end else continue end end
@@ -61,9 +61,9 @@ local function in_folder(options)
 				local one = left[at]
 				local placed = one and all[one.key]
 				if not placed or not one then return told(results.success(new)) end
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				steps.set_current_operation(placed.file.read(function(read)
-					if read.is ~= "done" then return told(read) end
+					if read.discriminator ~= "done" then return told(read) end
 					new.changed_items[#new.changed_items + 1] = { key = placed.name, stamp = one.stamp, item = make(tools, placed, placed.file, read.value) }
 					go_on()
 				end))
@@ -77,7 +77,7 @@ local function in_folder(options)
 	end
 	return { list_changes = list_changes, list = function(_, told)
 		return list_changes(changes.create_empty_previous_state(tools), function(new)
-			if new.is ~= "done" then return told(new) end
+			if new.discriminator ~= "done" then return told(new) end
 			local all = {}
 			--: is(all, List(card.Card))
 			for _, one in ipairs(new.value.changed_items) do all[#all + 1] = one.item end
@@ -87,15 +87,15 @@ local function in_folder(options)
 		if not is_card(key) then return results.deliver_later(tools, told, results.success(nil)) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(folder.find_one(key, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local placed = found.value
-			if not placed or placed.is ~= "file" then return told(results.success(nil)) end
-			steps.set_current_operation(placed.file.read(function(read) if read.is == "done" then told(results.success(make(tools, placed, placed.file, read.value))) else told(read) end end))
+			if not placed or placed.discriminator ~= "file" then return told(results.success(nil)) end
+			steps.set_current_operation(placed.file.read(function(read) if read.discriminator == "done" then told(results.success(make(tools, placed, placed.file, read.value))) else told(read) end end))
 		end))
 		return steps.operation
 	end, add_card = add_file and function(new, told)
 		return add_file({ name = new.uid:gsub("[^%w@._-]", "-"):gsub("^%.", "-"):sub(1, 200) .. ending, content = new.text }, function(result)
-			if result.is == "done" then told(results.success(make(tools, result.value, result.value.file, new.text))) else told(result) end
+			if result.discriminator == "done" then told(results.success(make(tools, result.value, result.value.file, new.text))) else told(result) end
 		end)
 	end, remove_all = options.remove_all }
 end

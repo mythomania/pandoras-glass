@@ -388,17 +388,17 @@ return function(memory, outline, png)
 	function Canvas:paint(op)
 		--: is(op, harfbuzz.Paint)
 		--: returns()
-		if op.kind == "push_transform" then
+		if op.discriminator == "push_transform" then
 			self.transform = { by = compose(self.transform.by, op.by), below = self.transform }
-		elseif op.kind == "pop_transform" then
+		elseif op.discriminator == "pop_transform" then
 			self.transform = self.transform.below or self.transform
-		elseif op.kind == "push_clip_glyph" then
+		elseif op.discriminator == "push_clip_glyph" then
 			self:push_clip(self.font:outline(op.gid) or {})
-		elseif op.kind == "push_clip_box" then
+		elseif op.discriminator == "push_clip_box" then
 			self:push_clip({ { { op.x0, op.y0, 1 }, { op.x1, op.y0, 1 }, { op.x1, op.y1, 1 }, { op.x0, op.y1, 1 } } })
-		elseif op.kind == "pop_clip" then
+		elseif op.discriminator == "pop_clip" then
 			self.clip = self.clip.below or self.clip
-		elseif op.kind == "color" then
+		elseif op.discriminator == "color" then
 			local c, fg = op.color, self.fg
 			local r, g, b, a = c.r, c.g, c.b, c.a / 255
 			if c.fg then
@@ -407,17 +407,17 @@ return function(memory, outline, png)
 			end
 			r, g, b = r / 255 * a, g / 255 * a, b / 255 * a
 			self:fill(function() return r, g, b, a end)
-		elseif op.kind == "linear" then
+		elseif op.discriminator == "linear" then
 			self:linear(op, self:line(op.stops))
-		elseif op.kind == "radial" then
+		elseif op.discriminator == "radial" then
 			self:radial(op, self:line(op.stops))
-		elseif op.kind == "sweep" then
+		elseif op.discriminator == "sweep" then
 			self:sweep(op, self:line(op.stops))
-		elseif op.kind == "image" then
+		elseif op.discriminator == "image" then
 			self:image(op)
-		elseif op.kind == "push_group" then
+		elseif op.discriminator == "push_group" then
 			self.group = { px = layer(self.w * self.h), below = self.group }
-		elseif op.kind == "pop_group" then
+		elseif op.discriminator == "pop_group" then
 			local below = self.group.below
 			if below then
 				composite_as(below.px, self.group.px, self.w * self.h, op.mode)

@@ -4,10 +4,10 @@
 --   calls.new({ reached, now_ms(), random(count), began_ms, soon() }) -> Calls; reached: web.reaching's, of the device. began_ms: since when it's certain that a key that
 --     isn't known never came: the start of the program. soon(): turn has to be called in the next turn of the program
 --   All `hear` get an Answer once, now or later, and what they return ends that: nobody hears of it any more. is_patient: they wait as long as it takes. Otherwise, after 5 s, they
---     hear of a 202 with { "is": "later", "call": key }, and wait(key) says when it's there
+--     hear of a 202 with { "discriminator": "later", "call": key }, and wait(key) says when it's there
 --   calls:read(at, name, query, is_patient, hear): what only reads. It's stopped if nobody wants it any more. After a 202, the same question gets the answer that has come
 --   calls:change(key, at, name, given, is_patient, hear): anything. key: 32 hex digits, of who asks; one that came before isn't done again, but has the same answer
---   calls:find(key, is_patient, hear): what became of it. A 404 with { "is": "unknown", "knows_ms" }: it never came, if it was sent less than so many ms ago, and it isn't done if
+--   calls:find(key, is_patient, hear): what became of it. A 404 with { "discriminator": "unknown", "knows_ms" }: it never came, if it was sent less than so many ms ago, and it isn't done if
 --     it comes now
 --   calls:stop(key)
 --   calls:wait(key, { ready(), progress(Progress) }) -> a function that ends it. ready: it's there, or nobody knows it
@@ -60,7 +60,7 @@ end
 local function not_now(why)
 	--: is(why, String)
 	--: returns(Answer)
-	return said(503, '{"is":"not now","why":' .. json.text(why) .. "}")
+	return said(503, '{"discriminator":"not now","why":' .. json.text(why) .. "}")
 end
 
 local function take_out(list, one)
@@ -192,7 +192,7 @@ function Calls:find(key, is_patient, hear)
 	-- It may still be on its way, and whoever hears of this takes it as not done.
 	self.all[key] = { key = key, question = nil, is_late = false, running = nil, answer = not_now("The request arrived too late."), hearers = {}, waiting = {}, forgets_at = now + KNOWN_MS }
 	self.soon()
-	hear(said(404, '{"is":"unknown","knows_ms":' .. ("%d"):format(math.min(now - self.began_ms, KNOWN_MS)) .. "}"))
+	hear(said(404, '{"discriminator":"unknown","knows_ms":' .. ("%d"):format(math.min(now - self.began_ms, KNOWN_MS)) .. "}"))
 	return function() end
 end
 
@@ -243,7 +243,7 @@ function Calls:turn()
 			if at and at <= now then
 				take_out(call.hearers, one)
 				call.is_late = true
-				one.hear(said(202, '{"is":"later","call":' .. json.text(call.key) .. "}"))
+				one.hear(said(202, '{"discriminator":"later","call":' .. json.text(call.key) .. "}"))
 				if self.all[call.key] == call then look_after(self, call) end
 			elseif at then next_time = next_time and math.min(next_time, at) or at end
 		end

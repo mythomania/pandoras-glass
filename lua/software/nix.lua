@@ -126,16 +126,16 @@ return function(o)
 		local paths, from = {}, {} --: is(paths, List(String)); is(from, Map(String, String))
 		local text = disk.read_file(root .. top .. "/manifest.json")
 		local read = text and json.read(text)
-		local elements = type(read) == "table" and read.is == "object" and read.fields.elements or nil
-		if type(elements) == "table" and elements.is ~= "null" then
+		local elements = type(read) == "table" and read.discriminator == "object" and read.fields.elements or nil
+		if type(elements) == "table" and elements.discriminator ~= "null" then
 			local all = {} --: is(all, List(json.Json))
 			-- Version 3 has them by name, the ones before as a list.
-			if elements.is == "object" then for _, one in pairs(elements.fields) do all[#all + 1] = one end
+			if elements.discriminator == "object" then for _, one in pairs(elements.fields) do all[#all + 1] = one end
 			else for _, one in ipairs(elements.items) do all[#all + 1] = one end end
 			for _, one in ipairs(all) do
-				if type(one) ~= "table" or one.is ~= "object" then continue end
+				if type(one) ~= "table" or one.discriminator ~= "object" then continue end
 				local address, attribute, list = one.fields.originalUrl, one.fields.attrPath, one.fields.storePaths
-				for _, path in ipairs(type(list) == "table" and list.is == "list" and list.items or {}) do
+				for _, path in ipairs(type(list) == "table" and list.discriminator == "list" and list.items or {}) do
 					if type(path) ~= "string" then continue end
 					paths[#paths + 1] = path
 					if type(address) == "string" then from[path] = type(attribute) == "string" and address .. "#" .. attribute or address end

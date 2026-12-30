@@ -37,7 +37,7 @@ return function(options)
 			--: returns()
 			if is_locked then return tools.schedule(function() fail(results.failed("it was locked")) end, tools.now_ms()) end
 			running.ask(runner, steps, call, { has_side_effects = is_change, input = password .. "\n" .. more, environment = nil, network = false }, function(trouble)
-				if trouble.is ~= "failed" then return fail(trouble) end
+				if trouble.discriminator ~= "failed" then return fail(trouble) end
 				-- What it asks for comes first, then why it didn't work.
 				fail(results.failed((trouble.error_message:gsub("^Enter password[^\n]*: ?\n?", ""))))
 			end, function(output) next_(output) end)
@@ -114,14 +114,14 @@ return function(options)
 	local function ask(is_first)
 		--: is(is_first, Boolean)
 		--: returns(secrets.NeedsPassword)
-		return { is = "needs password", is_first = is_first, go_on = function(given, told)
+		return { discriminator = "needs password", is_first = is_first, go_on = function(given, told)
 			--: is(given, secrets.KeptSecret)
 			--: is(told, results.ResultCallback(secrets.Opening))
 			local own = secrets_with(given.password)
 			return own.list(function(result)
-				if result.is == "failed" and result.error_message:find(WRONG, 1, true) then return told(results.success(ask(false))) end
-				if result.is ~= "done" then return told(result) end
-				local open = { is = "open", secrets = own } --: is(open, secrets.AreOpen)
+				if result.discriminator == "failed" and result.error_message:find(WRONG, 1, true) then return told(results.success(ask(false))) end
+				if result.discriminator ~= "done" then return told(result) end
+				local open = { discriminator = "open", secrets = own } --: is(open, secrets.AreOpen)
 				told(results.success(open))
 			end)
 		end }

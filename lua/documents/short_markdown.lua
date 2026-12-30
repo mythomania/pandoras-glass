@@ -68,7 +68,7 @@ function M.parse_flat_blocks(text, most)
 		for i, one in ipairs(marks) do sorted[i] = one end
 		table.sort(sorted, function(a, b) return a.from_byte < b.from_byte end)
 		for _, one in ipairs(is_whole and sorted or {}) do
-			local how = one.is == "look" and HOW[one.text_style] or one.is == "code" and "code" or one.is == "link" and "link" or nil
+			local how = one.discriminator == "look" and HOW[one.text_style] or one.discriminator == "code" and "code" or one.discriminator == "link" and "link" or nil
 			-- Of several at one place the outermost counts.
 			if how and one.from_byte >= at and one.from_byte < one.to_byte then
 				if one.from_byte > at then runs[#runs + 1] = { text = shown:sub(at + 1, one.from_byte), text_style = "plain" } end
@@ -88,19 +88,19 @@ function M.parse_flat_blocks(text, most)
 	go = function(blocks, depth)
 		for _, one in ipairs(blocks) do
 			if left <= 0 then break end
-			if one.is == "paragraph" then add("text", depth, one.text, one.marks)
-			elseif one.is == "heading" then add("heading", depth, one.text, one.marks)
-			elseif one.is == "code" then add("code", depth, one.text:gsub("\n+$", ""), {})
-			elseif one.is == "line" then add("line", depth, "", {})
-			elseif one.is == "quote" then inside(one.blocks, depth + 1)
-			elseif one.is == "group" then inside(one.blocks, depth)
-			elseif one.is == "list" then
+			if one.discriminator == "paragraph" then add("text", depth, one.text, one.marks)
+			elseif one.discriminator == "heading" then add("heading", depth, one.text, one.marks)
+			elseif one.discriminator == "code" then add("code", depth, one.text:gsub("\n+$", ""), {})
+			elseif one.discriminator == "line" then add("line", depth, "", {})
+			elseif one.discriminator == "quote" then inside(one.blocks, depth + 1)
+			elseif one.discriminator == "group" then inside(one.blocks, depth)
+			elseif one.discriminator == "list" then
 				for i, item in ipairs(one.items) do
 					if item.is_checked ~= nil then sign = item.is_checked and "☑" or "☐" else sign = one.is_numbered and (one.first_number + i - 1) .. "." or "•" end
 					inside(item.blocks, depth + 1)
 				end
 				sign = ""
-			elseif one.is == "table" then
+			elseif one.discriminator == "table" then
 				for _, row in ipairs(one.rows) do
 					local cells = {} --: is(cells, List(String))
 					for i, cell in ipairs(row) do cells[i] = documents.plain(cell.blocks):gsub("\n", " ") end

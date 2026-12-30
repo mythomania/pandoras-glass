@@ -5,18 +5,18 @@ local watching = require("watching")
 
 --: Place = OneOf("Address.address", "File.content", "FileThere.address", "FileThere.subpath", "Group.text", "ItemMetadata.link", "Line.text", "Picture.address", "Shape.text", "Text.text")
 --: ItemMetadata = { groups = List(String), frame = Optional(String), link = Optional(watching.Content), is_locked = Boolean }
---: Text = { is = "text", text = watching.Content, is_markdown = Boolean, is_wrapped = Boolean }
---: Shape = { is = "shape", shape = board.ShapeKind, text = Optional(watching.Content) }
---: FileThere = { is = "file", address = watching.Content, subpath = Optional(watching.Content) }
---: Address = { is = "address", address = watching.Content }
---: Group = { is = "group", text = watching.Content }
---: Picture = { is = "picture", address = Optional(watching.Content), crop = Optional(board.Crop), is_mirrored_across = Boolean, is_mirrored_down = Boolean }
---: Line = { is = "line", relative_points = List(board.Point), source_end = board.LineEnd, target_end = board.LineEnd, text = Optional(watching.Content), is_square = Boolean }
+--: Text = { discriminator = "text", text = watching.Content, is_markdown = Boolean, is_wrapped = Boolean }
+--: Shape = { discriminator = "shape", shape = board.ShapeKind, text = Optional(watching.Content) }
+--: FileThere = { discriminator = "file", address = watching.Content, subpath = Optional(watching.Content) }
+--: Address = { discriminator = "address", address = watching.Content }
+--: Group = { discriminator = "group", text = watching.Content }
+--: Picture = { discriminator = "picture", address = Optional(watching.Content), crop = Optional(board.Crop), is_mirrored_across = Boolean, is_mirrored_down = Boolean }
+--: Line = { discriminator = "line", relative_points = List(board.Point), source_end = board.LineEnd, target_end = board.LineEnd, text = Optional(watching.Content), is_square = Boolean }
 --: ItemContent = OneOf(Text, Shape, FileThere, Address, Group, Picture, board.Stroke, Line, board.Unknown)
 --: Item = { id = String, rectangle = board.RotatedRectangle, style = board.ItemStyle, metadata = ItemMetadata, content = ItemContent }
---: Add = { is = "add", item = Item, above_item_id = Optional(String) }
---: ContentEdit = { is = "what", id = String, content = ItemContent }
---: MetadataEdit = { is = "belongs", id = String, metadata = ItemMetadata }
+--: Add = { discriminator = "add", item = Item, above_item_id = Optional(String) }
+--: ContentEdit = { discriminator = "what", id = String, content = ItemContent }
+--: MetadataEdit = { discriminator = "belongs", id = String, metadata = ItemMetadata }
 --: Edit = OneOf(Add, board.Remove, board.RectangleEdit, ContentEdit, board.StyleEdit, MetadataEdit, board.OrderEdit)
 --: Board = { items = List(Item), supported_features = List(String), background = Optional(String) }
 --: Changed = { board = Board, inverse_edits = List(Edit), unfit = List(Edit) }
@@ -123,7 +123,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Text)
 		--: returns(Text)
-		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), is_markdown = value.is_markdown, is_wrapped = value.is_wrapped } --: is(own, Text)
+		local own = { discriminator = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), is_markdown = value.is_markdown, is_wrapped = value.is_wrapped } --: is(own, Text)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -140,7 +140,7 @@ function kinds.Shape(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Shape)
 		--: returns(Shape)
-		local own = { is = "shape", shape = value.shape, text = watching.optional(watching.content(keeps(watcher, "Shape.text"))).create_observed_value(value.text) } --: is(own, Shape)
+		local own = { discriminator = "shape", shape = value.shape, text = watching.optional(watching.content(keeps(watcher, "Shape.text"))).create_observed_value(value.text) } --: is(own, Shape)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -157,7 +157,7 @@ function kinds.FileThere(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.FileThere)
 		--: returns(FileThere)
-		local own = { is = "file", address = watching.content(keeps(watcher, "FileThere.address")).create_observed_value(value.address), subpath = watching.optional(watching.content(keeps(watcher, "FileThere.subpath"))).create_observed_value(value.subpath) } --: is(own, FileThere)
+		local own = { discriminator = "file", address = watching.content(keeps(watcher, "FileThere.address")).create_observed_value(value.address), subpath = watching.optional(watching.content(keeps(watcher, "FileThere.subpath"))).create_observed_value(value.subpath) } --: is(own, FileThere)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -174,7 +174,7 @@ function kinds.Address(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Address)
 		--: returns(Address)
-		local own = { is = "address", address = watching.content(keeps(watcher, "Address.address")).create_observed_value(value.address) } --: is(own, Address)
+		local own = { discriminator = "address", address = watching.content(keeps(watcher, "Address.address")).create_observed_value(value.address) } --: is(own, Address)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -191,7 +191,7 @@ function kinds.Group(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Group)
 		--: returns(Group)
-		local own = { is = "group", text = watching.content(keeps(watcher, "Group.text")).create_observed_value(value.text) } --: is(own, Group)
+		local own = { discriminator = "group", text = watching.content(keeps(watcher, "Group.text")).create_observed_value(value.text) } --: is(own, Group)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -219,7 +219,7 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Picture)
 		--: returns(Picture)
-		local own = { is = "picture", address = watching.optional(watching.content(keeps(watcher, "Picture.address"))).create_observed_value(value.address), crop = value.crop, is_mirrored_across = value.is_mirrored_across, is_mirrored_down = value.is_mirrored_down } --: is(own, Picture)
+		local own = { discriminator = "picture", address = watching.optional(watching.content(keeps(watcher, "Picture.address"))).create_observed_value(value.address), crop = value.crop, is_mirrored_across = value.is_mirrored_across, is_mirrored_down = value.is_mirrored_down } --: is(own, Picture)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -258,7 +258,7 @@ function kinds.Line(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Line)
 		--: returns(Line)
-		local own = { is = "line", relative_points = value.relative_points, source_end = value.source_end, target_end = value.target_end, text = watching.optional(watching.content(keeps(watcher, "Line.text"))).create_observed_value(value.text), is_square = value.is_square } --: is(own, Line)
+		local own = { discriminator = "line", relative_points = value.relative_points, source_end = value.source_end, target_end = value.target_end, text = watching.optional(watching.content(keeps(watcher, "Line.text"))).create_observed_value(value.text), is_square = value.is_square } --: is(own, Line)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -286,14 +286,14 @@ function kinds.ItemContent(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.ItemContent)
 		--: returns(ItemContent)
-		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
-		elseif value.is == "shape" then return kinds.Shape(watcher).create_observed_value(value)
-		elseif value.is == "file" then return kinds.FileThere(watcher).create_observed_value(value)
-		elseif value.is == "address" then return kinds.Address(watcher).create_observed_value(value)
-		elseif value.is == "group" then return kinds.Group(watcher).create_observed_value(value)
-		elseif value.is == "picture" then return kinds.Picture(watcher).create_observed_value(value)
-		elseif value.is == "stroke" then return kinds.Stroke(watcher).create_observed_value(value)
-		elseif value.is == "line" then return kinds.Line(watcher).create_observed_value(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
+		elseif value.discriminator == "shape" then return kinds.Shape(watcher).create_observed_value(value)
+		elseif value.discriminator == "file" then return kinds.FileThere(watcher).create_observed_value(value)
+		elseif value.discriminator == "address" then return kinds.Address(watcher).create_observed_value(value)
+		elseif value.discriminator == "group" then return kinds.Group(watcher).create_observed_value(value)
+		elseif value.discriminator == "picture" then return kinds.Picture(watcher).create_observed_value(value)
+		elseif value.discriminator == "stroke" then return kinds.Stroke(watcher).create_observed_value(value)
+		elseif value.discriminator == "line" then return kinds.Line(watcher).create_observed_value(value)
 		else return kinds.Unknown(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -301,14 +301,14 @@ end
 function texts.ItemContent(value)
 	--: is(value, ItemContent)
 	--: returns(String)
-		if value.is == "text" then return texts.Text(value)
-		elseif value.is == "shape" then return texts.Shape(value)
-		elseif value.is == "file" then return texts.FileThere(value)
-		elseif value.is == "address" then return texts.Address(value)
-		elseif value.is == "group" then return texts.Group(value)
-		elseif value.is == "picture" then return texts.Picture(value)
-		elseif value.is == "stroke" then return texts.Stroke(value)
-		elseif value.is == "line" then return texts.Line(value)
+		if value.discriminator == "text" then return texts.Text(value)
+		elseif value.discriminator == "shape" then return texts.Shape(value)
+		elseif value.discriminator == "file" then return texts.FileThere(value)
+		elseif value.discriminator == "address" then return texts.Address(value)
+		elseif value.discriminator == "group" then return texts.Group(value)
+		elseif value.discriminator == "picture" then return texts.Picture(value)
+		elseif value.discriminator == "stroke" then return texts.Stroke(value)
+		elseif value.discriminator == "line" then return texts.Line(value)
 		else return texts.Unknown(value) end
 end
 
@@ -335,7 +335,7 @@ function kinds.Add(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Add)
 		--: returns(Add)
-		local own = { is = "add", item = kinds.Item(watcher).create_observed_value(value.item), above_item_id = value.above_item_id } --: is(own, Add)
+		local own = { discriminator = "add", item = kinds.Item(watcher).create_observed_value(value.item), above_item_id = value.above_item_id } --: is(own, Add)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -374,7 +374,7 @@ function kinds.ContentEdit(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.ContentEdit)
 		--: returns(ContentEdit)
-		local own = { is = "what", id = value.id, content = kinds.ItemContent(watcher).create_observed_value(value.content) } --: is(own, ContentEdit)
+		local own = { discriminator = "what", id = value.id, content = kinds.ItemContent(watcher).create_observed_value(value.content) } --: is(own, ContentEdit)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -402,7 +402,7 @@ function kinds.MetadataEdit(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.MetadataEdit)
 		--: returns(MetadataEdit)
-		local own = { is = "belongs", id = value.id, metadata = kinds.ItemMetadata(watcher).create_observed_value(value.metadata) } --: is(own, MetadataEdit)
+		local own = { discriminator = "belongs", id = value.id, metadata = kinds.ItemMetadata(watcher).create_observed_value(value.metadata) } --: is(own, MetadataEdit)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -430,12 +430,12 @@ function kinds.Edit(watcher)
 	local function create_observed_value(value)
 		--: is(value, board.Edit)
 		--: returns(Edit)
-		if value.is == "add" then return kinds.Add(watcher).create_observed_value(value)
-		elseif value.is == "remove" then return kinds.Remove(watcher).create_observed_value(value)
-		elseif value.is == "place" then return kinds.RectangleEdit(watcher).create_observed_value(value)
-		elseif value.is == "what" then return kinds.ContentEdit(watcher).create_observed_value(value)
-		elseif value.is == "look" then return kinds.StyleEdit(watcher).create_observed_value(value)
-		elseif value.is == "belongs" then return kinds.MetadataEdit(watcher).create_observed_value(value)
+		if value.discriminator == "add" then return kinds.Add(watcher).create_observed_value(value)
+		elseif value.discriminator == "remove" then return kinds.Remove(watcher).create_observed_value(value)
+		elseif value.discriminator == "place" then return kinds.RectangleEdit(watcher).create_observed_value(value)
+		elseif value.discriminator == "what" then return kinds.ContentEdit(watcher).create_observed_value(value)
+		elseif value.discriminator == "look" then return kinds.StyleEdit(watcher).create_observed_value(value)
+		elseif value.discriminator == "belongs" then return kinds.MetadataEdit(watcher).create_observed_value(value)
 		else return kinds.OrderEdit(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -443,12 +443,12 @@ end
 function texts.Edit(value)
 	--: is(value, Edit)
 	--: returns(String)
-		if value.is == "add" then return texts.Add(value)
-		elseif value.is == "remove" then return texts.Remove(value)
-		elseif value.is == "place" then return texts.RectangleEdit(value)
-		elseif value.is == "what" then return texts.ContentEdit(value)
-		elseif value.is == "look" then return texts.StyleEdit(value)
-		elseif value.is == "belongs" then return texts.MetadataEdit(value)
+		if value.discriminator == "add" then return texts.Add(value)
+		elseif value.discriminator == "remove" then return texts.Remove(value)
+		elseif value.discriminator == "place" then return texts.RectangleEdit(value)
+		elseif value.discriminator == "what" then return texts.ContentEdit(value)
+		elseif value.discriminator == "look" then return texts.StyleEdit(value)
+		elseif value.discriminator == "belongs" then return texts.MetadataEdit(value)
 		else return texts.OrderEdit(value) end
 end
 

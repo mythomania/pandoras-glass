@@ -57,7 +57,7 @@ function M.new(tools, known, options, helper_program)
 		--: is(helper, AcpHelper)
 		--: returns()
 		local count = helper.used_count
-		tools.schedule(function() if current == helper and helper.used_count == count and next(helper.fails) == nil then end_helper(helper, { is = "stopped" }) end end, tools.now_ms() + IDLE_MS)
+		tools.schedule(function() if current == helper and helper.used_count == count and next(helper.fails) == nil then end_helper(helper, { discriminator = "stopped" }) end end, tools.now_ms() + IDLE_MS)
 	end
 
 	local function start_helper()
@@ -120,11 +120,11 @@ function M.new(tools, known, options, helper_program)
 			helper.its_talk = talk
 		end
 		options.runs_among.start_program(helper_program(), function(result)
-			if result.is ~= "done" then return end_helper(helper, result) end
+			if result.discriminator ~= "done" then return end_helper(helper, result) end
 			if current ~= helper then return kept.end_program(result.value, function() end) end
 			attach(result.value)
 		end)
-		tools.schedule(function() if not helper.its_abilities then end_helper(helper, { is = "not now", error_message = "it didn't answer in time" }) end end, tools.now_ms() + STARTING_MS)
+		tools.schedule(function() if not helper.its_abilities then end_helper(helper, { discriminator = "not now", error_message = "it didn't answer in time" }) end end, tools.now_ms() + STARTING_MS)
 		return helper
 	end
 
@@ -157,7 +157,7 @@ function M.new(tools, known, options, helper_program)
 		end
 		local abilities = helper.its_abilities
 		if abilities then tools.schedule(function() begin(helper, abilities) end, tools.now_ms()) else helper.began_waiting[#helper.began_waiting + 1] = begin end
-		return { cancel = function() finish({ is = "stopped" }) end }
+		return { cancel = function() finish({ discriminator = "stopped" }) end }
 	end
 
 	local function ask(helper, name, params, answered)
@@ -169,7 +169,7 @@ function M.new(tools, known, options, helper_program)
 			if failure then answered(results.failed(acp_abilities.why_failed(failure, helper.its_abilities))) else answered(results.success(fields_of(value) or NONE)) end
 		end --: is(hear, rpc_talking.ResponseCallback)
 		talk.ask_program(function() return name, params, "" end, function(result)
-			if result.is == "done" then return end
+			if result.discriminator == "done" then return end
 			answered(result)
 		end, hear)
 	end
@@ -180,13 +180,13 @@ function M.new(tools, known, options, helper_program)
 		local steps = results.create_operation_sequence()
 		local function hear(loaded)
 			--: is(loaded, results.Result(sessions.Session))
-			if loaded.is ~= "done" then return told(loaded) end
+			if loaded.discriminator ~= "done" then return told(loaded) end
 			steps.set_current_operation(loaded.value.list_entries(told))
 		end
 		--: is(hear, results.ResultCallback(sessions.Session))
 		steps.set_current_operation(with_helper(hear, function(helper, abilities, finish)
 			if not abilities.has_load then return finish(results.failed("the agent can't show what was said in it")) end
-			if helper.its_loadings[id] then return finish({ is = "not now", error_message = "it's being read already" }) end
+			if helper.its_loadings[id] then return finish({ discriminator = "not now", error_message = "it's being read already" }) end
 			local function no_talk(hear_it)
 				--: is(hear_it, results.ResultCallback(R))
 				--: returns(Running)
@@ -195,9 +195,9 @@ function M.new(tools, known, options, helper_program)
 			local live = running.new({ tools = tools, known = known, id = id, about = { program_name = options.people_call_it, directory = directory }, talk = { hears_while_working = false, send_text = function(_, hear_it) return no_talk(hear_it) end, stop_working = function(hear_it) return no_talk(hear_it) end, end_session = function(hear_it) return no_talk(hear_it) end } })
 			local loading = { loading_live = live, loading_updates = acp_updates.new(live, known, id, { drop_updates = function() end, may_lose_update = function() end, is_said_now = function() return false end }) } --: is(loading, AcpLoading)
 			helper.its_loadings[id] = loading
-			ask(helper, "session/load", { sessionId = id, cwd = directory, mcpServers = { is = "list", items = {} } }, function(result)
+			ask(helper, "session/load", { sessionId = id, cwd = directory, mcpServers = { discriminator = "list", items = {} } }, function(result)
 				helper.its_loadings[id] = nil
-				if result.is ~= "done" then return finish(result) end
+				if result.discriminator ~= "done" then return finish(result) end
 				loading.loading_updates.finish_tools("unknown")
 				finish(results.success(sessions.only_reading(live.session)))
 			end)
@@ -210,7 +210,7 @@ function M.new(tools, known, options, helper_program)
 		--: returns(Running)
 		return with_helper(told, function(helper, _, finish)
 			ask(helper, "session/list", { cursor = cursor }, function(result)
-				if result.is ~= "done" then return finish(result) end
+				if result.discriminator ~= "done" then return finish(result) end
 				local all, losses, more = {}, {}, text_of(result.value.nextCursor)
 				--: is(all, List(sessions.Session)); is(losses, List(results.DataLoss))
 				for _, one in ipairs(items_of(result.value.sessions) or {}) do
@@ -233,7 +233,7 @@ function M.new(tools, known, options, helper_program)
 			local steps = results.create_operation_sequence()
 			local function look(result)
 				--: is(result, results.Result(results.ListPage(sessions.Session)))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				for _, one in ipairs(result.value.items) do if one.key == key then return told(results.success(one)) end end
 				local more = result.value.list_more
 				if more then steps.set_current_operation(more(look)) else told(results.success(nil)) end

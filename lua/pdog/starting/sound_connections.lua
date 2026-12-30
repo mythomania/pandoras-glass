@@ -48,7 +48,7 @@ local function identity_out(one)
 	if one.program_file then fields.program_file = one.program_file end
 	if one.icon_name then fields.icon_name = one.icon_name end
 	if one.last_stream_description then fields.said = one.last_stream_description end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function identity_in(value)
 	--: is(value, Optional(Json))
@@ -81,8 +81,8 @@ local function kept(saving, path, log)
 	end, function(all)
 		--: is(all, List(Remembered))
 		local items = {} --: is(items, List(Json))
-		for i, one in ipairs(all) do items[i] = { is = "object", fields = { from = identity_out(one.source), to = identity_out(one.destination) } } end
-		saving.replace(path, json.write_any({ is = "object", fields = { remembered = { is = "list", items = items } } }), function(ok, why)
+		for i, one in ipairs(all) do items[i] = { discriminator = "object", fields = { from = identity_out(one.source), to = identity_out(one.destination) } } end
+		saving.replace(path, json.write_any({ discriminator = "object", fields = { remembered = { discriminator = "list", items = items } } }), function(ok, why)
 			if not ok then log("Can't save the remembered sound connections: " .. (why or "unknown")) end
 		end)
 	end

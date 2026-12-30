@@ -60,8 +60,8 @@ local function literal(value)
 		local text = ("%.17g"):format(value)
 		return text:find("[.e]") and text or text .. ".0"
 	elseif type(value) == "boolean" then return "NULL"
-	elseif value.is == "bytes" then return "X'" .. hex(value.bytes) .. "'"
-	elseif value.is == "integer" then return value.digits
+	elseif value.discriminator == "bytes" then return "X'" .. hex(value.bytes) .. "'"
+	elseif value.discriminator == "integer" then return value.digits
 	else return "NULL" end
 end
 
@@ -70,8 +70,8 @@ local function problem_of(shape, values)
 	--: returns(Optional(String))
 	for _, value in ipairs(values) do
 		if type(value) == "table" then
-			if value.is == "integer" then
-				if not value.digits:find("^%-?%d+$") or tables.compare(value, { is = "integer", digits = "9223372036854775807" }) > 0 or tables.compare(value, { is = "integer", digits = "-9223372036854775808" }) < 0 then return "an integer doesn't fit into 64 bits" end
+			if value.discriminator == "integer" then
+				if not value.digits:find("^%-?%d+$") or tables.compare(value, { discriminator = "integer", digits = "9223372036854775807" }) > 0 or tables.compare(value, { discriminator = "integer", digits = "-9223372036854775808" }) < 0 then return "an integer doesn't fit into 64 bits" end
 			else continue end
 		end
 	end
@@ -85,8 +85,8 @@ local function sign_of(value)
 	if type(value) == "string" then return "t" .. hex(value)
 	elseif type(value) == "number" then return "r" .. ("%.17g"):format(value)
 	elseif type(value) == "boolean" then return "n"
-	elseif value.is == "bytes" then return "b" .. hex(value.bytes)
-	elseif value.is == "integer" then return "i" .. value.digits
+	elseif value.discriminator == "bytes" then return "b" .. hex(value.bytes)
+	elseif value.discriminator == "integer" then return "i" .. value.digits
 	else return "n" end
 end
 local function value_of(sign)
@@ -95,15 +95,15 @@ local function value_of(sign)
 	local kind, inside = sign:sub(1, 1), sign:sub(2)
 	if kind == "t" then return unhex(inside)
 	elseif kind == "r" then return tonumber(inside) or 0
-	elseif kind == "i" then return { is = "integer", digits = inside }
-	elseif kind == "b" then return { is = "bytes", bytes = unhex(inside) } end
+	elseif kind == "i" then return { discriminator = "integer", digits = inside }
+	elseif kind == "b" then return { discriminator = "bytes", bytes = unhex(inside) } end
 	return tables.NOTHING
 end
 local function digits_of(value)
 	--: is(value, Optional(Value))
 	--: returns(String)
 	if type(value) == "number" then return ("%.0f"):format(value) end
-	if type(value) == "table" then if value.is == "integer" then return value.digits else return "" end end
+	if type(value) == "table" then if value.discriminator == "integer" then return value.digits else return "" end end
 	return ""
 end
 local function text_of(value)
@@ -119,7 +119,7 @@ local function is_it(name, value)
 	local x = "(+" .. named(name) .. ")"
 	local size = nil
 	--: is(size, Optional(Number))
-	if type(value) == "table" then if value.is == "bytes" then size = value.size else size = nil end end
+	if type(value) == "table" then if value.discriminator == "bytes" then size = value.size else size = nil end end
 	if size then return ("typeof(%s)='blob' AND length(%s)=%d"):format(x, x, size) end
 	local wanted = literal(value)
 	return "typeof(" .. x .. ")=typeof(" .. wanted .. ") AND " .. x .. " COLLATE BINARY IS " .. wanted
@@ -140,13 +140,13 @@ end
 local function condition_of(shape, ids, one)
 	--: is(shape, Shape); is(ids, List(String)); is(one, property.Condition)
 	--: returns(String, String)
-	if one.is == "not" then
+	if one.discriminator == "not" then
 		local may, must = condition_of(shape, ids, one.condition)
 		return "(NOT " .. must .. ")", "(NOT " .. may .. ")"
 	end
 	local mays, musts = {}, {}
 	--: is(mays, List(String)); is(musts, List(String))
-	if one.is == "any of" then
+	if one.discriminator == "any of" then
 		for i, each in ipairs(one.conditions) do mays[i], musts[i] = condition_of(shape, ids, each) end
 	else
 		for i, id in ipairs(ids) do
@@ -154,14 +154,14 @@ local function condition_of(shape, ids, one)
 			-- Without the plus sign the type of the column would turn a value into another one first.
 			local x = "(+" .. named(shape.columns[i] or "") .. ")"
 			local may, must = "0", "0"
-			if one.is == "has" then
+			if one.discriminator == "has" then
 				may = "typeof(" .. x .. ") IN ('text','integer','real')"
 				must = may
-			elseif one.is == "number from to" then
+			elseif one.discriminator == "number from to" then
 				may = "(typeof(" .. x .. ") IN ('integer','real')" .. (one.min_number and " AND " .. x .. ">=" .. literal(one.min_number) or "") .. (one.max_number and " AND " .. x .. "<=" .. literal(one.max_number) or "") .. ")"
 				must = may
-			elseif one.is == "text has" or one.is == "text is" then
-				local wanted, is_part = fold(one.text), one.is == "text has"
+			elseif one.discriminator == "text has" or one.discriminator == "text is" then
+				local wanted, is_part = fold(one.text), one.discriminator == "text has"
 				local as = literal(wanted)
 				local function fits(text)
 					--: is(text, String)
@@ -225,7 +225,7 @@ function M.tables(options)
 			if has_begun then return steps.operation.cancel() end
 			if is_over then return end
 			is_over = true
-			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end
 
@@ -259,7 +259,7 @@ function M.tables(options)
 			--: returns(List(Value))
 			local values = {}
 			--: is(values, List(Value))
-			if by_number then values[1] = { is = "integer", digits = key:match("^%-?%d+$") or "0" } else for one in (key .. "|"):gmatch("([^|]*)|") do values[#values + 1] = value_of(one) end end
+			if by_number then values[1] = { discriminator = "integer", digits = key:match("^%-?%d+$") or "0" } else for one in (key .. "|"):gmatch("([^|]*)|") do values[#values + 1] = value_of(one) end end
 			return values
 		end
 		local function key_literals(key)
@@ -298,7 +298,7 @@ function M.tables(options)
 			for i = 1, count do
 				values[i] = tables.value_or_nothing(line[key_count + i])
 				local size = is_sized(first, last) and line[key_count + count + i] or nil
-				if type(size) == "number" then values[i] = { is = "bytes", bytes = "", size = size } end
+				if type(size) == "number" then values[i] = { discriminator = "bytes", bytes = "", size = size } end
 			end
 			return { key = key_of(line), sort_position = 0, number = nil, values = values, cell_styles = nil, is_hidden = nil }
 		end
@@ -324,11 +324,11 @@ function M.tables(options)
 			local first, last = span(asked)
 			local lowest, highest = "(SELECT min(" .. key .. ")" .. from .. ")", "(SELECT max(" .. key .. ")" .. from .. ")"
 			local own, how, is_down = key_literals(place.key or "0")[1] or "0", "", false
-			if place.is == "after" then how = " WHERE " .. key .. ">" .. own
-			elseif place.is == "from" then how = " WHERE " .. key .. ">=" .. own
-			elseif place.is == "before" then how, is_down = " WHERE " .. key .. "<" .. own, true
-			elseif place.is == "last" then is_down = true
-			elseif place.is == "about" then how = (" WHERE %s>=CAST(%s+(%s-%s)*%.17g AS INTEGER)"):format(key, lowest, highest, lowest, place.fraction or 0) end
+			if place.discriminator == "after" then how = " WHERE " .. key .. ">" .. own
+			elseif place.discriminator == "from" then how = " WHERE " .. key .. ">=" .. own
+			elseif place.discriminator == "before" then how, is_down = " WHERE " .. key .. "<" .. own, true
+			elseif place.discriminator == "last" then is_down = true
+			elseif place.discriminator == "about" then how = (" WHERE %s>=CAST(%s+(%s-%s)*%.17g AS INTEGER)"):format(key, lowest, highest, lowest, place.fraction or 0) end
 			ask(lane, { "SELECT " .. lowest .. "," .. highest, "SELECT " .. selection(first, last) .. from .. how .. " ORDER BY " .. key .. (is_down and " DESC" or "") .. " LIMIT " .. count }, steps, done, function(answers)
 				local ends, lines, rows = all_of(answers[1])[1] or {}, all_of(answers[2]), {}
 				--: is(rows, List(tables.Row))
@@ -344,11 +344,11 @@ function M.tables(options)
 				local function part_of(row, by)
 					--: is(row, Optional(tables.Row)); is(by, Number)
 					--: returns(Number)
-					if not row then return (place.is == "after" or place.is == "about") and 1 or 0 end
+					if not row then return (place.discriminator == "after" or place.discriminator == "about") and 1 or 0 end
 					return ((tonumber(row.key) or 0) - low + by) / (high - low + 1)
 				end
 				local top, bottom = rows[1], rows[#rows]
-				local told = { rows = rows, start_fraction = part_of(top, 0), end_fraction = part_of(bottom, 1), is_first = top and top.key == lowest_key or not top and (lowest_key == "" or place.is == "before"), is_last = bottom and bottom.key == highest_key or not bottom and (highest_key == "" or place.is ~= "before") }
+				local told = { rows = rows, start_fraction = part_of(top, 0), end_fraction = part_of(bottom, 1), is_first = top and top.key == lowest_key or not top and (lowest_key == "" or place.discriminator == "before"), is_last = bottom and bottom.key == highest_key or not bottom and (highest_key == "" or place.discriminator ~= "before") }
 				--: is(told, tables.RowPage)
 				done(results.success(told))
 			end)
@@ -423,7 +423,7 @@ function M.tables(options)
 					end
 					return at + 1000
 				end, function()
-					if steps.is_stopped() then return fail({ is = "stopped" }) end
+					if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 					questions[#questions + 1] = found
 					if #questions > QUESTIONS then table.remove(questions, 1) end
 					next_(found)
@@ -473,13 +473,13 @@ function M.tables(options)
 					local function beside(own, is_it)
 						--: is(own, Number); is(is_it, Boolean)
 						--: returns()
-						if place.is == "before" then return tell_from(own - count, own - 1) end
-						local from_row = place.is == "after" and is_it and own + 1 or own
+						if place.discriminator == "before" then return tell_from(own - count, own - 1) end
+						local from_row = place.discriminator == "after" and is_it and own + 1 or own
 						tell_from(from_row, from_row + count - 1)
 					end
-					if place.is == "first" then return tell_from(1, count)
-					elseif place.is == "last" then return tell_from(all - count + 1, all)
-					elseif place.is == "about" then
+					if place.discriminator == "first" then return tell_from(1, count)
+					elseif place.discriminator == "last" then return tell_from(all - count + 1, all)
+					elseif place.discriminator == "about" then
 						local from_row = math.max(1, math.min(math.floor((place.fraction or 0) * all) + 1, all - count + 1))
 						return tell_from(from_row, from_row + count - 1)
 					end
@@ -664,7 +664,7 @@ function M.tables(options)
 		return queued("quick", function(steps, done)
 			--: is(steps, results.OperationSequence); is(done, results.ResultCallback(tables.Table))
 			read_own({ name }, steps, function(read)
-				if read.is ~= "done" then return done(read) end
+				if read.discriminator ~= "done" then return done(read) end
 				local own = read.value[1]
 				done(own and results.success(own.table_) or results.failed("there is no table " .. name))
 			end)
@@ -679,7 +679,7 @@ function M.tables(options)
 			--: is(names, List(String))
 			for i, changes in ipairs(all) do names[i] = changes.table_name end
 			read_own(names, steps, function(listed)
-				if listed.is ~= "done" then return done(listed) end
+				if listed.discriminator ~= "done" then return done(listed) end
 				-- What is said of a row that isn't there as it was, or twice, is an error in the transaction, so that nothing of it happens.
 				local doing, called = { statements = { 'CREATE TEMP TABLE was(count INTEGER CONSTRAINT "as it was" CHECK (count=1))', 'CREATE TEMP TABLE made(count INTEGER CONSTRAINT "as it is" CHECK (count=1))' }, hears = {} }, {}
 				--: is(doing, Doing); is(called, List(tables.Called))
@@ -693,8 +693,8 @@ function M.tables(options)
 					if problem then return done(results.failed(problem)) end
 				end
 				ask("change", doing.statements, steps, function(trouble)
-					if trouble.is == "failed" and trouble.error_message:find("as it was", 1, true) then return done(results.failed("a row has been changed or removed since it was loaded")) end
-					if trouble.is == "failed" and trouble.error_message:find("as it is", 1, true) then return done(results.failed("the table would convert one of these values to a different one")) end
+					if trouble.discriminator == "failed" and trouble.error_message:find("as it was", 1, true) then return done(results.failed("a row has been changed or removed since it was loaded")) end
+					if trouble.discriminator == "failed" and trouble.error_message:find("as it is", 1, true) then return done(results.failed("the table would convert one of these values to a different one")) end
 					done(trouble)
 				end, function(answers)
 					for i, answer in ipairs(answers) do
@@ -717,7 +717,7 @@ function M.tables(options)
 			--: is(own_steps, results.OperationSequence); is(done, results.ResultCallback(results.NoValue))
 			ask("change", { "CREATE TABLE main." .. named(new.name) .. "(" .. table.concat(names, ",") .. ")" }, own_steps, done, function() done(results.success_without_value) end)
 		end, function(added)
-			if added.is ~= "done" then return told(added) end
+			if added.discriminator ~= "done" then return told(added) end
 			steps.set_current_operation(open(new.name, told))
 		end))
 		return steps.operation

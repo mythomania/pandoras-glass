@@ -44,9 +44,9 @@ local function new(options)
 			--: returns(results.ResultCallback(files.File))
 			return function(result)
 				--: is(result, results.Result(files.File))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local new = result.value
-				options.look(steps, new, function(trouble) told({ is = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(now) told(results.success(content_of(new, now))) end)
+				options.look(steps, new, function(trouble) told({ discriminator = "unclear", error_message = "it was written, but can't be read back: " .. results.error_message_from_result(trouble) }) end, function(now) told(results.success(content_of(new, now))) end)
 			end
 		end
 		if pack and (outer_replace or outer_in_pieces) then
@@ -56,20 +56,20 @@ local function new(options)
 				content.replace_in_pieces = function(coming, told)
 					local steps = results.create_operation_sequence()
 					steps.set_current_operation(outer_in_pieces({ size_bytes = nil }, function(begun)
-						if begun.is ~= "done" then return told(begun) end
+						if begun.discriminator ~= "done" then return told(begun) end
 						local writing, packer, came = begun.value, pack(), 0
 						local own_writing = { write = function(text, wrote)
 							local own = results.create_operation_sequence()
 							came = came + #text
-							own.set_current_operation(packer.piece(text, function(packed) if packed.is == "done" then own.set_current_operation(writing.write(packed.value, wrote)) else wrote(packed) end end))
+							own.set_current_operation(packer.piece(text, function(packed) if packed.discriminator == "done" then own.set_current_operation(writing.write(packed.value, wrote)) else wrote(packed) end end))
 							return own.operation
 						end, finish = function(finished)
 							if coming.size_bytes and came ~= coming.size_bytes then return results.deliver_later(tools, finished, results.failed(("received %.0f bytes instead of %.0f"):format(came, coming.size_bytes))) end
 							local own = results.steps_with_progress()
 							own.set_current_operation(packer.finish(function(packed)
-								if packed.is ~= "done" then return finished(packed) end
+								if packed.discriminator ~= "done" then return finished(packed) end
 								own.set_current_operation(writing.write(packed.value, function(written)
-									if written.is ~= "done" then return finished(written) end
+									if written.discriminator ~= "done" then return finished(written) end
 									own.set_current_operation(writing.finish(replaced(own, finished)))
 								end))
 							end))
@@ -88,9 +88,9 @@ local function new(options)
 				if in_pieces then return files.write_whole(function(begun) return in_pieces({ size_bytes = #text }, begun) end, text, files.PIECE, told) end
 				local steps, packer = results.steps_with_progress(), pack()
 				steps.set_current_operation(packer.piece(text, function(first)
-					if first.is ~= "done" then return told(first) end
+					if first.discriminator ~= "done" then return told(first) end
 					steps.set_current_operation(packer.finish(function(last)
-						if last.is ~= "done" then return told(last) end
+						if last.discriminator ~= "done" then return told(last) end
 						local all = first.value .. last.value
 						if outer_replace then return steps.set_current_operation(outer_replace(all, replaced(steps, told))) end
 						if outer_in_pieces then steps.set_current_operation(files.write_whole(function(begun) return outer_in_pieces({ size_bytes = #all }, begun) end, all, files.PIECE, replaced(steps, told))) end
@@ -105,7 +105,7 @@ local function new(options)
 	return { name = options.name, recognize = options.recognize, look_inside = function(file, told)
 		local steps = results.create_operation_sequence()
 		options.look(steps, file, told, function(seen)
-			local found = { is = "one content", file = content_of(file, seen) } --: is(found, insides.Inside)
+			local found = { discriminator = "one content", file = content_of(file, seen) } --: is(found, insides.Inside)
 			told(results.success(found))
 		end)
 		return steps.operation

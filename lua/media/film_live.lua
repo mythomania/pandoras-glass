@@ -61,7 +61,7 @@ return function(options, film, wanted)
 			if at >= film.seconds - 1e-9 then return one_ended() end
 			painting_now = source.read(at, function(result)
 				if is_over then return end
-				if result.is ~= "done" then return tell(result) end
+				if result.discriminator ~= "done" then return tell(result) end
 				hear({ image = result.value, at_seconds = at })
 				local following = number + 1
 				local due = floor(min(now(), film.seconds) * wanted.pictures_per_second)
@@ -82,7 +82,7 @@ return function(options, film, wanted)
 			if count <= 0 then return one_ended() end
 			mixing_now = mixing.mix({ tools = tools, memory = options.memory, mixer = options.mixer }, { sound = sound, samples_per_second = rate, channels = channels, first = first, count = count }, function(result)
 				if is_over then return end
-				if result.is ~= "done" then return tell(result) end
+				if result.discriminator ~= "done" then return tell(result) end
 				tools.schedule(function()
 					if is_over then return end
 					hear({ samples = result.value, at_seconds = first / rate })
@@ -95,6 +95,6 @@ return function(options, film, wanted)
 			paint(0)
 			mix(0)
 		end, tools.now_ms())
-		return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+		return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 	end }, nil
 end

@@ -139,7 +139,7 @@ return function(tools, bus)
 		steps.set_current_operation({ cancel = function()
 			if is_over then return end
 			is_over = true
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end })
 		bus.names(function(names, problem)
 			if is_over then return end

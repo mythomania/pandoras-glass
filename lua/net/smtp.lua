@@ -26,17 +26,17 @@ local M = {}
 -- Section 4.5.3.2: what a server may take for each reply, and after the message itself.
 local SILENT_MS, END_MS = 300000, 600000
 
-local PERSON = { is = "named", name = "Address" }
+local PERSON = { discriminator = "named", name = "Address" }
 --: is(PERSON, types.Type)
-local ABOUT = { name = "SMTP", description = "", names = { Address = { is = "text", format = "email" } }, gaps = {}, operations = { {
+local ABOUT = { name = "SMTP", description = "", names = { Address = { discriminator = "text", format = "email" } }, gaps = {}, operations = { {
 	name = "send", about = "Hands a message over to be delivered.", effect = "each", is_in_parts = false, is_old = false,
-	takes = { is = "record", additional_fields_type = nil, fields = {
+	takes = { discriminator = "record", additional_fields_type = nil, fields = {
 		{ name = "from", data_type = PERSON, is_required = false, description = "where it goes back to if it can't be delivered" },
-		{ name = "to", data_type = { is = "list", element_type = PERSON, min_items = 1 }, is_required = true },
-		{ name = "message", data_type = { is = "bytes" }, is_required = true, description = "as RFC 5322 has it, with its header" } } },
-	gives = { is = "record", additional_fields_type = nil, fields = {
-		{ name = "said", data_type = { is = "text" }, is_required = true },
-		{ name = "not_for", data_type = { is = "record", fields = {}, additional_fields_type = { is = "text" } }, is_required = true, description = "to whom it won't go, and why" } } },
+		{ name = "to", data_type = { discriminator = "list", element_type = PERSON, min_items = 1 }, is_required = true },
+		{ name = "message", data_type = { discriminator = "bytes" }, is_required = true, description = "as RFC 5322 has it, with its header" } } },
+	gives = { discriminator = "record", additional_fields_type = nil, fields = {
+		{ name = "said", data_type = { discriminator = "text" }, is_required = true },
+		{ name = "not_for", data_type = { discriminator = "record", fields = {}, additional_fields_type = { discriminator = "text" } }, is_required = true, description = "to whom it won't go, and why" } } },
 } } }
 --: is(ABOUT, services.Service)
 
@@ -79,7 +79,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 	local function fail(why)
 		--: is(why, String)
 		--: returns()
-		if was_sent then finish({ is = "unclear", error_message = why }) else finish({ is = "not now", error_message = why, after_ms = nil }) end
+		if was_sent then finish({ discriminator = "unclear", error_message = why }) else finish({ discriminator = "not now", error_message = why, after_ms = nil }) end
 	end
 	function give_up() fail("the server doesn't respond") end
 	local function say(text, next_)
@@ -96,8 +96,8 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 		--: is(reply, Reply)
 		--: returns()
 		local why = table.concat(reply.lines, " ")
-		if reply.code < 500 then finish({ is = "not now", error_message = why, after_ms = nil })
-		else finish({ is = "refused", code = ("%d"):format(reply.code), error_message = why, value = { is = "null" } }) end
+		if reply.code < 500 then finish({ discriminator = "not now", error_message = why, after_ms = nil })
+		else finish({ discriminator = "refused", code = ("%d"):format(reply.code), error_message = why, value = { discriminator = "null" } }) end
 	end
 	local function is_good(reply)
 		--: is(reply, Reply)
@@ -109,15 +109,15 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 		--: is(word, String)
 		--: is(value, Json)
 		--: returns(Optional(String))
-		return (speaker.write(rule, { is = "object", fields = { [word] = value } }))
+		return (speaker.write(rule, { discriminator = "object", fields = { [word] = value } }))
 	end
 
 	local not_for = {}
 	--: is(not_for, Map(String, Json))
 	local function transfer()
 		local count = 0
-		local begin = command("mail", "MAIL FROM:", { is = "object", fields = { ["Reverse-path"] = from == "" and "<>" or "<" .. from .. ">" } })
-		if not begin then return finish({ is = "wrong", problems = { "from: no address" } }) end
+		local begin = command("mail", "MAIL FROM:", { discriminator = "object", fields = { ["Reverse-path"] = from == "" and "<>" or "<" .. from .. ">" } })
+		if not begin then return finish({ discriminator = "wrong", problems = { "from: no address" } }) end
 		local function name_next(i, last)
 			--: is(i, Number)
 			--: is(last, Optional(Reply))
@@ -133,12 +133,12 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 					if text:sub(-2) ~= "\r\n" then text = text .. "\r\n" end
 					say(text .. ".\r\n", function(result)
 						if not is_good(result) then return refuse(result) end
-						finish({ is = "answer", value = { is = "object", fields = { said = table.concat(result.lines, " "), not_for = { is = "object", fields = not_for } } }, notes = {} })
+						finish({ discriminator = "answer", value = { discriminator = "object", fields = { said = table.concat(result.lines, " "), not_for = { discriminator = "object", fields = not_for } } }, notes = {} })
 					end)
 				end)
 			end
-			local text = command("rcpt", "RCPT TO:", { is = "object", fields = { word = "<" .. one .. ">" } })
-			if not text then return finish({ is = "wrong", problems = { "to: " .. one .. " is no address" } }) end
+			local text = command("rcpt", "RCPT TO:", { discriminator = "object", fields = { word = "<" .. one .. ">" } })
+			if not text then return finish({ discriminator = "wrong", problems = { "to: " .. one .. " is no address" } }) end
 			say(text, function(reply)
 				if is_good(reply) then count = count + 1 else not_for[one] = ("%d "):format(reply.code) .. table.concat(reply.lines, " ") end
 				name_next(i + 1, reply)
@@ -166,7 +166,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 			end
 			local trust, keys = options.trust, options.keys
 			if trust and not is_inside then
-				if not can.STARTTLS then return finish({ is = "refused", code = "STARTTLS", error_message = "the server doesn't talk inside TLS", value = { is = "null" } }) end
+				if not can.STARTTLS then return finish({ discriminator = "refused", code = "STARTTLS", error_message = "the server doesn't talk inside TLS", value = { discriminator = "null" } }) end
 				return say("STARTTLS\r\n", function(answer)
 					if not is_good(answer) then return refuse(answer) end
 					local own = link
@@ -181,7 +181,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 				end)
 			end
 			if not keys then return transfer() end
-			if not mechanisms:find(" PLAIN ", 1, true) then return finish({ is = "refused", code = "AUTH", error_message = "the server doesn't take a password (AUTH PLAIN)", value = { is = "null" } }) end
+			if not mechanisms:find(" PLAIN ", 1, true) then return finish({ discriminator = "refused", code = "AUTH", error_message = "the server doesn't take a password (AUTH PLAIN)", value = { discriminator = "null" } }) end
 			say("AUTH PLAIN " .. hash.base64("\0" .. keys.user .. "\0" .. keys.password) .. "\r\n", function(answer)
 				if is_good(answer) then transfer() else refuse(answer) end
 			end)
@@ -202,7 +202,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 				if not code then
 					local why = "no reply: " .. line:sub(1, 80)
 					-- As long as the mail wasn't sent, nobody has it, whoever this is.
-					return finish(was_sent and { is = "broken", error_message = why } or { is = "not now", error_message = why, after_ms = nil })
+					return finish(was_sent and { discriminator = "broken", error_message = why } or { discriminator = "not now", error_message = why, after_ms = nil })
 				end
 				lines[#lines + 1] = text or ""
 				if mark ~= "-" then
@@ -220,7 +220,7 @@ local function send(tools, reach, speaker, options, from, to, message, hearing)
 		tools.schedule(give_up, tools.now_ms() + SILENT_MS)
 		attach(stream)
 	end)
-	return { cancel = function() finish({ is = "stopped", was_sent = was_sent }) end }
+	return { cancel = function() finish({ discriminator = "stopped", was_sent = was_sent }) end }
 end
 
 function M.connect(tools, reach, speaker, options)
@@ -241,8 +241,8 @@ function M.connect(tools, reach, speaker, options)
 				--: returns()
 				if not is_over then is_over = true hearing.on_ended(outcome) end
 			end
-			tools.schedule(function() ended({ is = "wrong", problems = problems }) end, tools.now_ms())
-			return { cancel = function() ended({ is = "stopped", was_sent = false }) end }
+			tools.schedule(function() ended({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
+			return { cancel = function() ended({ discriminator = "stopped", was_sent = false }) end }
 		end
 		local to, from, message, list = {}, arguments.from, arguments.message, arguments.to
 		--: is(to, List(String))

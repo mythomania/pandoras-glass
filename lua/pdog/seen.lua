@@ -238,7 +238,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		rules.search_button = { element_kind = "button", fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.5, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { is_disabled = true, color = palest } } }
 		rules.search_check = { element_kind = "check", size = 0.875, padding_block_rem = 0.125 }
 		rules.search_note = { element_kind = "text", size = 0.875, padding_block_rem = 0.1875 }
-		rules.both = rules.both or { layout = { kind = "across", gap_rem = 0.375 } }
+		rules.both = rules.both or { layout = { discriminator = "across", gap_rem = 0.375 } }
 		rules.box = rules.box or { line = lined, corner_radius_rem = 0.1875 * round }
 		return rules
 	end
@@ -265,14 +265,14 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			table = { conditional_styles = { { active = true, ring = looks.NONE } } },
 			-- Of a graph: the nodes that are selected.
 			plane = { conditional_styles = { { active = true, ring = looks.NONE } } }, mark = { corner_radius_rem = 0.5, conditional_styles = { { is_selected_or_checked = true, ring = accented } } },
-			row = { layout = { kind = "places", columns = { { kind = "share", flex_factor = 2 }, { kind = "share", flex_factor = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.1875, corner_radius_rem = 0.375 * round,
+			row = { layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 2 }, { discriminator = "share", flex_factor = 3 } }, lines = { { "name", "value" }, { "comment", "comment" }, { ".", "note" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.1875, corner_radius_rem = 0.375 * round,
 				conditional_styles = { { hovered = true, fill = over }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
-			font = { layout = { kind = "places", gap_rem = 0.75, columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" } }, lines = { { "one_of", "check" } } } },
-			["in"] = { layout = { kind = "places", gap_rem = 0.375, columns = { { kind = "fixed", size = 0.625 }, { kind = "share", flex_factor = 1 } }, lines = { { "mark", "said" } } } },
-			color = { layout = { kind = "places", gap_rem = 0.375, columns = { { kind = "fixed", size = 0.75 }, { kind = "share", flex_factor = 1 }, { kind = "fit" } }, lines = { { "mark", "said", "button" } } } },
+			font = { layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { "one_of", "check" } } } },
+			["in"] = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fixed", size = 0.625 }, { discriminator = "share", flex_factor = 1 } }, lines = { { "mark", "said" } } } },
+			color = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fixed", size = 0.75 }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { "mark", "said", "button" } } } },
 			-- Triangles, as only what the row says of itself is read to those who can't see it.
-			closed = { min_height_rem = 0.625, max_height_rem = 0.625, fill = palest, clip_shape = { kind = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
-			open = { min_height_rem = 0.625, max_height_rem = 0.625, fill = palest, clip_shape = { kind = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
+			closed = { min_height_rem = 0.625, max_height_rem = 0.625, fill = palest, clip_shape = { discriminator = "points", points = { { 0.2, 0 }, { 0.9, 0.5 }, { 0.2, 1 } } } },
+			open = { min_height_rem = 0.625, max_height_rem = 0.625, fill = palest, clip_shape = { discriminator = "points", points = { { 0, 0.2 }, { 1, 0.2 }, { 0.5, 0.9 } } } },
 			box = { line = lined, corner_radius_rem = 0.1875 * round },
 			-- As high in every font.
 			menu = { fill = color("solid", paper), line = lined, corner_radius_rem = INNER * round, padding_block_rem = 0.25, shadows = around }, item = { padding_inline_rem = 0.625, min_height_rem = 1.75, max_height_rem = 1.75, conditional_styles = { { active = true, fill = soft } } },
@@ -288,7 +288,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		local side = M.SIDE * size
 		local known = smalls[size]
 		if known then return known end
-		local new = { name = "rounded", element_kind = "picture", max_height_rem = side, max_width_rem = side, clip_shape = round > 0 and { kind = "round", corner_radius_rem = INNER * round } or nil } --: is(new, looks.Rule)
+		local new = { name = "rounded", element_kind = "picture", max_height_rem = side, max_width_rem = side, clip_shape = round > 0 and { discriminator = "round", corner_radius_rem = INNER * round } or nil } --: is(new, looks.Rule)
 		smalls[size] = new
 		return new
 	end
@@ -303,7 +303,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		local button = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, destructive, { active = true, ring = accented } } } --: is(button, looks.Rule)
 		local known = grids[size] or looks.sheet(with_search({
 			page = { fill = ground, color = inked, text_halo = window_edge, size = letters * size, padding_inline_rem = 0.375 * space, padding_block_rem = 0.375 * space },
-			top = { padding_inline_rem = 0.375, bottom = 0.375 }, trouble = { size = 0.875 }, both = { layout = { kind = "across", gap_rem = 0.375 } }, note = { color = palest, size = 0.875 },
+			top = { padding_inline_rem = 0.375, bottom = 0.375 }, trouble = { size = 0.875 }, both = { layout = { discriminator = "across", gap_rem = 0.375 } }, note = { color = palest, size = 0.875 },
 			choice = button, button = button, field = { fill = color("field", thin(paper, 0.5)), line = lined, padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round },
 			menu = over_all, item = item,
 		}))
@@ -327,12 +327,12 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		local known = searches[size] or looks.sheet({
 			find_label = label(), replace_label = label(), include_label = label(), exclude_label = label(), find = input(), replace = input(), include = input(), exclude = input(),
 			page = { fill = ground, color = inked, text_halo = window_edge, size = letters * size, padding_inline_rem = 0.625 * space, padding_block_rem = 0.625 * space },
-			top = { bottom = 0.5, layout = { kind = "down", gap_rem = 0.5 } },
-			typed = { layout = { kind = "places", gap_rem = 0.375, columns = { { kind = "fit" }, { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "share", flex_factor = 1 } },
+			top = { bottom = 0.5, layout = { discriminator = "down", gap_rem = 0.5 } },
+			typed = { layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } },
 				lines = { { "find_label", "find", "find", "find" }, { "replace_label", "replace", "replace", "replace" }, { "include_label", "include", "exclude_label", "exclude" } } } },
 			status = { size = 0.875, padding_block_rem = 0.3125 },
 			field = { selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil },
-			options = { layout = { kind = "across", gap_rem = 0.75 } }, check = { size = 0.875 }, box = { line = lined, corner_radius_rem = 0.1875 * round },
+			options = { layout = { discriminator = "across", gap_rem = 0.75 } }, check = { size = 0.875 }, box = { line = lined, corner_radius_rem = 0.1875 * round },
 			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { is_disabled = true, color = palest } } },
 			row = { padding_inline_rem = 0.375, padding_block_rem = 0.125, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = over }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around }, { active = true, ring = accented } } },
 		})
@@ -349,31 +349,31 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		local known = folders[key]
 		if known then return known end
 		local rows = { { hovered = true, fill = over }, { is_selected_or_checked = true, fill = chosen, shadows = chosen_around }, { state = "cut", solid = 0.4 }, { state = "held", solid = 0.4 }, { state = "away", solid = 0 }, { state = "over", ring = accented, fill = soft, shadows = around }, { active = true, ring = accented, shadows = around }, { is_selected_or_checked = true, active = true, shadows = chosen_around } } --: is(rows, List(looks.ConditionalStyle))
-		local table_lay, row_lay, head_lay = { kind = "tiles", gap_rem = 0.5 * space, min_column_width_rem = side + 1 }, { kind = "down", gap_rem = 0.375, to_start = true }, nil
+		local table_lay, row_lay, head_lay = { discriminator = "tiles", gap_rem = 0.5 * space, min_column_width_rem = side + 1 }, { discriminator = "down", gap_rem = 0.375, to_start = true }, nil
 		--: is(table_lay, Optional(lays.LayoutStyle)); is(row_lay, lays.LayoutStyle); is(head_lay, Optional(lays.LayoutStyle))
 		-- Where the columns have no room, what they say is on a second line.
 		local narrow, row_below, head_below = 0, nil, nil --: is(row_below, Optional(lays.LayoutStyle)); is(head_below, Optional(lays.LayoutStyle))
 		if wides then
-			local columns, line, head = { { kind = "fixed", size = ICON }, { kind = "share", flex_factor = 1 } }, { "icon", "title" }, { ".", "head_title" }
+			local columns, line, head = { { discriminator = "fixed", size = ICON }, { discriminator = "share", flex_factor = 1 } }, { "icon", "title" }, { ".", "head_title" }
 			--: is(columns, List(lay_types.Size)); is(line, List(String)); is(head, List(String))
 			for i, wide in ipairs(wides) do
-				columns[#columns + 1] = { kind = "fixed", size = wide }
+				columns[#columns + 1] = { discriminator = "fixed", size = wide }
 				line[#line + 1], head[#head + 1] = "part_" .. i, "head_" .. i
 				narrow = narrow + wide + 0.75
 			end
 			if #wides > 0 then
-				local shares, first, second, head_first, head_second = { { kind = "fixed", size = ICON } }, { "icon" }, { "icon" }, { "." }, { "." }
+				local shares, first, second, head_first, head_second = { { discriminator = "fixed", size = ICON } }, { "icon" }, { "icon" }, { "." }, { "." }
 				--: is(shares, List(lay_types.Size)); is(first, List(String)); is(second, List(String)); is(head_first, List(String)); is(head_second, List(String))
 				for i, wide in ipairs(wides) do
-					shares[#shares + 1] = { kind = "share", flex_factor = wide }
+					shares[#shares + 1] = { discriminator = "share", flex_factor = wide }
 					first[#first + 1], second[#second + 1], head_first[#head_first + 1], head_second[#head_second + 1] = "title", "part_" .. i, "head_title", "head_" .. i
 				end
 				narrow = (narrow + ICON + NAME) * size
-				row_below, head_below = { kind = "places", gap_rem = 0.5, columns = shares, lines = { first, second } }, { kind = "places", gap_rem = 0.5, columns = shares, lines = { head_first, head_second } }
+				row_below, head_below = { discriminator = "places", gap_rem = 0.5, columns = shares, lines = { first, second } }, { discriminator = "places", gap_rem = 0.5, columns = shares, lines = { head_first, head_second } }
 				rows[#rows + 1] = { page_width_below_rem = narrow, layout = row_below }
 			end
-			table_lay, row_lay = nil, { kind = "places", gap_rem = 0.75, columns = columns, lines = { line } }
-			head_lay = { kind = "places", gap_rem = 0.75, columns = columns, lines = { head } }
+			table_lay, row_lay = nil, { discriminator = "places", gap_rem = 0.75, columns = columns, lines = { line } }
+			head_lay = { discriminator = "places", gap_rem = 0.75, columns = columns, lines = { head } }
 		end
 		local status_marks = code_colors.marks(ink)
 		local rules = {
@@ -382,10 +382,10 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			row = { layout = row_lay, padding_inline_rem = 0.5, padding_block_rem = wides and 0.1875 or 0.5, corner_radius_rem = ITEM * round, conditional_styles = rows },
 			-- `of`, as a page writes its style sheet before it knows what is in the rows.
 			small = { element_kind = "cell", min_height_rem = side, max_height_rem = side },
-			middle = { element_kind = "group", min_height_rem = side, layout = { kind = "places", columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { ".", "seen", "." } } } },
+			middle = { element_kind = "group", min_height_rem = side, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "seen", "." } } } },
 			seen = { element_kind = "picture", max_height_rem = side, max_width_rem = side },
 			rounded = seen_in(size),
-			middle_rounded = { element_kind = "group", min_height_rem = side, layout = { kind = "places", columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { ".", "rounded", "." } } } },
+			middle_rounded = { element_kind = "group", min_height_rem = side, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "rounded", "." } } } },
 			words = { element_kind = "cell", fill = sheet_fill, line = lined, corner_radius_rem = INNER * round, padding_inline_rem = 0.5, padding_block_rem = 0.375, size = 0.75, min_height_rem = side, max_height_rem = side },
 			card = { element_kind = "cell", fill = sheet_fill, line = lined, corner_radius_rem = INNER * round, min_height_rem = side, max_height_rem = side },
 			-- Something that others are in.
@@ -397,12 +397,12 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			-- A row's control keeps its room while it isn't seen, so that nothing moves when the pointer comes. It's seen while the keys are on it, wherever it's hidden otherwise.
 			control = { element_kind = "button", size = 0.75, padding_inline_rem = 0.375, padding_block_rem = 0.0625, corner_radius_rem = INNER * round, solid = 0, conditional_styles = { { ancestor_style_name = "row", hovered = true, solid = 1 }, { ancestor_style_name = "row", is_selected_or_checked = true, solid = 1 }, { state = "on", solid = 1 }, { hovered = true, fill = over }, { active = true, ring = accented, solid = 1 } } },
 			extras = { element_kind = "cell", min_height_rem = 1.375 },
-			extras_group = { element_kind = "group", layout = { kind = "places", gap_rem = 0.375, columns = { { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { "control", "progress" } } } },
+			extras_group = { element_kind = "group", layout = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "control", "progress" } } } },
 			progress = { element_kind = "range" },
-			title_group = { element_kind = "group", layout = { kind = "down", gap_rem = 0.125 } },
+			title_group = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.125 } },
 			-- A sign before a name (list_view's Feed.sign), such as how a file stands in its repository: in the colors of the marks beside changed lines of a text.
-			signed = { element_kind = "group", layout = wides and { kind = "places", gap_rem = 0.25, columns = { { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { "sign", "signed_name" } }, area_by_overlay_name = { signed_link = "signed_name" } }
-				or { kind = "places", gap_rem = 0.25, columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { ".", "sign", "signed_name", "." } }, area_by_overlay_name = { signed_link = "signed_name" } } },
+			signed = { element_kind = "group", layout = wides and { discriminator = "places", gap_rem = 0.25, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "sign", "signed_name" } }, area_by_overlay_name = { signed_link = "signed_name" } }
+				or { discriminator = "places", gap_rem = 0.25, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "sign", "signed_name", "." } }, area_by_overlay_name = { signed_link = "signed_name" } } },
 			sign = { element_kind = "text", conditional_styles = { { state = "conflicted", color = color("danger", danger) }, { state = "changed", color = color("status-changed", status_marks.changed) }, { state = "new", color = color("status-new", status_marks.added) }, { state = "ignored", color = palest } } },
 			signed_name = { element_kind = "text", align = wides and "start" or "center" },
 			signed_link = { element_kind = "link", align = wides and "start" or "center" },
@@ -415,22 +415,22 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		if is_beside then
 			-- What is said of several chosen things beside their list (pdog.side_preview): their previews as tiles without names, then what they have together, then what can be done with them.
 			rules.page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 0.75 * space, padding_block_rem = 0.75 * space }
-			rules.table = { layout = { kind = "tiles", gap_rem = 0.25 * space, min_column_width_rem = side }, max_height_rem = 3 * side + 1.5, conditional_styles = { { active = true, ring = looks.NONE } } }
+			rules.table = { layout = { discriminator = "tiles", gap_rem = 0.25 * space, min_column_width_rem = side }, max_height_rem = 3 * side + 1.5, conditional_styles = { { active = true, ring = looks.NONE } } }
 			rules.row = { layout = row_lay }
-			rules.several = { element_kind = "group", layout = { kind = "down", gap_rem = 0.75, to_start = true } }
-			rules.facts = { element_kind = "group", layout = { kind = "down", gap_rem = 0.1875, to_start = true } }
+			rules.several = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.75, to_start = true } }
+			rules.facts = { element_kind = "group", layout = { discriminator = "down", gap_rem = 0.1875, to_start = true } }
 			rules.count = { element_kind = "text", size = 1.125 }
 			rules.kinds = { element_kind = "text", size = 0.875, color = palest }
-			rules.fact = { element_kind = "group", layout = { kind = "places", gap_rem = 0.75, columns = { { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { "fact_label", "fact_text" } } } }
+			rules.fact = { element_kind = "group", layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "fact_label", "fact_text" } } } }
 			rules.fact_label = { element_kind = "text", size = 0.875, color = palest }
 			rules.fact_text = { element_kind = "text", size = 0.875 }
-			rules.unread = { element_kind = "group", layout = { kind = "across", gap_rem = 0.5 } }
-			rules.actions = { element_kind = "group", layout = { kind = "across", gap_rem = 0.375 } }
+			rules.unread = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.5 } }
+			rules.actions = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.375 } }
 			rules.action = { element_kind = "button", size = 0.875, fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, destructive, { active = true, ring = accented } } }
 		end
 		if wides and head_lay then
 			rules.icon = { element_kind = "cell", min_height_rem = ICON, max_height_rem = ICON }
-			rules.icon_middle = { element_kind = "group", min_height_rem = ICON, layout = { kind = "places", columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { ".", "icon_seen", "." } }, area_by_overlay_name = { icon_over = "icon_seen", icon_going = "icon_seen" } } }
+			rules.icon_middle = { element_kind = "group", min_height_rem = ICON, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "icon_seen", "." } }, area_by_overlay_name = { icon_over = "icon_seen", icon_going = "icon_seen" } } }
 			rules.icon_seen = { element_kind = "picture", max_height_rem = ICON, max_width_rem = ICON }
 			-- A row's control over its picture. Its plate is this opaque whatever the look says of surfaces, as any picture can be under the sign. It hides most of
 			-- the picture, so it's seen while the pointer is over the row, and for what is on but doesn't go (a paused file); what goes has the mark instead.
@@ -438,13 +438,13 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			rules.icon_over = { element_kind = "button", size = 0.75, padding_inline_rem = 0.375, padding_block_rem = 0.0625, corner_radius_rem = INNER * round, fill = plate, solid = 0, conditional_styles = { { state = "on", solid = 1 }, { state = "going", solid = 0 }, { ancestor_style_name = "row", hovered = true, solid = 1 }, { hovered = true, fill = color("plate-over", thin(mixed(ink, paper, OVER), 0.9)) }, { active = true, ring = accented, solid = 1 } } }
 			-- The mark of what goes: three bars of 2 pixels on a plate of their own, 10 pixels wide and high, at the lower corner of the picture where a line ends. It
 			-- gives way to the control.
-			rules.icon_going = { element_kind = "group", min_height_rem = ICON, layout = { kind = "places", to_end = true, columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" } }, lines = { { ".", "icon_going_sign" } } }, conditional_styles = { { ancestor_style_name = "row", hovered = true, solid = 0 } } }
-			rules.icon_going_sign = { element_kind = "group", fill = plate, corner_radius_rem = 0.125 * round, padding_inline_rem = 0.0625, padding_block_rem = 0.0625, layout = { kind = "places", gap_rem = 0.0625, columns = { { kind = "fit" }, { kind = "fit" }, { kind = "fit" } }, lines = { { "icon_going_low", "icon_going_high", "icon_going_middle" } } } }
+			rules.icon_going = { element_kind = "group", min_height_rem = ICON, layout = { discriminator = "places", to_end = true, columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { ".", "icon_going_sign" } } }, conditional_styles = { { ancestor_style_name = "row", hovered = true, solid = 0 } } }
+			rules.icon_going_sign = { element_kind = "group", fill = plate, corner_radius_rem = 0.125 * round, padding_inline_rem = 0.0625, padding_block_rem = 0.0625, layout = { discriminator = "places", gap_rem = 0.0625, columns = { { discriminator = "fit" }, { discriminator = "fit" }, { discriminator = "fit" } }, lines = { { "icon_going_low", "icon_going_high", "icon_going_middle" } } } }
 			rules.icon_going_low = { element_kind = "group", fill = inked, min_width_rem = 0.125, min_height_rem = 0.25 }
 			rules.icon_going_high = { element_kind = "group", fill = inked, min_width_rem = 0.125, min_height_rem = 0.5 }
 			rules.icon_going_middle = { element_kind = "group", fill = inked, min_width_rem = 0.125, min_height_rem = 0.375 }
 			rules.icon_place = { element_kind = "group", fill = color("place", thin(accent, 0.2 * tint)), line = color("place-line", thin(accent, 0.5 * edge)), corner_radius_rem = INNER * round, min_height_rem = ICON }
-			rules.icon_control = { element_kind = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = INNER * round, min_height_rem = ICON, layout = { kind = "places", columns = { { kind = "share", flex_factor = 1 }, { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { ".", "control", "." } } } }
+			rules.icon_control = { element_kind = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = INNER * round, min_height_rem = ICON, layout = { discriminator = "places", columns = { { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { ".", "control", "." } } } }
 			rules.icon_other = { element_kind = "group", fill = color("other", thin(ink, OVER * tint)), line = lined, corner_radius_rem = INNER * round, min_height_rem = ICON }
 			rules.head = { element_kind = "group", layout = head_lay, padding_inline_start_rem = 0.5, padding_inline_end_rem = 0.5 + BAR, padding_block_rem = 0.125, conditional_styles = head_below and { { page_width_below_rem = narrow, layout = head_below } } or nil }
 			rules.head_title = { element_kind = "button", size = 0.8125, color = palest, padding_block_rem = 0.125, corner_radius_rem = INNER * round, conditional_styles = { { hovered = true, fill = over }, { active = true, ring = accented } } }
@@ -468,9 +468,9 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 		local is_hard = behind == "color" and contrast(ink, mixed(filled, paper, floor(filled / 2 ^ 24) % 256 / 255)) < 4.5
 		local page = { color = inked, text_halo = halo_of(outlined or (behind == "nothing" or is_hard) and 1 or 0), size = letters } --: is(page, looks.Rule)
 		if behind == "color" then page.fill = color("behind", filled)
-		elseif behind == "checkerboard" then page.background_layers = { { kind = "picture", picture = M.CHECKERS, mode = "tile", image_width_rem = SQUARE * 2 } } end
+		elseif behind == "checkerboard" then page.background_layers = { { discriminator = "picture", picture = M.CHECKERS, mode = "tile", image_width_rem = SQUARE * 2 } } end
 		local outline = look.crop_tool.outline_scale.value
-		local known = not trying and pictures[behind] or looks.sheet({ page = page, trouble = { size = 0.875 }, both = { layout = { kind = "across", gap_rem = 0.375 } },
+		local known = not trying and pictures[behind] or looks.sheet({ page = page, trouble = { size = 0.875 }, both = { layout = { discriminator = "across", gap_rem = 0.375 } },
 			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft } } },
 			plane = { conditional_styles = { { active = true, ring = looks.NONE } } }, mark = { fill = color("cut", thin(colors.crop_shade.value, look.crop_tool.shade_opacity.value)) },
 			draft = { name = "kept", shadows = outline > 0 and { { x = 0, y = 0, blur = 0, spread = 0.125 * outline, color = color("kept-around", paper) }, { x = 0, y = 0, blur = 0, spread = 0.0625 * outline, color = color("kept-line", ink) } } or nil } })
@@ -479,23 +479,23 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 	end
 	local own_button = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { active = true, ring = accented } } } --: is(own_button, looks.Rule)
 	local document = { ink = ink, pale = pale, line = thin(line, max(0.5, 0.8 * edge)), accent = accent, raised = thin(ink, 0.08), letters = letters, own_paper = is_opacity_set and window or 1, halo = window_halo > 0 and { color = paper, wide = HALO * window_halo } or nil,
-		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters }, top = { padding_inline_rem = 1.25 * space }, trouble = { size = 0.875, padding_block_rem = 0.375 }, search_bar = { layout = { kind = "across", gap_rem = 0.5 }, padding_block_rem = 0.5 },
+		sheet = looks.sheet(with_search({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters }, top = { padding_inline_rem = 1.25 * space }, trouble = { size = 0.875, padding_block_rem = 0.375 }, search_bar = { layout = { discriminator = "across", gap_rem = 0.5 }, padding_block_rem = 0.5 },
 			choice = { fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft } } },
 			-- Instead of the document: why it isn't there, and buttons that change that.
-			says = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { kind = "down", gap_rem = 0.625 } }, buttons = { layout = { kind = "across", gap_rem = 0.375 } } })) } --: is(document, Document)
+			says = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.625 } }, buttons = { layout = { discriminator = "across", gap_rem = 0.375 } } })) } --: is(document, Document)
 	return {
 		readable = is_readable, fade_below = look.stacking.fade_below.value, edit_on_open = look.edit_on_open.value, document = document, search = search, folder = folder, data = data, table = table_, cells = cells, seen_in = seen_in, text = text, picture = picture, picture_background = own_behind, behind = look.transparent_picture_background.value, background = background, picture_mode = look.picture.scaling_mode.value, insets = look.picture.nine_patch_edges_pixels.value, through = look.click_through_empty_space.value,
 		lists = arranged(look), font = font, code_font = code_font, editor = look.text_editor, hides = hidden_by(look.window_controls), button_content = look.button_content.value, model = look.model, help = { problems = look.typing_help.problem_markers.value, completion = look.typing_help.completion_suggestions.value, explanations = look.typing_help.hover_explanations.value },
-		font_file = looks.sheet({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters }, top = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { kind = "down", gap_rem = 0.25 } }, heading = { size = 1.25 }, about = { element_kind = "text", color = palest, size = 0.875 },
-			buttons = { element_kind = "group", layout = { kind = "across", gap_rem = 0.375 } }, choice = { element_kind = "button", fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { active = true, ring = accented } } },
+		font_file = looks.sheet({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters }, top = { padding_inline_rem = 1, padding_block_rem = 0.75, layout = { discriminator = "down", gap_rem = 0.25 } }, heading = { size = 1.25 }, about = { element_kind = "text", color = palest, size = 0.875 },
+			buttons = { element_kind = "group", layout = { discriminator = "across", gap_rem = 0.375 } }, choice = { element_kind = "button", fill = pressed.fill, line = pressed.line, padding_inline_rem = 0.625, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round, conditional_styles = { { hovered = true, fill = soft }, { active = true, ring = accented } } },
 			field = { fill = color("field", thin(paper, 0.5)), line = lined, padding_inline_rem = 0.5, padding_block_rem = 0.3125, corner_radius_rem = 0.375 * round, selected = selected_at(window_clear), selected_line = window_clear and selected_line or nil } }),
 		unknown = looks.sheet({ page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 1, padding_block_rem = 1 }, text = {} }),
 		sharing = looks.sheet({
 			page = { fill = ground, color = inked, text_halo = window_edge, size = letters, padding_inline_rem = 1.25 * space, padding_block_rem = 1.25 * space },
-			everything = { layout = { kind = "down", gap_rem = 0.75 * space } }, heading = { size = 1.125 },
+			everything = { layout = { discriminator = "down", gap_rem = 0.75 * space } }, heading = { size = 1.125 },
 			button = own_button, choice = own_button, box = { line = lined, corner_radius_rem = 0.1875 * round }, about = { color = palest, size = 0.875 },
-			scan = { layout = { kind = "down", gap_rem = 0.5 * space } }, address = { color = palest, size = 0.875 },
-			actions = { layout = { kind = "across", gap_rem = 0.5 * space } }, device = { layout = { kind = "down", gap_rem = 0.25 * space } },
+			scan = { layout = { discriminator = "down", gap_rem = 0.5 * space } }, address = { color = palest, size = 0.875 },
+			actions = { layout = { discriminator = "across", gap_rem = 0.5 * space } }, device = { layout = { discriminator = "down", gap_rem = 0.25 * space } },
 			menu = over_all, item = item,
 		}),
 		palette = looks.sheet({
@@ -503,7 +503,7 @@ function M.new(look, is_blurred, least, font, code_font, is_opacity_set, is_read
 			top = { padding_inline_rem = 0.75, padding_block_rem = 0.75 },
 			words = { selected = selected_at(finder_clear), selected_line = finder_clear and selected_line or nil, size = 1.25, padding_inline_rem = 0.25, padding_block_rem = 0.25, conditional_styles = { { active = true, ring = looks.NONE } } },
 			table = { padding_inline_rem = 0.5, bottom = 0.5, conditional_styles = { { active = true, ring = looks.NONE } } },
-			row = { layout = { kind = "places", gap_rem = 0.75, columns = { { kind = "fixed", size = 2.25 }, { kind = "fit" }, { kind = "share", flex_factor = 1 }, { kind = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round,
+			row = { layout = { discriminator = "places", gap_rem = 0.75, columns = { { discriminator = "fixed", size = 2.25 }, { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 }, { discriminator = "fit" } }, lines = { { "small", "label", "note", "hint" } } }, padding_inline_rem = 0.5, padding_block_rem = 0.25, corner_radius_rem = 0.375 * round,
 				conditional_styles = { { hovered = true, fill = found_over }, { is_selected_or_checked = true, fill = found, shadows = found_around } } },
 			small = { min_height_rem = 1.75, max_height_rem = 1.75 }, seen = { max_height_rem = 1.75, max_width_rem = 2.25 },
 			label = { padding_block_rem = 0.125, conditional_styles = { { state = "destructive", color = color("danger", danger), text_halo = halo_of(danger_halo(finder, backdrop.finder, finder_halo)) } } }, note = { padding_block_rem = 0.125, color = palest }, hint = { padding_block_rem = 0.125, color = palest }, key = { color = palest, line = lined, padding_inline_rem = 0.375, corner_radius_rem = 0.1875 * round, conditional_styles = { { hovered = true, fill = soft } } },

@@ -24,7 +24,7 @@ local M = {}
 --: Peer = { ask = Function({ String, Fields, Done }, { Number }), send_notification = Function({ String, Fields }, {}), handle_message = Function({ String }, {}), fail = Function({}, {}), forget = Function({ Number }, {}) }
 
 local DEEPEST = 256
-local NONE = { is = "null" }
+local NONE = { discriminator = "null" }
 --: is(NONE, Json)
 local fields_of, text_of = schema.fields, schema.text
 
@@ -40,7 +40,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 		--: is(fields, Fields)
 		--: returns()
 		fields.jsonrpc = "2.0"
-		send(json.write({ is = "object", fields = fields }))
+		send(json.write({ discriminator = "object", fields = fields }))
 	end
 	local function one(message)
 		--: is(message, Json)
@@ -53,7 +53,7 @@ function M.peer(send, on_note, on_question, on_slow_question)
 			local function refuse(code, why)
 				--: is(code, Number); is(why, String)
 				--: returns()
-				local failure = { is = "object", fields = { code = code, message = why } }
+				local failure = { discriminator = "object", fields = { code = code, message = why } }
 				--: is(failure, Json)
 				write({ id = id, error = failure })
 			end
@@ -84,13 +84,13 @@ function M.peer(send, on_note, on_question, on_slow_question)
 			last = last + 1
 			open[last] = done
 			local id = last
-			write({ id = id, method = method, params = { is = "object", fields = params } })
+			write({ id = id, method = method, params = { discriminator = "object", fields = params } })
 			return id
 		end,
 		send_notification = function(method, params)
 			--: is(method, String)
 			--: is(params, Fields)
-			write({ method = method, params = { is = "object", fields = params } })
+			write({ method = method, params = { discriminator = "object", fields = params } })
 		end,
 		handle_message = function(text)
 			--: is(text, String)

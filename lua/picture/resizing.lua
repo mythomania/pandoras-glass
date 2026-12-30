@@ -118,13 +118,13 @@ end
 function M.read(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(WantedDimensions))
-	if type(value) ~= "table" or value.is ~= "object" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 	local f, has_any = value.fields, false
 	local function limits(name)
 		--: is(name, String)
 		--: returns(Optional(SideLimits))
 		local one = f[name]
-		if type(one) ~= "table" or one.is ~= "object" then return nil end
+		if type(one) ~= "table" or one.discriminator ~= "object" then return nil end
 		local out = { at_least = whole(one.fields.at_least), at_most = whole(one.fields.at_most) } --: is(out, SideLimits)
 		if not out.at_least and not out.at_most then return nil end
 		has_any = true
@@ -149,10 +149,10 @@ function M.json_from_dimensions(wanted)
 			local own = {} --: is(own, Map(String, json.Json))
 			if limits.at_least then own.at_least = limits.at_least end
 			if limits.at_most then own.at_most = limits.at_most end
-			fields[side] = { is = "object", fields = own }
+			fields[side] = { discriminator = "object", fields = own }
 		end
 	end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 local NAMES = { width = "width", height = "height", longer_side = "longer side", shorter_side = "shorter side" } --: is(NAMES, Map(String, String))

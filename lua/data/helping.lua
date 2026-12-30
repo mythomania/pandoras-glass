@@ -71,10 +71,10 @@ function M.new(o)
 		end)
 		local function go()
 			--: returns()
-			if is_stopped then return told({ is = "stopped" }) end
+			if is_stopped then return told({ discriminator = "stopped" }) end
 			ends_ms = tools.now_ms() + SLICE_MS
 			if not go_on() then return tools.schedule(go, tools.now_ms()) end
-			told(result or { is = "failed", error_message = "no result" })
+			told(result or { discriminator = "failed", error_message = "no result" })
 		end
 		tools.schedule(go, tools.now_ms())
 		return { cancel = function() is_stopped = true end, follow_progress = nil }
@@ -225,7 +225,7 @@ function M.new(o)
 		local function refused(told)
 			--: is(told, results.ResultCallback(T))
 			--: returns(results.Operation)
-			return results.deliver_later(tools, told, { is = "failed", error_message = OLD })
+			return results.deliver_later(tools, told, { discriminator = "failed", error_message = OLD })
 		end
 		local function edited(edits, new_content, told)
 			--: is(edits, List(helpers.TextEdit)); is(new_content, Optional(String)); is(told, results.ResultCallback(helpers.OpenText))
@@ -273,7 +273,7 @@ function M.new(o)
 	end
 	return { open = function(new, told)
 		local format = languages.find_format_by_file_name(new.name:match("[^/]*$") or new.name)
-		if is_closed or not format then return results.deliver_later(tools, told, { is = "failed", error_message = is_closed and "it's closed" or "unsupported file name" }) end
+		if is_closed or not format then return results.deliver_later(tools, told, { discriminator = "failed", error_message = is_closed and "it's closed" or "unsupported file name" }) end
 		return sliced(function(pause) return results.success(text_of(new.name, format, new.content, format.language.read(pieces.from_text(new.content), nil, pause))) end, told)
 	end, close = function(told)
 		is_closed = true

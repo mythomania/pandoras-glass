@@ -81,7 +81,7 @@ function M.new(o)
 			--: returns()
 			local waiting = new.waiting
 			new.waiting = {}
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				-- Whoever asked gives it back.
 			else
 				new.users = 0
@@ -90,10 +90,10 @@ function M.new(o)
 			for _, one in ipairs(waiting) do one(result) end
 		end
 		file.read_part({ from_byte = 0, count_bytes = recognizing.MOST_BYTES }, function(begins)
-			if begins.is ~= "done" then return tell(begins) end
+			if begins.discriminator ~= "done" then return tell(begins) end
 			if not recognizing.picture(begins.value) and (recognizing.film(begins.value) or (size or 0) > MOST_UNKNOWN) then return tell(results.failed("This isn't an image.")) end
 			file.read(function(got)
-				if got.is ~= "done" then return tell(got) end
+				if got.discriminator ~= "done" then return tell(got) end
 				new.content = got.value
 				o.open_picture({ bytes = got.value }, function(opened, why)
 					if not opened then return tell(results.failed(why or "The image can't be read.")) end
@@ -117,9 +117,9 @@ function M.new(o)
 			is_over = true
 			told(result)
 		end
-		own.set_current_operation({ cancel = function() wake(function() tell({ is = "stopped" }) end, 0) end })
+		own.set_current_operation({ cancel = function() wake(function() tell({ discriminator = "stopped" }) end, 0) end })
 		open(file, function(got)
-			if got.is ~= "done" then return tell(got) end
+			if got.discriminator ~= "done" then return tell(got) end
 			local one = got.value
 			local opened = one.picture
 			if is_over or not opened then return done_with(one) end
@@ -180,7 +180,7 @@ function M.new(o)
 				is_over = true
 				if not image then return tell(results.failed(why or "The image can't be read.")) end
 				own.set_current_operation(written.write(image, function(made)
-					if made.is == "done" then
+					if made.discriminator == "done" then
 						local bytes = made.value
 						if not tile and SHOWN[opened.format] and not opened.is_packed and opened.finest == 0 and opened.count == 1 and #bytes >= CLEARLY * #content then bytes = content end
 						written.store_bytes(file, keeps, bytes)
@@ -193,7 +193,7 @@ function M.new(o)
 				if is_over then return end
 				is_over = true
 				request:cancel()
-				tell({ is = "stopped" })
+				tell({ discriminator = "stopped" })
 			end })
 		end)
 	end

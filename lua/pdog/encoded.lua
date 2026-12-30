@@ -79,7 +79,7 @@ function M.new(o)
 		if read_parts then return read_parts(is_again, take, told) end
 		local function hear(read)
 			--: is(read, results.Result(String))
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			take(read.value, true)
 			told(results.success(true))
 		end
@@ -99,7 +99,7 @@ function M.new(o)
 				state = reader.add(bytes, is_last)
 				return state == "more"
 			end, function(result)
-				if result.is ~= "done" then return told(result, nil) end
+				if result.discriminator ~= "done" then return told(result, nil) end
 				if state == "none" then return told(result, nil) end
 				if state == "again" then return start(reader.next_id()) end
 				local read = reader.finish()
@@ -188,7 +188,7 @@ function M.new(o)
 					if bytes and is_first then next_sample, is_first = text_files.sample(bytes), false end
 					return bytes, nil
 				end, function(result)
-					ended(result.is == "done" and to or nil)
+					ended(result.discriminator == "done" and to or nil)
 					told(result, is_unwritable)
 				end)
 			end
@@ -198,7 +198,7 @@ function M.new(o)
 				return told(results.failed(why), true)
 			end
 			around.replace(bytes, function(result)
-				if result.is == "done" then ended(form) else ended(nil) end
+				if result.discriminator == "done" then ended(form) else ended(nil) end
 				told(result, false)
 			end)
 		end, earlier = earlier, is_known = function() return chosen ~= nil or is_guess end, begins = function(bytes)
@@ -214,11 +214,11 @@ function M.new(o)
 			local out = {} --: is(out, List(things.PageElement))
 			if not is_guess and not is_asked and written.broken == 0 then return out end
 			local count = written.broken
-			if is_guess then out[1] = { kind = "text", key = "encoding_said", style_rule = rule, text = "Encoding guessed. If characters look wrong, choose another." } end
+			if is_guess then out[1] = { discriminator = "text", key = "encoding_said", style_rule = rule, text = "Encoding guessed. If characters look wrong, choose another." } end
 			if count > 0 then
-				out[#out + 1] = { kind = "text", key = "encoding_broken", style_rule = rule, text = (count == 1 and "1 byte isn't" or count .. " bytes aren't") .. " valid in " .. text_files.label(id) .. ". Saving keeps " .. (count == 1 and "it" or "them") .. " as in the file." }
+				out[#out + 1] = { discriminator = "text", key = "encoding_broken", style_rule = rule, text = (count == 1 and "1 byte isn't" or count .. " bytes aren't") .. " valid in " .. text_files.label(id) .. ". Saving keeps " .. (count == 1 and "it" or "them") .. " as in the file." }
 			end
-			out[#out + 1] = { kind = "one_of", key = "encoding", label = "Encoding", source = source, value = id, set = choose }
+			out[#out + 1] = { discriminator = "one_of", key = "encoding", label = "Encoding", source = source, value = id, set = choose }
 			return out
 		end, is_other = function()
 			noted:read("encoding")

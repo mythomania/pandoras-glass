@@ -15,7 +15,7 @@ M.WANTS = "place"
 function M.value(folder, name)
 	--: is(folder, String); is(name, String)
 	--: returns(json.Json)
-	return { is = "object", fields = { folder = folder, name = name } }
+	return { discriminator = "object", fields = { folder = folder, name = name } }
 end
 
 function M.param(begins)

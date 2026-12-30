@@ -560,7 +560,7 @@ local function found_on(self, page)
 	local own, out = self.lettered[page], {} --: is(out, List(Range))
 	if not own or self.wanted == "" then return out end
 	if not own.text then own.text, own.of = letters.searchable(own.letters) end
-	local block = { is = "paragraph", text = own.text or "", marks = {} } --: is(block, documents.Paragraph)
+	local block = { discriminator = "paragraph", text = own.text or "", marks = {} } --: is(block, documents.Paragraph)
 	for i, one in ipairs(documents.find_text({ block }, self.wanted, true)) do
 		local range = { from = (own.of[one.from_byte + 1] or 1) - 1, to = own.of[one.to_byte] or 0 } --: is(range, Range)
 		out[i] = range
@@ -650,7 +650,7 @@ function look(self)
 	while last <= count and bytes < 2 ^ 17 do
 		local own = self.texts[last]
 		if not own then break end
-		local block = { is = "paragraph", text = own, marks = {} } --: is(block, documents.Paragraph)
+		local block = { discriminator = "paragraph", text = own, marks = {} } --: is(block, documents.Paragraph)
 		for i, one in ipairs(documents.find_text({ block }, self.wanted, true)) do
 			local from, to = max(1, one.from_byte - AROUND), min(#own, one.to_byte + AROUND)
 			-- Whole words, and so no half letters.
@@ -788,10 +788,10 @@ local function item(self, key)
 		--: is(draw, elements.Draw)
 		self.draws[key] = draw
 	end
-	local children = { { kind = "drawing", w = 0, h = 0, draw = draw, args = { own.stamp, self.marks }, parted = true } } --: is(children, List(elements.Element))
+	local children = { { discriminator = "drawing", w = 0, h = 0, draw = draw, args = { own.stamp, self.marks }, parted = true } } --: is(children, List(elements.Element))
 	local links = own.links or {}
 	for i, link in ipairs(links) do
-		children[#children + 1] = { kind = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = {}, is = { role = "link", name = link.address or "Go to another page", focusable = true, cursor = "pointer", press = function(p)
+		children[#children + 1] = { discriminator = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = {}, is = { role = "link", name = link.address or "Go to another page", focusable = true, cursor = "pointer", press = function(p)
 			--: is(p, controls.PressEvent)
 			if p.count == 1 then follow(self, link) end
 		end, key = function(e)
@@ -825,7 +825,7 @@ local function item(self, key)
 		--: is(arranged, elements.LayoutManager)
 		self.arranges[name] = arranged
 	end
-	return { kind = "group", arrange = arranged, children = children, is = { role = "group", name = "Page " .. key, cursor = "text", press = function(p) press(self, page, p) end, drag = function(d) drag(self, page, d) end } }
+	return { discriminator = "group", arrange = arranged, children = children, is = { role = "group", name = "Page " .. key, cursor = "text", press = function(p) press(self, page, p) end, drag = function(d) drag(self, page, d) end } }
 end
 
 -- A page in the middle of its row, with the space below it.
@@ -939,7 +939,7 @@ function View:element(key)
 		return false
 	end
 	self.is = is
-	local own = { kind = "view", key = key, scroll_position = self.options.ui_state:get_scroll_position("pdf"), bar = self.bar, source = source, fill = { leading_space_px = MARGIN, tail = MARGIN, fill = function(items, room, index, offset) return fill(self, items, room, index, offset) end, find_item_delta_for_key = function() return nil end },
+	local own = { discriminator = "view", key = key, scroll_position = self.options.ui_state:get_scroll_position("pdf"), bar = self.bar, source = source, fill = { leading_space_px = MARGIN, tail = MARGIN, fill = function(items, room, index, offset) return fill(self, items, room, index, offset) end, find_item_delta_for_key = function() return nil end },
 		item = function(name) return item(self, name) end, is = is }
 	--: is(own, elements.View)
 	self.own = own

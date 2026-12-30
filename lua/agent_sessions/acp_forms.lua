@@ -91,7 +91,7 @@ local function value_of(field, chosen)
 			values[i] = value
 		end
 		if #values < (number_of(about.minItems) or 0) or #values > (number_of(about.maxItems) or math.huge) then return nil, "that's too few or too many" end
-		return { is = "list", items = values }, ""
+		return { discriminator = "list", items = values }, ""
 	end
 	if not first then return nil, field.field_is_required and "it has to be said" or "" end
 	if #chosen > 1 then return nil, "it can only be one" end
@@ -119,7 +119,7 @@ function M.read(message_text)
 	--: is(required, Set(String)); is(all, List(FormField)); is(questions, List(sessions.Question))
 	for _, one in ipairs(items_of(form.required) or {}) do required[text_of(one) or ""] = true end
 	local own, before = fields_of(properties) or NONE, text_of(given.message) or ""
-	local names = type(properties) == "table" and properties.is == "object" and properties.order or {}
+	local names = type(properties) == "table" and properties.discriminator == "object" and properties.order or {}
 	for _, name in ipairs(names) do
 		local field = field_of(name, fields_of(own[name]) or NONE, required[name] == true)
 		if not field then return nil end

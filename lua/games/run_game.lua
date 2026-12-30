@@ -72,7 +72,7 @@ return function(options)
 			--: returns(Function({ results.ResultCallback(results.NoValue) }, { Running }))
 			return function(told)
 				--: is(told, results.ResultCallback(results.NoValue))
-				return ask(place, setting, function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
+				return ask(place, setting, function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end)
 			end
 		end
 		local about = games.create_metadata(text_in(found, "title") or name)
@@ -104,10 +104,10 @@ return function(options)
 	local function look_at(steps, one, fail, next_)
 		--: is(steps, results.OperationSequence); is(one, folders.Entry); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(games.Entry) }, {}))
 		--: returns()
-		local place = one.is == "folder" and options.place:child(one.name)
-		if one.is ~= "folder" or not place then return next_(nil) end
+		local place = one.discriminator == "folder" and options.place:child(one.name)
+		if one.discriminator ~= "folder" or not place then return next_(nil) end
 		steps.set_current_operation(ask(place, nil, function(result)
-			if result.is ~= "done" then return fail(result) end
+			if result.discriminator ~= "done" then return fail(result) end
 			local entry = entry_of(place, one.name, result.value)
 			local engine = text_in(schema.fields(result.value.engine), "id") or ""
 			if engine ~= "rpgmv" and engine ~= "rpgmz" then return next_(entry) end
@@ -117,13 +117,13 @@ return function(options)
 				--: is(is_inner, Boolean)
 				--: returns()
 				steps.set_current_operation(folder.find_one("js", function(js)
-					if js.is == "done" and js.value and js.value.is == "folder" then
+					if js.discriminator == "done" and js.value and js.value.discriminator == "folder" then
 						entry.list_mods = mods.rpg_maker(js.value)
 						return next_(entry)
 					end
 					if is_inner then return next_(entry) end
 					steps.set_current_operation(folder.find_one("www", function(www)
-						if www.is == "done" and www.value and www.value.is == "folder" then return look(www.value, true) end
+						if www.discriminator == "done" and www.value and www.value.discriminator == "folder" then return look(www.value, true) end
 						next_(entry)
 					end))
 				end))
@@ -134,7 +134,7 @@ return function(options)
 	return { name = "run-game", find_one = function(key, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(options.folder.find_one(key, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local one = found.value
 			if not one then return told(results.success(nil)) end
 			look_at(steps, one, told, function(entry) told(results.success(entry)) end)
@@ -146,7 +146,7 @@ return function(options)
 		--: is(all, List(games.Entry)); is(losses, List(results.DataLoss))
 		steps.set_current_operation(results.list_all(options.folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local at = 0
 			local function next_one()
 				--: returns()

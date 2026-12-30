@@ -62,7 +62,7 @@ end
 local function read_one(value, wrong)
 	--: is(value, Json); is(wrong, Function({ String }, {}))
 	--: returns(Optional(Effect))
-	local fields = type(value) == "table" and value.is == "object" and value.fields or nil
+	local fields = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 	local id = fields and fields.kind
 	local kind = type(id) == "string" and kind_of(id) or nil
 	if not fields or not kind then
@@ -92,7 +92,7 @@ local function write_one(one)
 	local fields, method = { kind = one.kind }, one.method --: is(fields, Map(String, Json))
 	if method then fields.method = method end
 	for name, value in pairs(one.values) do fields[name] = value end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- One type for all kinds.
@@ -106,20 +106,20 @@ local function type_of_all()
 			local at = by_name[one.name]
 			local before = at and values[at]
 			local old = before and before.data_type
-			if before and old and old.is == "number" then
+			if before and old and old.discriminator == "number" then
 				-- Several kinds have a value of this name.
-				before.data_type = { is = "number", is_integer = one.is_whole, min_value = math.min(old.min_value or one.least, one.least), max_value = math.max(old.max_value or one.most, one.most) }
+				before.data_type = { discriminator = "number", is_integer = one.is_whole, min_value = math.min(old.min_value or one.least, one.least), max_value = math.max(old.max_value or one.most, one.most) }
 				before.description = "Strength of noise and lenses. Default: the effect's own."
 			else
-				values[#values + 1] = { name = one.name, data_type = { is = "number", is_integer = one.is_whole, min_value = one.least, max_value = one.most }, is_required = false, description = one.about }
+				values[#values + 1] = { name = one.name, data_type = { discriminator = "number", is_integer = one.is_whole, min_value = one.least, max_value = one.most }, is_required = false, description = one.about }
 				by_name[one.name] = #values
 			end
 		end
 	end
-	local fields = { { name = "kind", data_type = { is = "text", choices = ids }, is_required = false, description = "Type of effect." },
-		{ name = "method", data_type = { is = "text", choices = methods }, is_required = false, description = "Blur algorithm. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
+	local fields = { { name = "kind", data_type = { discriminator = "text", choices = ids }, is_required = false, description = "Type of effect." },
+		{ name = "method", data_type = { discriminator = "text", choices = methods }, is_required = false, description = "Blur algorithm. gaussian: smooth. dual: faster for a large radius." } } --: is(fields, List(types.Field))
 	for _, one in ipairs(values) do fields[#fields + 1] = one end
-	return { is = "record", fields = fields }
+	return { discriminator = "record", fields = fields }
 end
 M.KIND = { data_type = type_of_all(), read = read_one, write = write_one } --: is(M.KIND, declared.ValueType(Effect))
 

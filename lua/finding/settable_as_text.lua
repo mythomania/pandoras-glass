@@ -20,7 +20,7 @@ return function(own, kind_of)
 		--: is(one, Property)
 		--: returns(List(Property))
 		local kind = one.name ~= TAG and kind_of(one.name) or nil
-		if not kind or one.is ~= "text" then return { one } end
+		if not kind or one.discriminator ~= "text" then return { one } end
 		return property_kind.from_text(kind, one.name, one.text)
 	end
 	local function has(all, this_property)
@@ -37,28 +37,28 @@ return function(own, kind_of)
 			local name = this_property.name
 			local kind = name ~= TAG and kind_of(name) or nil
 			local is_list = kind ~= nil and kind.is_list
-			if this_property.is == "text" and not is_list then
+			if this_property.discriminator == "text" and not is_list then
 				if how == "set" then return own.set(this_property, told) elseif how == "remove" then return own.remove(this_property, told) else return own.add_another(this_property, told) end
 			end
 			local text = property_kind.to_text(this_property)
-			if how == "set" then return own.set({ is = "text", name = name, text = text }, told) end
+			if how == "set" then return own.set({ discriminator = "text", name = name, text = text }, told) end
 			local running = { cancel = function() end } --: is(running, Running)
 			running = own.list(function(listed)
-				if listed.is ~= "done" then return told(listed) end
+				if listed.discriminator ~= "done" then return told(listed) end
 				-- The one text that the name has there.
 				local there = nil --: is(there, Optional(property.Text))
-				for _, one in ipairs(listed.value) do if one.is == "text" then if one.name == name and one.text ~= "" then there = one end else continue end end
+				for _, one in ipairs(listed.value) do if one.discriminator == "text" then if one.name == name and one.text ~= "" then there = one end else continue end end
 				local now = there and read(there) or {}
 				if how == "add another" then
 					if has(now, this_property) then return told(results.success_without_value) end
 					local before = there and is_list and there.text .. ", " or ""
-					running = (before ~= "" and own.set or own.add_another)({ is = "text", name = name, text = before .. text }, told)
+					running = (before ~= "" and own.set or own.add_another)({ discriminator = "text", name = name, text = before .. text }, told)
 					return
 				end
 				if not there or not has(now, this_property) then return told(results.success_without_value) end
 				local left = {} --: is(left, List(String))
 				for _, one in ipairs(now) do if not settable.is_same(one, this_property) then left[#left + 1] = property_kind.to_text(one) end end
-				if #left == 0 then running = own.remove(there, told) else running = own.set({ is = "text", name = name, text = table.concat(left, ", ") }, told) end
+				if #left == 0 then running = own.remove(there, told) else running = own.set({ discriminator = "text", name = name, text = table.concat(left, ", ") }, told) end
 			end)
 			return { cancel = function() running.cancel() end }
 		end
@@ -67,7 +67,7 @@ return function(own, kind_of)
 	end
 	local as_text = { list = function(told)
 		return own.list(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local out = {} --: is(out, List(Property))
 			for _, one in ipairs(listed.value) do for _, each in ipairs(read(one)) do out[#out + 1] = each end end
 			told(results.success(out))

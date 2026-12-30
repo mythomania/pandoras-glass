@@ -334,7 +334,7 @@ end
 -- The first event of type among events, or nil.
 function M.pick(events, type_)
 	for _, e in ipairs(events) do
-		if e.type == type_ then return e end
+		if e.discriminator == type_ then return e end
 	end
 end
 

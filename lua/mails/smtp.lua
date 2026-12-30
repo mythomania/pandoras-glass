@@ -31,9 +31,9 @@ return function(options)
 		if #addresses == 0 then return results.deliver_later(tools, told, results.failed("it has no recipients")) end
 		local now, id = tools.unix_time(), message.new_id(from, hash.hex(tools.random(16)))
 		local bytes = message.write(mail, from, { unix_time = now, message_id = id })
-		return connection.call("send", { from = from.address, to = { is = "list", items = addresses }, message = bytes }, { on_partial_result = nil, progress = nil, on_ended = function(outcome)
+		return connection.call("send", { from = from.address, to = { discriminator = "list", items = addresses }, message = bytes }, { on_partial_result = nil, progress = nil, on_ended = function(outcome)
 			--: is(outcome, services.CallOutcome)
-			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+			if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 			local fields, not_sent_to = schema.fields(outcome.value), {}
 			--: is(not_sent_to, List(mails.FailedRecipient))
 			for address, why in pairs(fields and schema.fields(fields.not_for) or {}) do

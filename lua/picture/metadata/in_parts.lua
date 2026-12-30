@@ -158,7 +158,7 @@ return function(file, told)
 		if at >= from and at + count <= from + #window then return next_(window:sub(at - from + 1, at - from + count)) end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = math.min(math.max(count, WINDOW), size - at) }, function(part)
 			if is_over then return end
-			if part.is ~= "done" then
+			if part.discriminator ~= "done" then
 				is_over = true
 				return told(part)
 			end

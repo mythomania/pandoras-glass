@@ -40,22 +40,22 @@ return function(tools, open)
 			--: is(finish, results.ResultCallback(String))
 			local function go_on()
 				--: returns()
-				if steps.is_stopped() or is_over then return finish({ is = "stopped" }) end
+				if steps.is_stopped() or is_over then return finish({ discriminator = "stopped" }) end
 				if archive and (archive.is_closed() or at > index or at == index and given > own_given) then begin() end
 				local own = archive or open()
 				archive = own
 				if at < index then
 					return steps.set_current_operation(own.next_entry(function(result)
-						if result.is == "done" and result.value.entry then
+						if result.discriminator == "done" and result.value.entry then
 							at, given = at + 1, 0
 							return go_on()
 						end
 						begin()
-						if result.is == "done" then finish(results.failed("it's no longer in the archive")) else finish(result) end
+						if result.discriminator == "done" then finish(results.failed("it's no longer in the archive")) else finish(result) end
 					end))
 				end
 				steps.set_current_operation(own.read(function(result)
-					if result.is ~= "done" then
+					if result.discriminator ~= "done" then
 						begin()
 						return finish(result)
 					end

@@ -133,32 +133,32 @@ local text_input = require("window.text_input")
 --: Field = { text = String, cursor = Number, anchor = Number, rect = Rect, multiline = Optional(Boolean), purpose = Optional(String), popup = Optional(Popup) }
 -- The image that is dragged with the pointer, in logical pixels.
 --: Icon = { w = Number, h = Number, list = lists.DisplayList }
---: Dragged = { type = "drag", drag_phase = String, data_offer = Given, x = Number, y = Number, popup = Optional(Popup) }
+--: Dragged = { discriminator = "drag", drag_phase = String, data_offer = Given, x = Number, y = Number, popup = Optional(Popup) }
 
---: TouchDownEvent = { type = "touch_down", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
---: TouchUpEvent = { type = "touch_up", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
---: Move = { type = "touch_move", id = Number, x = Number, y = Number, time = Number, popup = Optional(Popup) }
---: Cancel = { type = "touch_cancel", id = Number, popup = Optional(Popup) }
---: Resize = { type = "resize", w = Number, h = Number, popup = Optional(Popup) }
---: Scale = { type = "scale", scale = Number, popup = Optional(Popup) }
---: Frame = { type = "frame", popup = Optional(Popup) }
---: PopupDone = { type = "popup_done", popup = Popup }
---: Close = { type = "close" }
---: Decoration = { type = "decoration", csd = Boolean }
---: Focus = { type = "focus", focused = Boolean }
+--: TouchDownEvent = { discriminator = "touch_down", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
+--: TouchUpEvent = { discriminator = "touch_up", id = Number, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
+--: Move = { discriminator = "touch_move", id = Number, x = Number, y = Number, time = Number, popup = Optional(Popup) }
+--: Cancel = { discriminator = "touch_cancel", id = Number, popup = Optional(Popup) }
+--: Resize = { discriminator = "resize", w = Number, h = Number, popup = Optional(Popup) }
+--: Scale = { discriminator = "scale", scale = Number, popup = Optional(Popup) }
+--: Frame = { discriminator = "frame", popup = Optional(Popup) }
+--: PopupDone = { discriminator = "popup_done", popup = Popup }
+--: Close = { discriminator = "close" }
+--: Decoration = { discriminator = "decoration", csd = Boolean }
+--: Focus = { discriminator = "focus", focused = Boolean }
 -- origin: for pinned windows, the gaps when this event was sent, since shift() may have changed them. If stands.keeps_press is set, those at the time when the button was pressed.
 --: Origin = { left = Number, top = Number }
---: PointerMove = { type = "pointer_move", origin = Optional(Origin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
---: PointerLeave = { type = "pointer_leave", popup = Optional(Popup) }
---: MoveAnswered = { type = "move_answered", is_moving = Boolean, popup = Optional(Popup) }
---: PointerButton = { type = "pointer_button", button = Number, is_pressed = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
---: Scroll = { type = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
+--: PointerMove = { discriminator = "pointer_move", origin = Optional(Origin), x = Number, y = Number, time = Optional(Number), popup = Optional(Popup) }
+--: PointerLeave = { discriminator = "pointer_leave", popup = Optional(Popup) }
+--: MoveAnswered = { discriminator = "move_answered", is_moving = Boolean, popup = Optional(Popup) }
+--: PointerButton = { discriminator = "pointer_button", button = Number, is_pressed = Boolean, x = Number, y = Number, time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, popup = Optional(Popup) }
+--: Scroll = { discriminator = "scroll", x = Number, y = Number, dx = Number, dy = Number, steps_x = Optional(Number), steps_y = Optional(Number), source = Optional(String), stop_x = Optional(Boolean), stop_y = Optional(Boolean), time = Optional(Number), popup = Optional(Popup) }
 --: PlacedKey = {
 --:   kernel_number = Optional(Number),
 --: }
---: Key = { type = "key", kernel_number = Optional(Number), key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, ["repeat"] = Optional(Boolean) }
---: Modifier = { type = "modifier", key = String, time = Number, kernel_number = Optional(Number) }
---: KeyUp = { type = "key_up", key = String, time = Number, kernel_number = Optional(Number) }
+--: Key = { discriminator = "key", kernel_number = Optional(Number), key = Optional(String), text = Optional(String), time = Number, shift = Boolean, ctrl = Boolean, alt = Boolean, is_super_pressed = Boolean, ["repeat"] = Optional(Boolean) }
+--: Modifier = { discriminator = "modifier", key = String, time = Number, kernel_number = Optional(Number) }
+--: KeyUp = { discriminator = "key_up", key = String, time = Number, kernel_number = Optional(Number) }
 --: extends(Key, PlacedKey); extends(Modifier, PlacedKey); extends(KeyUp, PlacedKey)
 --: Event = OneOf(Resize, Scale, Frame, Close, Decoration, Focus, PopupDone, Dragged, PointerMove, PointerLeave, MoveAnswered, PointerButton, Scroll, TouchDownEvent, TouchUpEvent, Move, Cancel, Key, Modifier, KeyUp, text_input.Event)
 

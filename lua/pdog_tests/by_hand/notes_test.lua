@@ -16,13 +16,13 @@ local CHECKS_OF, IMPLS_OF = {}, {}
 -- 2026-12-26 12:00:00 UTC, a Saturday
 local NOW = 1798286400
 
-local function paragraph(text, marks) return { is = "paragraph", text = text, marks = marks or {} } end
-local function heading(level, text) return { is = "heading", level = level, text = text, marks = {} } end
+local function paragraph(text, marks) return { discriminator = "paragraph", text = text, marks = marks or {} } end
+local function heading(level, text) return { discriminator = "heading", level = level, text = text, marks = {} } end
 local function clock() return require("notes.day_names").clock(function() return NOW end, function() return 3600 end) end
 local function real_clock(world) return require("notes.day_names").clock(world.tools.unix_time, function() return 3600 end) end
 
 local function add(world, notebook, title, blocks, properties)
-	return world.value(function(told) return notebooks.add_note(notebook, { is = "new note", title = title, blocks = blocks, properties = properties or {} }, told) end).notes[1]
+	return world.value(function(told) return notebooks.add_note(notebook, { discriminator = "new note", title = title, blocks = blocks, properties = properties or {} }, told) end).notes[1]
 end
 local function change(world, notebook, edits) return world.value(function(told) return notebook.change(edits, told) end) end
 local function all_notes(world, notebook, wanted) return world.value(function(told) return results.list_all(function(hear) return notebook.find(wanted or {}, hear) end, told) end) end
@@ -47,7 +47,7 @@ end
 local function link(page, text, to, is_embedded, block)
 	block = block or text_block(page, text)
 	local from, last = block.text:find(text, 1, true)
-	return { is = "new link", page = page, block = block, from_byte = from - 1, to_byte = last, is_embedded = is_embedded or false, to = to }
+	return { discriminator = "new link", page = page, block = block, from_byte = from - 1, to_byte = last, is_embedded = is_embedded or false, to = to }
 end
 local function values(note, name)
 	local all = {}
@@ -207,20 +207,20 @@ end
 function CHECKS.adds_and_finds(world, own, eq)
 	local book = own.notebook
 	eq(titles(world, book), "", "empty")
-	local pears = add(world, book, "Pears", { heading(1, "Sorts"), paragraph("Williams and *not bold* [[nor a link]] #nor_a_tag.") }, { property.tag("fruit"), { is = "text", name = own.first or "origin", text = "garden: back" } })
+	local pears = add(world, book, "Pears", { heading(1, "Sorts"), paragraph("Williams and *not bold* [[nor a link]] #nor_a_tag.") }, { property.tag("fruit"), { discriminator = "text", name = own.first or "origin", text = "garden: back" } })
 	add(world, book, "Apples", { paragraph("They keep long.") }, { property.tag("fruit"), property.tag("winter") })
 	eq(pears.title, "Pears", "title")
 	eq(values(pears, "tag"), "fruit", "tags")
 	eq(values(pears, own.first or "origin"), "garden: back", "a property")
 	eq(titles(world, book), "Apples, Pears", "both")
-	eq(titles(world, book, { { is = "text is", name = "tag", text = "winter" } }), "Apples", "by a tag")
+	eq(titles(world, book, { { discriminator = "text is", name = "tag", text = "winter" } }), "Apples", "by a tag")
 	eq(titles(world, book, property.conditions_from_search_text("keep long")), "Apples", "by words")
 	local page = read(world, pears)
 	assert(plain(page):find("Williams and *not bold* [[nor a link]] #nor_a_tag.", 1, true), plain(page))
 	eq(#page.links, own.tags_are_links and 1 or 0, "links")
 	eq(titles(world, own.again()), "Apples, Pears", "another program")
 	eq(values(called(world, own.again(), "Pears"), own.first or "origin"), "garden: back", "there too")
-	eq(world.ask(function(told) return notebooks.add_note(book, { is = "new note", title = "Pears", blocks = {}, properties = {} }, told) end).is, own.has_same_titles and "done" or "failed", "a title that is there")
+	eq(world.ask(function(told) return notebooks.add_note(book, { discriminator = "new note", title = "Pears", blocks = {}, properties = {} }, told) end).discriminator, own.has_same_titles and "done" or "failed", "a title that is there")
 end
 
 function CHECKS.links_lead_somewhere(world, own, eq)
@@ -228,27 +228,27 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 	add(world, book, "Goal", { heading(1, "First"), paragraph("one"), heading(2, "Second part"), paragraph("The paragraph that is meant.") })
 	add(world, book, "Start", { paragraph("See the goal, its part, this one, nothing and the net.") })
 	local goal, start = page_of(world, book, "Goal"), page_of(world, book, "Start")
-	local nothing = link(start, "nothing", { is = "nothing yet", title = "Not written" })
+	local nothing = link(start, "nothing", { discriminator = "nothing yet", title = "Not written" })
 	if own.links_need_a_note then
-		eq(world.ask(function(told) return book.change({ nothing }, told) end).is, "failed", "a link to nothing")
-		nothing.to = { is = "address", address = "https://example.org/nothing" }
+		eq(world.ask(function(told) return book.change({ nothing }, told) end).discriminator, "failed", "a link to nothing")
+		nothing.to = { discriminator = "address", address = "https://example.org/nothing" }
 	end
 	change(world, book, { nothing })
 	start = page_of(world, book, "Start")
-	change(world, book, { link(start, "the net", { is = "address", address = "https://example.org/a_b?c=d%20e" }) })
+	change(world, book, { link(start, "the net", { discriminator = "address", address = "https://example.org/a_b?c=d%20e" }) })
 	start = page_of(world, book, "Start")
-	change(world, book, { link(start, "the goal", { is = "note", page = goal }) })
+	change(world, book, { link(start, "the goal", { discriminator = "note", page = goal }) })
 	start, goal = page_of(world, book, "Start"), page_of(world, book, "Goal")
-	local its_part = link(start, "its part", { is = "note", page = goal, block = text_block(goal, "Second part") })
+	local its_part = link(start, "its part", { discriminator = "note", page = goal, block = text_block(goal, "Second part") })
 	if own.only_notes then
-		eq(world.ask(function(told) return book.change({ its_part }, told) end).is, "failed", "a link to a heading")
+		eq(world.ask(function(told) return book.change({ its_part }, told) end).discriminator, "failed", "a link to a heading")
 		its_part.to.block = nil
 	end
 	change(world, book, { its_part })
 	start, goal = page_of(world, book, "Start"), page_of(world, book, "Goal")
-	local this_one = link(start, "this one", { is = "note", page = goal, block = text_block(goal, "that is meant") })
+	local this_one = link(start, "this one", { discriminator = "note", page = goal, block = text_block(goal, "that is meant") })
 	if own.only_headings then
-		eq(world.ask(function(told) return book.change({ this_one }, told) end).is, "failed", "a link to a paragraph")
+		eq(world.ask(function(told) return book.change({ this_one }, told) end).discriminator, "failed", "a link to a paragraph")
 		this_one.to.block = text_block(goal, "First")
 	elseif own.only_notes then this_one.to.block = nil end
 	change(world, book, { this_one })
@@ -258,7 +258,7 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 	local texts = { "the goal", "its part", "this one", "nothing", "the net" }
 	for i, one in ipairs(start.links) do eq(one.block.text:sub(one.from_byte + 1, one.to_byte), texts[i], "text of a link") end
 	local whole, part, this, none, net = start.links[1].to, start.links[2].to, start.links[3].to, start.links[4].to, start.links[5].to
-	eq(whole.is .. part.is .. this.is .. none.is .. net.is, own.links_need_a_note and "notenotenoteaddressaddress" or "notenotenotenothing yetaddress", "where they lead")
+	eq(whole.discriminator .. part.discriminator .. this.discriminator .. none.discriminator .. net.discriminator, own.links_need_a_note and "notenotenoteaddressaddress" or "notenotenotenothing yetaddress", "where they lead")
 	if not own.links_need_a_note then eq(none.title, "Not written", "what isn't there yet") end
 	eq(net.address, "https://example.org/a_b?c=d%20e", "address")
 	local spot = world.value(whole.open)
@@ -275,7 +275,7 @@ function CHECKS.links_lead_somewhere(world, own, eq)
 	eq(here[1].page.note.title, "Start", "from there")
 	-- Once there is such a note, the link leads there.
 	add(world, book, "Not written", { paragraph("now") })
-	eq(page_of(world, book, "Start").links[4].to.is, own.links_need_a_note and "address" or "note", "it's written")
+	eq(page_of(world, book, "Start").links[4].to.discriminator, own.links_need_a_note and "address" or "note", "it's written")
 end
 
 function CHECKS.renaming_keeps_links(world, own, eq)
@@ -283,12 +283,12 @@ function CHECKS.renaming_keeps_links(world, own, eq)
 	add(world, book, "Old name", { heading(1, "Part"), paragraph("Itself.") })
 	for _, title in ipairs({ "A", "B" }) do
 		add(world, book, title, { paragraph("To there and the part.") })
-		change(world, book, { link(page_of(world, book, title), "there", { is = "note", page = page_of(world, book, "Old name") }) })
+		change(world, book, { link(page_of(world, book, title), "there", { discriminator = "note", page = page_of(world, book, "Old name") }) })
 		local goal = page_of(world, book, "Old name")
-		change(world, book, { link(page_of(world, book, title), "the part", { is = "note", page = goal, block = not own.only_notes and text_block(goal, "Part") or nil }) })
+		change(world, book, { link(page_of(world, book, title), "the part", { discriminator = "note", page = goal, block = not own.only_notes and text_block(goal, "Part") or nil }) })
 	end
 	local itself = page_of(world, book, "Old name")
-	change(world, book, { link(itself, "Itself", { is = "note", page = itself }) })
+	change(world, book, { link(itself, "Itself", { discriminator = "note", page = itself }) })
 	local before = own.raw()
 	local note = called(world, book, "Old name")
 	local changed = world.value(function(told) return notebooks.rename(book, note, "New name", told) end)
@@ -309,7 +309,7 @@ function CHECKS.renaming_keeps_links(world, own, eq)
 	changed = world.value(function(told) return notebooks.rename(book, called(world, book, "Old name"), "Newer", told) end)
 	own.type("A", "more")
 	before = own.raw()
-	eq(world.ask(changed.undo).is, changed.count_others > 0 and "failed" or "done", "undo")
+	eq(world.ask(changed.undo).discriminator, changed.count_others > 0 and "failed" or "done", "undo")
 	if changed.count_others > 0 then same_raw(eq, own.raw(), before, "not undone") end
 end
 
@@ -319,12 +319,12 @@ function CHECKS.renaming_a_heading(world, own, eq)
 	add(world, book, "Goal", { heading(1, "Old part"), paragraph("one"), heading(2, "Other") })
 	add(world, book, "Start", { paragraph("To the part and the other.") })
 	local goal = page_of(world, book, "Goal")
-	change(world, book, { link(page_of(world, book, "Start"), "the part", { is = "note", page = goal, block = text_block(goal, "Old part") }) })
+	change(world, book, { link(page_of(world, book, "Start"), "the part", { discriminator = "note", page = goal, block = text_block(goal, "Old part") }) })
 	goal = page_of(world, book, "Goal")
-	change(world, book, { link(page_of(world, book, "Start"), "the other", { is = "note", page = goal, block = text_block(goal, "Other") }) })
+	change(world, book, { link(page_of(world, book, "Start"), "the other", { discriminator = "note", page = goal, block = text_block(goal, "Other") }) })
 	local before = own.raw()
 	goal = page_of(world, book, "Goal")
-	local changed = change(world, book, { { is = "new heading", page = goal, block = text_block(goal, "Old part"), text = "New: part" } })
+	local changed = change(world, book, { { discriminator = "new heading", page = goal, block = text_block(goal, "Old part"), text = "New: part" } })
 	local start = page_of(world, own.again(), "Start")
 	eq(world.value(start.links[1].to.open).block.text, "New: part", "it leads there")
 	eq(world.value(start.links[2].to.open).block.text, "Other", "the other stays")
@@ -334,8 +334,8 @@ function CHECKS.renaming_a_heading(world, own, eq)
 	own.type("Goal", "end")
 	goal = page_of(world, book, "Goal")
 	local block = text_block(goal, "Other")
-	local done = world.value(function(told) return goal.document.change({ { is = "new text", block = block, from_byte = 0, to_byte = 5, text = "Gone" } }, told) end).value
-	change(world, book, { { is = "new content", page = goal, document = done } })
+	local done = world.value(function(told) return goal.document.change({ { discriminator = "new text", block = block, from_byte = 0, to_byte = 5, text = "Gone" } }, told) end).value
+	change(world, book, { { discriminator = "new content", page = goal, document = done } })
 	local spot = world.value(page_of(world, book, "Start").links[2].to.open)
 	assert(spot.is_part_lost or own.parts_stay and spot.block.text == "Gone", "lost")
 end
@@ -343,21 +343,21 @@ end
 function CHECKS.properties(world, own, eq)
 	local book, when, odd = own.notebook, own.first or "when", own.second or "odd"
 	local note = add(world, book, "Thing", { paragraph("Text.") }, { property.tag("one") })
-	note = change(world, book, { { is = "new properties", note = note, taken = { property.tag("one") }, put = { property.tag("two"), property.tag("three"), { is = "text", name = when, text = "2026-12-26" }, { is = "text", name = odd, text = "yes" } } } }).notes[1]
+	note = change(world, book, { { discriminator = "new properties", note = note, taken = { property.tag("one") }, put = { property.tag("two"), property.tag("three"), { discriminator = "text", name = when, text = "2026-12-26" }, { discriminator = "text", name = odd, text = "yes" } } } }).notes[1]
 	eq(values(note, "tag") .. " " .. values(note, when) .. " " .. values(note, odd), "three,two 2026-12-26 yes", "changed")
 	note = called(world, own.again(), "Thing")
 	eq(values(note, "tag") .. " " .. values(note, when) .. " " .. values(note, odd), "three,two 2026-12-26 yes", "for others")
 	eq(only(page_of(world, book, "Thing")), "Text.", "the text")
 	note = called(world, book, "Thing")
-	note = world.value(function(told) return notebooks.set(book, note, { is = "text", name = odd, text = "no: \"way\" #x" }, told) end).notes[1]
+	note = world.value(function(told) return notebooks.set(book, note, { discriminator = "text", name = odd, text = "no: \"way\" #x" }, told) end).notes[1]
 	eq(values(called(world, own.again(), "Thing"), odd), "no: \"way\" #x", "another")
 	local before = own.raw()
-	eq(world.ask(function(told) return book.change({ { is = "new properties", note = note, taken = { property.tag("four") }, put = {} } }, told) end).is, "failed", "one that it hasn't")
+	eq(world.ask(function(told) return book.change({ { discriminator = "new properties", note = note, taken = { property.tag("four") }, put = {} } }, told) end).discriminator, "failed", "one that it hasn't")
 	same_raw(eq, own.raw(), before, "nothing changed")
 	if own.one_folder then
-		note = change(world, book, { { is = "new properties", note = note, taken = own.has_folder and { { is = "text", name = "folder", text = own.has_folder } } or {}, put = { { is = "text", name = "folder", text = "some/where" } } } }).notes[1]
+		note = change(world, book, { { discriminator = "new properties", note = note, taken = own.has_folder and { { discriminator = "text", name = "folder", text = own.has_folder } } or {}, put = { { discriminator = "text", name = "folder", text = "some/where" } } } }).notes[1]
 		eq(values(note, "folder"), "some/where", "folder")
-		eq(titles(world, own.again(), { { is = "text is", name = "folder", text = "some/where" } }), "Thing", "found by it")
+		eq(titles(world, own.again(), { { discriminator = "text is", name = "folder", text = "some/where" } }), "Thing", "found by it")
 	end
 end
 
@@ -369,16 +369,16 @@ function CHECKS.nothing_is_lost(world, own, eq)
 	local theirs = page_of(world, other, "Two")
 	own.type("Two", "from somebody else")
 	local before = own.raw()
-	local function edit(page, text) return world.value(function(told) return page.document.change({ { is = "new text", block = text_block(page, ""), from_byte = 0, to_byte = 0, text = text } }, told) end).value end
-	local mine = { { is = "new content", page = one, document = edit(one, "mine ") }, { is = "new content", page = two, document = edit(two, "mine ") } }
-	eq(world.ask(function(told) return book.change(mine, told) end).is, "failed", "one of them was changed")
+	local function edit(page, text) return world.value(function(told) return page.document.change({ { discriminator = "new text", block = text_block(page, ""), from_byte = 0, to_byte = 0, text = text } }, told) end).value end
+	local mine = { { discriminator = "new content", page = one, document = edit(one, "mine ") }, { discriminator = "new content", page = two, document = edit(two, "mine ") } }
+	eq(world.ask(function(told) return book.change(mine, told) end).discriminator, "failed", "one of them was changed")
 	same_raw(eq, own.raw(), before, "so none is")
-	eq(world.ask(function(told) return other.change({ { is = "removal", note = theirs.note } }, told) end).is, "failed", "nor is it removed")
+	eq(world.ask(function(told) return other.change({ { discriminator = "removal", note = theirs.note } }, told) end).discriminator, "failed", "nor is it removed")
 	-- Both write at the same time.
 	local done = {}
 	for i, own_book in ipairs({ book, other }) do own_book.write_down("written down by " .. i, function(result) done[i] = result end) end
 	world.run(function() return done[1] and done[2] end, function() return "both to be written down" end)
-	eq(done[1].is .. done[2].is, "donedone", "both are written: " .. (done[1].why or "") .. (done[2].why or ""))
+	eq(done[1].discriminator .. done[2].discriminator, "donedone", "both are written: " .. (done[1].why or "") .. (done[2].why or ""))
 	for i = 1, 2 do eq(#all_notes(world, book, property.conditions_from_search_text("written down by " .. i)), 1, "it's there: " .. i) end
 	assert(plain(page_of(world, book, "Two")):find("from somebody else", 1, true), "theirs is there")
 end
@@ -388,21 +388,21 @@ function CHECKS.joining(world, own, eq)
 	local book = own.notebook
 	add(world, book, "Both", { paragraph("one two three"), paragraph("last") })
 	local page = page_of(world, book, "Both")
-	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { is = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
+	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { discriminator = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
 	local mine = edit(page, "one", "1")
 	local other = own.again()
 	local theirs = page_of(world, other, "Both")
-	change(world, other, { { is = "new content", page = theirs, document = edit(theirs, "last", "the end") } })
-	eq(world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine } }, told) end).is, "failed", "not unless it's asked for")
-	local changed = change(world, book, { { is = "new content", page = page, document = mine, joins = true } })
+	change(world, other, { { discriminator = "new content", page = theirs, document = edit(theirs, "last", "the end") } })
+	eq(world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = mine } }, told) end).discriminator, "failed", "not unless it's asked for")
+	local changed = change(world, book, { { discriminator = "new content", page = page, document = mine, joins = true } })
 	eq((only(read(world, changed.notes[1])):gsub("\n+", "/")), "1 two three/the end", "both")
 	-- The same place.
 	page, theirs = page_of(world, book, "Both"), page_of(world, other, "Both")
 	mine = edit(page, "1 two", "one or two")
-	change(world, other, { { is = "new content", page = theirs, document = edit(theirs, "1 two", "nothing") } })
+	change(world, other, { { discriminator = "new content", page = theirs, document = edit(theirs, "1 two", "nothing") } })
 	local before = own.raw()
-	local result = world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine, joins = true } }, told) end)
-	eq(result.is, "failed", "both changed that")
+	local result = world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = mine, joins = true } }, told) end)
+	eq(result.discriminator, "failed", "both changed that")
 	assert(result.why:find("also changed elsewhere", 1, true), result.why)
 	same_raw(eq, own.raw(), before, "theirs stays")
 end
@@ -412,17 +412,17 @@ function CHECKS.several_new_ones(world, own, eq)
 	local book = own.notebook
 	add(world, book, "There", { paragraph("before") })
 	local before = own.raw()
-	local first, last = { is = "new note", title = "First", properties = { property.tag("new") } }, { is = "new note", title = "Last", properties = {} }
+	local first, last = { discriminator = "new note", title = "First", properties = { property.tag("new") } }, { discriminator = "new note", title = "Last", properties = {} }
 	local text, more, part = paragraph("To the last and its part, to itself, and to one that was there."), paragraph("Back to first."), heading(1, "Part")
 	first.blocks, last.blocks = { text, paragraph("Behind.") }, { part, more }
 	local function to(block, said, goal) local from, till = block.text:find(said, 1, true) return { block = block, from_byte = from - 1, to_byte = till, is_embedded = false, to = goal } end
-	first.links = { to(text, "the last", { is = "new note", note = last }), to(text, "its part", { is = "new note", note = last, block = part }), to(text, "itself", { is = "new note", note = first }), to(text, "one that was there", { is = "note", page = page_of(world, book, "There") }) }
-	last.links = { to(more, "first", { is = "new note", note = first }) }
+	first.links = { to(text, "the last", { discriminator = "new note", note = last }), to(text, "its part", { discriminator = "new note", note = last, block = part }), to(text, "itself", { discriminator = "new note", note = first }), to(text, "one that was there", { discriminator = "note", page = page_of(world, book, "There") }) }
+	last.links = { to(more, "first", { discriminator = "new note", note = first }) }
 	local foreseen = world.value(function(told) return book.foresee({ first, last }, told) end)
 	same_raw(eq, own.raw(), before, "nothing is written")
 	eq(#foreseen.losses, own.only_notes and 1 or 0, "lost: " .. (foreseen.losses[1] and foreseen.losses[1].why or ""))
 	eq(foreseen.pages[1].note.title .. " " .. #foreseen.pages[1].links .. " " .. #foreseen.pages[2].links, "First " .. (own.tags_are_links and 5 or 4) .. " 1", "as it would be")
-	eq(world.ask(foreseen.pages[1].note.read).is, "failed", "it isn't there")
+	eq(world.ask(foreseen.pages[1].note.read).discriminator, "failed", "it isn't there")
 	local changed = change(world, book, { first, last })
 	eq(#changed.notes .. " " .. #changed.losses, "2 " .. #foreseen.losses, "both")
 	local again = own.again()
@@ -430,7 +430,7 @@ function CHECKS.several_new_ones(world, own, eq)
 	eq(only(page):match("^[^\n]*"), text.text, "the text")
 	local goals = {}
 	for _, one in ipairs(page.links) do
-		if one.to.is ~= "note" then break end
+		if one.to.discriminator ~= "note" then break end
 		local spot = world.value(one.to.open)
 		goals[#goals + 1] = one.block.text:sub(one.from_byte + 1, one.to_byte) .. ": " .. spot.page.note.title .. (spot.block and " " .. spot.block.text or "")
 	end
@@ -445,17 +445,17 @@ function CHECKS.removing_and_undoing(world, own, eq)
 	local book = own.notebook
 	add(world, book, "Goal", { paragraph("here") })
 	add(world, book, "Start", { paragraph("To the goal.") })
-	change(world, book, { link(page_of(world, book, "Start"), "the goal", { is = "note", page = page_of(world, book, "Goal") }) })
+	change(world, book, { link(page_of(world, book, "Start"), "the goal", { discriminator = "note", page = page_of(world, book, "Goal") }) })
 	local before = own.raw()
 	local note = called(world, book, "Goal")
 	local changed = world.value(function(told) return notebooks.remove(book, note, told) end)
 	eq(titles(world, own.again()), "Start", "it's gone")
-	local target = page_of(world, book, "Start").links[1].to.is
+	local target = page_of(world, book, "Start").links[1].to.discriminator
 	assert(target == "nothing yet" or target == "unknown", "the link leads nowhere: " .. target)
-	eq(world.ask(note.read).is, "failed", "nothing to read")
+	eq(world.ask(note.read).discriminator, "failed", "nothing to read")
 	world.value(changed.undo)
 	if not own.gets_another_id then same_raw(eq, own.raw(), before, "it's back") end
-	eq(page_of(world, book, "Start").links[1].to.is, own.gets_another_id and target or "note", "and the link leads there")
+	eq(page_of(world, book, "Start").links[1].to.discriminator, own.gets_another_id and target or "note", "and the link leads there")
 end
 
 function CHECKS.writing_down(world, own, eq)
@@ -479,7 +479,7 @@ function CHECKS.days(world, own, eq)
 	eq(days.number(note.day), days.number(day), "its day")
 	assert(world.value(function(told) return own.again().note_of_day(day, told) end).title == note.title, "the same")
 	eq(#all_notes(world, book), 1, "only one")
-	eq(world.ask(function(told) return book.note_of_day({ year = 2026, month = 2, day = 30 }, told) end).is, "failed", "there is no such day")
+	eq(world.ask(function(told) return book.note_of_day({ year = 2026, month = 2, day = 30 }, told) end).discriminator, "failed", "there is no such day")
 end
 
 function CHECKS.tasks(world, own, eq)
@@ -500,14 +500,14 @@ function CHECKS.tasks(world, own, eq)
 	eq(done.title .. tostring(done.is_done), "water the plumstrue", "the second")
 	eq(world.value(done.reopen).is_done, false, "opened again")
 	if own.has_task_dates then
-		task = world.value(function(told) return list()[2].task.change({ due = { is = "day", day = { year = 2027, month = 1, day = 2 } }, priority = "high", labels = { "garden" }, title = "water #1 & all" }, told) end)
+		task = world.value(function(told) return list()[2].task.change({ due = { discriminator = "day", day = { year = 2027, month = 1, day = 2 } }, priority = "high", labels = { "garden" }, title = "water #1 & all" }, told) end)
 		eq(task.title .. " " .. task.priority .. " " .. table.concat(task.labels, ",") .. " " .. task.due.day.month, "water #1 & all high garden 1", "changed")
 		task = world.value(function(told) return task.change({ is_without_due = true, is_without_priority = true, labels = {} }, told) end)
 		assert(not task.due and not task.priority and #task.labels == 0 and task.title == "water #1 & all", "taken away")
 	end
 	world.value(list()[1].task.remove)
 	eq(#list(), 1, "removed")
-	if own.has_task_dates then eq(world.ask(later.finish).is, "failed", "it's another by now") end
+	if own.has_task_dates then eq(world.ask(later.finish).discriminator, "failed", "it's another by now") end
 end
 
 function CHECKS.files(world, own, eq)
@@ -520,10 +520,10 @@ function CHECKS.files(world, own, eq)
 	add(world, book, "Shows", { paragraph("Here it is: x") })
 	local page = page_of(world, book, "Shows")
 	local block = text_block(page, "Here it is")
-	change(world, book, { { is = "new link", page = page, block = block, from_byte = #block.text - 1, to_byte = #block.text, is_embedded = true, to = { is = "file", file = file } } })
+	change(world, book, { { discriminator = "new link", page = page, block = block, from_byte = #block.text - 1, to_byte = #block.text, is_embedded = true, to = { discriminator = "file", file = file } } })
 	page = page_of(world, own.again(), "Shows")
 	eq(#page.links, 1, "one link")
-	eq(page.links[1].to.is .. tostring(page.links[1].is_embedded), "filetrue", "it's shown")
+	eq(page.links[1].to.discriminator .. tostring(page.links[1].is_embedded), "filetrue", "it's shown")
 	eq(world.value(page.links[1].to.file.read), bytes, "the bytes")
 	eq(#all_notes(world, book), 1, "a file is no note")
 end
@@ -533,13 +533,13 @@ function CHECKS.hears_of_changes(world, own, eq)
 	if not book.follow_changes then return end
 	add(world, book, "First", { paragraph("x") })
 	local heard, is_started = {}, false
-	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, heard = function(one) heard[#heard + 1] = one.is .. " " .. one.note.title end })
+	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, heard = function(one) heard[#heard + 1] = one.discriminator .. " " .. one.note.title end })
 	world.run(function() return is_started end, function() return "following" end)
 	own.type("First", "more")
 	world.run(function() return heard[1] end, function() return "the change" end)
 	eq(heard[1], "changed First", "changed")
 	local other = own.again()
-	add(world, other, "Second", { paragraph("y") }, own.one_folder and { { is = "text", name = "folder", text = "new" } } or {})
+	add(world, other, "Second", { paragraph("y") }, own.one_folder and { { discriminator = "text", name = "folder", text = "new" } } or {})
 	world.run(function() for _, one in ipairs(heard) do if one == "added Second" then return true end end end, function() return "the new one: " .. table.concat(heard, ", ") end)
 	heard = {}
 	world.value(function(told) return notebooks.remove(other, called(world, other, "Second"), told) end)
@@ -556,7 +556,7 @@ function CHECKS_OF.obsidian(world, own, eq)
 	local page = page_of(world, own.notebook, "Start")
 	local goals = {}
 	for i, one in ipairs(page.links) do
-		if one.to.is ~= "note" then goals[i] = one.to.is .. " " .. (one.to.title or "")
+		if one.to.discriminator ~= "note" then goals[i] = one.to.discriminator .. " " .. (one.to.title or "")
 		else
 			local spot = world.value(one.to.open)
 			local where = values(spot.page.note, "folder") .. "/" .. spot.page.note.title
@@ -576,7 +576,7 @@ function CHECKS_OF.obsidian(world, own, eq)
 	eq(own.raw()["Notes/Goal 2.md"], before["Notes/Start.md"], "itself unchanged")
 	assert(own.raw()["Notes/Goal.md"]:find("related: \"[[Goal 2|s]]\"\nmore:\n  - '[[No]]' # x\n", 1, true), "a link in a property")
 	world.value(changed.undo)
-	local moved = change(world, own.notebook, { { is = "new properties", note = goal.note, taken = { { is = "text", name = "folder", text = "Notes" } }, put = { { is = "text", name = "folder", text = "Elsewhere" } } } })
+	local moved = change(world, own.notebook, { { discriminator = "new properties", note = goal.note, taken = { { discriminator = "text", name = "folder", text = "Notes" } }, put = { { discriminator = "text", name = "folder", text = "Elsewhere" } } } })
 	assert(own.raw()["Notes/Start.md"]:find("[[Elsewhere/Goal]] [[Elsewhere/Goal#Two the second]] [[Elsewhere/Goal#Three#Two|t]]", 1, true), own.raw()["Notes/Start.md"])
 	world.value(moved.undo)
 	eq(own.raw()["Notes/Start.md"], before["Notes/Start.md"], "back")
@@ -594,7 +594,7 @@ function CHECKS_OF.canvases(world, own, eq)
 	local page = page_of(world, book, "Plan")
 	eq(#page.board.board.items, 4, "the board")
 	local kinds = {}
-	for i, one in ipairs(page.links) do kinds[i] = one.to.is .. (one.is_embedded and " shown" or "") .. (one.to.is == "note" and " " .. tostring(world.value(one.to.open).block and world.value(one.to.open).block.text) or "") end
+	for i, one in ipairs(page.links) do kinds[i] = one.to.discriminator .. (one.is_embedded and " shown" or "") .. (one.to.discriminator == "note" and " " .. tostring(world.value(one.to.open).block and world.value(one.to.open).block.text) or "") end
 	eq(table.concat(kinds, ", "), "note shown Sorts, note Sorts, note nil, file shown", "links")
 	eq(#world.value(called(world, book, "Pears").list_links_here), 3, "what links here")
 	local changed = world.value(function(told) return notebooks.rename(book, called(world, book, "Pears"), "Big \195\164 pears", told) end)
@@ -602,17 +602,17 @@ function CHECKS_OF.canvases(world, own, eq)
 	world.value(changed.undo)
 	eq(own.raw()["Plan.canvas"], content, "undone")
 	local goal = page_of(world, book, "Pears")
-	changed = change(world, book, { { is = "new heading", page = goal, block = text_block(goal, "Sorts"), text = "Kinds" } })
+	changed = change(world, book, { { discriminator = "new heading", page = goal, block = text_block(goal, "Sorts"), text = "Kinds" } })
 	assert(own.raw()["Plan.canvas"]:find('"subpath":"#Kinds"', 1, true) and own.raw()["Plan.canvas"]:find("[[Pears#Kinds|the", 1, true), "a heading")
 	-- Changed as a board, and as nothing else.
 	page = page_of(world, book, "Plan")
 	assert(not page.document.change, "it's no text")
 	local board = assert(canvas_reader(world).change(page.board.content, require("boards.changing").removed(page.board.board, { page.board.board.items[3].id })))
-	change(world, book, { { is = "new board", page = page, board = board } })
+	change(world, book, { { discriminator = "new board", page = page, board = board } })
 	eq(#page_of(world, own.again(), "Plan").board.board.items, 2, "one is gone")
-	eq(world.ask(function(told) return book.change({ { is = "new board", page = goal, board = board } }, told) end).is, "failed", "a text is no board")
-	eq(world.ask(function(told) return notebooks.set(book, called(world, book, "Plan"), properties.tag("x"), told) end).is, "failed", "it has no properties")
-	changed = change(world, book, { { is = "new title", note = called(world, book, "Plan"), title = "Way" }, { is = "new note", title = "Empty", blocks = {}, properties = { { is = "text", name = "folder", text = "in" } }, board = canvas_reader(world).new() } })
+	eq(world.ask(function(told) return book.change({ { discriminator = "new board", page = goal, board = board } }, told) end).discriminator, "failed", "a text is no board")
+	eq(world.ask(function(told) return notebooks.set(book, called(world, book, "Plan"), properties.tag("x"), told) end).discriminator, "failed", "it has no properties")
+	changed = change(world, book, { { discriminator = "new title", note = called(world, book, "Plan"), title = "Way" }, { discriminator = "new note", title = "Empty", blocks = {}, properties = { { discriminator = "text", name = "folder", text = "in" } }, board = canvas_reader(world).new() } })
 	assert(own.raw()["Way.canvas"] and own.raw()["in/Empty.canvas"], "called as canvases are")
 	own.put("See.md", "![[Way.canvas]] [w](Way.canvas)\n")
 	world.value(function(told) return notebooks.rename(book, called(world, book, "Way"), "Path", told) end)
@@ -638,10 +638,10 @@ function CHECKS_OF.logseq(world, own, eq)
 	local page = page_of(world, book, "Dec 24th, 2026")
 	local goals = {}
 	for i, one in ipairs(page.links) do
-		if one.to.is == "note" then
+		if one.to.discriminator == "note" then
 			local spot = world.value(one.to.open)
 			goals[i] = spot.page.note.title .. (one.is_embedded and "!" or "") .. (spot.block and ":" .. spot.block.text or "")
-		else goals[i] = one.to.is end
+		else goals[i] = one.to.discriminator end
 	end
 	eq(table.concat(goals, "\n"), table.concat({ "Fruit", "Fruit", "a/b?:one", "a/b?", "a/b?:one", "Fruit!", "unknown", "Fruit" }, "\n"), "goals")
 	-- Everything that calls it by its name, and nothing else.
@@ -655,7 +655,7 @@ function CHECKS_OF.logseq(world, own, eq)
 	same_raw(eq, own.raw(), before, "undone")
 	-- What is said about a block.
 	local first = ab.document.blocks[1].items[2].blocks[1]
-	change(world, book, { { is = "new sayings", page = ab, block = first, taken = {}, put = { { is = "text", name = "note", text = "a word" } } } })
+	change(world, book, { { discriminator = "new sayings", page = ab, block = first, taken = {}, put = { { discriminator = "text", name = "note", text = "a word" } } } })
 	assert(own.raw()["pages/a___b%3F.md"]:find("\n- DONE it\n  note:: a word\n$"), own.raw()["pages/a___b%3F.md"])
 	-- What is typed is a text.
 	local text = "TODO [[x]] #y ((z)) {{q}} ==h== ^^i^^ [a](b) \\ `c`\nkey:: value\n- no list"
@@ -680,10 +680,10 @@ function CHECKS_OF.org(world, own, eq)
 	local other = page_of(world, book, "other")
 	local goals = {}
 	for i, one in ipairs(other.links) do
-		if one.to.is == "note" then
+		if one.to.discriminator == "note" then
 			local spot = world.value(one.to.open)
 			goals[i] = spot.page.note.title .. (spot.block and ":" .. documents.plain({ spot.block }):gsub("%s+", " "):gsub(" $", "") or spot.is_part_lost and " lost" or "")
-		else goals[i] = one.to.is .. " " .. (one.to.title or one.to.address or "") end
+		else goals[i] = one.to.discriminator .. " " .. (one.to.title or one.to.address or "") end
 	end
 	eq(table.concat(goals, "\n"), table.concat({ "Fruit", "Fruit:Pick pears [1/2]", "Fruit:Twice", "Fruit:Twice", "Fruit:A paragraph.", "Fruit:a b", "Fruit", "nothing yet None", "nothing yet none", "other:Own", "unknown ", "address https://example.org", "file " }, "\n"), "goals")
 	local before = own.raw()
@@ -699,22 +699,22 @@ function CHECKS_OF.org(world, own, eq)
 	same_raw(eq, own.raw(), before, "undone")
 	-- What is said about the file, and about a heading.
 	fruit = page_of(world, book, "Fruit")
-	change(world, book, { { is = "new properties", note = fruit.note, taken = { property.tag("food"), { is = "number", name = "rating", number = 3 } }, put = { property.tag("sweet"), { is = "text", name = "alias", text = "Third one" }, { is = "text", name = "color", text = "red" } } } })
+	change(world, book, { { discriminator = "new properties", note = fruit.note, taken = { property.tag("food"), { discriminator = "number", name = "rating", number = 3 } }, put = { property.tag("sweet"), { discriminator = "text", name = "alias", text = "Third one" }, { discriminator = "text", name = "color", text = "red" } } } })
 	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub(":food:garden:", ":sweet:garden:"):gsub(":RATING: 3\n", ""):gsub("Obst\n", "Obst \"Third one\"\n"):gsub("%]%[o%]%]\n", "][o]]\n:COLOR: red\n", 1)), "properties")
-	eq(world.ask(function(told) return book.change({ { is = "new properties", note = called(world, book, "Fruit"), taken = { property.tag("work") }, put = {} } }, told) end).is, "failed", "a tag of a heading")
+	eq(world.ask(function(told) return book.change({ { discriminator = "new properties", note = called(world, book, "Fruit"), taken = { property.tag("work") }, put = {} } }, told) end).discriminator, "failed", "a tag of a heading")
 	before = own.raw()
 	fruit = page_of(world, book, "Fruit")
-	change(world, book, { { is = "new sayings", page = fruit, block = text_block(fruit, "Pick"), taken = { property.tag("work") }, put = { property.tag("home"), { is = "text", name = "why", text = "ripe" } } } })
+	change(world, book, { { discriminator = "new sayings", page = fruit, block = text_block(fruit, "Pick"), taken = { property.tag("work") }, put = { property.tag("home"), { discriminator = "text", name = "why", text = "ripe" } } } })
 	eq(own.raw()["fruit.org"], (before["fruit.org"]:gsub(":work:", ":home:"):gsub("0:30\n", "0:30\n:WHY: ripe\n")), "a heading")
 	-- Links that are made here lead where they should.
-	add(world, book, "Goal [1]: x", { heading(1, "Plain part"), paragraph("one"), heading(2, "Same"), heading(2, "Same"), paragraph("- The paragraph."), { is = "code", language = "lua", text = "* x", marks = {} } })
+	add(world, book, "Goal [1]: x", { heading(1, "Plain part"), paragraph("one"), heading(2, "Same"), heading(2, "Same"), paragraph("- The paragraph."), { discriminator = "code", language = "lua", text = "* x", marks = {} } })
 	add(world, book, "From here", { paragraph("a b c d e f g h") })
 	local wanted = { "", "Plain part", "Same", "Same", "The paragraph", "* x", "\"" }
 	for i, letter in ipairs({ "a", "b", "c", "d", "e", "f" }) do
 		local goal, blocks = page_of(world, book, "Goal [1]: x"), nil
 		blocks = documents.texts(goal.document.blocks)
 		local at = ({ 0, 1, 3, 4, 5, 6 })[i]
-		change(world, book, { link(page_of(world, book, "From here"), letter, { is = "note", page = goal, block = blocks[at] }) })
+		change(world, book, { link(page_of(world, book, "From here"), letter, { discriminator = "note", page = goal, block = blocks[at] }) })
 	end
 	local page = page_of(world, book, "From here")
 	for i, one in ipairs(page.links) do
@@ -725,17 +725,17 @@ end
 
 function CHECKS_OF.our_store(world, own, eq)
 	local book = own.notebook
-	local all = { property.tag("a tag, with a comma"), { is = "time", name = "seen", unix_seconds = 1798286400.5 }, { is = "number", name = "seen", number = 0.1 }, { is = "yes or no", name = "good", is_so = false }, { is = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { is = "text", name = "seen", text = "1" } }
+	local all = { property.tag("a tag, with a comma"), { discriminator = "time", name = "seen", unix_seconds = 1798286400.5 }, { discriminator = "number", name = "seen", number = 0.1 }, { discriminator = "yes or no", name = "good", is_so = false }, { discriminator = "text", name = "Any \"name\"\\ at: all", text = "a\nb" }, { discriminator = "text", name = "seen", text = "1" } }
 	local note = add(world, book, "Everything", { paragraph("x") }, all)
 	eq(#note.properties, #all, "as many")
 	for _, one in ipairs(all) do
 		local found = false
-		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.is == one.is and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_so == one.is_true end
-		assert(found, one.name .. " " .. one.is)
+		for _, other in ipairs(called(world, own.again(), "Everything").properties) do found = found or other.name == one.name and other.discriminator == one.discriminator and other.text == one.text and other.number == one.number and other.unix_seconds == one.unix_seconds and other.is_so == one.is_true end
+		assert(found, one.name .. " " .. one.discriminator)
 	end
 	-- Only the thing itself has the title, so nothing else is written.
 	add(world, book, "Leads", { paragraph("there") })
-	change(world, book, { link(page_of(world, book, "Leads"), "there", { is = "note", page = page_of(world, book, "Everything") }) })
+	change(world, book, { link(page_of(world, book, "Leads"), "there", { discriminator = "note", page = page_of(world, book, "Everything") }) })
 	local before = own.raw()
 	eq(world.value(function(told) return notebooks.rename(book, called(world, book, "Everything"), "Other", told) end).count_others, 0, "others")
 	local count = 0
@@ -756,29 +756,29 @@ function CHECKS_OF.notion(world, own, eq)
 	eq(page.links[2].to.address, "https://example.org", "an address")
 	eq(values(page.note, "When") .. values(page.note, "Count") .. values(page.note, "Done"), "2026-12-263true", "what it says")
 	eq(values(called(world, book, "Spans"), "When"), "", "a span is no day")
-	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { is = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
-	change(world, book, { { is = "new content", page = page, document = edit(page, "Last", "The *end*, <b>") } })
+	local function edit(own_page, find, new) return world.value(function(told) return own_page.document.change({ { discriminator = "new text", block = text_block(own_page, find), from_byte = 0, to_byte = #find, text = new } }, told) end).value end
+	change(world, book, { { discriminator = "new content", page = page, document = edit(page, "Last", "The *end*, <b>") } })
 	eq(there.pages["00000002-1111-4111-8111-000000000002"].text, (text:gsub("Last%.$", "The \\*end\\*, \\<b>.")), "only this was changed")
 	eq(plain(page_of(world, book, "Main")):match("The .*$"):gsub("%s+$", ""), "The *end*, <b>.", "and it's read so")
 	-- What a column takes.
 	local function set(title, one) return world.ask(function(told) return notebooks.set(book, called(world, book, title), one, told) end) end
-	for _, one in ipairs({ { is = "text", name = "When", text = "2026-02-30" }, { is = "text", name = "Count", text = "3" }, { is = "text", name = "Stage", text = "a, b" }, { is = "text", name = "nowhere", text = "x" } }) do eq(set("Sub", one).is, "failed", one.name) end
-	set("Sub", { is = "time", name = "When", unix_seconds = NOW })
+	for _, one in ipairs({ { discriminator = "text", name = "When", text = "2026-02-30" }, { discriminator = "text", name = "Count", text = "3" }, { discriminator = "text", name = "Stage", text = "a, b" }, { discriminator = "text", name = "nowhere", text = "x" } }) do eq(set("Sub", one).discriminator, "failed", one.name) end
+	set("Sub", { discriminator = "time", name = "When", unix_seconds = NOW })
 	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.When.start, require("documents.dates").write(NOW), "a time")
 	local long = ("ä"):rep(3000)
-	eq(set("Sub", { is = "text", name = "Kind", text = long }).is, "done", "a long text")
+	eq(set("Sub", { discriminator = "text", name = "Kind", text = long }).discriminator, "done", "a long text")
 	eq(there.pages["00000001-1111-4111-8111-000000000001"].values.Kind, long, "all of it")
 	-- A page inside of another goes only if somebody says so to Notion.
 	page = page_of(world, book, "Main")
-	local short = world.value(function(told) return page.document.change({ { is = "removal", block = page.links[3].block } }, told) end)
-	local result = world.ask(function(told) return book.change({ { is = "new content", page = page, document = short.value } }, told) end)
-	eq(result.is, "failed", "it would be lost")
+	local short = world.value(function(told) return page.document.change({ { discriminator = "removal", block = page.links[3].block } }, told) end)
+	local result = world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = short.value } }, told) end)
+	eq(result.discriminator, "failed", "it would be lost")
 	assert(result.why:find("child pages", 1, true), result.why)
 	-- Too many requests, and then too many for too long.
 	there.refuse_next = 2
 	eq(#all_notes(world, book), 3, "asked again")
 	there.refuse_next = 100
-	eq(world.ask(function(told) return book.find_items({}, told) end).is, "not now", "not now")
+	eq(world.ask(function(told) return book.find_items({}, told) end).discriminator, "not now", "not now")
 	there.refuse_next = 0
 	-- Somebody writes between looking and writing: in the middle nothing is changed, and behind it stays.
 	for _, theirs in ipairs({ "Mind <that>", "added" }) do
@@ -793,7 +793,7 @@ function CHECKS_OF.notion(world, own, eq)
 			end
 			return first(name, arguments, hearing)
 		end
-		eq(world.ask(function(told) return book.change({ { is = "new content", page = page, document = mine } }, told) end).is, theirs == "added" and "done" or "failed", theirs)
+		eq(world.ask(function(told) return book.change({ { discriminator = "new content", page = page, document = mine } }, told) end).discriminator, theirs == "added" and "done" or "failed", theirs)
 		own.connection.call = first
 	end
 	local now = there.pages["00000002-1111-4111-8111-000000000002"].text
@@ -830,16 +830,16 @@ function CHECKS.moving(world, own, eq)
 	assert(plain(pears):find("Williams and Conference, see the dried ones, Plums and Not yet.", 1, true), plain(pears))
 	local spots = {}
 	for _, link in ipairs(pears.links) do
-		if link.to.is == "note" then
+		if link.to.discriminator == "note" then
 			local spot = world.value(link.to.open)
 			spots[#spots + 1] = spot.page.note.title .. (spot.block and " " .. spot.block.text or "")
-		elseif link.to.is == "nothing yet" and link.to.title ~= "fruit" then spots[#spots + 1] = link.to.title end
+		elseif link.to.discriminator == "nothing yet" and link.to.title ~= "fruit" then spots[#spots + 1] = link.to.title end
 	end
 	eq(table.concat(spots, ", "), (own.only_notes and "Plums" or "Plums Dried") .. ", Plums" .. (own.links_need_a_note and "" or ", Not yet"), "links")
 	eq(world.value(plums.links[1].to.open).page.note.title, "Pears", "and back")
 	if own.notebook.add_file then
 		local shown
-		for _, link in ipairs(plums.links) do if link.to.is == "file" then shown = link end end
+		for _, link in ipairs(plums.links) do if link.to.discriminator == "file" then shown = link end end
 		assert(shown and shown.is_embedded, "it's shown")
 		eq(world.value(shown.to.file.read), MOVED["a pear.png"], "the picture")
 	end
@@ -874,12 +874,12 @@ end
 
 -- The first one isn't there now, so the second one gets it.
 function CHECKS_OF.writing_down_somewhere(world, own, eq)
-	local away = { name = "away", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "not now", error_message = "no network" }) end }
-	local unclear = { name = "unclear", write_down = function(_, told) return results.deliver_later(world.tools, told, { is = "unclear", error_message = "who knows" }) end }
+	local away = { name = "away", write_down = function(_, told) return results.deliver_later(world.tools, told, { discriminator = "not now", error_message = "no network" }) end }
+	local unclear = { name = "unclear", write_down = function(_, told) return results.deliver_later(world.tools, told, { discriminator = "unclear", error_message = "who knows" }) end }
 	local note = world.value(function(told) return notebooks.write_down({ away, own.notebook }, "a thought", told) end)
 	assert(plain(read(world, note)):find("a thought", 1, true), "written")
-	eq(world.ask(function(told) return notebooks.write_down({ unclear, own.notebook }, "another", told) end).is, "unclear", "not twice")
-	eq(world.ask(function(told) return notebooks.write_down({ away }, "another", told) end).is, "not now", "none")
+	eq(world.ask(function(told) return notebooks.write_down({ unclear, own.notebook }, "another", told) end).discriminator, "unclear", "not twice")
+	eq(world.ask(function(told) return notebooks.write_down({ away }, "another", told) end).discriminator, "not now", "none")
 	eq(#all_notes(world, own.notebook, property.conditions_from_search_text("another")), 0, "nowhere")
 	own.put("To do.md", "- [ ] sow \240\159\147\133 2026-12-27\n- [x] reap\n")
 	local list = world.value(notebooks.task_list(own.notebook).list_tasks).value

@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "ec0416f6"
+local VERSION = "76bfd570"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local UnreadText_of = weak.create() --: is(UnreadText_of, weak.WeakTable(carried.Entry, property.UnreadText))
@@ -19,13 +19,13 @@ function M.Text(_)
 		--: is(value, property.Text)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"text\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"text\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Text)
 		local f = values.fields(value)
-		return { is = "text", name = carried.text.read(f.name), text = carried.content.read(f.text) }
+		return { discriminator = "text", name = carried.text.read(f.name), text = carried.content.read(f.text) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -82,13 +82,13 @@ function M.NumberProperty(_)
 		--: is(value, property.NumberProperty)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"number\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"number\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("number", carried.number.write(value.number, way .. "/number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.NumberProperty)
 		local f = values.fields(value)
-		return { is = "number", name = carried.text.read(f.name), number = carried.number.read(f.number) }
+		return { discriminator = "number", name = carried.text.read(f.name), number = carried.number.read(f.number) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -104,13 +104,13 @@ function M.Time(_)
 		--: is(value, property.Time)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"time\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("unix_seconds", carried.number.write(value.unix_seconds, way .. "/unix_seconds")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"time\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("unix_seconds", carried.number.write(value.unix_seconds, way .. "/unix_seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Time)
 		local f = values.fields(value)
-		return { is = "time", name = carried.text.read(f.name), unix_seconds = carried.number.read(f.unix_seconds) }
+		return { discriminator = "time", name = carried.text.read(f.name), unix_seconds = carried.number.read(f.unix_seconds) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -126,13 +126,13 @@ function M.YesOrNo(_)
 		--: is(value, property.YesOrNo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"yes or no\""), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.YesOrNo)
 		local f = values.fields(value)
-		return { is = "yes or no", name = carried.text.read(f.name), is_true = carried.boolean.read(f.is_true) }
+		return { discriminator = "yes or no", name = carried.text.read(f.name), is_true = carried.boolean.read(f.is_true) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -148,15 +148,15 @@ function M.Property(side)
 		--: is(value, property.Property)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "text" then return M.Text(side).write(value, way) end
-		if value.is == "number" then return M.NumberProperty(side).write(value, way) end
-		if value.is == "time" then return M.Time(side).write(value, way) end
+		if value.discriminator == "text" then return M.Text(side).write(value, way) end
+		if value.discriminator == "number" then return M.NumberProperty(side).write(value, way) end
+		if value.discriminator == "time" then return M.Time(side).write(value, way) end
 		return M.YesOrNo(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Property)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "text" then return M.Text(side).read(value) end
 		if which == "number" then return M.NumberProperty(side).read(value) end
 		if which == "time" then return M.Time(side).read(value) end
@@ -166,9 +166,9 @@ function M.Property(side)
 	local function key(value)
 		--: is(value, property.Property)
 		--: returns(Optional(String))
-		if value.is == "text" then return M.Text(side).key(value) end
-		if value.is == "number" then return M.NumberProperty(side).key(value) end
-		if value.is == "time" then return M.Time(side).key(value) end
+		if value.discriminator == "text" then return M.Text(side).key(value) end
+		if value.discriminator == "number" then return M.NumberProperty(side).key(value) end
+		if value.discriminator == "time" then return M.Time(side).key(value) end
 		return M.YesOrNo(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }
@@ -181,13 +181,13 @@ function M.Has(_)
 		--: is(value, property.Has)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"has\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"has\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Has)
 		local f = values.fields(value)
-		return { is = "has", name = carried.text.read(f.name) }
+		return { discriminator = "has", name = carried.text.read(f.name) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -203,13 +203,13 @@ function M.TextContains(_)
 		--: is(value, property.TextContains)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"text has\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"text has\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.TextContains)
 		local f = values.fields(value)
-		return { is = "text has", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
+		return { discriminator = "text has", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -225,13 +225,13 @@ function M.TextEquals(_)
 		--: is(value, property.TextEquals)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"text is\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"text is\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.TextEquals)
 		local f = values.fields(value)
-		return { is = "text is", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
+		return { discriminator = "text is", name = carried.optional(carried.text).read(f.name), text = carried.content.read(f.text) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -247,13 +247,13 @@ function M.NumberFromTo(_)
 		--: is(value, property.NumberFromTo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("min_number", carried.optional(carried.number).write(value.min_number, way .. "/min_number")), carried.field("max_number", carried.optional(carried.number).write(value.max_number, way .. "/max_number")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"number from to\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("min_number", carried.optional(carried.number).write(value.min_number, way .. "/min_number")), carried.field("max_number", carried.optional(carried.number).write(value.max_number, way .. "/max_number")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.NumberFromTo)
 		local f = values.fields(value)
-		return { is = "number from to", name = carried.optional(carried.text).read(f.name), min_number = carried.optional(carried.number).read(f.min_number), max_number = carried.optional(carried.number).read(f.max_number) }
+		return { discriminator = "number from to", name = carried.optional(carried.text).read(f.name), min_number = carried.optional(carried.number).read(f.min_number), max_number = carried.optional(carried.number).read(f.max_number) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -269,13 +269,13 @@ function M.TimeFromBefore(_)
 		--: is(value, property.TimeFromBefore)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"time from before\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("from_unix_seconds", carried.optional(carried.number).write(value.from_unix_seconds, way .. "/from_unix_seconds")), carried.field("before_unix_seconds", carried.optional(carried.number).write(value.before_unix_seconds, way .. "/before_unix_seconds")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"time from before\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("from_unix_seconds", carried.optional(carried.number).write(value.from_unix_seconds, way .. "/from_unix_seconds")), carried.field("before_unix_seconds", carried.optional(carried.number).write(value.before_unix_seconds, way .. "/before_unix_seconds")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.TimeFromBefore)
 		local f = values.fields(value)
-		return { is = "time from before", name = carried.optional(carried.text).read(f.name), from_unix_seconds = carried.optional(carried.number).read(f.from_unix_seconds), before_unix_seconds = carried.optional(carried.number).read(f.before_unix_seconds) }
+		return { discriminator = "time from before", name = carried.optional(carried.text).read(f.name), from_unix_seconds = carried.optional(carried.number).read(f.from_unix_seconds), before_unix_seconds = carried.optional(carried.number).read(f.before_unix_seconds) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -291,13 +291,13 @@ function M.IsSo(_)
 		--: is(value, property.IsSo)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"is so\""), carried.field("name", carried.optional(carried.text).write(value.name, way .. "/name")), carried.field("is_true", carried.boolean.write(value.is_true, way .. "/is_true")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.IsSo)
 		local f = values.fields(value)
-		return { is = "is so", name = carried.optional(carried.text).read(f.name), is_true = carried.boolean.read(f.is_true) }
+		return { discriminator = "is so", name = carried.optional(carried.text).read(f.name), is_true = carried.boolean.read(f.is_true) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -313,13 +313,13 @@ function M.Not(side)
 		--: is(value, property.Not)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"not\""), carried.field("condition", M.Condition(side).write(value.condition, way .. "/condition")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"not\""), carried.field("condition", M.Condition(side).write(value.condition, way .. "/condition")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Not)
 		local f = values.fields(value)
-		return { is = "not", condition = M.Condition(side).read(f.condition) }
+		return { discriminator = "not", condition = M.Condition(side).read(f.condition) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -335,13 +335,13 @@ function M.AnyOf(side)
 		--: is(value, property.AnyOf)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"any of\""), carried.field("conditions", carried.list(M.Condition(side), side).write(value.conditions, way .. "/conditions")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"any of\""), carried.field("conditions", carried.list(M.Condition(side), side).write(value.conditions, way .. "/conditions")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.AnyOf)
 		local f = values.fields(value)
-		return { is = "any of", conditions = carried.list(M.Condition(side), side).read(f.conditions) }
+		return { discriminator = "any of", conditions = carried.list(M.Condition(side), side).read(f.conditions) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -357,19 +357,19 @@ function M.Condition(side)
 		--: is(value, property.Condition)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "has" then return M.Has(side).write(value, way) end
-		if value.is == "text has" then return M.TextContains(side).write(value, way) end
-		if value.is == "text is" then return M.TextEquals(side).write(value, way) end
-		if value.is == "number from to" then return M.NumberFromTo(side).write(value, way) end
-		if value.is == "time from before" then return M.TimeFromBefore(side).write(value, way) end
-		if value.is == "is so" then return M.IsSo(side).write(value, way) end
-		if value.is == "not" then return M.Not(side).write(value, way) end
+		if value.discriminator == "has" then return M.Has(side).write(value, way) end
+		if value.discriminator == "text has" then return M.TextContains(side).write(value, way) end
+		if value.discriminator == "text is" then return M.TextEquals(side).write(value, way) end
+		if value.discriminator == "number from to" then return M.NumberFromTo(side).write(value, way) end
+		if value.discriminator == "time from before" then return M.TimeFromBefore(side).write(value, way) end
+		if value.discriminator == "is so" then return M.IsSo(side).write(value, way) end
+		if value.discriminator == "not" then return M.Not(side).write(value, way) end
 		return M.AnyOf(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(property.Condition)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "has" then return M.Has(side).read(value) end
 		if which == "text has" then return M.TextContains(side).read(value) end
 		if which == "text is" then return M.TextEquals(side).read(value) end
@@ -383,13 +383,13 @@ function M.Condition(side)
 	local function key(value)
 		--: is(value, property.Condition)
 		--: returns(Optional(String))
-		if value.is == "has" then return M.Has(side).key(value) end
-		if value.is == "text has" then return M.TextContains(side).key(value) end
-		if value.is == "text is" then return M.TextEquals(side).key(value) end
-		if value.is == "number from to" then return M.NumberFromTo(side).key(value) end
-		if value.is == "time from before" then return M.TimeFromBefore(side).key(value) end
-		if value.is == "is so" then return M.IsSo(side).key(value) end
-		if value.is == "not" then return M.Not(side).key(value) end
+		if value.discriminator == "has" then return M.Has(side).key(value) end
+		if value.discriminator == "text has" then return M.TextContains(side).key(value) end
+		if value.discriminator == "text is" then return M.TextEquals(side).key(value) end
+		if value.discriminator == "number from to" then return M.NumberFromTo(side).key(value) end
+		if value.discriminator == "time from before" then return M.TimeFromBefore(side).key(value) end
+		if value.discriminator == "is so" then return M.IsSo(side).key(value) end
+		if value.discriminator == "not" then return M.Not(side).key(value) end
 		return M.AnyOf(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }

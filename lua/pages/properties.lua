@@ -24,7 +24,7 @@ local M = {}
 -- raised: how far above the line's baseline, for vertical_align "length". underlines: those of all around it that go through its text.
 -- size_word: which word its size comes from, "" if none does. has_own_size: it doesn't go by any size around it. opacity: of all of it. quotes: those that open and close, for each depth; nil: what the language has. canvas: "light" or "dark", what color-scheme came to. pieces: of `content`, for what comes before and after; nil: normal.
 --: Decoration = { line = OneOf("underline", "overline", "line-through"), style = String, color = Number, thickness = Optional(Number), size = Number, offset = Optional(Number) }
---: Piece = { is = OneOf("text", "open", "close"), text = String }
+--: Piece = { discriminator = OneOf("text", "open", "close"), text = String }
 --: Style = { display = Display, is_rtl = Boolean, margin_top = Optional(Length), margin_right = Optional(Length), margin_bottom = Optional(Length), margin_left = Optional(Length), padding_top = Length, padding_right = Length, padding_bottom = Length, padding_left = Length, border_top = Edge, border_right = Edge, border_bottom = Edge, border_left = Edge, corner_top_left = Corner, corner_top_right = Corner, corner_bottom_right = Corner, corner_bottom_left = Corner, width = Optional(Length), height = Optional(Length), least_w = Length, most_w = Optional(Length), least_h = Length, most_h = Optional(Length), has_border_box = Boolean, color = Number, background = Number, font_size = Number, families = List(String), weight = Number, is_italic = Boolean, line_factor = Optional(Number), line_px = Optional(Number), letter_px = Number, word_px = Number, align = String, indent = Length, transform = String, decorations = List(Decoration), own_lines = List(String), line_style = String, line_color = Optional(Number), line_thickness = Optional(values.Sum), line_offset = Optional(Number), white_space = String, wrap_anywhere = String, word_break = String, tab = Number, tab_px = Optional(Number), vertical_align = String, raised = Length, bullet = String, bullet_text = String, is_bullet_inside = Boolean, is_collapsed = Boolean, spacing_x = Number, spacing_y = Number, is_caption_below = Boolean, hides_empty = Boolean, is_fixed_table = Boolean, is_visible = Boolean, overflow_x = String, overflow_y = String, opacity = Number, shadows = List(Shadow), text_shadows = List(Shadow), pieces = Optional(List(Piece)), quotes = Optional(List(String)), isolates = String, size_word = String, has_own_size = Boolean, canvas = OneOf("light", "dark"), hyphens = String, is_centered_inside = Boolean, float = String, clear = String, is_positioned = Boolean, is_moved = Boolean, has_usual_top = Boolean, has_usual_bottom = Boolean }
 
 -- What a value needs to know of where it is. style: of this element, as far as it is known by now. parent: of the one around it. is_dark: what the person wants.
@@ -573,9 +573,9 @@ define("content", PASSED, function(to, from) to.pieces = from.pieces end, functi
 	--: is(pieces, List(Piece))
 	for _, one in ipairs(words) do
 		local name = one.token_type == "ident" and one.text:lower() or ""
-		if one.token_type == "string" then pieces[#pieces + 1] = { is = "text", text = one.text }
-		elseif name == "open-quote" then pieces[#pieces + 1] = { is = "open", text = "" }
-		elseif name == "close-quote" then pieces[#pieces + 1] = { is = "close", text = "" }
+		if one.token_type == "string" then pieces[#pieces + 1] = { discriminator = "text", text = one.text }
+		elseif name == "open-quote" then pieces[#pieces + 1] = { discriminator = "open", text = "" }
+		elseif name == "close-quote" then pieces[#pieces + 1] = { discriminator = "close", text = "" }
 		elseif one.token_type ~= "space" then return nil end
 	end
 	return function(on) on.style.pieces = pieces end

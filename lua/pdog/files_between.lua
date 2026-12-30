@@ -53,10 +53,10 @@ return function(o)
 			if not name then return next_(nil, from) end
 			local is_last = not names[i + 1]
 			steps.set_current_operation(folders.find_seen(from, name, is_last and seen or nil, function(found)
-				if found.is ~= "done" then return fail(results.error_message_from_result(found)) end
+				if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 				local entry = found.value
 				if is_last then return next_(entry, from) end
-				if entry.is ~= "folder" then return fail("“" .. name .. "” isn't a folder.") end
+				if entry.discriminator ~= "folder" then return fail("“" .. name .. "” isn't a folder.") end
 				go_on(entry, i + 1)
 			end))
 		end
@@ -88,22 +88,22 @@ return function(o)
 			steps.set_current_operation(running)
 		end
 		steps.set_current_operation(to.open(function(target_opened)
-			if target_opened.is ~= "done" then return fail(results.error_message_from_result(target_opened)) end
+			if target_opened.discriminator ~= "done" then return fail(results.error_message_from_result(target_opened)) end
 			find_below(steps, target_opened.value, to.names, nil, fail, function(into, top)
 				local target = top --: is(target, folders.Folder)
 				if into then
-					if into.is ~= "folder" then return fail("“" .. into.name .. "” isn't a folder.") end
+					if into.discriminator ~= "folder" then return fail("“" .. into.name .. "” isn't a folder.") end
 					target = into
 				end
 				steps.set_current_operation(from.open(function(source_opened)
-					if source_opened.is ~= "done" then return fail(results.error_message_from_result(source_opened)) end
+					if source_opened.discriminator ~= "done" then return fail(results.error_message_from_result(source_opened)) end
 					find_below(steps, source_opened.value, from.names, seen ~= "" and seen or nil, fail, function(entry)
-						if not entry or (entry.is ~= "file" and entry.is ~= "folder") then return fail(takes and "Only files and folders can be moved between these places." or "Only files and folders can be copied between these places.") end
-						if entry.is == "file" then
+						if not entry or (entry.discriminator ~= "file" and entry.discriminator ~= "folder") then return fail(takes and "Only files and folders can be moved between these places." or "Only files and folders can be copied between these places.") end
+						if entry.discriminator == "file" then
 							local place = { folder = target, name = name } --: is(place, folders.EntryDestination)
 							local function copied(result)
 								--: is(result, results.Result(results.WithDataLosses(folders.PlacedFile)))
-								if result.is ~= "done" then return fail(results.error_message_from_result(result)) end
+								if result.discriminator ~= "done" then return fail(results.error_message_from_result(result)) end
 								told(nil, result.value.losses, nil)
 							end
 							--: is(copied, results.ResultCallback(results.WithDataLosses(folders.PlacedFile)))
@@ -111,17 +111,17 @@ return function(o)
 						end
 						local part = name .. ".part"
 						follow(folders.copy_folder(entry, { folder = target, name = part }, nil, function(copied)
-							if copied.is ~= "done" then return told(results.error_message_from_result(copied), {}, part) end
+							if copied.discriminator ~= "done" then return told(results.error_message_from_result(copied), {}, part) end
 							local rename = copied.value.value.rename
 							if not rename then return told("It can't be renamed there.", {}, part) end
 							steps.set_current_operation(rename(name, function(renamed)
-								if renamed.is ~= "done" then return told(results.error_message_from_result(renamed), {}, part) end
+								if renamed.discriminator ~= "done" then return told(results.error_message_from_result(renamed), {}, part) end
 								local losses = copied.value.losses
 								if not takes then return told(nil, losses, nil) end
 								-- Only now that all of it is there under its name. If something was lost on the way, the original stays.
 								if #losses > 0 then return told("“" .. one.name .. "” was copied, but not everything of it, so the original was kept.", losses, nil) end
 								steps.set_current_operation(folders.remove_with_contents(entry, function(removed)
-									if removed.is ~= "done" then return told("“" .. one.name .. "” was copied, but the original wasn't removed: " .. results.error_message_from_result(removed), losses, nil) end
+									if removed.discriminator ~= "done" then return told("“" .. one.name .. "” was copied, but the original wasn't removed: " .. results.error_message_from_result(removed), losses, nil) end
 									told(nil, losses, nil)
 								end))
 							end))

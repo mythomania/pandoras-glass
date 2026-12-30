@@ -41,12 +41,12 @@ function M.new(browser)
 		--: is(fields, Map(String, Json))
 		--: returns()
 		local own = socket
-		if own and own.readyState == OPEN then own.send(json.write({ is = "object", fields = fields })) end
+		if own and own.readyState == OPEN then own.send(json.write({ discriminator = "object", fields = fields })) end
 	end
 	local function say_follow(one)
 		--: is(one, Followed)
 		--: returns()
-		say({ is = "follow", id = one.id, at = one.at, name = one.name })
+		say({ discriminator = "follow", id = one.id, at = one.at, name = one.name })
 	end
 	-- As they are now, since hearing of it can change them.
 	local function all_followed()
@@ -71,17 +71,17 @@ function M.new(browser)
 		--: is(one, Followed); is(why, String)
 		--: returns()
 		one.is_interrupted = true
-		one.hear({ is = "interrupted", error_message = why })
+		one.hear({ discriminator = "interrupted", error_message = why })
 	end
 
 	local function deal(data)
 		--: is(data, String)
 		--: returns()
 		local said = json.read(data)
-		if type(said) ~= "table" or said.is ~= "object" then return end
+		if type(said) ~= "table" or said.discriminator ~= "object" then return end
 		local f = said.fields
-		local is, call, id, why, value = f.is, f.call, f.id, f.why, f.value
-		if is == "here" then return say({ is = "here" }) end
+		local is, call, id, why, value = f.discriminator, f.call, f.id, f.why, f.value
+		if is == "here" then return say({ discriminator = "here" }) end
 		if type(call) == "string" then
 			local count, total, unit = f.done, f.total, f.unit
 			if is == "ready" then
@@ -99,8 +99,8 @@ function M.new(browser)
 			-- What was said while nobody was connected, the computer doesn't know of.
 			local can_have_missed_some = one.has_started or f.can_have_missed_some == true
 			one.has_started, one.is_interrupted = true, false
-			one.hear({ is = "started", can_have_missed_events = can_have_missed_some })
-		elseif is == "heard" and value ~= nil then one.hear({ is = "heard", value = value })
+			one.hear({ discriminator = "started", can_have_missed_events = can_have_missed_some })
+		elseif is == "heard" and value ~= nil then one.hear({ discriminator = "heard", value = value })
 		elseif is == "interrupted" and type(why) == "string" then interrupt(one, why) end
 	end
 
@@ -139,7 +139,7 @@ function M.new(browser)
 			if socket ~= own then return own.close() end
 			wait_ms, broken_since = SOONEST_MS, nil
 			for _, one in pairs(followed) do say_follow(one) end
-			for call in pairs(waiting) do say({ is = "wait", call = call }) end
+			for call in pairs(waiting) do say({ discriminator = "wait", call = call }) end
 		end)
 		own.listen.message(function(e)
 			if socket ~= own then return end
@@ -177,7 +177,7 @@ function M.new(browser)
 		return { cancel = function()
 			if not followed[one.id] then return end
 			followed[one.id] = nil
-			say({ is = "leave", id = one.id })
+			say({ discriminator = "leave", id = one.id })
 			look()
 		end, follow_progress = nil }
 	end, wait_for = function(call, progress, signal, ready)
@@ -192,7 +192,7 @@ function M.new(browser)
 			look()
 			ready()
 		end
-		if not all then say({ is = "wait", call = call }) end
+		if not all then say({ discriminator = "wait", call = call }) end
 		local now = all or {}
 		now[#now + 1] = own
 		waiting[call] = now

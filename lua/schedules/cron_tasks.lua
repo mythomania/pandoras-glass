@@ -102,11 +102,11 @@ return function(options)
 		--: is(next_, Function({ files.File, String }, {}))
 		--: returns()
 		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
-			if found.is ~= "done" then return fail(found) end
+			if found.discriminator ~= "done" then return fail(found) end
 			local placed = found.value
-			if placed.is ~= "file" then return fail(results.failed(options.name .. " is no file")) end
+			if placed.discriminator ~= "file" then return fail(results.failed(options.name .. " is no file")) end
 			local file = placed.file
-			steps.set_current_operation(file.read(function(content) if content.is == "done" then next_(file, content.value) else fail(content) end end))
+			steps.set_current_operation(file.read(function(content) if content.discriminator == "done" then next_(file, content.value) else fail(content) end end))
 		end))
 	end
 
@@ -157,7 +157,7 @@ return function(options)
 					local replace = file.replace
 					if not replace then return told(results.failed("the crontab can't be written")) end
 					steps.set_current_operation(replace(table.concat(lines, "\n") .. "\n", function(replaced)
-						if replaced.is == "done" then told(results.success_without_value) else told(replaced) end
+						if replaced.discriminator == "done" then told(results.success_without_value) else told(replaced) end
 					end))
 				end)
 				return steps.operation
@@ -171,7 +171,7 @@ return function(options)
 			local plan = { changes = {}, losses = {}, unknowns = {}, download_bytes = nil, carry_out = plans.once(tools, function(hear) return results.deliver_later(tools, hear, results.success_without_value) end), discard = nil } --: is(plan, plans.Plan)
 			if whether ~= reports then
 				local to = (is_held and HELD or "") .. plain:sub(1, #plain - #command) .. (whether and REPORT .. command or command:sub(#REPORT + 1))
-				plan.changes[1] = { is = "changes", label = "a line in the crontab " .. options.name, previous_value = line.text, new_value = to, waits_for_restart = false }
+				plan.changes[1] = { discriminator = "changes", label = "a line in the crontab " .. options.name, previous_value = line.text, new_value = to, waits_for_restart = false }
 				if whether then
 					plan.unknowns[1] = "whether cron finds the program `logger`: without it nothing is noted"
 					if name_of_it:find("%f[%w_]exec%f[^%w_]") or name_of_it:find("%f[%w_]trap%f[^%w_]") then
@@ -204,13 +204,13 @@ return function(options)
 				--: returns()
 				steps.set_current_operation(results.list_all(function(hear) return own_log.find_entries({ condition }, hear) end, function(found)
 					--: is(found, results.Result(List(logs.Entry)))
-					if found.is == "done" then next_(found.value) else told(found) end
+					if found.discriminator == "done" then next_(found.value) else told(found) end
 				end))
 			end
-			find({ is = "text has", name = "text", text = "(" .. user .. ") CMD" }, function(said)
-				find({ is = "text has", name = "text", text = "(CRON) STARTUP" }, function(starts)
+			find({ discriminator = "text has", name = "text", text = "(" .. user .. ") CMD" }, function(said)
+				find({ discriminator = "text has", name = "text", text = "(CRON) STARTUP" }, function(starts)
 					-- After the others, so that no report is missing of what they say has ended.
-					find({ is = "text is", name = "program_name", text = REPORTER }, function(reported)
+					find({ discriminator = "text is", name = "program_name", text = REPORTER }, function(reported)
 						told(results.success(history_of(said, starts, reported, user, { logged(name_of_it), logged(REPORT .. name_of_it) })))
 					end)
 				end)
@@ -230,7 +230,7 @@ return function(options)
 			end
 			local reason = why or "it can't be started"
 			if own then return results.deliver_later(tools, told, results.success_without_value) end
-			if refusal == "not_now" then return results.deliver_later(tools, told, { is = "not now", error_message = reason, again_in_ms = nil }) end
+			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, again_in_ms = nil }) end
 			return results.deliver_later(tools, told, results.failed(reason))
 		end, holding = can_write and { is_held = is_held, hold = changing(HELD .. plain, nil), let_go = changing(plain, nil) } or nil, noting_ends = noting }
 		--: is(task, tasks.Task)

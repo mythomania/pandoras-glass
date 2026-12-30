@@ -209,7 +209,7 @@ function M.write(scene, to)
 		flag(material.is_unlit)
 	end
 	for _, camera in ipairs(scene.cameras) do
-		if camera.kind == "perspective" then
+		if camera.discriminator == "perspective" then
 			number(1)
 			text(camera.name)
 			number(camera.vertical_field_of_view)
@@ -504,10 +504,10 @@ function M.read(from, most_made)
 		local kind, name = take(), text()
 		if kind == 1 then
 			local vertical_field_of_view, aspect, near, far = number(), optional_number(), number(), optional_number()
-			cameras[place] = { kind = "perspective", name = name, vertical_field_of_view = vertical_field_of_view, aspect = aspect, near = near, far = far }
+			cameras[place] = { discriminator = "perspective", name = name, vertical_field_of_view = vertical_field_of_view, aspect = aspect, near = near, far = far }
 		elseif kind == 2 then
 			local half_width, half_height, near, far = number(), number(), number(), number()
-			cameras[place] = { kind = "orthographic", name = name, half_width = half_width, half_height = half_height, near = near, far = far }
+			cameras[place] = { discriminator = "orthographic", name = name, half_width = half_width, half_height = half_height, near = near, far = far }
 		else
 			refuse("a camera of a kind that isn't known")
 		end

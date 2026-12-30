@@ -26,13 +26,13 @@ local MOST_TEXTS, MOST_TEXT, MOST_IN_ALL, MOST_PICTURES = 20000, 20000, 400000, 
 local function list_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	if type(value) ~= "table" or value.is ~= "list" then return {} end
+	if type(value) ~= "table" or value.discriminator ~= "list" then return {} end
 	return value.items
 end
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(Optional(Json))
-	if type(value) ~= "table" or value.is ~= "object" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 	return value.fields[name]
 end
 local function number(value, least, most)
@@ -63,7 +63,7 @@ function M.encode_required_resources(scene)
 		local data = data_of(one)
 		its_pictures[i], all[i] = #data, data
 	end
-	local said = json.write_any({ is = "object", fields = { texts = { is = "list", items = its_texts }, pictures = { is = "list", items = its_pictures } } })
+	local said = json.write_any({ discriminator = "object", fields = { texts = { discriminator = "list", items = its_texts }, pictures = { discriminator = "list", items = its_pictures } } })
 	return #said .. "\n" .. said .. table.concat(all)
 end
 
@@ -113,18 +113,18 @@ function M.write(svg, count, shaped, pictures, picture_count)
 					own = #outlines + 1
 					number_of[glyph.path], outlines[own] = own, words_of(glyph.path)
 				end
-				glyphs[k] = { is = "list", items = { glyph.at, glyph.advance, glyph.x, glyph.y, own } }
+				glyphs[k] = { discriminator = "list", items = { glyph.at, glyph.advance, glyph.x, glyph.y, own } }
 			end
-			its_texts[i] = { is = "object", fields = { ascent = one.ascent, descent = one.descent, x_height = one.x_height, glyphs = { is = "list", items = glyphs } } }
-		else its_texts[i] = { is = "null" } end
+			its_texts[i] = { discriminator = "object", fields = { ascent = one.ascent, descent = one.descent, x_height = one.x_height, glyphs = { discriminator = "list", items = glyphs } } }
+		else its_texts[i] = { discriminator = "null" } end
 	end
 	for i = 1, picture_count do
 		local one = pictures[i]
 		if one then
-			its_pictures[i], pixels[#pixels + 1] = { is = "list", items = { one.w, one.h, one.across, one.down } }, one.px
-		else its_pictures[i] = { is = "null" } end
+			its_pictures[i], pixels[#pixels + 1] = { discriminator = "list", items = { one.w, one.h, one.across, one.down } }, one.px
+		else its_pictures[i] = { discriminator = "null" } end
 	end
-	local said, all = json.write({ is = "object", fields = { outlines = { is = "list", items = outlines }, texts = { is = "list", items = its_texts }, pictures = { is = "list", items = its_pictures } } }), table.concat(pixels)
+	local said, all = json.write({ discriminator = "object", fields = { outlines = { discriminator = "list", items = outlines }, texts = { discriminator = "list", items = its_texts }, pictures = { discriminator = "list", items = its_pictures } } }), table.concat(pixels)
 	return ("%s%d %d\n"):format(BEGINS, #said, #all) .. said .. all .. svg
 end
 

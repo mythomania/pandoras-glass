@@ -119,7 +119,7 @@ function M.fetch(o, told)
 	local library, steps = o.library, results.create_operation_sequence()
 	local build = library.build
 	steps.set_current_operation(o.visitor.fetch(library.address, build.bytes, function(got)
-		if got.is ~= "done" then return told(got) end
+		if got.discriminator ~= "done" then return told(got) end
 		local content, sum = got.value.content, hash.sha256_in_pieces()
 		local found, texts = nil, {} --: is(found, Optional(String)); is(texts, List({ path = String, content = String }))
 		local function save()
@@ -131,7 +131,7 @@ function M.fetch(o, told)
 			local function next_one()
 				--: returns()
 				index = index + 1
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				local text, path = texts[index], library.folder .. "/" .. build.file
 				o.saving.replace(text and library.folder .. "/" .. text.path or path, text and text.content or whole, function(ok, why)
 					if not ok then return told(results.failed("Can't save PDFium: " .. (why or ""))) end
@@ -152,7 +152,7 @@ function M.fetch(o, told)
 				local ok, why = decoder:push(piece, take)
 				return not ok and (why or "it's damaged") or nil
 			end, function(why)
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				if why then return told(results.failed("Can't unpack the download: " .. why)) end
 				save()
 			end)
@@ -161,7 +161,7 @@ function M.fetch(o, told)
 			sum.add(piece)
 			return nil
 		end, function()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			unpack_()
 		end)
 	end))

@@ -44,8 +44,8 @@ end
 function M.properties(address, is_converted)
 	--: is(address, String); is(is_converted, Boolean)
 	--: returns(List(property.Text))
-	local out = { { is = "text", name = M.PROPERTY, text = address } } --: is(out, List(property.Text))
-	if is_converted then out[2] = { is = "text", name = M.CONVERTED, text = "yes" } end
+	local out = { { discriminator = "text", name = M.PROPERTY, text = address } } --: is(out, List(property.Text))
+	if is_converted then out[2] = { discriminator = "text", name = M.CONVERTED, text = "yes" } end
 	return out
 end
 

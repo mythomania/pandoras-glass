@@ -107,7 +107,7 @@ return function(opts)
 		local count, reason = c.read(fd, room)
 		if not count then
 			if reason == c.ENOBUFS then
-				local nothing = { kind = "fields", fields = {} }
+				local nothing = { discriminator = "fields", fields = {} }
 				--: is(nothing, Fields)
 				for _, heard in ipairs(self.heard) do heard("lost", nothing) end
 				-- An answer could have been among them.

@@ -20,19 +20,19 @@ return function(o)
 		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		around.begins(function(begins)
-			if begins.is ~= "done" then return told(nil) end
+			if begins.discriminator ~= "done" then return told(nil) end
 			if not recognized.is(begins.value, "png") and not recognized.is(begins.value, "character_card") then return told(nil) end
 			local function read_with(read, hear)
 				--: is(read, Function({ results.ResultCallback(String) }, {})); is(hear, results.ResultCallback(String))
 				--: returns()
 				read(function(content)
-					if content.is ~= "done" then return hear(content) end
+					if content.discriminator ~= "done" then return hear(content) end
 					local card, why = cards.read(content.value)
 					if card then hear(results.success(as_document.markdown(card))) else hear(results.failed(why or "no character card")) end
 				end)
 			end
 			read_with(around.read, function(first)
-				if first.is ~= "done" then
+				if first.discriminator ~= "done" then
 					return told(nil)
 				end
 				local text = first.value
@@ -53,7 +53,7 @@ return function(o)
 		if recognized.is(begins, "character_card") then return hear(true) end
 		if not recognized.is(begins, "png") then return hear(false) end
 		-- The card is behind the pixels. The image's view has read the file already.
-		around.read(function(content) hear(content.is == "done" and cards.json_in_png(content.value) ~= nil) end)
+		around.read(function(content) hear(content.discriminator == "done" and cards.json_in_png(content.value) ~= nil) end)
 	end, shares = false, blocked = "", cant = "Can't show the file as a card: no character card.", is_initial_view = function() return o.view_of("character_card") == "card" end, kind = function() return CARD end } --: is(own, also.AlternativeView)
 	return own
 end

@@ -35,9 +35,9 @@ local to_json, from_json = copied.to_json, copied.from_json
 --: New = { key = String, values = List(Value) }
 -- Those that stand before one row, or, for "", at the end. at: that of the row, as it was told last
 --: Group = { before = String, at = Number, rows = List(New) }
---: CellPart = { is = "cell", key = String, column = Number, before = Value, after = Value }
+--: CellPart = { discriminator = "cell", key = String, column = Number, before = Value, after = Value }
 -- is_added: by the step; otherwise it removes it. next_key: the row that it stands before, or "".
---: RowPart = { is = "row", key = String, values = List(Value), next_key = String, at = Number, is_added = Boolean }
+--: RowPart = { discriminator = "row", key = String, values = List(Value), next_key = String, at = Number, is_added = Boolean }
 --: Part = OneOf(CellPart, RowPart)
 --: Step = { what = String, parts = List(Part) }
 
@@ -87,7 +87,7 @@ local function look_over(self, look, value, is_changed)
 	--: is(self, Changed); is(look, Optional(tables.CellStyle)); is(value, Optional(Value)); is(is_changed, Boolean)
 	--: returns(tables.CellStyle)
 	local is_old = false
-	if not is_changed and self.has_cells and type(value) == "table" then if value.is == "formula" then is_old = value.cached_value ~= nil else is_old = false end end
+	if not is_changed and self.has_cells and type(value) == "table" then if value.discriminator == "formula" then is_old = value.cached_value ~= nil else is_old = false end end
 	if not is_changed and not is_old then return look or {} end
 	local text, ink = look and look.text, look and look.ink
 	if is_changed then
@@ -106,7 +106,7 @@ local function over(self, source, first)
 	--: is(self, Changed); is(source, tables.Row); is(first, Number)
 	--: returns(tables.Row)
 	local entry, has_old = self.entries[source.key], false
-	if not entry and self.has_cells then for _, value in ipairs(source.values) do if type(value) == "table" then if value.is == "formula" then has_old = true else has_old = has_old end end end end
+	if not entry and self.has_cells then for _, value in ipairs(source.values) do if type(value) == "table" then if value.discriminator == "formula" then has_old = true else has_old = has_old end end end end
 	local out = source --: is(out, tables.Row)
 	if entry or has_old then
 		local values, looks, columns = {}, {}, {}
@@ -124,7 +124,7 @@ local function over(self, source, first)
 		end
 		local unsaved = nil
 		--: is(unsaved, Optional(tables.Unsaved))
-		if entry then unsaved = { is = entry.is_removed and "removed" or "changed", columns = columns, conflicting_values_by_column = entry.others } end
+		if entry then unsaved = { discriminator = entry.is_removed and "removed" or "changed", columns = columns, conflicting_values_by_column = entry.others } end
 		out = { key = source.key, sort_position = source.sort_position, number = source.number, values = values, cell_styles = looks, is_hidden = source.is_hidden, height_in_default_rows = source.height_in_default_rows, is_high_fixed = source.is_high_fixed, unsaved = unsaved }
 	end
 	self.sources[out], self.firsts[out] = source, first
@@ -137,7 +137,7 @@ local function new_row(self, one, at, first, last)
 	local values = {}
 	--: is(values, List(Value))
 	for column = first, math.min(last, #one.values) do values[#values + 1] = tables.value_or_nothing(one.values[column]) end
-	local row = { key = one.key, sort_position = at, number = nil, values = values, cell_styles = nil, is_hidden = nil, unsaved = { is = "new", columns = {}, conflicting_values_by_column = {} } } --: is(row, tables.Row)
+	local row = { key = one.key, sort_position = at, number = nil, values = values, cell_styles = nil, is_hidden = nil, unsaved = { discriminator = "new", columns = {}, conflicting_values_by_column = {} } } --: is(row, tables.Row)
 	self.firsts[row], self.last_of[row] = first, last
 	return row
 end
@@ -171,19 +171,19 @@ local function read_rows(self, asked, told)
 		end
 		return all
 	end
-	local from, is_down = place.key, place.is == "before" or place.is == "last"
+	local from, is_down = place.key, place.discriminator == "before" or place.discriminator == "last"
 	-- A new row stands for the row that it's put before.
 	local own, group = nil, nil
 	--: is(own, Optional(New)); is(group, Optional(Group))
 	if from then own, group = find_new(self, from) end
 	local instead = place --: is(instead, tables.RowPosition)
-	if from and not own and is_new(from) then instead = { is = is_down and "last" or "first" } end
+	if from and not own and is_new(from) then instead = { discriminator = is_down and "last" or "first" } end
 	if own and group then
-		if not is_plain or group.before == "" then instead = { is = "last" } elseif is_down then instead = { is = "before", key = group.before } else instead = { is = "from", key = group.before } end
+		if not is_plain or group.before == "" then instead = { discriminator = "last" } elseif is_down then instead = { discriminator = "before", key = group.before } else instead = { discriminator = "from", key = group.before } end
 	end
 	local count = math.max(1, asked.count)
 	return source.read_rows({ conditions = asked.conditions, order = asked.order, row_position = instead, count = count, from_column = asked.from_column, to_column = asked.to_column }, function(heard)
-		if heard.is ~= "done" then return told(heard) end
+		if heard.discriminator ~= "done" then return told(heard) end
 		local rows, all = heard.value, {}
 		--: is(all, List(tables.Row))
 		local function add_news(key, at, before_at)
@@ -195,15 +195,15 @@ local function read_rows(self, asked, told)
 		for i, row in ipairs(rows.rows) do
 			self.last_of[row] = last
 			-- What is asked for begins with this one, and those before it aren't behind it.
-			local is_start = i == 1 and instead.is == "from" and not own and row.key == from
+			local is_start = i == 1 and instead.discriminator == "from" and not own and row.key == from
 			if not is_start then add_news(row.key, row.sort_position or 0, 0) end
 			local held = is_plain and self.groups_at[row.key] or nil
 			if held then held.at = row.sort_position or 0 end
 			all[#all + 1] = over(self, row, first)
 		end
 		local is_first, is_last, start, stop = rows.is_first, rows.is_last, 1, #all
-		if #rows.rows > 0 and rows.is_first and instead.is == "from" and not own and #news_before(from or "") > 0 then is_first = false end
-		if instead.is == "before" then
+		if #rows.rows > 0 and rows.is_first and instead.discriminator == "from" and not own and #news_before(from or "") > 0 then is_first = false end
+		if instead.discriminator == "before" then
 			-- Those that stand right before the row that is asked about.
 			local held = self.groups_at[instead.key or ""]
 			local final = rows.rows[#rows.rows]
@@ -218,7 +218,7 @@ local function read_rows(self, asked, told)
 			local own_key = own.key
 			for i, row in ipairs(all) do
 				if row.key == own_key then
-					if place.is == "after" then start, is_first = i + 1, false elseif place.is == "from" then start, is_first = i, is_first and i == 1 else stop, is_last = i - 1, false end
+					if place.discriminator == "after" then start, is_first = i + 1, false elseif place.discriminator == "from" then start, is_first = i, is_first and i == 1 else stop, is_last = i - 1, false end
 				end
 			end
 		end
@@ -269,7 +269,7 @@ local function use(self, source)
 			return read_rows(self, asked, told)
 		end, count_rows = function(conditions, told)
 			--: is(conditions, List(property.Condition)); is(told, results.ResultCallback(Number))
-			return source.count_rows(conditions, function(counted) told(counted.is == "done" and results.success(counted.value + count_new(self)) or counted) end)
+			return source.count_rows(conditions, function(counted) told(counted.discriminator == "done" and results.success(counted.value + count_new(self)) or counted) end)
 		end } --: is(own, tables.Table)
 	self.table = own
 end
@@ -346,7 +346,7 @@ local function find_out(self)
 	self.o.event_loop.schedule(function()
 		if version ~= self.version or self.is_saving then return end
 		ask_what_is_lost(self, function(told)
-			if version ~= self.version or told.is ~= "done" then return end
+			if version ~= self.version or told.discriminator ~= "done" then return end
 			self.data_losses, self.is_lost_known = told.value, true
 			tell(self, "said")
 		end)
@@ -370,7 +370,7 @@ local function rename_steps(self, from, to)
 	--: returns()
 	for _, steps in ipairs({ self.done, self.undone }) do for _, step in ipairs(steps) do for _, part in ipairs(step.parts) do
 		if part.key == from then part.key = to end
-		if part.is == "row" then if part.next_key == from then part.next_key = to end else continue end
+		if part.discriminator == "row" then if part.next_key == from then part.next_key = to end else continue end
 	end end end
 end
 
@@ -434,7 +434,7 @@ local function make(self, step, is_forth)
 	for i = 1, count do
 		local part = step.parts[is_forth and i or count + 1 - i]
 		if part then
-			if part.is == "cell" then set_cell(self, part.key, part.column, is_forth and part.before or part.after, is_forth and part.after or part.before)
+			if part.discriminator == "cell" then set_cell(self, part.key, part.column, is_forth and part.before or part.after, is_forth and part.after or part.before)
 			else
 				has_rows = has_rows or part.is_added or self.entries[part.key] == nil
 				set_row(self, part, part.is_added == is_forth)
@@ -475,7 +475,7 @@ local function new_parts(self, before, rows, parts)
 		if problem then return keys, problem end
 		self.last_new = self.last_new + 1
 		keys[i] = NEW .. ("%d"):format(self.last_new)
-		parts[#parts + 1] = { is = "row", key = keys[i] or "", values = values, next_key = before and before.key or "", at = before and before.sort_position or 0, is_added = true }
+		parts[#parts + 1] = { discriminator = "row", key = keys[i] or "", values = values, next_key = before and before.key or "", at = before and before.sort_position or 0, is_added = true }
 	end
 	return keys, nil
 end
@@ -492,10 +492,10 @@ function Changed:set(what, puts, added)
 		if column.is_fixed then return nil, "“" .. column.name .. "” is a calculated column" end
 		problem = tables.problem_of(self.source.name, self.source.kinds, { put.value })
 		if problem then return nil, problem end
-		if row.unsaved and row.unsaved.is == "removed" then return nil, "this row will be removed" end
+		if row.unsaved and row.unsaved.discriminator == "removed" then return nil, "this row will be removed" end
 		local before = tables.value_or_nothing(row.values[put.column - put.first_value_column + 1])
 		if not tables.is_same_value(before, put.value) then
-			parts[#parts + 1] = { is = "cell", key = row.key, column = put.column, before = before, after = put.value }
+			parts[#parts + 1] = { discriminator = "cell", key = row.key, column = put.column, before = before, after = put.value }
 			local source = self.sources[row]
 			if source and not is_new(row.key) then
 				local entry = entry_of(self, row.key)
@@ -530,10 +530,10 @@ function Changed:remove(what, rows, next_key)
 	--: is(parts, List(Part))
 	if problem then return nil, problem end
 	for i, row in ipairs(rows) do
-		if row.unsaved and row.unsaved.is == "removed" then continue end
+		if row.unsaved and row.unsaved.discriminator == "removed" then continue end
 		if not self.source.removes and not is_new(row.key) then return nil, "rows can't be deleted here, only cleared" end
 		local following, source = rows[i + 1], self.sources[row]
-		parts[#parts + 1] = { is = "row", key = row.key, values = is_new(row.key) and row.values or source and source.values or row.values, next_key = following and following.key or next_key or "", at = row.sort_position or 0, is_added = false }
+		parts[#parts + 1] = { discriminator = "row", key = row.key, values = is_new(row.key) and row.values or source and source.values or row.values, next_key = following and following.key or next_key or "", at = row.sort_position or 0, is_added = false }
 	end
 	if #parts > 0 then do_now(self, what, parts) end
 	return true, nil
@@ -562,7 +562,7 @@ function Changed:undo_or_redo(is_forth)
 	make(self, step, is_forth)
 	local part = step.parts[1]
 	if not part then return nil, nil end
-	if part.is == "cell" then return part.key, part.column else return part.key, 1 end
+	if part.discriminator == "cell" then return part.key, part.column else return part.key, 1 end
 end
 
 -- Back to what is in the file, as one step that can be undone.
@@ -575,19 +575,19 @@ function Changed:discard(what)
 	for key, entry in pairs(self.entries) do
 		for _, column in ipairs(by_number(entry.values)) do
 			local before, after = entry.values[column], entry.was[column]
-			if before ~= nil and after ~= nil then parts[#parts + 1] = { is = "cell", key = key, column = column, before = before, after = after } end
+			if before ~= nil and after ~= nil then parts[#parts + 1] = { discriminator = "cell", key = key, column = column, before = before, after = after } end
 		end
 		if entry.is_removed then
 			local values, last = {}, by_number(entry.was)
 			--: is(values, List(Value))
 			for column = 1, last[#last] or 0 do values[column] = tables.value_or_nothing(entry.was[column]) end
-			parts[#parts + 1] = { is = "row", key = key, values = values, next_key = "", at = 0, is_added = true }
+			parts[#parts + 1] = { discriminator = "row", key = key, values = values, next_key = "", at = 0, is_added = true }
 		end
 	end
 	for _, group in ipairs(self.groups) do
 		for i, one in ipairs(group.rows) do
 			local following = group.rows[i + 1]
-			parts[#parts + 1] = { is = "row", key = one.key, values = one.values, next_key = following and following.key or group.before, at = group.at, is_added = false }
+			parts[#parts + 1] = { discriminator = "row", key = one.key, values = one.values, next_key = following and following.key or group.before, at = group.at, is_added = false }
 		end
 	end
 	if #parts > 0 then do_now(self, what, parts) end
@@ -623,12 +623,12 @@ local function find_again(self, fresh, entry, steps, told)
 	--: is(conditions, List(property.Condition))
 	for _, column in ipairs(by_number(entry.was)) do
 		local was, own = tables.value_or_nothing(entry.was[column]), fresh.columns[column]
-		if type(was) == "string" and was ~= "" and #was < 1000 and own and #conditions < 3 then conditions[#conditions + 1] = { is = "text is", name = own.id, text = was } end
+		if type(was) == "string" and was ~= "" and #was < 1000 and own and #conditions < 3 then conditions[#conditions + 1] = { discriminator = "text is", name = own.id, text = was } end
 	end
 	if #conditions == 0 then return told(nil) end
-	steps.set_current_operation(fresh.read_rows({ conditions = conditions, order = {}, row_position = { is = "first" }, count = 50 }, function(heard)
+	steps.set_current_operation(fresh.read_rows({ conditions = conditions, order = {}, row_position = { discriminator = "first" }, count = 50 }, function(heard)
 		--: is(heard, results.Result(tables.RowPage))
-		if heard.is ~= "done" then return told(nil) end
+		if heard.discriminator ~= "done" then return told(nil) end
 		local found, count = nil, 0
 		--: is(found, Optional(String))
 		for _, row in ipairs(heard.value.rows) do
@@ -649,7 +649,7 @@ function Changed:check_for_conflicts(told)
 	table.sort(keys)
 	local function heard_table(opened)
 		--: is(opened, results.Result(tables.Table))
-		if opened.is ~= "done" then return told(opened) end
+		if opened.discriminator ~= "done" then return told(opened) end
 		local fresh = opened.value
 		if #fresh.columns ~= #self.source.columns then return told(results.failed("the columns of this table have changed")) end
 		local function go(i)
@@ -662,10 +662,10 @@ function Changed:check_for_conflicts(told)
 				tell(self, "table")
 				return told(results.success(self.conflict_count))
 			end
-			steps.set_current_operation(fresh.read_rows({ conditions = {}, order = {}, row_position = { is = "from", key = key }, count = 1 }, function(heard)
+			steps.set_current_operation(fresh.read_rows({ conditions = {}, order = {}, row_position = { discriminator = "from", key = key }, count = 1 }, function(heard)
 				--: is(heard, results.Result(tables.RowPage))
-				if heard.is == "stopped" or heard.is == "not now" then return told(heard) end
-				local row, entry = heard.is == "done" and heard.value.rows[1] or nil, self.entries[key]
+				if heard.discriminator == "stopped" or heard.discriminator == "not now" then return told(heard) end
+				local row, entry = heard.discriminator == "done" and heard.value.rows[1] or nil, self.entries[key]
 				if entry then
 					entry.others, entry.is_gone = {}, not row or row.key ~= key
 					local has_same = false
@@ -699,7 +699,7 @@ function Changed:check_for_conflicts(told)
 	-- What is opened is as it was when it was listed.
 	steps.set_current_operation(self.o.tables.list(function(listed)
 		--: is(listed, results.Result(tables.Listing))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		steps.set_current_operation(self.o.tables.open(self.source.name, heard_table))
 	end))
 	return steps.operation
@@ -773,7 +773,7 @@ local function is_written(self, written, called)
 	end
 	for _, steps in ipairs({ self.done, self.undone }) do for _, step in ipairs(steps) do for _, part in ipairs(step.parts) do
 		part.key = now_called(part.key)
-		if part.is == "row" then part.next_key = now_called(part.next_key) else continue end
+		if part.discriminator == "row" then part.next_key = now_called(part.next_key) else continue end
 	end end end
 	self.entries, self.groups, self.data_losses, self.is_lost_known = {}, {}, {}, true
 	note(self)
@@ -810,7 +810,7 @@ local function save(all, told)
 		--: returns()
 		local one = all[i]
 		if not one then return next_(others) end
-		steps.set_current_operation(one:check_for_conflicts(function(checked) check(i + 1, others + (checked.is == "done" and checked.value or 0), next_) end))
+		steps.set_current_operation(one:check_for_conflicts(function(checked) check(i + 1, others + (checked.discriminator == "done" and checked.value or 0), next_) end))
 	end
 	local function write()
 		--: returns()
@@ -819,8 +819,8 @@ local function save(all, told)
 		for i, one in ipairs(meant) do written[i] = changes_now(one) end
 		steps.set_current_operation(change(written, function(changed)
 			--: is(changed, results.Result(List(tables.Called)))
-			if changed.is ~= "done" then
-				if changed.is ~= "failed" then return finish(changed) end
+			if changed.discriminator ~= "done" then
+				if changed.discriminator ~= "failed" then return finish(changed) end
 				return check(1, 0, function(others)
 					if others > 0 then return finish(results.failed(others == 1 and "Not saved: another app changed 1 of these rows." or ("Not saved: another app changed %d of these rows."):format(others))) end
 					finish(changed)
@@ -839,7 +839,7 @@ local function save(all, told)
 				steps.set_current_operation(options.tables.open(one.source.name, function(opened)
 					--: is(opened, results.Result(tables.Table))
 					-- What is seen is out of date then, but all is saved.
-					if opened.is == "done" then use(one, opened.value) else one.is_lost_known = true end
+					if opened.discriminator == "done" then use(one, opened.value) else one.is_lost_known = true end
 					tell(one, "table")
 					open(i + 1)
 				end))
@@ -860,7 +860,7 @@ local function save(all, told)
 		end
 		if one.is_lost_known then return look(i + 1) end
 		local running = ask_what_is_lost(one, function(lost)
-			if lost.is ~= "done" then return finish(lost) end
+			if lost.discriminator ~= "done" then return finish(lost) end
 			if not same_losses(one.data_losses, lost.value) then for _, each in ipairs(lost.value) do untold[#untold + 1] = each end end
 			one.data_losses, one.is_lost_known = lost.value, true
 			look(i + 1)
@@ -882,13 +882,13 @@ end
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Map(String, json.Json))
-	if type(value) == "table" then if value.is == "object" then return value.fields else return {} end end
+	if type(value) == "table" then if value.discriminator == "object" then return value.fields else return {} end end
 	return {}
 end
 local function items_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(json.Json))
-	if type(value) == "table" then if value.is == "list" then return value.items else return {} end end
+	if type(value) == "table" then if value.discriminator == "list" then return value.items else return {} end end
 	return {}
 end
 
@@ -898,7 +898,7 @@ local function map_to_json(map)
 	local fields = {}
 	--: is(fields, Map(String, json.Json))
 	for column, value in pairs(map) do fields[("%d"):format(column)] = to_json(value) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function map_from_json(value)
 	--: is(value, Optional(json.Json))
@@ -917,16 +917,16 @@ function Changed:serialize_state()
 	if self:count() == 0 then return nil end
 	local rows, news = {}, {}
 	--: is(rows, Map(String, json.Json)); is(news, List(json.Json))
-	for key, entry in pairs(self.entries) do rows[key] = { is = "object", fields = { was = map_to_json(entry.was), values = map_to_json(entry.values), removed = entry.is_removed } } end
+	for key, entry in pairs(self.entries) do rows[key] = { discriminator = "object", fields = { was = map_to_json(entry.was), values = map_to_json(entry.values), removed = entry.is_removed } } end
 	for _, group in ipairs(self.groups) do
 		for _, one in ipairs(group.rows) do
 			local values = {}
 			--: is(values, List(json.Json))
 			for i, value in ipairs(one.values) do values[i] = to_json(value) end
-			news[#news + 1] = { is = "object", fields = { before = group.before, at = group.at, values = { is = "list", items = values } } }
+			news[#news + 1] = { discriminator = "object", fields = { before = group.before, at = group.at, values = { discriminator = "list", items = values } } }
 		end
 	end
-	return { is = "object", fields = { rows = { is = "object", fields = rows }, new = { is = "list", items = news } } }
+	return { discriminator = "object", fields = { rows = { discriminator = "object", fields = rows }, new = { discriminator = "list", items = news } } }
 end
 
 local function take_back(self, saved)

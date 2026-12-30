@@ -32,7 +32,7 @@ local M = {}
 local Search = {}
 Search.__index = Search
 
-local LOOK = looks.sheet({ search = { layout = { kind = "across", gap_rem = 0.5 } }, rows = { layout = { kind = "down", gap_rem = 0.25 } } })
+local LOOK = looks.sheet({ search = { layout = { discriminator = "across", gap_rem = 0.5 } }, rows = { layout = { discriminator = "down", gap_rem = 0.25 } } })
 local CHECKS = { { id = "case", text = "Match case" }, { id = "word", text = "Whole words" }, { id = "pattern", text = "Regular expression" } }
 
 function M.new(kept)
@@ -132,8 +132,8 @@ local function line_bar(self, editing, own)
 	--: returns(things.Group)
 	local line = line_of(self)
 	line:get_edit_revision()
-	return { kind = "group", key = "\0line", label = "Go to line in " .. self.name, style_rule = own.search_bar or LOOK.search, children = {
-		{ kind = "field", key = "text", style_rule = own.search_field, label = "Line number", field = line, on_editing_ended = function(how)
+	return { discriminator = "group", key = "\0line", label = "Go to line in " .. self.name, style_rule = own.search_bar or LOOK.search, children = {
+		{ discriminator = "field", key = "text", style_rule = own.search_field, label = "Line number", field = line, on_editing_ended = function(how)
 			--: is(how, String)
 			if how == "escape" then
 				local returns = self.returns
@@ -141,8 +141,8 @@ local function line_bar(self, editing, own)
 			end
 			if how ~= "left" then self:close() end
 		end },
-		{ kind = "text", key = "lines", style_rule = own.search_note, text = ("1–%d"):format(editing.count_lines()) },
-		{ kind = "button", key = "close", style_rule = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
+		{ discriminator = "text", key = "lines", style_rule = own.search_note, text = ("1–%d"):format(editing.count_lines()) },
+		{ discriminator = "button", key = "close", style_rule = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
 	} }
 end
 
@@ -158,15 +158,15 @@ function Search:bar(own)
 	if editing and self.mode == "line" then return line_bar(self, editing, own) end
 	local state = searched.state()
 	none = state.count == 0
-	local find = { kind = "group", key = "\0search", label = "Find in " .. self.name, style_rule = own.search_bar or LOOK.search, children = {
-		{ kind = "field", key = "text", style_rule = own.search_field, label = "Find in " .. self.name, field = field, search = true, on_editing_ended = function(how)
+	local find = { discriminator = "group", key = "\0search", label = "Find in " .. self.name, style_rule = own.search_bar or LOOK.search, children = {
+		{ discriminator = "field", key = "text", style_rule = own.search_field, label = "Find in " .. self.name, field = field, search = true, on_editing_ended = function(how)
 			--: is(how, String)
 			if how == "enter" then searched.move_by_matches(1) elseif how == "escape" then self:close() end
 		end },
-		{ kind = "button", key = "back", style_rule = own.search_button, text = "Previous", is_disabled = none, keys = { "shift+f3", "ctrl+shift+g" }, press = function() searched.move_by_matches(-1) end },
-		{ kind = "button", key = "on", style_rule = own.search_button, text = "Next", is_disabled = none, keys = { "f3", "ctrl+g" }, press = function() searched.move_by_matches(1) end },
-		{ kind = "button", key = "close", style_rule = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
-		{ kind = "text", key = "found", style_rule = own.search_note, text = self.said ~= "" and self.said or text ~= "" and words(state) or "", live = "status" },
+		{ discriminator = "button", key = "back", style_rule = own.search_button, text = "Previous", is_disabled = none, keys = { "shift+f3", "ctrl+shift+g" }, press = function() searched.move_by_matches(-1) end },
+		{ discriminator = "button", key = "on", style_rule = own.search_button, text = "Next", is_disabled = none, keys = { "f3", "ctrl+g" }, press = function() searched.move_by_matches(1) end },
+		{ discriminator = "button", key = "close", style_rule = own.search_button, text = "Close", keys = { "escape" }, press = function() self:close() end },
+		{ discriminator = "text", key = "found", style_rule = own.search_note, text = self.said ~= "" and self.said or text ~= "" and words(state) or "", live = "status" },
 	} } --: is(find, things.Group)
 	if not editing then return find end
 	local rows, options = { find }, {} --: is(rows, List(things.PageElement)); is(options, List(things.PageElement))
@@ -177,23 +177,23 @@ function Search:bar(own)
 			self.said = count == 1 and "Replaced 1 match" or ("Replaced %d matches"):format(count)
 			self.changes:record_change("")
 		end
-		rows[2] = { kind = "group", key = "replace", style_rule = own.search_bar or LOOK.search, children = {
-			{ kind = "field", key = "by", style_rule = own.search_field, label = "Replace with", field = by, on_editing_ended = function(how)
+		rows[2] = { discriminator = "group", key = "replace", style_rule = own.search_bar or LOOK.search, children = {
+			{ discriminator = "field", key = "by", style_rule = own.search_field, label = "Replace with", field = by, on_editing_ended = function(how)
 				--: is(how, String)
 				if how == "enter" then editing.replace(by:text()) elseif how == "escape" then self:close() end
 			end },
-			{ kind = "button", key = "one", style_rule = own.search_button, text = "Replace", is_disabled = none, press = function() editing.replace(by:text()) end },
-			{ kind = "button", key = "all", style_rule = own.search_button, text = "Replace all", is_disabled = none or not state.is_complete, keys = { "ctrl+alt+enter" }, press = replace_all },
+			{ discriminator = "button", key = "one", style_rule = own.search_button, text = "Replace", is_disabled = none, press = function() editing.replace(by:text()) end },
+			{ discriminator = "button", key = "all", style_rule = own.search_button, text = "Replace all", is_disabled = none or not state.is_complete, keys = { "ctrl+alt+enter" }, press = replace_all },
 		} }
 	end
 	for i, one in ipairs(CHECKS) do
-		options[i] = { kind = "check", key = one.id, style_rule = own.search_check, text = one.text, checked_state = editing.options[one.id] and "true" or "false", set = function(so) editing.check(one.id, so) end }
+		options[i] = { discriminator = "check", key = one.id, style_rule = own.search_check, text = one.text, checked_state = editing.options[one.id] and "true" or "false", set = function(so) editing.check(one.id, so) end }
 	end
 	if self.mode ~= "replace" and editing.can_replace() then
-		options[#options + 1] = { kind = "button", key = "replace", style_rule = own.search_button, text = "Replace…", keys = { "ctrl+h" }, press = function() self:open(self.name, searched, "replace") end }
+		options[#options + 1] = { discriminator = "button", key = "replace", style_rule = own.search_button, text = "Replace…", keys = { "ctrl+h" }, press = function() self:open(self.name, searched, "replace") end }
 	end
-	rows[#rows + 1] = { kind = "group", key = "options", style_rule = LOOK.search, children = options }
-	return { kind = "group", key = "\0searches", style_rule = LOOK.rows, children = rows }
+	rows[#rows + 1] = { discriminator = "group", key = "options", style_rule = LOOK.search, children = options }
+	return { discriminator = "group", key = "\0searches", style_rule = LOOK.rows, children = rows }
 end
 
 M.Search = Search

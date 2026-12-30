@@ -38,7 +38,7 @@ end
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(Map(String, json.Json)))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return nil
 end
 -- The four numbers before the names (chromium's base/pickle.h), or nil if it isn't one.
@@ -62,7 +62,7 @@ return function(tools)
 		--: is(next_, Function({ archives.Listing }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 16 }, function(head)
-			if head.is ~= "done" then return fail(head) end
+			if head.discriminator ~= "done" then return fail(head) end
 			local listing = { items = {}, problems = {}, loses_if_changed = {} } --: is(listing, archives.Listing)
 			if head.value == "" then
 				directories[listing] = { content_at = 0, has_hashes = false, fields = {} }
@@ -71,7 +71,7 @@ return function(tools)
 			local count = names_bytes(head.value)
 			if not count or count > MOST_NAMES then return fail(results.failed("it isn't an asar archive")) end
 			steps.set_current_operation(file.read_part({ from_byte = 16, count_bytes = count }, function(got)
-				if got.is ~= "done" then return fail(got) end
+				if got.discriminator ~= "done" then return fail(got) end
 				local value, why = nil, nil
 				--: is(value, Optional(json.Json)); is(why, Optional(String))
 				if #got.value == count and json.is_utf8(got.value) then value, why = json.read(got.value, DEEPEST) end
@@ -96,14 +96,14 @@ return function(tools)
 						local path = table.concat(own, "/")
 						if fields then
 							local inner, link, size, offset = fields_of(fields.files), fields.link, fields.size, tonumber(type(fields.offset) == "string" and fields.offset or "")
-							local item = { path = path, is = "other", size_bytes = nil, changed_at_unix_seconds = nil, is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+							local item = { path = path, discriminator = "other", size_bytes = nil, changed_at_unix_seconds = nil, is_program = nil, leads_to = nil, file_id = nil } --: is(item, archives.Item)
 							local entry = { names = own, fields = fields, offset = offset, size = type(size) == "number" and size or 0, problem = nil } --: is(entry, Entry)
-							if inner then item.is = "folder"
+							if inner then item.discriminator = "folder"
 							elseif type(link) == "string" then
 								-- From the top of the archive on, and not from where the link is.
-								item.is, item.leads_to = "link", ("../"):rep(#above) .. link
+								item.discriminator, item.leads_to = "link", ("../"):rep(#above) .. link
 							elseif type(size) == "number" and size >= 0 and size == math.floor(size) then
-								item.is, item.size_bytes, item.is_program = "file", size, fields.executable == true
+								item.discriminator, item.size_bytes, item.is_program = "file", size, fields.executable == true
 								if fields.unpacked == true then entry.problem = "it's stored outside the archive, in the .unpacked folder"
 								elseif not offset or offset < 0 or offset ~= math.floor(offset) then entry.problem = "the archive has no offset for it"
 								elseif file.size_bytes and directory.content_at + offset + size > file.size_bytes then entry.problem = "it's truncated" end
@@ -129,10 +129,10 @@ return function(tools)
 			if entry.problem then return results.deliver_later(tools, told, results.failed(entry.problem)) end
 			local steps, count = results.create_operation_sequence(), math.max(0, math.min(range.count_bytes, entry.size - range.from_byte))
 			steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 8 }, function(head)
-				if head.is ~= "done" then return told(head) end
+				if head.discriminator ~= "done" then return told(head) end
 				if count == 0 then return told(results.success("")) end
 				steps.set_current_operation(file.read_part({ from_byte = 8 + four(head.value, 4) + (entry.offset or 0) + range.from_byte, count_bytes = count }, function(got)
-					if got.is == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
+					if got.discriminator == "done" and #got.value ~= count then told(results.failed("the archive is incomplete")) else told(got) end
 				end))
 			end))
 			return steps.operation
@@ -156,9 +156,9 @@ return function(tools)
 			if in_one == HASHED then blocks[#blocks + 1], one, in_one = hashes.hex(one.finish()), hashes.sha256_in_pieces(), 0 end
 			return nil
 		end, function()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			if in_one > 0 or #blocks == 0 then blocks[#blocks + 1] = hashes.hex(one.finish()) end
-			next_({ is = "object", fields = { algorithm = "SHA256", hash = hashes.hex(all.finish()), blockSize = HASHED, blocks = { is = "list", items = blocks } } })
+			next_({ discriminator = "object", fields = { algorithm = "SHA256", hash = hashes.hex(all.finish()), blockSize = HASHED, blocks = { discriminator = "list", items = blocks } } })
 		end)
 	end
 
@@ -181,7 +181,7 @@ return function(tools)
 				local files = tree.files
 				local inner = files[name]
 				if not inner then
-					local new = { fields = { files = { is = "object", fields = {} } }, files = {} } --: is(new, Tree)
+					local new = { fields = { files = { discriminator = "object", fields = {} } }, files = {} } --: is(new, Tree)
 					files[name] = new
 					inner = files[name]
 				end
@@ -221,16 +221,16 @@ return function(tools)
 		local function as_json(tree)
 			--: is(tree, Tree)
 			--: returns(json.Json)
-			if not fields_of(tree.fields.files) then return { is = "object", fields = tree.fields } end
+			if not fields_of(tree.fields.files) then return { discriminator = "object", fields = tree.fields } end
 			local fields, inner = {}, {}
 			--: is(fields, Map(String, json.Json)); is(inner, Map(String, json.Json))
 			for name, value in pairs(tree.fields) do fields[name] = value end
 			for name, one in pairs(tree.files) do inner[name] = as_json(one) end
-			fields.files = { is = "object", fields = inner }
-			return { is = "object", fields = fields }
+			fields.files = { discriminator = "object", fields = inner }
+			return { discriminator = "object", fields = fields }
 		end
 		local function finish()
-			top.fields = { files = { is = "object", fields = {} } }
+			top.fields = { files = { discriminator = "object", fields = {} } }
 			for name, value in pairs(directory.fields) do if name ~= "files" then top.fields[name] = value end end
 			local names = json.write(as_json(top))
 			local padded = names .. ("\0"):rep(-#names % 4)
@@ -239,8 +239,8 @@ return function(tools)
 		end
 		if not new then return finish() end
 		if not json.is_utf8(new.path) then return fail(results.failed("names in an asar archive must be valid UTF-8")) end
-		if new.is == "folder" then
-			put(split(new.path), { files = { is = "object", fields = {} } })
+		if new.discriminator == "folder" then
+			put(split(new.path), { files = { discriminator = "object", fields = {} } })
 			return finish()
 		end
 		local whole = new.content or ""
@@ -256,6 +256,6 @@ return function(tools)
 	end
 
 	return archives.format({ tools = tools, codec = { name = "asar", needs_size = false, takes_pieces = false, has_links = false, has_programs = true, has_same_files = false, list = list, content = content, write = write, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 17 }, function(got) if got.is == "done" then told(results.success(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = 17 }, function(got) if got.discriminator == "done" then told(results.success(names_bytes(got.value) ~= nil and got.value:sub(17) == "{")) else told(got) end end)
 	end } })
 end

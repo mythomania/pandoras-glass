@@ -54,13 +54,13 @@ local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, 
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	local value = { is = "object", fields = fields } --: is(value, Json)
+	local value = { discriminator = "object", fields = fields } --: is(value, Json)
 	return value
 end
 local function items(list)
 	--: is(list, List(Json))
 	--: returns(Json)
-	local value = { is = "list", items = list } --: is(value, Json)
+	local value = { discriminator = "list", items = list } --: is(value, Json)
 	return value
 end
 local function field(value, name)
@@ -203,7 +203,7 @@ local function resting(tools, connect, close_after_ms, happened)
 		current = nil
 		local close = own and own.close
 		if close then close() end
-		if own and happened then happened({ is = "away", error_message = why, again_ms = nil }) end
+		if own and happened then happened({ discriminator = "away", error_message = why, again_ms = nil }) end
 	end
 	local function rest() if count == 0 and not is_held then let_go("nobody needed the connection") end end
 	local function rest_later() if count == 0 and not is_held then tools.schedule(rest, tools.now_ms() + close_after_ms) end end
@@ -226,8 +226,8 @@ local function resting(tools, connect, close_after_ms, happened)
 				--: returns()
 				if not is_over then is_over = true hearing.on_ended(outcome) end
 			end
-			tools.schedule(function() ended({ is = "refused", code = "CLOSED", error_message = why, value = { is = "null" } }) end, tools.now_ms())
-			return { cancel = function() ended({ is = "stopped", was_sent = false }) end }
+			tools.schedule(function() ended({ discriminator = "refused", code = "CLOSED", error_message = why, value = { discriminator = "null" } }) end, tools.now_ms())
+			return { cancel = function() ended({ discriminator = "stopped", was_sent = false }) end }
 		end
 		count = count + 1
 		tools.schedule(rest, nil)
@@ -270,7 +270,7 @@ local function mailbox_of(options, surroundings)
 		for _, hear in ipairs(all) do if followers[hear] then hear(happening) end end
 	end
 	local kept = resting(tools, options.connect, options.close_after_ms or CLOSE_AFTER_MS, function(happening)
-		local is_same_session = happening.is == "changed"
+		local is_same_session = happening.discriminator == "changed"
 		if not is_same_session then validity = nil end
 		tell(happening)
 	end)
@@ -280,7 +280,7 @@ local function mailbox_of(options, surroundings)
 		--: is(data, List(Json))
 		--: returns()
 		for _, one in ipairs(data) do
-			if field(one, "EXISTS") then return tools.schedule(function() tell({ is = "changed", event_name = "EXISTS", value = one }) end, tools.now_ms()) end
+			if field(one, "EXISTS") then return tools.schedule(function() tell({ discriminator = "changed", event_name = "EXISTS", value = one }) end, tools.now_ms()) end
 		end
 	end
 
@@ -289,7 +289,7 @@ local function mailbox_of(options, surroundings)
 		--: is(is_change, Boolean)
 		--: returns(results.ErrorResult)
 		-- The session was a new one, in which no mailbox was open yet.
-		if outcome.is == "refused" and not validity then return { is = "not now", error_message = "the connection was interrupted", again_in_ms = 0 } end
+		if outcome.discriminator == "refused" and not validity then return { discriminator = "not now", error_message = "the connection was interrupted", again_in_ms = 0 } end
 		return outcomes.error_result_from_outcome(outcome, is_change)
 	end
 
@@ -434,7 +434,7 @@ local function mailbox_of(options, surroundings)
 			local function unclear(why)
 				--: is(why, results.ErrorResult)
 				--: returns()
-				fail({ is = "unclear", error_message = "it was added, but can't be found: " .. results.error_message_from_result(why) })
+				fail({ discriminator = "unclear", error_message = "it was added, but can't be found: " .. results.error_message_from_result(why) })
 			end
 			open(steps, unclear, function(own)
 				local number, key = added.number, object({ HEADER = object({ ["header-fld-name"] = "Message-ID", astring = added.message_id }) })
@@ -471,7 +471,7 @@ local function mailbox_of(options, surroundings)
 			--: is(steps, results.OperationSequence)
 			--: is(told, results.ResultCallback(Mail))
 			--: returns()
-			mails_of(steps, own, { number }, function() told({ is = "unclear", error_message = "the server didn't confirm whether it was marked" }) end, function(all)
+			mails_of(steps, own, { number }, function() told({ discriminator = "unclear", error_message = "the server didn't confirm whether it was marked" }) end, function(all)
 				--: is(all, List(Mail))
 				local mail = all[1]
 				if mail then told(results.success(mail)) else told(results.failed("the mail no longer exists")) end
@@ -507,7 +507,7 @@ local function mailbox_of(options, surroundings)
 				if #less == 0 then return now(steps, told) end
 				mark(own, number, "-", less, steps, function(why)
 					--: is(why, results.ErrorResult)
-					told(#more > 0 and { is = "unclear", error_message = "it has the new labels, but may still have the old ones: " .. results.error_message_from_result(why) } or why)
+					told(#more > 0 and { discriminator = "unclear", error_message = "it has the new labels, but may still have the old ones: " .. results.error_message_from_result(why) } or why)
 				end, function() now(steps, told) end)
 			end
 			if #more > 0 then mark(own, number, "+", more, steps, told, take_away) else take_away() end
@@ -603,11 +603,11 @@ local function mailbox_of(options, surroundings)
 				open_again(steps, own, told, function()
 					mails_of(steps, own, { number }, told, function(all)
 						if #all == 0 then return told(results.failed("the draft no longer exists")) end
-						if steps.is_stopped() then return told({ is = "stopped" }) end
+						if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 						add(steps, mail, nil, told, function(new)
 							-- Stopping it now would only leave both.
 							remove(function(removed)
-								told(results.with_losses(new, removed.is ~= "done" and { { lost_item_description = "that the draft before is gone", reason = results.error_message_from_result(removed) } } or {}))
+								told(results.with_losses(new, removed.discriminator ~= "done" and { { lost_item_description = "that the draft before is gone", reason = results.error_message_from_result(removed) } } or {}))
 							end)
 						end)
 					end)
@@ -689,7 +689,7 @@ local function mailbox_of(options, surroundings)
 			-- For a server that can't look for it.
 			local function go_through(part)
 				--: is(part, results.Result(results.ListPage(Mail)))
-				if part.is ~= "done" then return told(part) end
+				if part.discriminator ~= "done" then return told(part) end
 				for _, one in ipairs(part.value.items) do if is_it(one) then return told(results.success(one)) end end
 				local more = part.value.list_more
 				if more then steps.set_current_operation(more(go_through)) else told(results.success(nil)) end
@@ -804,7 +804,7 @@ local function mailbox_of(options, surroundings)
 			local function hear(happening)
 				--: is(happening, services.ServiceEvent)
 				--: returns()
-				if happening.is == "away" then follower.interrupted(happening.error_message)
+				if happening.discriminator == "away" then follower.interrupted(happening.error_message)
 				else look() end
 			end
 			followers[hear] = true
@@ -903,9 +903,9 @@ local function account(options)
 			steps.set_current_operation(imap.rename(own, { mailbox = { name, encoded } }, outcomes.expect(true, told, function()
 				forget(name, "the mailbox is now called " .. to)
 				-- Those inside of it have other names now, too.
-				M.list(steps, function(why) told({ is = "unclear", error_message = "it was renamed, but can't be found: " .. results.error_message_from_result(why) }) end, function()
+				M.list(steps, function(why) told({ discriminator = "unclear", error_message = "it was renamed, but can't be found: " .. results.error_message_from_result(why) }) end, function()
 					local new = known[encoded]
-					if new then told(results.success(new.mailbox)) else told({ is = "unclear", error_message = "it was renamed, but the server doesn't show it" }) end
+					if new then told(results.success(new.mailbox)) else told({ discriminator = "unclear", error_message = "it was renamed, but the server doesn't show it" }) end
 				end)
 			end)))
 			return steps.operation
@@ -952,7 +952,7 @@ local function account(options)
 		end
 		-- A server without RFC 6154 refuses that; others say what each is for only if they are asked.
 		ask({ "SPECIAL-USE" }, function(first)
-			if first.is ~= "refused" then return fail(outcomes.error_result_from_outcome(first, false)) end
+			if first.discriminator ~= "refused" then return fail(outcomes.error_result_from_outcome(first, false)) end
 			ask(nil, function(outcome) fail(outcomes.error_result_from_outcome(outcome, false)) end)
 		end)
 	end

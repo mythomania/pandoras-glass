@@ -30,9 +30,9 @@ local function open_folder(tools, file, told)
 	--: is(tools, zips.ZipFormatDependencies); is(file, files.File); is(told, results.ResultCallback(folders.Folder))
 	--: returns(results.Operation)
 	return zips(tools).look_inside(file, function(looked)
-		if looked.is ~= "done" then return told(looked) end
+		if looked.discriminator ~= "done" then return told(looked) end
 		local inside = looked.value
-		if inside.is ~= "folder" then return told(results.failed("it isn't a ZIP archive")) end
+		if inside.discriminator ~= "folder" then return told(results.failed("it isn't a ZIP archive")) end
 		told(results.success(inside.folder))
 	end)
 end
@@ -47,14 +47,14 @@ function M.open_file(tools, original, told)
 		--: returns()
 		steps.set_current_operation(results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local left = listed.value
 			local function go_on()
 				--: returns()
 				local entry = table.remove(left)
 				if not entry then return next_() end
-				if entry.is == "folder" then return look(entry, before .. entry.name .. "/", go_on)
-				elseif entry.is == "file" then found[before .. entry.name] = entry.file
+				if entry.discriminator == "folder" then return look(entry, before .. entry.name .. "/", go_on)
+				elseif entry.discriminator == "file" then found[before .. entry.name] = entry.file
 				else return go_on() end
 				go_on()
 			end
@@ -62,7 +62,7 @@ function M.open_file(tools, original, told)
 		end))
 	end
 	steps.set_current_operation(open_folder(tools, original, function(opened)
-	if opened.is ~= "done" then return told(opened) end
+	if opened.discriminator ~= "done" then return told(opened) end
 	look(opened.value, "", function()
 		local archive = { files = found, read = function(path, heard)
 			local file = found[path]
@@ -83,25 +83,25 @@ function M.open_file(tools, original, told)
 				local name = table.remove(names, 1) or ""
 				writing.set_current_operation(results.list_all(folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.is ~= "done" then return heard(listed) end
+					if listed.discriminator ~= "done" then return heard(listed) end
 					local function replaced(result)
 						--: is(result, results.Result(files.File))
 						local go = go_on
-						if result.is ~= "done" then return heard(result) end
+						if result.discriminator ~= "done" then return heard(result) end
 						if go then go() end
 					end
 					--: is(replaced, results.ResultCallback(files.File))
 					local function added_one(result)
 						--: is(result, results.Result(folders.PlacedFile))
 						local go = go_on
-						if result.is ~= "done" then return heard(result) end
+						if result.discriminator ~= "done" then return heard(result) end
 						if go then go() end
 					end
 					--: is(added_one, results.ResultCallback(folders.PlacedFile))
 					for _, entry in ipairs(listed.value) do
 						if entry.name == name then
-							local replace = entry.is == "file" and entry.file.replace or nil
-							if entry.is == "folder" and #names > 0 then return put(entry, names, text)
+							local replace = entry.discriminator == "file" and entry.file.replace or nil
+							if entry.discriminator == "folder" and #names > 0 then return put(entry, names, text)
 							elseif replace and #names == 0 then return writing.set_current_operation(replace(text, replaced))
 							else return heard(results.failed(name .. " is something else")) end
 						end
@@ -110,13 +110,13 @@ function M.open_file(tools, original, told)
 					if not add_file or not add_folder then return heard(results.failed("nothing can be added to it")) end
 					if #names == 0 then return writing.set_current_operation(add_file({ name = name, content = text }, added_one)) end
 					writing.set_current_operation(add_folder(name, function(added)
-						if added.is ~= "done" then return heard(added) end
+						if added.discriminator ~= "done" then return heard(added) end
 						put(added.value, names, text)
 					end))
 				end))
 			end
 			go_on = function()
-				if writing.is_stopped() then return heard({ is = "stopped" }) end
+				if writing.is_stopped() then return heard({ discriminator = "stopped" }) end
 				local path = table.remove(left)
 				if not path then return heard(results.success(holder.content)) end
 				local names = {}
@@ -125,10 +125,10 @@ function M.open_file(tools, original, told)
 				if own then put(own, names, new[path] or "") end
 			end
 			writing.set_current_operation(original.read(function(whole)
-				if whole.is ~= "done" or #left == 0 then return heard(whole) end
+				if whole.discriminator ~= "done" or #left == 0 then return heard(whole) end
 				holder.content = whole.value
 				writing.set_current_operation(open_folder(tools, held(tools, holder), function(again)
-					if again.is ~= "done" then return heard(again) end
+					if again.discriminator ~= "done" then return heard(again) end
 					own = again.value
 					local go = go_on
 					if go then go() end

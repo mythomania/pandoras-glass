@@ -37,8 +37,8 @@ From the user: "interpolation should be relatively cheap right? what about chang
 --   weight: of a pixel, by how far it is from the place that is asked for, and by how many of its pixels go into one of the screen's. reach: beyond this it's 0
 --: Scaling = { larger = Kernel, smaller = Kernel, moving = Optional(Scaling), finer = Number }
 --   moving: what stands in while its size or angle changes, or nil for the same. finer: how many steps larger than needed to shrink from
-{ kind = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
-{ kind = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
+{ discriminator = "picture", image = image, x = 0, y = 0, w = 300, h = 200, scaling = scalings.lanczos }
+{ discriminator = "steps", of = steps, number = 0, x = 0, y = 0, w = 4000, h = 3000, scaling = scalings.lanczos }  -- tiles (media.md)
 ```
 
 A picture that is tiled or cut in nine doesn't take one. One that isn't there in steps gets them when it's drawn: halves of halves, which stay.

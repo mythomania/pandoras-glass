@@ -121,7 +121,7 @@ end
 local function above_of(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(elements.Above))
-	if el.kind == "group" then return el.overlay end
+	if el.discriminator == "group" then return el.overlay end
 	return nil
 end
 
@@ -130,7 +130,7 @@ local function is_above(node)
 	--: is(node, Node)
 	--: returns(Boolean)
 	local child = node.nodes[1]
-	return above_of(node.el) ~= nil or node.el.kind == "part" and child ~= nil and is_above(child)
+	return above_of(node.el) ~= nil or node.el.discriminator == "part" and child ~= nil and is_above(child)
 end
 
 -- The outermost element with an `is`.
@@ -148,13 +148,13 @@ end
 local function is_one(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
-	return el.kind == "group" and el.is_merged_with_inner_control == true
+	return el.discriminator == "group" and el.is_merged_with_inner_control == true
 end
 
 local function is_felt(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
-	return el.kind == "group" and el.felt == true
+	return el.discriminator == "group" and el.felt == true
 end
 
 local function lies_inside(node, outer)
@@ -235,28 +235,28 @@ end
 local function as_of(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(elements.As))
-	if el.kind == "group" then return el.as end
+	if el.discriminator == "group" then return el.as end
 	return nil
 end
 
 local function clip_of(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(elements.Clip))
-	if el.kind == "group" then return el.clip end
+	if el.discriminator == "group" then return el.clip end
 	return nil
 end
 
 local function grows(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
-	return el.kind == "view" and el.grows == true
+	return el.discriminator == "view" and el.grows == true
 end
 
 -- Whether the height of its items affects the layout around it.
 local function tells(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
-	return el.kind == "view" and (el.grows or el.ends) == true
+	return el.discriminator == "view" and (el.grows or el.ends) == true
 end
 
 -- Marks the view to be filled again. Repeated calls have no further effect.
@@ -358,13 +358,13 @@ local function drop(node)
 	else
 		for _, child in ipairs(node.nodes) do drop(child) end
 	end
-	if is_last and node.el.kind == "part" then hub.guests[node.path] = nil end
+	if is_last and node.el.discriminator == "part" then hub.guests[node.path] = nil end
 end
 
 local function guest_of(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(elements.NestedUiContext))
-	if el.kind == "part" then return el.guest end
+	if el.discriminator == "part" then return el.guest end
 	return nil
 end
 
@@ -389,7 +389,7 @@ local function node_for(hub, parent, old, key, el)
 	--: is(key, String)
 	--: is(el, elements.Element)
 	--: returns(Node)
-	if old and old.el.kind == el.kind and old.key == key and guest_of(old.el) == guest_of(el) then
+	if old and old.el.discriminator == el.discriminator and old.key == key and guest_of(old.el) == guest_of(el) then
 		local before = old.el
 		if before ~= el then
 			old.el = el
@@ -420,7 +420,7 @@ local function set_children(node, children)
 			end
 			before = by_key[key]
 		end
-		if before and before.el.kind ~= el.kind then changed = true end
+		if before and before.el.discriminator ~= el.discriminator then changed = true end
 		nodes[i] = node_for(node.hub, node, before, key, el)
 	end
 	if not changed then return end
@@ -442,7 +442,7 @@ local function make(node)
 	--: is(node, Node)
 	--: returns()
 	local el, hub, reader = node.el, node.hub, node.reader
-	if el.kind ~= "part" then return end
+	if el.discriminator ~= "part" then return end
 	hub.stale = true
 	if not reader then
 		reader = changes.reader(function() hub.waiting[#hub.waiting + 1] = node end)
@@ -451,13 +451,13 @@ local function make(node)
 	local result, why = changes.track_reads(reader, function() return el.make(el.given) end)
 	-- A window puts a frame around its page, so that isn't always the root.
 	local is_page = false --: is(is_page, Boolean)
-	if result and result.kind == "part" then is_page = result.is_page == true and not guest_at(hub, node.path .. "/") else end
+	if result and result.discriminator == "part" then is_page = result.is_page == true and not guest_at(hub, node.path .. "/") else end
 	if is_page then hub.page = node.path end
 	if not node.parent or is_page then hub.is_anew = true end
 	if not result then
 		hub.errors[#hub.errors + 1] = node.path .. ": " .. (why or "")
 		if node.nodes[1] then return end
-		result = { kind = "drawing", draw = nothing, args = {}, w = 0, h = 0 }
+		result = { discriminator = "drawing", draw = nothing, args = {}, w = 0, h = 0 }
 		--: is(result, elements.Element)
 	end
 	set_children(node, { result })
@@ -485,7 +485,7 @@ end
 local function shows_state(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
-	return el.kind == "drawing" or el.kind == "text" and el.editor ~= nil
+	return el.discriminator == "drawing" or el.discriminator == "text" and el.editor ~= nil
 end
 
 -- Draws the parts again that show the status of the element at path.
@@ -528,7 +528,7 @@ local function settle_text(node, el, old)
 	--: is(el, elements.Text)
 	--: is(old, Optional(elements.Element))
 	--: returns()
-	if not old or old.kind ~= "text" then return end
+	if not old or old.discriminator ~= "text" then return end
 	local other = el.text ~= old.text or el.style ~= old.style or el.editor ~= old.editor or el.marks ~= old.marks
 	if other or el.color ~= old.color or el.colored ~= old.colored or el.colors ~= old.colors or el.halo ~= old.halo then node.list = nil end
 	if other or el.numbers ~= old.numbers or el.shows ~= old.shows or el.stamp ~= old.stamp or el.caret ~= old.caret or el.selection ~= old.selection or el.selection_line ~= old.selection_line then
@@ -546,7 +546,7 @@ local function settle_drawing(node, el, old)
 	--: is(el, elements.Drawing)
 	--: is(old, Optional(elements.Element))
 	--: returns()
-	if not old or old.kind ~= "drawing" then return end
+	if not old or old.discriminator ~= "drawing" then return end
 	if el.w ~= old.w or el.h ~= old.h then unfit(node) end
 	if el.draw ~= old.draw or not same_args(el.args, old.args) then node.list = nil end
 end
@@ -557,9 +557,9 @@ local function same_way(el, old)
 	--: is(old, Optional(elements.Element))
 	--: returns(Boolean)
 	if not old then return false end
-	if el.kind == "group" and old.kind == "group" then return el.arrange == old.arrange and el.least == old.least and el.bare == old.bare end
-	if el.kind == "part" and old.kind == "part" then return el.make == old.make and el.given == old.given end
-	if el.kind == "view" and old.kind == "view" then
+	if el.discriminator == "group" and old.discriminator == "group" then return el.arrange == old.arrange and el.least == old.least and el.bare == old.bare end
+	if el.discriminator == "part" and old.discriminator == "part" then return el.make == old.make and el.given == old.given end
+	if el.discriminator == "view" and old.discriminator == "view" then
 		return el.item == old.item and el.source == old.source and el.fill == old.fill and el.grows == old.grows and el.ends == old.ends
 	end
 	return false
@@ -630,11 +630,11 @@ function settle(node, old)
 	--: returns()
 	local el, hub = node.el, node.hub
 	local is = el.is
-	if el.kind == "text" then
+	if el.discriminator == "text" then
 		settle_text(node, el, old)
-	elseif el.kind == "drawing" then
+	elseif el.discriminator == "drawing" then
 		settle_drawing(node, el, old)
-	elseif el.kind == "group" then
+	elseif el.discriminator == "group" then
 		if old and not same_way(el, old) then unfit(node) end
 		if old and clip_of(old) ~= el.clip then hub.stale = true end
 		if (el.overlay ~= nil) ~= (old ~= nil and above_of(old) ~= nil) then raise(node, el.overlay ~= nil) end
@@ -646,7 +646,7 @@ function settle(node, old)
 			node.drawn, node.list = nil, nil
 		end
 		set_children(node, el.children)
-	elseif el.kind == "view" then
+	elseif el.discriminator == "view" then
 		settle_view(node, el, old)
 	else
 		local guest = el.guest
@@ -660,7 +660,7 @@ end
 local function editor_of(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(editor.Editor))
-	if el.kind == "text" then return el.editor end
+	if el.discriminator == "text" then return el.editor end
 	return nil
 end
 local function long_editor(el)
@@ -787,7 +787,7 @@ local function first_item(node)
 	--: is(node, Node)
 	--: returns(Optional(Node))
 	local el, seen = node.el, node.seen
-	if el.kind ~= "view" or not seen then return nil end
+	if el.discriminator ~= "view" or not seen then return nil end
 	local key = el.source.key_at(1)
 	if not key then return nil end
 	local filling = seen.filling
@@ -806,7 +806,7 @@ function Node:measure_intrinsic_widths()
 	--: returns(Number, Number)
 	if self.narrow >= 0 then return self.narrow, self.wide end
 	local el, narrow, wide = self.el, 0, 0
-	if el.kind == "text" then
+	if el.discriminator == "text" then
 		if el.editor then
 			narrow, wide = el.style.size * 3, el.style.size * 12
 		else
@@ -814,11 +814,11 @@ function Node:measure_intrinsic_widths()
 			narrow, wide = layout:min_width(), layout:intrinsic_width()
 			if not el.wide then narrow, wide = ceil(narrow), ceil(wide) end
 		end
-	elseif el.kind == "drawing" then
+	elseif el.discriminator == "drawing" then
 		narrow, wide = el.w, el.w
-	elseif el.kind == "group" then
+	elseif el.discriminator == "group" then
 		narrow, wide = el.arrange.measure_intrinsic_widths(items_of(self))
-	elseif el.kind == "part" then
+	elseif el.discriminator == "part" then
 		local child = self.nodes[1]
 		if child and not above_of(child.el) then narrow, wide = child:measure_intrinsic_widths() end
 	else
@@ -832,10 +832,10 @@ end
 function Node:get_min_and_empty_width()
 	--: returns(Optional(Number), Number)
 	local el = self.el
-	if el.kind == "part" then
+	if el.discriminator == "part" then
 		local child = self.nodes[1]
 		if child then return child:get_min_and_empty_width() end
-	elseif el.kind == "group" then return el.least, el.bare or 0
+	elseif el.discriminator == "group" then return el.least, el.bare or 0
 	else return nil, 0 end
 	return nil, 0
 end
@@ -1022,7 +1022,7 @@ local function fill(node)
 	--: is(node, Node)
 	--: returns()
 	local el, seen, reader, hub = node.el, node.seen, node.reader, node.hub
-	if el.kind ~= "view" or not seen or not reader then return end
+	if el.discriminator ~= "view" or not seen or not reader then return end
 	-- Nodes that are created below don't need to be marked again.
 	seen.due, seen.filling, hub.stale = true, true, true
 	local filled, why = changes.track_reads(reader, function()
@@ -1059,7 +1059,7 @@ local function reveal(node, key)
 	--: is(key, String)
 	--: returns()
 	local el, seen = node.el, node.seen
-	if el.kind ~= "view" or not seen then return end
+	if el.discriminator ~= "view" or not seen then return end
 	local index, there = el.source.index_of(key)
 	if not index or not there then return end
 	local child = seen.items[key]
@@ -1086,7 +1086,7 @@ local function begin_at(node, from)
 	--: is(from, Number)
 	--: returns()
 	local el, seen = node.el, node.seen
-	if el.kind ~= "view" or not seen or seen.count == 0 then return end
+	if el.discriminator ~= "view" or not seen or seen.count == 0 then return end
 	local whole = seen.high:whole()
 	local at, inside = seen.high:index_at(from * (whole or 0))
 	if from > 0 and whole and at and inside then
@@ -1134,13 +1134,13 @@ function Node:measure(w, h)
 	--: is(h, Optional(Number))
 	--: returns(Number, Number)
 	local el, old_w, old_h, seen = self.el, self.w, self.h, self.seen
-	local holds = seen and el.kind == "view" and el.holds or nil
+	local holds = seen and el.discriminator == "view" and el.holds or nil
 	if self.fits and self.given_w == w and self.given_h == (h or -1) then
 		if seen then seen.sized = self.hub.sized end
 		return self.w, self.h
 	end
 	self.given_w, self.given_h, self.fits = w, h or -1, true
-	if el.kind == "text" then
+	if el.discriminator == "text" then
 		local long = long_editor(el)
 		if long then
 			place_long(self, el, long, w)
@@ -1158,13 +1158,13 @@ function Node:measure(w, h)
 			layout:set_width(w < wide and w or nil)
 			self.w, self.h = min(w, ceil(layout.width)), layout.height
 		end
-	elseif el.kind == "drawing" then
+	elseif el.discriminator == "drawing" then
 		self.w, self.h = el.w > 0 and min(w, el.w) or w, el.h > 0 and el.h or h or 0
-	elseif el.kind == "group" then
+	elseif el.discriminator == "group" then
 		local room = { w = w, h = h, rtl = self.hub.person.rtl }
 		--: is(room, elements.AvailableSpace)
 		self.w, self.h = el.arrange.place_children(items_of(self), room)
-	elseif el.kind == "view" then
+	elseif el.discriminator == "view" then
 		local new_h = h or grows(el) and huge or 0
 		if seen and holds then
 			local by, top = old_h - new_h, self.nodes[1]
@@ -1201,8 +1201,8 @@ end
 function Node:content()
 	--: returns(Optional(Number))
 	local el, seen, last = self.el, self.seen, self.nodes[#self.nodes]
-	if el.kind == "part" then return last and last:content() end
-	if el.kind ~= "view" or not seen or seen.first > 1 or seen.last < seen.count then return nil end
+	if el.discriminator == "part" then return last and last:content() end
+	if el.discriminator ~= "view" or not seen or seen.first > 1 or seen.last < seen.count then return nil end
 	local tail = el.fill.tail or 0
 	local high = last and last.y + last.h + tail or tail
 	return high < self.h and high or nil
@@ -1274,8 +1274,8 @@ end
 local function clips(el)
 	--: is(el, elements.Element)
 	--: returns(Boolean)
-	if el.kind == "text" then return el.editor ~= nil or el.is_single_line == true end
-	return el.kind == "view" or el.kind == "group" and el.clip ~= nil
+	if el.discriminator == "text" then return el.editor ~= nil or el.is_single_line == true end
+	return el.discriminator == "view" or el.discriminator == "group" and el.clip ~= nil
 end
 
 function UI:set_active(active)
@@ -1467,7 +1467,7 @@ end
 local function follow_across(node, on)
 	--: is(node, Node); is(on, editor.Editor)
 	--: returns()
-	local bar = node.el.kind == "text" and node.el.across
+	local bar = node.el.discriminator == "text" and node.el.across
 	if not bar then return end
 	local wide, room = wide_of(node, on)
 	local wanted, across = bar.requested_scroll_position, typing_of(node).across
@@ -1497,7 +1497,7 @@ end
 local function on_stamp(el)
 	--: is(el, elements.Element)
 	--: returns(Optional(Number))
-	if el.kind == "text" then return el.stamp end
+	if el.discriminator == "text" then return el.stamp end
 	return nil
 end
 
@@ -1670,7 +1670,7 @@ local function first_stop(root)
 	local function beginner(node)
 		--: is(node, Node)
 		--: returns(Optional(Node))
-		if node.el.kind == "group" and node.el.begins then return node end
+		if node.el.discriminator == "group" and node.el.begins then return node end
 		for _, child in ipairs(node.nodes) do
 			local found = beginner(child)
 			if found then return found end
@@ -1754,11 +1754,11 @@ function UI:update()
 			local seen = node.seen
 			if seen and node.parent and node.given_w >= 0 then
 				local el = node.el
-				local bar = el.kind == "view" and el.bar or nil
+				local bar = el.discriminator == "view" and el.bar or nil
 				local from = bar and bar.requested_scroll_position
 				if bar then bar.requested_scroll_position = nil end
 				if from then
-					seen.count = el.kind == "view" and el.source.count() or 0
+					seen.count = el.discriminator == "view" and el.source.count() or 0
 					begin_at(node, from)
 				elseif seen.due then fill(node) end
 				local wanted = seen.reveal
@@ -1879,7 +1879,7 @@ end
 local function fill_row(list, node, row, left, mild)
 	--: is(list, display.DisplayList); is(node, Node); is(row, editor.ShownRow); is(left, Number); is(mild, code_colors.Changed)
 	--: returns()
-	if row.is == "fold" then return end
+	if row.discriminator == "fold" then return end
 	local aside = typing_of(node).aside
 	list:fill(0, row.y, aside and aside.finish or node.w, row.h, mild.removed)
 	for _, r in ipairs(row.removed_word_rects) do list:fill(r.x + (aside and aside.left or left), row.y + r.y, r.w, r.h, mild.removed_words) end
@@ -1888,7 +1888,7 @@ end
 local function draw_row(list, node, el, row, left)
 	--: is(list, display.DisplayList); is(node, Node); is(el, elements.Text); is(row, editor.ShownRow); is(left, Number)
 	--: returns()
-	if row.is == "fold" then
+	if row.discriminator == "fold" then
 		local label = layouts.new(row.lines == 1 and "1 unchanged line" or ("%d unchanged lines"):format(row.lines), { fonts = el.style.fonts, size = el.style.size })
 		local color = el.numbers or el.color
 		local y, aside = row.y + row.h / 2, typing_of(node).aside
@@ -2247,7 +2247,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	--: returns()
 	if node.y == -huge then return hide(hub, node) end
 	local el, scale = node.el, hub.scale
-	if not now and el.kind == "group" and (el.as or el.last) then
+	if not now and el.discriminator == "group" and (el.as or el.last) then
 		local later = el.last and on.last or on.later
 		later[#later + 1] = { node = node, owner = owner, corners = on.corners, x = x, y = y, x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 		return
@@ -2257,20 +2257,20 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 	node.sx, node.sy = x, y
 	local a, b, c, d = x0, y0, x1, y1
 	if clips(el) then
-		local border = el.kind == "group" and el.clip and el.clip.border or 0
+		local border = el.discriminator == "group" and el.clip and el.clip.border or 0
 		local left, w, around = x + border, node.w - 2 * border, node.seen and node.parent
 
 		-- What extends beyond the sides of a view, such as the shadows of its items, is visible up to the edge of its parent.
 		if around then
 			local off = node.x
-			while around.el.kind == "part" and around.parent do around, off = around.parent, off + around.x end
+			while around.el.discriminator == "part" and around.parent do around, off = around.parent, off + around.x end
 			left, w = x - off, around.w
 		end
 
 		x0, y0 = max(x0, floor(left * scale + 0.5)), max(y0, floor((y + border) * scale + 0.5))
 		x1, y1 = min(x1, floor((left + w) * scale + 0.5)), min(y1, floor((y + node.h - border) * scale + 0.5))
 	end
-	if el.kind == "text" or el.kind == "drawing" then
+	if el.discriminator == "text" or el.discriminator == "drawing" then
 		if long_editor(el) then
 			local top, bottom, typing = max(0, y0 / scale - y), min(node.h, y1 / scale - y), typing_of(node)
 			if not node.list or top < typing.top or bottom > typing.bottom then
@@ -2280,7 +2280,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		end
 		local part = nil
 		--: is(part, Optional(controls.Box))
-		local is_parted = el.kind == "drawing" and el.parted == true
+		local is_parted = el.discriminator == "drawing" and el.parted == true
 		if is_parted then
 			local left, top = max(0, x0 / scale - x), max(0, y0 / scale - y)
 			local before = node.part
@@ -2292,7 +2292,7 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		local fresh = not list
 		if not list then
 			list = display.new()
-			if el.kind == "text" then draw_text(list, node, el) else
+			if el.discriminator == "text" then draw_text(list, node, el) else
 				local status = status_of(hub, owner)
 				if part then status.visible_box, status.scale = part, scale end
 				el.draw(list, node.w, node.h, el.args, status)
@@ -2301,14 +2301,14 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 		end
 		if not on.whole then drawn_at(hub, node, x, y, fresh, list) end
 		-- The marks beside changed lines (draw_changes) are in the space around the text, unless something else hides its edge.
-		local has_marks = el.kind == "text" and el.editor ~= nil and el.editor.differs ~= nil
+		local has_marks = el.discriminator == "text" and el.editor ~= nil and el.editor.differs ~= nil
 		if has_marks and x0 == floor(x * scale + 0.5) then x0 = x0 - ceil(2 * MARK * scale) end
 		local leaves = on.leaves
 		leaves[#leaves + 1] = { x = x, y = y, list = without_corners(node, list, on.corners, x, y), x0 = x0, y0 = y0, x1 = x1, y1 = y1 }
 	else
 		-- The view itself can newly become visible, which its unchanged content wouldn't report.
 		if node.seen and not on.whole then drawn_at(hub, node, x, y, false) end
-		local clip, corners = el.kind == "group" and el.clip, on.corners
+		local clip, corners = el.discriminator == "group" and el.clip, on.corners
 		local inside = corners
 		if clip and clip.corner_radius > 0 then
 			local made = { x = x + clip.border, y = y + clip.border, w = node.w - 2 * clip.border, h = node.h - 2 * clip.border, round = clip.corner_radius, around = corners }
@@ -2316,10 +2316,10 @@ local function walk(hub, on, node, owner, x, y, x0, y0, x1, y1, now)
 			inside = made
 		end
 		for _, child in ipairs(node.nodes) do
-			if child.el.kind == "drawing" then on.corners = corners else on.corners = inside end
+			if child.el.discriminator == "drawing" then on.corners = corners else on.corners = inside end
 			if above_of(child.el) then
 				-- Groups above the others are drawn at the end.
-			elseif clip and child.el.kind == "drawing" then walk(hub, on, child, owner, x, y, a, b, c, d, false)
+			elseif clip and child.el.discriminator == "drawing" then walk(hub, on, child, owner, x, y, a, b, c, d, false)
 			else walk(hub, on, child, owner, x, y, x0, y0, x1, y1, false) end
 		end
 		local framed = node.seen and node.seen.framed
@@ -2342,8 +2342,8 @@ local function cut_of(cut, w, h)
 	--: is(w, Number)
 	--: is(h, Number)
 	--: returns(shapes.Shape)
-	if cut.kind == "round" then return { x = 0, y = 0, w = w, h = h, corner_radius = cut.corner_radius_rem }
-	elseif cut.kind == "ellipse" then return { x = 0, y = 0, w = w, h = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
+	if cut.discriminator == "round" then return { x = 0, y = 0, w = w, h = h, corner_radius = cut.corner_radius_rem }
+	elseif cut.discriminator == "ellipse" then return { x = 0, y = 0, w = w, h = h, corners = { w / 2, h / 2, w / 2, h / 2, w / 2, h / 2, w / 2, h / 2 } } end
 	local contour = {}
 	--: is(contour, harfbuzz.Contour)
 	for i, p in ipairs(cut.points) do
@@ -2473,7 +2473,7 @@ function UI:scroll(path, dy, dx)
 	if not node or not seen then return false end
 	local key, offset, x = seen.at.key, seen.at.offset, seen.at.x
 	go_to(node, seen, key, seen.at.index, offset - dy, x and x - (dx or 0) * (self.hub.person.rtl and -1 or 1))
-	seen.past_end = dy > 0 and node.el.kind == "view" and node.el.single_element ~= nil and seen.at.offset > offset - dy + 0.5
+	seen.past_end = dy > 0 and node.el.discriminator == "view" and node.el.single_element ~= nil and seen.at.offset > offset - dy + 0.5
 	if dx and dx ~= 0 then
 		for long in pairs(self.hub.longs) do
 			local on = self.hub.by_path[long.path] == long and lies_inside(long, node) and long_editor(long.el)
@@ -2495,7 +2495,7 @@ function UI:show(path)
 	local above, last = path:match("^(.*)/([^/]*)$")
 	local view = above and by_path[above]
 	local el = view and view.el
-	if not view or not el or not last or el.kind ~= "view" then return false end
+	if not view or not el or not last or el.discriminator ~= "view" then return false end
 	local key = key_of(last)
 	local _, there = el.source.index_of(key)
 	if there then reveal(view, key) end
@@ -2522,14 +2522,14 @@ local function differs(node, el)
 	local old, path = node.el, node.path
 	if old.key ~= el.key then return path .. ": another key" end
 	if is_differs(old.is, el.is) then return path .. ": what it is" end
-	if old.kind == "text" and el.kind == "text" then
+	if old.discriminator == "text" and el.discriminator == "text" then
 		if old.text ~= el.text or old.color ~= el.color or old.stamp ~= el.stamp or old.colored ~= el.colored or old.colors ~= el.colors or old.style ~= el.style or old.editor ~= el.editor then
 			return path .. ": the text " .. el.text
 		end
-	elseif old.kind == "drawing" and el.kind == "drawing" then
+	elseif old.discriminator == "drawing" and el.discriminator == "drawing" then
 		if old.draw ~= el.draw then return path .. ": its draw function is made in the part, so it is drawn each time" end
 		if not same_args(old.args, el.args) or old.w ~= el.w or old.h ~= el.h then return path .. ": the drawing" end
-	elseif old.kind == "group" and el.kind == "group" then
+	elseif old.discriminator == "group" and el.discriminator == "group" then
 		if old.arrange ~= el.arrange then return path .. ": its arrangement is made in the part, so it is placed each time" end
 		if #old.children ~= #el.children then return path .. ": the children" end
 		for i, child in ipairs(el.children) do
@@ -2537,17 +2537,17 @@ local function differs(node, el)
 			local what = at and differs(at, child)
 			if what then return what end
 		end
-	elseif old.kind == "view" and el.kind == "view" then
+	elseif old.discriminator == "view" and el.discriminator == "view" then
 		if old.source ~= el.source or old.item ~= el.item or old.fill ~= el.fill or old.scroll_position ~= el.scroll_position or old.waiting ~= el.waiting
 			or old.bar ~= el.bar or old.grows ~= el.grows or old.ends ~= el.ends then
 			return path .. ": what the view shows, or it is made in the part"
 		end
 		local only, at = el.single_element, node.nodes[1]
 		if only and at then return differs(at, only) end
-	elseif old.kind == "part" and el.kind == "part" then
+	elseif old.discriminator == "part" and el.discriminator == "part" then
 		if old.given ~= el.given or old.make ~= el.make then return path .. ": the part" end
 	else
-		return path .. ": " .. old.kind .. " is now " .. el.kind
+		return path .. ": " .. old.discriminator .. " is now " .. el.discriminator
 	end
 	return nil
 end
@@ -2572,8 +2572,8 @@ function UI:missed()
 		local el, child = node.el, node.nodes[1]
 		local worked, what = pcall(function()
 			return changes.run_untracked(function()
-				if el.kind == "part" and child then return differs(child, el.make(el.given)) or "" end
-				if el.kind == "view" then return view_differs(node, el) or "" end
+				if el.discriminator == "part" and child then return differs(child, el.make(el.given)) or "" end
+				if el.discriminator == "view" then return view_differs(node, el) or "" end
 				return ""
 			end)
 		end)
@@ -2661,7 +2661,7 @@ function UI:grounds()
 		--: is(node, Node)
 		--: returns()
 		local el = node.el
-		local round = el.kind == "drawing" and el.background_corner_radius or nil
+		local round = el.discriminator == "drawing" and el.background_corner_radius or nil
 		local box = round and box_of(node)
 		if round and box then out[#out + 1] = { x = box.x, y = box.y, w = box.w, h = box.h, round = round } end
 		for _, one in ipairs(node.nodes) do walk(one) end
@@ -2694,11 +2694,11 @@ local function in_cut(whole, x, y)
 	local cut = as and as.cut
 	if not cut then return true end
 	if x < 0 or y < 0 or x >= w or y >= h then return false end
-	if cut.kind == "round" then
+	if cut.discriminator == "round" then
 		local r = min(cut.corner_radius_rem, w / 2, h / 2)
 		local dx, dy = max(0, r - x, x - w + r), max(0, r - y, y - h + r)
 		return dx * dx + dy * dy <= r * r
-	elseif cut.kind == "ellipse" then
+	elseif cut.discriminator == "ellipse" then
 		return (2 * x / w - 1) ^ 2 + (2 * y / h - 1) ^ 2 <= 1
 	end
 	local inside, before = false, cut.points[#cut.points]
@@ -2721,7 +2721,7 @@ local function add_wholes(node, found, last)
 		local el = child.el
 		if child.sx ~= -huge and child.y ~= -huge and not above_of(el) then
 			if not as_of(el) then add_wholes(child, found, last)
-			elseif el.kind == "group" and el.last then last[#last + 1] = child
+			elseif el.discriminator == "group" and el.last then last[#last + 1] = child
 			else found[#found + 1] = child end
 		end
 	end
@@ -2798,9 +2798,9 @@ function M.has_at(node, x)
 		--: returns(Boolean)
 		if one.sx == -huge or x < one.sx or x >= one.sx + one.w then return false end
 		local el = one.el
-		if el.kind == "view" then return true end
-		if el.kind == "drawing" then return one.parent ~= node end
-		if el.kind == "text" then
+		if el.discriminator == "view" then return true end
+		if el.discriminator == "drawing" then return one.parent ~= node end
+		if el.discriminator == "text" then
 			if el.editor then return true end
 			for _, line in ipairs(text_layout(one, el).lines) do
 				if x >= one.sx + line.x and x < one.sx + line.x + line.width then return true end

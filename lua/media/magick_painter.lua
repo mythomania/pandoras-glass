@@ -89,10 +89,10 @@ return function(workshop, memory)
 		--: is(step, painting.Step)
 		--: returns(Work)
 		local frame = step.frame
-		if step.is == "calculated" then return calculated(step)
-		elseif step.is == "mixed" then return calculated(by_formula.mixed(step))
-		elseif step.is == "laid" then return calculated(by_formula.laid(step))
-		elseif step.is == "blurred" then
+		if step.discriminator == "calculated" then return calculated(step)
+		elseif step.discriminator == "mixed" then return calculated(by_formula.mixed(step))
+		elseif step.discriminator == "laid" then return calculated(by_formula.laid(step))
+		elseif step.discriminator == "blurred" then
 			-- Its own -blur is up to 1.3 of 255 off for narrow ones.
 			local weights, reach = kernels.gaussian(step.standard_deviation_px)
 			local list = {} --: is(list, List(String))
@@ -101,13 +101,13 @@ return function(workshop, memory)
 			return { inputs = { input(step.image) }, arguments = function(names)
 				return join(read(names, step.image.frame, step.mixing), { command.virtual_pixel("edge"), command.morphology("Convolve", ("%dx1:%s"):format(#list, text)), command.morphology("Convolve", ("1x%d:%s"):format(#list, text)) })
 			end }
-		elseif step.is == "resized" then
+		elseif step.discriminator == "resized" then
 			local padded, x, y, width, height = padding.padded(memory, step)
 			return { inputs = { input(padded) }, arguments = function(names)
 				return join(read(names, padded.frame, step.mixing), { command.filter(step.kernel == "triangle" and "Triangle" or "Lanczos"), command.resize(("%dx%d!"):format(width, height)),
 					command.crop(("%dx%d+%d+%d"):format(frame.width_px, frame.height_px, x, y)), command.raw("+repage") })
 			end }
-		elseif step.is == "moved" then
+		elseif step.discriminator == "moved" then
 			local own = step.image.frame
 			local x, y = step.around_x_px - own.left_px, step.around_y_px - own.top_px
 			return { inputs = { input(step.image) }, arguments = function(names)
@@ -115,14 +115,14 @@ return function(workshop, memory)
 					command.set("option:distort:viewport", ("%dx%d%+d%+d"):format(frame.width_px, frame.height_px, frame.left_px - own.left_px, frame.top_px - own.top_px)),
 					command.distort("SRT", ("%.12g,%.12g 1 %.12g %.12g,%.12g"):format(x, y, step.degrees_clockwise, x + step.right_px, y + step.down_px)), command.raw("+repage") })
 			end }
-		elseif step.is == "noise" then
+		elseif step.discriminator == "noise" then
 			local none = {} --: is(none, List(workshops.Input))
 			return { inputs = none, arguments = function()
 				-- With several threads, what is random comes in another order each time. Every channel is calculated for itself, so the others are copied.
 				return join({ command.limit("thread", "1"), command.seed(("%d"):format(step.seed)) }, join(empty(frame), { command.fx(("channel(%s+%s*sqrt(-2*ln(max(rand(),1e-12)))*cos(2*pi*rand()),0,0,0,1)"):format(number(step.mean), number(step.standard_deviation))),
 					command.channel("GB"), command.fx("u.r"), command.raw("+channel") }))
 			end }
-		elseif step.is == "text" then
+		elseif step.discriminator == "text" then
 			return { inputs = { { ending = "font", content = step.font.content } }, arguments = function(names)
 				local text = step.text:gsub("[\\%%]", "%0%0"):gsub("^@", "\\@")
 				local color, times = step.color, painting.larger(frame)

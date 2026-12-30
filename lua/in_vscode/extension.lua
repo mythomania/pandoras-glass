@@ -27,12 +27,12 @@ local NOTHING = {} --: is(NOTHING, JsonFields)
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(JsonFields)
-	return type(value) == "table" and value.is == "object" and value.fields or NOTHING
+	return type(value) == "table" and value.discriminator == "object" and value.fields or NOTHING
 end
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Json)))
-	return type(value) == "table" and value.is == "list" and value.items or nil
+	return type(value) == "table" and value.discriminator == "list" and value.items or nil
 end
 local function text_of(value)
 	--: is(value, Optional(Json))
@@ -47,7 +47,7 @@ end
 local function object(fields)
 	--: is(fields, JsonFields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- hear(message) for each whole message of the base protocol, from pieces of any size.
@@ -220,7 +220,7 @@ local function start(given, folder, output)
 		if versions[uri] == nil or versions[uri] == document.version then return end
 		versions[uri] = document.version
 		-- The whole text: what a list of changes means depends on their order, of which VS Code's documentation says nothing.
-		note("textDocument/didChange", { textDocument = object({ uri = uri, version = document.version }), contentChanges = { is = "list", items = { object({ text = document.getText() }) } } })
+		note("textDocument/didChange", { textDocument = object({ uri = uri, version = document.version }), contentChanges = { discriminator = "list", items = { object({ text = document.getText() }) } } })
 	end
 	local function close(document)
 		--: is(document, vscodes.TextDocument)
@@ -235,7 +235,7 @@ local function start(given, folder, output)
 		--: returns(Function({ Uri }, {}))
 		return function(uri)
 			--: is(uri, Uri)
-			if is_ready then note("workspace/didChangeWatchedFiles", { changes = { is = "list", items = { object({ uri = uri.toString(), type = kind }) } } }) end
+			if is_ready then note("workspace/didChangeWatchedFiles", { changes = { discriminator = "list", items = { object({ uri = uri.toString(), type = kind }) } } }) end
 		end
 	end
 
@@ -270,7 +270,7 @@ local function start(given, folder, output)
 		end)
 	end
 
-	question("initialize", { processId = { is = "null" }, rootUri = folder.toString(), capabilities = object({}) }, function(_, failure)
+	question("initialize", { processId = { discriminator = "null" }, rootUri = folder.toString(), capabilities = object({}) }, function(_, failure)
 		if is_over then return end
 		if failure ~= nil then return lose(text_of(fields_of(failure).message) or "it can't start") end
 		is_ready = true

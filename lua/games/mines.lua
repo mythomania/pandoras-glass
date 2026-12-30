@@ -4,12 +4,12 @@
 --   Board: state(): "playing", "won" or "lost". at(column, row) -> a Field, from 1 on. mines_left(): by the flags
 --     open(column, row): also all around it if none of these is a mine; of one that is open with as many flags around as its number: what is left around it
 --     flag(column, row): or takes the flag away
---   Field.is: "closed", "flag", "open" with around: how many mines are, or "mine": only once it's lost or won
+--   Field.discriminator: "closed", "flag", "open" with around: how many mines are, or "mine": only once it's lost or won
 --: State = OneOf("playing", "won", "lost")
---: Closed = { is = "closed" }
---: Flag = { is = "flag" }
---: Open = { is = "open", around = Number }
---: Mine = { is = "mine" }
+--: Closed = { discriminator = "closed" }
+--: Flag = { discriminator = "flag" }
+--: Open = { discriminator = "open", around = Number }
+--: Mine = { discriminator = "mine" }
 --: Field = OneOf(Closed, Flag, Open, Mine)
 --: Board = { columns = Number, rows = Number, state = Function({}, { State }), at = Function({ Number, Number }, { Field }), mines_left = Function({}, { Number }), open = Function({ Number, Number }, {}), flag = Function({ Number, Number }, {}) }
 
@@ -84,10 +84,10 @@ local function mines(columns, rows, count, random)
 	end
 	return { columns = columns, rows = rows, state = function() return state end, at = function(column, row)
 		local at = key(column, row)
-		if not at then return { is = "closed" } end
-		if state ~= "playing" and is_mine[at] then return { is = "mine" } end
-		if is_open[at] then return { is = "open", around = count_of(is_mine, at) } end
-		return is_flagged[at] and { is = "flag" } or { is = "closed" }
+		if not at then return { discriminator = "closed" } end
+		if state ~= "playing" and is_mine[at] then return { discriminator = "mine" } end
+		if is_open[at] then return { discriminator = "open", around = count_of(is_mine, at) } end
+		return is_flagged[at] and { discriminator = "flag" } or { discriminator = "closed" }
 	end, mines_left = function()
 		local flags = 0
 		for _ in pairs(is_flagged) do flags = flags + 1 end

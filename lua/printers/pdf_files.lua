@@ -25,7 +25,7 @@ return function(tools, folder)
 			--: returns()
 			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return told(listed) end
+				if listed.discriminator ~= "done" then return told(listed) end
 				local taken, number, name = {}, 1, title .. ".pdf"
 				--: is(taken, Set(String))
 				for _, one in ipairs(listed.value) do taken[one.name] = true end
@@ -36,9 +36,9 @@ return function(tools, folder)
 				local add_file = folder.add_file
 				if not add_file then return told(results.failed("nothing can be put into that folder")) end
 				steps.set_current_operation(add_file({ name = name, content = document.content }, function(added)
-					if added.is == "done" then return told(results.success_without_value) end
+					if added.discriminator == "done" then return told(results.success_without_value) end
 					-- Somebody can have taken the name since. If they haven't, it's the same again.
-					if added.is == "failed" and before ~= name then return try(name) end
+					if added.discriminator == "failed" and before ~= name then return try(name) end
 					told(added)
 				end))
 			end))
@@ -49,7 +49,7 @@ return function(tools, folder)
 		return folder.list(function(listed)
 			local none = {}
 			--: is(none, List(String))
-			if listed.is == "done" then told(results.success(none)) else told(listed) end
+			if listed.discriminator == "done" then told(results.success(none)) else told(listed) end
 		end)
 	end }
 end

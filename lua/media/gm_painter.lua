@@ -65,11 +65,11 @@ return function(workshop, memory)
 	local function why_not(step)
 		--: is(step, painting.Step)
 		--: returns(Optional(String))
-		if step.is == "text" then return "GraphicsMagick knows neither kerning nor ligatures" end
-		if step.is ~= "blurred" and step.is ~= "resized" then return "GraphicsMagick can only blur and resize as precisely as it's meant" end
+		if step.discriminator == "text" then return "GraphicsMagick knows neither kerning nor ligatures" end
+		if step.discriminator ~= "blurred" and step.discriminator ~= "resized" then return "GraphicsMagick can only blur and resize as precisely as it's meant" end
 		if step.mixing == "light" then return "GraphicsMagick's 8 bits are too few to mix light" end
-		if step.is == "resized" and step.kernel ~= "triangle" then return "GraphicsMagick cuts off what lanczos3 has beyond black and white between its two passes" end
-		if step.is == "blurred" and (step.standard_deviation_px > WIDEST or step.standard_deviation_px < 1) then return ("GraphicsMagick is too far off below 1 and above %d px"):format(WIDEST) end
+		if step.discriminator == "resized" and step.kernel ~= "triangle" then return "GraphicsMagick cuts off what lanczos3 has beyond black and white between its two passes" end
+		if step.discriminator == "blurred" and (step.standard_deviation_px > WIDEST or step.standard_deviation_px < 1) then return ("GraphicsMagick is too far off below 1 and above %d px"):format(WIDEST) end
 		return nil
 	end
 
@@ -77,7 +77,7 @@ return function(workshop, memory)
 		--: is(step, painting.Step)
 		--: returns(Work)
 		local frame = step.frame
-		if step.is == "blurred" then
+		if step.discriminator == "blurred" then
 			local deviation = step.standard_deviation_px
 			-- It wants a picture larger than its reach.
 			local reach = max(2, ceil(4 * deviation))
@@ -89,7 +89,7 @@ return function(workshop, memory)
 				list[#list + 1] = command.crop(("%dx%d+%d+%d"):format(frame.width_px, frame.height_px, reach, reach))
 				return list
 			end }
-		elseif step.is == "resized" then
+		elseif step.discriminator == "resized" then
 			local padded, x, y, width, height = padding.padded(memory, step)
 			return { inputs = inputs(padded), finished = put_together(frame), arguments = function(names)
 				local list = read(names, padded.frame)

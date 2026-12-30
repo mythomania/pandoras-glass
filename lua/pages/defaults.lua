@@ -166,7 +166,7 @@ local function direction_of(element)
 	for _, node in ipairs(element.nodes) do
 		local found = nil
 		--: is(found, Optional(Boolean))
-		if node.is == "text" then found = first_direction(node.text)
+		if node.discriminator == "text" then found = first_direction(node.text)
 		elseif node.name ~= "bdi" and node.name ~= "script" and node.name ~= "style" and node.name ~= "textarea" and not node.attributes.dir then found = direction_of(node) end
 		if found ~= nil then return found end
 	end

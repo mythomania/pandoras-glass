@@ -7,14 +7,14 @@
 --   xml.children(element, name, space) -> all of them; name: nil for any
 --   xml.text(element) -> all text in it, at any depth
 --   Element: { name, space, attributes, nodes }: name without its prefix; space: its namespace, or ""; attributes: by name, one with
---     a namespace as "{namespace}name"; nodes: a list of Nodes, { is = "text", text } and { is = "element", element }
+--     a namespace as "{namespace}name"; nodes: a list of Nodes, { discriminator = "text", text } and { discriminator = "element", element }
 local json = require("web.json")
 local utf8 = require("unicode.utf8")
 
 local M = {}
 
---: Text = { is = "text", text = String }
---: Inner = { is = "element", element = Element }
+--: Text = { discriminator = "text", text = String }
+--: Inner = { discriminator = "element", element = Element }
 --: Node = OneOf(Text, Inner)
 --: Element = { name = String, space = String, attributes = Map(String, String), nodes = List(Node) }
 --: Spaces = Map(String, String)
@@ -149,7 +149,7 @@ local function read(text)
 	end
 	if #open > 1 then error("no end of " .. (names[#names] or ""), 0) end
 	local node = top.nodes[1]
-	if not node or node.is ~= "element" then error("no element", 0) end
+	if not node or node.discriminator ~= "element" then error("no element", 0) end
 	return node.element
 end
 
@@ -208,7 +208,7 @@ function M.write(element)
 		else
 			parts[#parts + 1] = ">"
 			for _, node in ipairs(own.nodes) do
-				if node.is == "text" then parts[#parts + 1] = node.text:gsub("[<>&\r]", ESCAPES) else one(node.element, own.space) end
+				if node.discriminator == "text" then parts[#parts + 1] = node.text:gsub("[<>&\r]", ESCAPES) else one(node.element, own.space) end
 			end
 			parts[#parts + 1] = "</" .. name .. ">"
 		end
@@ -231,7 +231,7 @@ function M.children(element, name, space)
 	local found = {}
 	--: is(found, List(Element))
 	for _, node in ipairs(element.nodes) do
-		if node.is == "element" then
+		if node.discriminator == "element" then
 			local own = node.element
 			if (not name or own.name == name) and (not space or own.space == space) then found[#found + 1] = own end
 		else
@@ -253,7 +253,7 @@ function M.text(element)
 	--: returns(String)
 	local parts = {}
 	--: is(parts, List(String))
-	for _, node in ipairs(element.nodes) do parts[#parts + 1] = node.is == "text" and node.text or node.is == "element" and M.text(node.element) or "" end
+	for _, node in ipairs(element.nodes) do parts[#parts + 1] = node.discriminator == "text" and node.text or node.discriminator == "element" and M.text(node.element) or "" end
 	return table.concat(parts)
 end
 
@@ -261,7 +261,7 @@ function M.append_element(element, inner)
 	--: is(element, Element)
 	--: is(inner, Element)
 	--: returns()
-	local node = { is = "element", element = inner }
+	local node = { discriminator = "element", element = inner }
 	--: is(node, Node)
 	element.nodes[#element.nodes + 1] = node
 end
@@ -269,7 +269,7 @@ function M.append_text(element, text)
 	--: is(element, Element)
 	--: is(text, String)
 	--: returns()
-	local node = { is = "text", text = text }
+	local node = { discriminator = "text", text = text }
 	--: is(node, Node)
 	element.nodes[#element.nodes + 1] = node
 end

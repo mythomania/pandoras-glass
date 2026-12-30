@@ -22,18 +22,18 @@ local c_sqlite = require("c.sqlite")
 local M = {}
 
 -- bytes: stored as they are; a String is stored as text, which has to be UTF-8
---: Value = OneOf(String, Number, { is = "bytes", bytes = String }, { is = "nothing" })
+--: Value = OneOf(String, Number, { discriminator = "bytes", bytes = String }, { discriminator = "nothing" })
 -- What a column of a row has. digits: of a whole number that isn't a double.
---: Column = OneOf(Value, { is = "large", digits = String })
+--: Column = OneOf(Value, { discriminator = "large", digits = String })
 
 -- For a list of values, in which there is no nil.
-M.NOTHING = { is = "nothing" }
+M.NOTHING = { discriminator = "nothing" }
 --: is(M.NOTHING, Value)
 
 function M.bytes(bytes)
 	--: is(bytes, String)
 	--: returns(Value)
-	return { is = "bytes", bytes = bytes }
+	return { discriminator = "bytes", bytes = bytes }
 end
 
 -- How long a change waits for another process, and how long opening does, when there is nothing to show yet.
@@ -185,14 +185,14 @@ local function column_of(self, i)
 	if kind == library.SQLITE_INTEGER or kind == library.SQLITE_FLOAT then
 		local number = library.sqlite3_column_double(statement, i - 1)
 		if kind == library.SQLITE_INTEGER and (number >= LARGEST or number <= -LARGEST) then
-			return { is = "large", digits = library.sqlite3_column_text(statement, i - 1) or "" }
+			return { discriminator = "large", digits = library.sqlite3_column_text(statement, i - 1) or "" }
 		end
 		return number
 	elseif kind == library.SQLITE_TEXT then
 		return library.sqlite3_column_text(statement, i - 1) or error("out of memory", 0)
 	elseif kind == library.SQLITE_BLOB then
 		-- NULL for one without bytes.
-		return { is = "bytes", bytes = library.sqlite3_column_blob(statement, i - 1) or "" }
+		return { discriminator = "bytes", bytes = library.sqlite3_column_blob(statement, i - 1) or "" }
 	end
 	return nil
 end
@@ -241,7 +241,7 @@ local function ask(self, values)
 			end
 		elseif type(value) == "string" then
 			ok = library.sqlite3_bind_text(statement, i, value)
-		elseif value.is == "bytes" then
+		elseif value.discriminator == "bytes" then
 			ok = library.sqlite3_bind_blob(statement, i, value.bytes)
 		else
 			ok = library.sqlite3_bind_null(statement, i)
@@ -289,7 +289,7 @@ function Query:text(i)
 	--: returns(Optional(String))
 	local value = column_of(self, i)
 	if type(value) == "string" then return value end
-	if type(value) == "table" and value.is == "bytes" then return value.bytes end
+	if type(value) == "table" and value.discriminator == "bytes" then return value.bytes end
 	return nil
 end
 
@@ -298,7 +298,7 @@ function Query:is_bytes(i)
 	--: is(i, Number)
 	--: returns(Boolean)
 	local value = column_of(self, i)
-	return type(value) == "table" and value.is == "bytes"
+	return type(value) == "table" and value.discriminator == "bytes"
 end
 
 function Query:number(i)
@@ -306,7 +306,7 @@ function Query:number(i)
 	--: returns(Optional(Number))
 	local value = column_of(self, i)
 	if type(value) == "number" then return value end
-	if type(value) == "table" and value.is == "large" then
+	if type(value) == "table" and value.discriminator == "large" then
 		-- The smallest of 64 bits is a double, and often means none.
 		if value.digits == "-9223372036854775808" then return -2 ^ 63 end
 		error(value.digits .. " is too large for a Number", 0)

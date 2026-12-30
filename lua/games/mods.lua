@@ -38,7 +38,7 @@ local function listing(folder, name, form)
 				end
 				return nil, "it has changed since it was loaded"
 			end, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				told(results.success(make({ name = found.name, description = found.description, is_on = is_on, from_byte = 0, to_byte = 0 }, new)))
 			end)
 		end
@@ -52,7 +52,7 @@ local function listing(folder, name, form)
 	return function(told)
 		--: is(told, results.ResultCallback(List(games.Mod)))
 		return file.read(function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(games.Mod))
 			for i, one in ipairs(form.read(result.value)) do all[i] = make(one, result.value:sub(one.from_byte, one.to_byte)) end

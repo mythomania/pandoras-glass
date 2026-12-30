@@ -41,7 +41,7 @@ local space_use = require("disks.space_use")
 --: Known = { path = String, identity = String, status = Status }
 --: Latest = { status = Status }
 -- "outermost": a root that a user chose by path, whatever is there now
---: Where = OneOf({ is = "outermost", path = String }, { is = "listed", path = String, status = Status })
+--: Where = OneOf({ discriminator = "outermost", path = String }, { discriminator = "listed", path = String, status = Status })
 --: KnownFolder = { identity = String, status = Status }
 
 -- Bytes per message.
@@ -109,7 +109,7 @@ return function(options)
 				if values then return next_(values) end
 				if why then return fail(results.failed(why or "")) end
 				local ended = "the process for disk access ended unexpectedly"
-				if is_change then fail({ is = "unclear", error_message = ended }) else fail({ is = "not now", error_message = ended, again_in_ms = nil }) end
+				if is_change then fail({ discriminator = "unclear", error_message = ended }) else fail({ discriminator = "not now", error_message = ended, again_in_ms = nil }) end
 			end)
 		end
 
@@ -126,14 +126,14 @@ return function(options)
 			end
 			--: is(tell, results.ResultCallback(T))
 			begin(tell)
-			return { cancel = function() results.deliver_later(tools, tell, { is = "stopped" }) end }
+			return { cancel = function() results.deliver_later(tools, tell, { discriminator = "stopped" }) end }
 		end
 
 		-- The arguments that identify a folder for disk_work.
 		local function folder_values(where)
 			--: is(where, Where)
 			--: returns(String, Value)
-			if where.is == "outermost" then return where.path, disk_work.OUTERMOST end
+			if where.discriminator == "outermost" then return where.path, disk_work.OUTERMOST end
 			return where.path, disk_work.to_value(where.status)
 		end
 		local function below(where, name)
@@ -209,7 +209,7 @@ return function(options)
 					local steps = results.create_operation_sequence()
 					local function go_on()
 						--: returns()
-						if steps.is_stopped() then return told({ is = "stopped" }) end
+						if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 						if at >= #piece and at > 0 then return told(results.success_without_value) end
 						local some = piece:sub(at + 1, at + PIECE)
 						at = at + math.max(1, #some)
@@ -287,7 +287,7 @@ return function(options)
 			--: is(next_, Function({ String, Status }, {}))
 			--: returns(Running)
 			local folder_path = full:sub(1, #full - #name - 1)
-			return checked(to_name, told, function() return rename(full, before, { is = "outermost", path = folder_path == "" and "/" or folder_path }, to_name, told, next_) end)
+			return checked(to_name, told, function() return rename(full, before, { discriminator = "outermost", path = folder_path == "" and "/" or folder_path }, to_name, told, next_) end)
 		end
 		local function move(full, before, place, told, next_)
 			--: is(full, String)
@@ -344,11 +344,11 @@ return function(options)
 					ask("properties", { full, disk_work.to_value(status) }, false, tell, function(values)
 						local found, properties = values[1], {}
 						--: is(properties, List(property.Property))
-						for _, one in ipairs(type(found) == "table" and found.kind == "items" and found.items or {}) do
+						for _, one in ipairs(type(found) == "table" and found.discriminator == "items" and found.items or {}) do
 							local own_name, text = nil, nil
 							--: is(own_name, Optional(Value)); is(text, Optional(Value))
 							if type(one) ~= "table" then own_name = nil
-							elseif one.kind == "fields" then own_name, text = one.fields.name, one.fields.text
+							elseif one.discriminator == "fields" then own_name, text = one.fields.name, one.fields.text
 							else own_name = nil end
 							if type(own_name) == "string" and type(text) == "string" then properties[#properties + 1] = named_texts.read({ name = own_name, text = text }) end
 						end
@@ -362,7 +362,7 @@ return function(options)
 				return function(this_property, told)
 				local _, why = named_texts.write(this_property)
 				-- A property that can't be stored doesn't exist, so removing it succeeds.
-				if why or this_property.is ~= "text" then return results.deliver_later(tools, told, how == "remove" and results.success_without_value or results.failed(why or "")) end
+				if why or this_property.discriminator ~= "text" then return results.deliver_later(tools, told, how == "remove" and results.success_without_value or results.failed(why or "")) end
 				return change("change_properties", { full, disk_work.to_value(status), how, this_property.name, this_property.text }, told)
 			end end
 			own.set_property, own.add_another_property, own.remove_property = changing("set"), changing("add another"), changing("remove")
@@ -396,7 +396,7 @@ return function(options)
 					return M.placed(full, name, now)
 				end), told) end
 			end
-			local own = { is = "file", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, file = file, count_places = status.hard_link_count, make_separate = make_separate,
+			local own = { discriminator = "file", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, file = file, count_places = status.hard_link_count, make_separate = make_separate,
 				is_same_place = function(other) return known_places[other] == full end,
 				remove = function(told)
 					ask("remove", { full, disk_work.to_value(latest.status) }, true, told, function()
@@ -417,7 +417,7 @@ return function(options)
 			--: is(status, Status)
 			--: returns(folders.Subfolder)
 			local known = { identity = identities.get_identity(full), status = status } --: is(known, KnownFolder)
-			local own = folders.subfolder(name, M.folder({ is = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = told_by(status), is_same_as = function(other)
+			local own = folders.subfolder(name, M.folder({ discriminator = "listed", path = full, status = status }), { is_hidden = status.is_hidden, changed_at_unix_seconds = status.mtime + status.mtime_ns / 1e9, entity_tag = told_by(status), is_same_as = function(other)
 				local known_other = known_folders[other]
 				return known_other ~= nil and known_other.identity == known.identity and disk_work.is_same(known_other.status, status)
 			end, is_same_place = function(other)
@@ -434,7 +434,7 @@ return function(options)
 				rename = function(to, told) return rename_beside(full, name, status, to, told, function(there, now) told(results.success(M.subfolder(there, to, now))) end) end,
 				move_to = function(place, told) return move(full, status, place, told, function(to, now) told(results.success(M.subfolder(to, place.name, now))) end) end })
 			known_folders[own] = known
-			places[own] = { is = "listed", path = full, status = status }
+			places[own] = { discriminator = "listed", path = full, status = status }
 			return own
 		end
 
@@ -480,7 +480,7 @@ return function(options)
 						steady.started({ can_have_missed_events = not is_first })
 						is_first = false
 					end
-					if where.is == "outermost" then return start_telling() end
+					if where.discriminator == "outermost" then return start_telling() end
 					-- It was found by its path.
 					ask("is_there", { path, disk_work.to_value(where.status) }, false, function(trouble)
 						if is_over or stop ~= own then return end
@@ -519,8 +519,8 @@ return function(options)
 				if met then met(full, status) end
 				if status.file_type == "file" then return M.placed(full, name, status) end
 				if status.file_type == "dir" then return M.subfolder(full, name, status) end
-				if status.file_type == "link" then return { is = "link", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, link_target = leads_to, remove = removable(full, status) } end
-				return { is = "other", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, remove = removable(full, status) }
+				if status.file_type == "link" then return { discriminator = "link", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, link_target = leads_to, remove = removable(full, status) } end
+				return { discriminator = "other", is_hidden = status.is_hidden, entity_tag = told_by(status), name = name, remove = removable(full, status) }
 			end
 			local function entry(one)
 				--: is(one, Value)
@@ -529,7 +529,7 @@ return function(options)
 				local name, leads_to = nil, nil
 				--: is(name, Optional(Value)); is(leads_to, Optional(Value))
 				if type(one) ~= "table" then name = nil
-				elseif one.kind == "fields" then name, leads_to = one.fields.name, one.fields.leads_to
+				elseif one.discriminator == "fields" then name, leads_to = one.fields.name, one.fields.leads_to
 				else name = nil end
 				if not status or type(name) ~= "string" then return nil end
 				return entry_of(name, status, type(leads_to) == "string" and leads_to or "")
@@ -539,7 +539,7 @@ return function(options)
 				--: returns()
 				ask("list", { path, was }, false, function(trouble) told(nil, results.error_message_from_result(trouble)) end, function(values)
 					local found = values[1]
-					local packed = type(found) == "table" and found.kind == "items" and found.items or {} --: is(packed, List(Value))
+					local packed = type(found) == "table" and found.discriminator == "items" and found.items or {} --: is(packed, List(Value))
 					local names, marks, is_folder, sizes, times, hidden = {}, {}, {}, {}, {}, {}
 					--: is(names, List(String)); is(marks, List(String)); is(is_folder, Map(Number, Boolean)); is(sizes, Map(Number, Number)); is(times, Map(Number, Number)); is(hidden, Map(Number, Boolean))
 					local own = { names = names, marks = marks, is_folder = is_folder, sizes = sizes, changed_at_unix_seconds_by_index = times, hidden = hidden, entry = function(i)
@@ -592,7 +592,7 @@ return function(options)
 					return looking(function(tell)
 						ask("list", { path, was }, false, tell, function(values)
 							local found = values[1]
-							local packed = type(found) == "table" and found.kind == "items" and found.items or {} --: is(packed, List(Value))
+							local packed = type(found) == "table" and found.discriminator == "items" and found.items or {} --: is(packed, List(Value))
 							-- In parts, since what is kept of an entry while it can be used is about 5 KB, and making one takes some 25 µs: a part ends after TURN_MS, so that a folder
 							-- with many names doesn't hold up everything else. from: where in the i-th packed text it goes on; values: that text unpacked.
 							local function part(i, from, values)
@@ -645,7 +645,7 @@ return function(options)
 						ask("add_link", { path, was, link.name, link.link_target }, true, told, function(values)
 							local now = disk_work.to_status(values[1])
 							if not now then return end
-							local made = { is = "link", entity_tag = told_by(now), name = link.name, link_target = link.link_target, remove = removable(below(where, link.name), now) } --: is(made, folders.Link)
+							local made = { discriminator = "link", entity_tag = told_by(now), name = link.name, link_target = link.link_target, remove = removable(below(where, link.name), now) } --: is(made, folders.Link)
 							told(results.success(made))
 						end)
 						return { cancel = function() end }
@@ -657,7 +657,7 @@ return function(options)
 			return own
 		end
 
-		return M.folder({ is = "outermost", path = outermost })
+		return M.folder({ discriminator = "outermost", path = outermost })
 	end
 
 	-- losses: as in folder.copy_folder. Reports how many files are copied, and for a single one, the bytes. takes: moves it, for places that `move_to` can't reach, as disk_work's begin_copy has it
@@ -667,7 +667,7 @@ return function(options)
 		--: is(told, results.ResultCallback(results.WithDataLosses(results.NoValue)))
 		--: returns(Optional(Running))
 		local where, from, before = places[place.folder], nil, nil --: is(from, Optional(String)); is(before, Optional(Status))
-		if entry.is == "file" then
+		if entry.discriminator == "file" then
 			local known = known_files[entry.file]
 			if known then from, before = known.path, known.status end
 		else
@@ -687,9 +687,9 @@ return function(options)
 		local function fail(why)
 			--: is(why, Optional(String))
 			--: returns()
-			finish(why and results.failed(why) or { is = "unclear", error_message = "the process for disk access ended unexpectedly" })
+			finish(why and results.failed(why) or { discriminator = "unclear", error_message = "the process for disk access ended unexpectedly" })
 		end
-		local was = where.is == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)
+		local was = where.discriminator == "listed" and disk_work.to_value(where.status) or disk_work.OUTERMOST --: is(was, Value)
 		disk.ask("begin_copy", { path, disk_work.to_value(status), where.path, was, place.name, takes == true }, function(begun, why)
 			local id = begun and begun[1]
 			if not id then return fail(why) end
@@ -697,21 +697,21 @@ return function(options)
 			local function go_on()
 				--: returns()
 				if is_stopped and not is_late then
-					return disk.ask("stop_copying", { id }, function() finish({ is = "stopped" }) end)
+					return disk.ask("stop_copying", { id }, function() finish({ discriminator = "stopped" }) end)
 				end
 				disk.ask("go_on_copying", { id }, function(got, trouble)
 					if not got then return fail(trouble) end
 					local files_done, bytes, lost, losses = got[2], got[3], got[5], {} --: is(losses, List(results.DataLoss))
 					if type(files_done) == "number" and type(bytes) == "number" then
-						steps.report_progress(entry.is == "file" and { completed_count = bytes, total = status.size, unit = "bytes" } or { completed_count = files_done, total = nil, unit = "files" })
+						steps.report_progress(entry.discriminator == "file" and { completed_count = bytes, total = status.size, unit = "bytes" } or { completed_count = files_done, total = nil, unit = "files" })
 					end
 					if got[1] ~= true then
 						is_late = got[4] == true
 						return go_on()
 					end
 					if type(lost) == "table" then
-						for _, one in ipairs(lost.kind == "items" and lost.items or {}) do
-							local f = type(one) == "table" and one.kind == "fields" and one.fields or {} --: is(f, Map(String, Value))
+						for _, one in ipairs(lost.discriminator == "items" and lost.items or {}) do
+							local f = type(one) == "table" and one.discriminator == "fields" and one.fields or {} --: is(f, Map(String, Value))
 							local what, cause = f.what, f.why
 							if type(what) == "string" and type(cause) == "string" then losses[#losses + 1] = { lost_item_description = what, reason = cause } end
 						end

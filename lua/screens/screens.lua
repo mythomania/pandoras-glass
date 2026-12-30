@@ -45,10 +45,10 @@ function M.arrange_for_now(tools, screens, placements, ms, told, put_back_told)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(screens.list(function(before)
 		--: is(before, results.Result(List(Screen)))
-		if before.is ~= "done" then return told(before) end
+		if before.discriminator ~= "done" then return told(before) end
 		steps.set_current_operation(screens.arrange(placements, function(arranged)
 			--: is(arranged, results.Result(Nothing))
-			if arranged.is ~= "done" then return told(arranged) end
+			if arranged.discriminator ~= "done" then return told(arranged) end
 			local is_settled = false
 			local function put_back(done)
 				--: is(done, results.ResultCallback(Nothing))
@@ -75,7 +75,7 @@ function M.restore_arrangement(screens, before, told)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(screens.list(function(now)
 		--: is(now, results.Result(List(Screen)))
-		if now.is ~= "done" then return told(now) end
+		if now.discriminator ~= "done" then return told(now) end
 		local placements = {} --: is(placements, List(Placement))
 		for _, one in ipairs(now.value) do
 			for _, old in ipairs(before) do

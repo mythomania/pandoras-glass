@@ -171,11 +171,11 @@ function M.new(o)
 		--: is(change, Change); is(told, Json)
 		local own_stamp = stamps.get(change)
 		local time = own_stamp and own_stamp.time
-		if not time or type(told) ~= "table" or told.is ~= "object" then return told end
+		if not time or type(told) ~= "table" or told.discriminator ~= "object" then return told end
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(told.fields) do fields[name] = one end
 		fields[TIME] = time
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end } --: is(own, Past)
 	return own
 end

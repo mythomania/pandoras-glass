@@ -229,7 +229,7 @@ return function(tools, service)
 		return { cancel = function()
 			if is_over then return end
 			steps.operation.cancel()
-			fail({ is = "stopped" })
+			fail({ discriminator = "stopped" })
 		end }
 	end, follow = function(follower)
 		--: is(follower, results.Follower(sources.Seens))

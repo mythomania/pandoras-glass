@@ -144,7 +144,7 @@ function M.read(given)
 		end
 	end
 	local is_incomplete = #open > 1 or text:find("<", at, true) ~= nil
-	for _, node in ipairs(top.nodes) do if node.is == "element" and node.name == "svg" then return node, nil, is_incomplete end end
+	for _, node in ipairs(top.nodes) do if node.discriminator == "element" and node.name == "svg" then return node, nil, is_incomplete end end
 	return nil, "there is no <svg> in it", is_incomplete
 end
 

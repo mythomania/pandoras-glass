@@ -84,16 +84,16 @@ return function(options)
 		--: returns()
 		steps.set_current_operation(results.list_all(at.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return fail(listed) end
+			if listed.discriminator ~= "done" then return fail(listed) end
 			local below = {} --: is(below, List(folders.Subfolder))
 			local function take(one)
 				--: is(one, folders.Entry)
 				--: returns()
-				if one.is == "file" then
+				if one.discriminator == "file" then
 					found[prefix .. one.name] = one
 					return
 				end
-				if one.is ~= "folder" then return end
+				if one.discriminator ~= "folder" then return end
 				if one.name ~= OWN and is_wanted(prefix .. one.name) then below[#below + 1] = one end
 			end
 			for _, one in ipairs(listed.value) do take(one) end
@@ -119,9 +119,9 @@ return function(options)
 		local function look(one)
 			--: is(one, property.Condition)
 			--: returns()
-			if one.is == "not" then return end
-			if one.is == "any of" then return end
-			if one.is == "text is" and one.name == TAG then
+			if one.discriminator == "not" then return end
+			if one.discriminator == "any of" then return end
+			if one.discriminator == "text is" and one.name == TAG then
 				tag = fold(one.text)
 				return
 			end
@@ -157,7 +157,7 @@ return function(options)
 		end
 		running.run_read_only(runner, steps, tmsu.files.call(arguments), function(trouble)
 			-- There is no other way to know it: it ends as for any other reason.
-			if trouble.is == "failed" and trouble.error_message:find("no such tag '", 1, true) then return next_({}) end
+			if trouble.discriminator == "failed" and trouble.error_message:find("no such tag '", 1, true) then return next_({}) end
 			fail(trouble)
 		end, function(output)
 			local paths = {} --: is(paths, List(String))
@@ -252,7 +252,7 @@ return function(options)
 			--: is(told, results.ResultCallback(files.File))
 			--: returns(results.ResultCallback(files.File))
 			return function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.success(M.file(path, result.value)))
 		end end
 		local function known(steps, fail, next_)
@@ -301,7 +301,7 @@ return function(options)
 					local function take_others()
 						--: returns()
 						untag(steps, is_only and some_of(tags, this_property, false) or {}, function(trouble)
-							tell({ is = "unclear", error_message = "it has " .. this_property.name .. " now, but maybe also as it was before: " .. results.error_message_from_result(trouble) })
+							tell({ discriminator = "unclear", error_message = "it has " .. this_property.name .. " now, but maybe also as it was before: " .. results.error_message_from_result(trouble) })
 						end, function() tell(results.success_without_value) end)
 					end
 					if #some_of(tags, this_property, true) > 0 then return take_others() end
@@ -315,7 +315,7 @@ return function(options)
 			replace = replace and function(content, told) return replace(content, again(told)) end, is_size_needed_first = file.is_size_needed_first,
 			replace_in_pieces = replace_in_pieces and function(coming, told)
 				return replace_in_pieces(coming, function(begun)
-					if begun.is ~= "done" then return told(begun) end
+					if begun.discriminator ~= "done" then return told(begun) end
 					local writing = begun.value
 					local wrapped = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(again(finished)) end } --: is(wrapped, files.Writing)
 					told(results.success(wrapped))
@@ -324,20 +324,20 @@ return function(options)
 			delete_everywhere = delete and function(told)
 				return running.queued(runner, function(steps, tell)
 					steps.set_current_operation(delete(function(deleted)
-						if deleted.is ~= "done" then return tell(deleted) end
+						if deleted.discriminator ~= "done" then return tell(deleted) end
 						local function forget(paths)
 							--: is(paths, List(String))
 							--: returns()
 							for _, one in ipairs(paths) do
 								if one == path then
 									return change(steps, tmsu.untag.call({ tmsu.untag.all(), tmsu.untag.raw("./" .. path) }), function(trouble)
-										tell({ is = "unclear", error_message = "it was deleted, but TMSU may still have its tags: " .. results.error_message_from_result(trouble) })
+										tell({ discriminator = "unclear", error_message = "it was deleted, but TMSU may still have its tags: " .. results.error_message_from_result(trouble) })
 									end, function() tell(results.success_without_value) end)
 								end
 							end
 							tell(results.success_without_value)
 						end
-						tagged(steps, nil, function(trouble) tell({ is = "unclear", error_message = "it was deleted, but TMSU may still have its tags: " .. results.error_message_from_result(trouble) }) end, forget)
+						tagged(steps, nil, function(trouble) tell({ discriminator = "unclear", error_message = "it was deleted, but TMSU may still have its tags: " .. results.error_message_from_result(trouble) }) end, forget)
 					end))
 				end, told)
 			end,
@@ -434,7 +434,7 @@ return function(options)
 				local add = file.add_another_property
 				if not this_property or not add then return told(results.success(file)) end
 				steps.set_current_operation(add(this_property, function(done)
-					if done.is ~= "done" then return told(done) end
+					if done.discriminator ~= "done" then return told(done) end
 					go_on()
 				end))
 			end

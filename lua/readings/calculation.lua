@@ -129,7 +129,7 @@ local reading = { read = function(text)
 	local value, computed = value_of(text)
 	-- Not a number: 0/0, or the root of something negative. Without end: 1/0.
 	if not value or not computed or value ~= value or math.abs(value) == math.huge then return {} end
-	return { { is = "answer", text = shown(value), secondary_text = (text:match("^%s*(.-)%s*$") or text) .. " =" } }
+	return { { discriminator = "answer", text = shown(value), secondary_text = (text:match("^%s*(.-)%s*$") or text) .. " =" } }
 end } --: is(reading, readings.AnswerProvider)
 M.answer_provider = reading
 

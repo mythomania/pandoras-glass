@@ -43,16 +43,16 @@ return function(o)
 		around.begins(function(begins)
 			local name = around.resource.name
 			local is_named = reading.is_named(name)
-			if begins.is ~= "done" or not is_named and not reading.matches(begins.value) then return told(nil) end
+			if begins.discriminator ~= "done" or not is_named and not reading.matches(begins.value) then return told(nil) end
 			local file = file_at.new({ reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local unfolded = {} --: is(unfolded, List(json.Json))
 			local function read(hear)
 				--: is(hear, results.ResultCallback(String))
 				--: returns()
 				file.look(function(looked)
-					if looked.is ~= "done" then return hear(looked) end
+					if looked.discriminator ~= "done" then return hear(looked) end
 					reading.show(looked.value, name, function(found)
-						if found.is ~= "done" then return hear(found) end
+						if found.discriminator ~= "done" then return hear(found) end
 						local own = found.value
 						if not own then return hear(results.failed("unsupported file type")) end
 						unfolded = {}
@@ -62,14 +62,14 @@ return function(o)
 				end)
 			end
 			read(function(first)
-				if first.is ~= "done" then
+				if first.discriminator ~= "done" then
 					-- A file that only begins like one of these by chance is left to the other Ways without a word.
 					if is_named then around.refuse("Can't read “" .. name .. "”: " .. results.error_message_from_result(first) .. ".") end
 					return told(nil)
 				end
 				local text = first.value
 				local saved = around.saved_state --: is(saved, Optional(json.Json))
-				if saved == nil then saved = { is = "object", fields = { as = "tree", open = { is = "list", items = unfolded } } } end
+				if saved == nil then saved = { discriminator = "object", fields = { as = "tree", open = { discriminator = "list", items = unfolded } } } end
 				local function part_of(one)
 					--: is(one, thing.Resource)
 					--: returns(thing.Resource)
@@ -91,9 +91,9 @@ return function(o)
 			--: returns()
 			if not reading.matches(begins) then return told(nil) end
 			file_at.new({ reach = of.reach, types = of.types, shows = "files.file.File", at = function() return of.at end }).look(function(looked)
-				if looked.is ~= "done" then return told(nil) end
+				if looked.discriminator ~= "done" then return told(nil) end
 				icon(looked.value, function(found)
-					local image = found.is == "done" and found.value or nil
+					local image = found.discriminator == "done" and found.value or nil
 					if not image then return told(nil) end
 					picture_of(image, side, function(picture) told(picture and { picture = picture, is_shaped = true } or nil) end)
 				end)

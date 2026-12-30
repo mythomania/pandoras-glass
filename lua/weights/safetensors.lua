@@ -49,11 +49,11 @@ local function parse(text, data_at)
 	--: returns(Header)
 	if not json.is_utf8(text) then error(WRONG, 0) end
 	local all = json.read_in_order(text)
-	if type(all) ~= "table" or all.is ~= "object" then return error(WRONG, 0) end
+	if type(all) ~= "table" or all.discriminator ~= "object" then return error(WRONG, 0) end
 	local header = { metadata = {}, tensors = {}, ends_at = data_at } --: is(header, Header)
 	for _, name in ipairs(all.order or {}) do
 		local one = all.fields[name]
-		if type(one) ~= "table" or one.is ~= "object" then return error(WRONG, 0) end
+		if type(one) ~= "table" or one.discriminator ~= "object" then return error(WRONG, 0) end
 		if name == "__metadata__" then
 			for _, key in ipairs(one.order or {}) do
 				local value = one.fields[key]
@@ -62,7 +62,7 @@ local function parse(text, data_at)
 			continue
 		end
 		local dtype, dimensions, offsets = one.fields.dtype, one.fields.shape, one.fields.data_offsets
-		if type(dtype) ~= "string" or type(dimensions) ~= "table" or dimensions.is ~= "list" or type(offsets) ~= "table" or offsets.is ~= "list" then return error(WRONG, 0) end
+		if type(dtype) ~= "string" or type(dimensions) ~= "table" or dimensions.discriminator ~= "list" or type(offsets) ~= "table" or offsets.discriminator ~= "list" then return error(WRONG, 0) end
 		local shape, parameters = {}, 1 --: is(shape, List(Number))
 		for i, n in ipairs(dimensions.items) do
 			local whole = read_whole(n)

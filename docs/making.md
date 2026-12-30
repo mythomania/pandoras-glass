@@ -4,7 +4,7 @@ The editing interfaces in `lua/media/`. Playback and decoding with FFmpeg in a s
 
 ## Model
 
-Edits are non-destructive. A `Picture` is a value that describes its operations down to the sources: `{ is = "blurred", picture = photo, standard_deviation_px = 4 }`. A `Sound` works the same way. A `Film` is a table with a Picture that changes over time, sounds, subtitles, chapters and metadata.
+Edits are non-destructive. A `Picture` is a value that describes its operations down to the sources: `{ discriminator = "blurred", picture = photo, standard_deviation_px = 4 }`. A `Sound` works the same way. A `Film` is a table with a Picture that changes over time, sounds, subtitles, chapters and metadata.
 Films that were opened and films that were edited have the same type.
 
 - **A Picture maps positions to colors.** Photos have a `Frame`; colors, gradients, noise and text are unbounded until they're framed. Lengths are in the picture's own pixels. Rendering at a larger `scale` keeps text, gradients and SVG sharp.

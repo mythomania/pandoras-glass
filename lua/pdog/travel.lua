@@ -50,7 +50,7 @@ local NOT_KEPT = { steps = true, visits = true, through = true, session = true, 
 local function fields_of(state)
 	--: is(state, Optional(Json))
 	--: returns(Map(String, Json))
-	if type(state) == "table" and state.is == "object" then return state.fields end
+	if type(state) == "table" and state.discriminator == "object" then return state.fields end
 	return {}
 end
 
@@ -111,7 +111,7 @@ function M.new(o)
 		local wanted = nil --: is(wanted, Optional(thing_window.ViewRequest))
 		if apart then wanted = { view = view, fallback_target = { saved_state = nil, target_presentation = apart == "tab" and own.tab_here() or nil, opened = nil } }
 		elseif view then wanted = { view = view } end
-		o.open(at, name, { is = "object", fields = state }, into, function(new, why)
+		o.open(at, name, { discriminator = "object", fields = state }, into, function(new, why)
 			if not new then
 				o.quietly(own, false)
 				own.show_message(why)
@@ -152,7 +152,7 @@ function M.new(o)
 		local before, steps = own.visits, own.steps
 		o.quietly(own, true)
 		waiting[own.id] = waiting[own.id] or {}
-		o.open(own.resource.address, own.resource.name, { is = "object", fields = state }, into, function(new, why)
+		o.open(own.resource.address, own.resource.name, { discriminator = "object", fields = state }, into, function(new, why)
 			if not new then
 				o.quietly(own, false)
 				own.show_message(why)

@@ -43,7 +43,7 @@ local function text_of(source, element, is_left_out)
 		--: is(own, tags.Element)
 		--: returns()
 		for _, node in ipairs(own.nodes) do
-			if node.is == "text" then tags.decoded(source, node.start_byte, node.end_byte, true, add)
+			if node.discriminator == "text" then tags.decoded(source, node.start_byte, node.end_byte, true, add)
 			elseif node.name == "br" then out[#out + 1] = "\n"
 			elseif is_seen(node) and not is_left_out(node) then
 				local is_block = BLOCKS[node.name]

@@ -122,7 +122,7 @@ local function path_in(row)
 	--: is(row, Row)
 	--: returns(String)
 	local one = row.properties[1]
-	return one and one.is == "text" and one.text or ""
+	return one and one.discriminator == "text" and one.text or ""
 end
 
 local function split(path)
@@ -192,7 +192,7 @@ function M.new(o)
 				for _, path in ipairs(o.roots()) do wanted[path] = true end
 				for _, row in ipairs(rows) do
 					local one = row.properties[1]
-					local folder = one and one.is == "text" and one.name == search_rows.PATH and split(one.text) or nil
+					local folder = one and one.discriminator == "text" and one.name == search_rows.PATH and split(one.text) or nil
 					if folder and not wanted[folder] and count < MOST_FOLLOWED then wanted[folder], count = true, count + 1 end
 				end
 			end
@@ -223,7 +223,7 @@ function M.new(o)
 			local key = key_of(where)
 			local row = known[key]
 			if row then return row, false end
-			local new = { key = key, name = path and name or called, properties = { { is = "text", name = path and name and search_rows.PATH or search_rows.AT, text = where } } } --: is(new, Row)
+			local new = { key = key, name = path and name or called, properties = { { discriminator = "text", name = path and name and search_rows.PATH or search_rows.AT, text = where } } } --: is(new, Row)
 			return new, true
 		end
 		local function tell(changes)
@@ -408,7 +408,7 @@ function M.new(o)
 			return { cancel = function()
 				if is_over then return end
 				is_over = true
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end, find_one = function(key, told)
 			local is_over = false
@@ -420,7 +420,7 @@ function M.new(o)
 			return { cancel = function()
 				if is_over then return end
 				is_over = true
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end, follow_changes = function(follower)
 			followers[#followers + 1] = follower

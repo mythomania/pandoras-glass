@@ -86,8 +86,8 @@ return function(outside)
 	local lines, last, followers, teller = {}, 0, {}, nil
 	local function say_to(hearer, ...) if teller then outside.ask(teller, { hearer, ... }, false) end end
 
-	local function items(list) return { kind = "items", items = list } end
-	local function fields(map) return { kind = "fields", fields = map } end
+	local function items(list) return { discriminator = "items", items = list } end
+	local function fields(map) return { discriminator = "fields", fields = map } end
 	local function fail(kind, text, code) error({ kind = kind, text = text, code = code or 0, domain = "alsa" }, 0) end
 	local function words(code) return ffi.string(alsa.snd_strerror(code)) end
 	local function good(code, what)

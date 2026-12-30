@@ -83,19 +83,19 @@ function M.connect(tools, reach, service_description, options)
 		end
 		local problems = services.check_arguments(service_description, name, arguments)
 		if problems or is_closed then
-			tools.wake(function() ended(problems and { is = "wrong", problems = problems } or { is = "not now", error_message = "the connection was closed" }) end, tools.now_ms())
+			tools.wake(function() ended(problems and { discriminator = "wrong", problems = problems } or { discriminator = "not now", error_message = "the connection was closed" }) end, tools.now_ms())
 		else
 			local function send(own, why)
 				--: is(own, Optional(rpc.Peer))
 				--: is(why, String)
 				--: returns()
 				if is_over then return end
-				if not own then return ended({ is = "not now", error_message = why }) end
+				if not own then return ended({ discriminator = "not now", error_message = why }) end
 				was_sent = true
 				asked = own.ask(name, arguments, function(value, failure)
-					if failure then ended({ is = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data })
-					elseif value ~= nil then ended({ is = "answer", value = value, notes = {} })
-					else ended({ is = "unclear", error_message = "the connection broke off" }) end
+					if failure then ended({ discriminator = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data })
+					elseif value ~= nil then ended({ discriminator = "answer", value = value, notes = {} })
+					else ended({ discriminator = "unclear", error_message = "the connection broke off" }) end
 				end)
 			end
 			local own = peer
@@ -107,7 +107,7 @@ function M.connect(tools, reach, service_description, options)
 		return { cancel = function()
 			local own, number = peer, asked
 			if own and number then own.forget(number) end
-			ended({ is = "stopped", was_sent = was_sent })
+			ended({ discriminator = "stopped", was_sent = was_sent })
 		end }
 	end, close = function()
 		is_closed = true

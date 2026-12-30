@@ -28,22 +28,22 @@ local M = {}
 -- goes to, 0 upward, clockwise. x, y: its middle, rx, ry: its radii, all in parts of the box. repeats: from the last to
 -- the first, again and again. None of it is turned around where the person reads from right to left.
 --: Stop = { at = Number, color = Color }
---: Linear = { kind = "linear", angle = Number, stops = List(Stop), repeats = Optional(Boolean) }
---: Radial = { kind = "radial", x = Number, y = Number, rx = Number, ry = Number, stops = List(Stop), repeats = Optional(Boolean) }
---: Conic = { kind = "conic", x = Number, y = Number, angle = Number, stops = List(Stop) }
+--: Linear = { discriminator = "linear", angle = Number, stops = List(Stop), repeats = Optional(Boolean) }
+--: Radial = { discriminator = "radial", x = Number, y = Number, rx = Number, ry = Number, stops = List(Stop), repeats = Optional(Boolean) }
+--: Conic = { discriminator = "conic", x = Number, y = Number, angle = Number, stops = List(Stop) }
 -- picture: a name; the program hands over what it stands for. mode: how it fills the box (ui.filling).
 -- wide: how wide it is at its own size; or scale: how many logical pixels one of its own is, 1 if nothing is said. size: how many of its own it has, width and height, if that isn't how many the program hands over.
 -- insets: only in nine parts, and then always: how many of its own pixels belong to its edges at the top, right, bottom and left; sides: how wide those are here, else as many at that scale.
 -- One in nine parts takes the place of `line`, has no round corners, and is the last of what is behind.
---: Picture = { kind = "picture", picture = String, mode = String, image_width_rem = Optional(Number), scale = Optional(Number), size = Optional(List(Number)), insets = Optional(List(Number)), sides = Optional(List(Number)) }
+--: Picture = { discriminator = "picture", picture = String, mode = String, image_width_rem = Optional(Number), scale = Optional(Number), size = Optional(List(Number)), insets = Optional(List(Number)), sides = Optional(List(Number)) }
 --: Layer = OneOf(Linear, Radial, Conic, Picture)
 -- blur: over how much of the way its edge fades. spread: how much larger than the box it is. inside: it falls into the box, below a
 -- frame.
 --: Shadow = { x = Number, y = Number, blur = Number, spread = Optional(Number), color = Color, inside = Optional(Boolean) }
 -- points: in parts of the box, y down.
---: Round = { kind = "round", corner_radius_rem = Number }
---: Ellipse = { kind = "ellipse" }
---: Points = { kind = "points", points = List({ Number, Number }) }
+--: Round = { discriminator = "round", corner_radius_rem = Number }
+--: Ellipse = { discriminator = "ellipse" }
+--: Points = { discriminator = "points", points = List({ Number, Number }) }
 --: Cut = OneOf(Round, Ellipse, Points)
 
 -- lay: how what is inside is arranged. across, down: room between the edge and what is inside, on both sides; before,
@@ -261,7 +261,7 @@ local BARE = { page = true, top = true, field = true, box = true, one_of = true,
 local function is_frame(layer)
 	--: is(layer, Layer)
 	--: returns(Boolean)
-	return layer.kind == "picture" and filling.is_nine(layer.mode)
+	return layer.discriminator == "picture" and filling.is_nine(layer.mode)
 end
 M.is_frame = is_frame
 
@@ -281,10 +281,10 @@ function M.validate_rule(kind, rule)
 		if kind == "main" and (w.background_layers or w.solid or w.turned or w.scaled or w.blend or w.clip_shape) then
 			error(name .. ": a table that the page is about is as long as all its rows, of which only those that are seen are known; what lies behind can be said of the page", 0)
 		end
-		if (kind == "menu" or kind == "choices") and w.layout and w.layout.kind == "places" then
+		if (kind == "menu" or kind == "choices") and w.layout and w.layout.discriminator == "places" then
 			error(name .. ": all that is in it has the same name, so it can't have places", 0)
 		end
-		if (kind == "menu" or kind == "dialog") and w.layout and w.layout.kind == "tiles" then
+		if (kind == "menu" or kind == "dialog") and w.layout and w.layout.discriminator == "tiles" then
 			error(name .. ": it is as wide as what is in it, so how many columns there are would be a guess", 0)
 		end
 		if kind == "plane" and (w.layout or w.padding_inline_rem or w.padding_block_rem or w.padding_inline_start_rem or w.padding_inline_end_rem or w.top or w.bottom) then

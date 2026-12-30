@@ -102,7 +102,7 @@ return function(tools, connection)
 			ids[notice] = id
 			local own = { notice = notice, keys = keys } --: is(own, Shown)
 			shown[id] = own
-			if before then steady.on_event({ is = "changed", notice = notice }) else steady.on_event({ is = "came", notice = notice }) end
+			if before then steady.on_event({ discriminator = "changed", notice = notice }) else steady.on_event({ discriminator = "came", notice = notice }) end
 		end
 
 		local function serve(call)
@@ -116,7 +116,7 @@ return function(tools, connection)
 				if not own then return end
 				shown[id] = nil
 				signal_closed(id, CLOSED)
-				return steady.on_event({ is = "taken back", notice = own.notice })
+				return steady.on_event({ discriminator = "taken back", notice = own.notice })
 			end
 			if member == "GetCapabilities" then
 				return call.reply("as", function(to) to:array(4, function()

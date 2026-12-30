@@ -44,7 +44,7 @@ function M.folder(history, tools)
 	local function entry_of(copy)
 		--: is(copy, Copy)
 		--: returns(folders.PlacedFile)
-		return { is = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = copy.name, file = M.file(copy, tools), is_same_place = function(other) return other.name == copy.name end }
+		return { discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = copy.name, file = M.file(copy, tools), is_same_place = function(other) return other.name == copy.name end }
 	end
 	-- told once, and never before this has returned.
 	local function answer(ask, told)
@@ -59,7 +59,7 @@ function M.folder(history, tools)
 		end
 		--: is(once, results.ResultCallback(T))
 		ask(once)
-		return { cancel = function() once({ is = "stopped" }) end }
+		return { cancel = function() once({ discriminator = "stopped" }) end }
 	end
 	return { list = function(told)
 		return answer(function(tell)

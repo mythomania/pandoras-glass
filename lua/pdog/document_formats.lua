@@ -54,7 +54,7 @@ function M.pictures(document)
 	--: returns(Map(String, documents.Picture))
 	local out = {} --: is(out, Map(String, documents.Picture))
 	if not document.read_picture then return out end
-	for _, block in ipairs(documents.texts(document.blocks)) do for _, mark in ipairs(block.marks) do if mark.is == "picture" and not out[mark.address] then out[mark.address] = mark else end end end
+	for _, block in ipairs(documents.texts(document.blocks)) do for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not out[mark.address] then out[mark.address] = mark else end end end
 	return out
 end
 

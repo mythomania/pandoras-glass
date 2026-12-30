@@ -33,12 +33,12 @@ function M.a_log_can_be_searched_and_done_again()
 	local folder = folder_watched.Folder(world.folder(world.directory().path), with_all(world))
 	local function add(name) return world.ask(function(told) return folder.add_file({ name = name, content = "1" }, told) end) end
 	local file = add("a").value
-	eq(add("a").is, "failed")
+	eq(add("a").discriminator, "failed")
 	local failed = {}
-	for _, one in ipairs(world.log) do if one.call.result and one.call.result.is ~= "done" then failed[#failed + 1] = one.call end end
+	for _, one in ipairs(world.log) do if one.call.result and one.call.result.discriminator ~= "done" then failed[#failed + 1] = one.call end end
 	eq(#failed, 1)
 	world.value(file.remove)
-	eq(world.ask(function(told) return failed[1].on.add_file({ name = failed[1].given.name, content = failed[1].given.content.text }, told) end).is, "done")
+	eq(world.ask(function(told) return failed[1].on.add_file({ name = failed[1].given.name, content = failed[1].given.content.text }, told) end).discriminator, "done")
 	world.close()
 end
 
@@ -79,9 +79,9 @@ function M.followers_and_parts()
 	local chat = chat_watched.Chat({ can_have_lines = false, send_text = no, list_people = no, follow_messages = function(own) follower = own return { cancel = function() heard[#heard + 1] = "stop" end } end,
 		list_messages = function(told) return results.deliver_later(world.tools, told, results.list_page_result({ message, message }, rest)) end }, with_all(world))
 	eq(chat.send_file, nil)
-	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, on_event = function(own) heard[#heard + 1] = own.is .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
+	local running = chat.follow_messages({ started = function() heard[#heard + 1] = "started" end, on_event = function(own) heard[#heard + 1] = own.discriminator .. " " .. own.message.text end, interrupted = function(why) heard[#heard + 1] = why end })
 	follower.started({ can_have_missed_events = true })
-	follower.on_event({ is = "said", message = message })
+	follower.on_event({ discriminator = "said", message = message })
 	follower.interrupted("gone")
 	running.cancel()
 	running.cancel()
@@ -123,16 +123,16 @@ function M.content_is_only_there_if_somebody_wants_that()
 	local log = all(nil)
 	-- The world's own function looks at its list, which is this one now.
 	eq(world.texts_in_log():find("private", 1, true), nil)
-	eq(log[1].call.given.content.is, "left out")
+	eq(log[1].call.given.content.discriminator, "left out")
 	eq(log[1].call.given.content.size_bytes, 7)
 	local seen = log[8].call.result.value
 	eq(chat_watched.whole_Message(seen), nil)
 	-- What it is about can still be done.
 	world.value(seen.remove)
 	log = all(function(where) return where == "File.read" end)
-	eq(log[1].call.given.content.is, "left out")
+	eq(log[1].call.given.content.discriminator, "left out")
 	eq(log[4].call.result.value.text, "private")
-	eq(log[8].call.result.value.text.is, "left out")
+	eq(log[8].call.result.value.text.discriminator, "left out")
 	eq(watching.login.create_observed_value({ user_name = "ann", password = "made up" }).password, nil)
 	world.close()
 end

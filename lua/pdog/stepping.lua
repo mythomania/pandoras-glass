@@ -93,7 +93,7 @@ function M.toolbar(steps, label, key, from, go, changed)
 		--: is(id, String); is(sign, String)
 		--: returns(toolbars.Button)
 		local text, bound = label(id), key(id)
-		local new = { is = "button", id = id, sign = sign, label = bound and text .. " (" .. bound .. ")" or text } --: is(new, toolbars.Button)
+		local new = { discriminator = "button", id = id, sign = sign, label = bound and text .. " (" .. bound .. ")" or text } --: is(new, toolbars.Button)
 		return new
 	end
 	local out = { id = "items", label = "Items", is_idle_hidden = function() return false end, list_items = function()
@@ -113,7 +113,7 @@ function M.toolbar(steps, label, key, from, go, changed)
 				return max(1, min(total, floor(value * last + 0.5) + 1))
 			end
 			local glance = steps.glance
-			parts[#parts + 1] = { is = "slider", id = "item_position", label = "Position", value = function() return ((dragged or position(from()) or 1) - 1) / last end, text = function() return M.format_position(steps, from(), dragged) end, set = function(value, is_dragged)
+			parts[#parts + 1] = { discriminator = "slider", id = "item_position", label = "Position", value = function() return ((dragged or position(from()) or 1) - 1) / last end, text = function() return M.format_position(steps, from(), dragged) end, set = function(value, is_dragged)
 				local to = at_of(value)
 				local before = dragged
 				dragged = is_dragged and to or nil
@@ -123,7 +123,7 @@ function M.toolbar(steps, label, key, from, go, changed)
 				if to ~= position(from()) then go_to(to, function(one) if one then go(one) end end) end
 			end, tip = glance and function(value) return { text = glance(at_of(value)) or "" } end or nil }
 		end
-		if says ~= "" then parts[#parts + 1] = { is = "text", id = "item_count", text = says, widest = count and M.format_position(steps, now, count) or says } end
+		if says ~= "" then parts[#parts + 1] = { discriminator = "text", id = "item_count", text = says, widest = count and M.format_position(steps, now, count) or says } end
 		return parts
 	end } --: is(out, toolbars.Toolbar)
 	return out

@@ -112,7 +112,7 @@ function kinds.HandedOn(watcher)
 		local kept = {} --: is(kept, List(notifier.HandedOn))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "handed on",
+			discriminator = "handed on",
 			withdraw_notification = watching.wrap_async_function(own_withdraw_notification, watching.no_value, watcher.began, function(result)
 				local call = { does = "notifier.HandedOn.withdraw_notification", on = on(), result = result } --: is(call, HandedOn_withdraw_notification)
 				return call
@@ -143,19 +143,19 @@ function kinds.Reaction(watcher)
 	local function unwrap(value)
 		--: is(value, notifier.Reaction)
 		--: returns(notifier.Reaction)
-		if value.is == "chosen" then return kinds.Chosen(watcher).unwrap(value)
-		elseif value.is == "opened" then return kinds.Opened(watcher).unwrap(value)
-		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).unwrap(value)
-		elseif value.is == "expired" then return kinds.Expired(watcher).unwrap(value)
+		if value.discriminator == "chosen" then return kinds.Chosen(watcher).unwrap(value)
+		elseif value.discriminator == "opened" then return kinds.Opened(watcher).unwrap(value)
+		elseif value.discriminator == "dismissed" then return kinds.Dismissed(watcher).unwrap(value)
+		elseif value.discriminator == "expired" then return kinds.Expired(watcher).unwrap(value)
 		else return kinds.HandedOn(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, notifier.Reaction)
 		--: returns(notifier.Reaction)
-		if value.is == "chosen" then return kinds.Chosen(watcher).wrap(value)
-		elseif value.is == "opened" then return kinds.Opened(watcher).wrap(value)
-		elseif value.is == "dismissed" then return kinds.Dismissed(watcher).wrap(value)
-		elseif value.is == "expired" then return kinds.Expired(watcher).wrap(value)
+		if value.discriminator == "chosen" then return kinds.Chosen(watcher).wrap(value)
+		elseif value.discriminator == "opened" then return kinds.Opened(watcher).wrap(value)
+		elseif value.discriminator == "dismissed" then return kinds.Dismissed(watcher).wrap(value)
+		elseif value.discriminator == "expired" then return kinds.Expired(watcher).wrap(value)
 		else return kinds.HandedOn(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -163,20 +163,20 @@ end
 function texts.Reaction(value)
 	--: is(value, notifier.Reaction)
 	--: returns(String)
-		if value.is == "chosen" then return texts.Chosen(value)
-		elseif value.is == "opened" then return texts.Opened(value)
-		elseif value.is == "dismissed" then return texts.Dismissed(value)
-		elseif value.is == "expired" then return texts.Expired(value)
+		if value.discriminator == "chosen" then return texts.Chosen(value)
+		elseif value.discriminator == "opened" then return texts.Opened(value)
+		elseif value.discriminator == "dismissed" then return texts.Dismissed(value)
+		elseif value.discriminator == "expired" then return texts.Expired(value)
 		else return texts.HandedOn(value) end
 end
 function walks.Reaction(value, visitor)
 	--: is(value, notifier.Reaction)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "chosen" then return
-		elseif value.is == "opened" then return
-		elseif value.is == "dismissed" then return
-		elseif value.is == "expired" then return
+		if value.discriminator == "chosen" then return
+		elseif value.discriminator == "opened" then return
+		elseif value.discriminator == "dismissed" then return
+		elseif value.discriminator == "expired" then return
 		else walks.HandedOn(value, visitor) end
 end
 

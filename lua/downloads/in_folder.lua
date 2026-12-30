@@ -81,7 +81,7 @@ function M.open(options, told)
 		local function state()
 			--: returns(downloads.State)
 			local done = record.is_complete and record.total or kept_bytes + buffered
-			return { is = record.is_complete and "complete" or record.failure ~= "" and "failed" or record.is_paused and "paused" or is_loading and "loading" or "waiting", why = record.failure ~= "" and record.failure or why, name = record.name,
+			return { stage = record.is_complete and "complete" or record.failure ~= "" and "failed" or record.is_paused and "paused" or is_loading and "loading" or "waiting", why = record.failure ~= "" and record.failure or why, name = record.name,
 				done_bytes = done, total_bytes = record.total, is_shared = false, files = record.is_complete and { { path = record.name, size_bytes = done, done_bytes = done } } or {} }
 		end
 		local function tell()
@@ -121,8 +121,8 @@ function M.open(options, told)
 					is_done(results.failed("it can't be written down how far it is"))
 					return next_()
 				end
-				replace(json.write({ is = "object", fields = fields }), function(result)
-					if result.is == "done" then
+				replace(json.write({ discriminator = "object", fields = fields }), function(result)
+					if result.discriminator == "done" then
 						record_file = result.value
 						is_done(results.success_without_value)
 					else is_done(result) end
@@ -146,7 +146,7 @@ function M.open(options, told)
 				if is_removed then return next_() end
 				local function added(result)
 					--: is(result, results.Result(folders.PlacedFile))
-					if result.is == "done" then pieces[#pieces + 1] = { at = at, file = result.value }
+					if result.discriminator == "done" then pieces[#pieces + 1] = { at = at, file = result.value }
 					else
 						-- What came after it is of no use without it.
 						kept_bytes = 0
@@ -180,7 +180,7 @@ function M.open(options, told)
 					--: is(result, results.Result(folders.PlacedFile))
 					--: is(name, String)
 					--: returns()
-					if result.is ~= "done" then
+					if result.discriminator ~= "done" then
 						fail("it can't be put into the folder: " .. results.error_message_from_result(result))
 						return next_()
 					end
@@ -194,7 +194,7 @@ function M.open(options, told)
 				end
 				results.list_all(options.folder.list, function(listed)
 					--: is(listed, results.Result(List(folders.Entry)))
-					if listed.is ~= "done" then return finish(listed, "") end
+					if listed.discriminator ~= "done" then return finish(listed, "") end
 					local taken, name, count = {}, record.name, 1
 					--: is(taken, Set(String))
 					for _, one in ipairs(listed.value) do taken[one.name] = true end
@@ -218,7 +218,7 @@ function M.open(options, told)
 								return
 							end
 							one.file.file.read(function(content)
-								if content.is ~= "done" then return finish(content, name) end
+								if content.discriminator ~= "done" then return finish(content, name) end
 								parts[i] = content.value
 								collect(i + 1)
 							end)
@@ -226,7 +226,7 @@ function M.open(options, told)
 						return collect(1)
 					end
 					in_pieces({ name = name, size_bytes = kept_bytes }, function(begun)
-						if begun.is ~= "done" then return finish(begun, name) end
+						if begun.discriminator ~= "done" then return finish(begun, name) end
 						local writing = begun.value
 						local function copy(i)
 							--: is(i, Number)
@@ -234,15 +234,15 @@ function M.open(options, told)
 							local one = pieces[i]
 							if not one then
 								writing.finish(function(result)
-									if result.is ~= "done" then return writing.cancel(function() finish(result, name) end) end
+									if result.discriminator ~= "done" then return writing.cancel(function() finish(result, name) end) end
 									finish(result, name)
 								end)
 								return
 							end
 							one.file.file.read(function(content)
-								if content.is ~= "done" then return writing.cancel(function() finish(content, name) end) end
+								if content.discriminator ~= "done" then return writing.cancel(function() finish(content, name) end) end
 								writing.write(content.value, function(written)
-									if written.is ~= "done" then return writing.cancel(function() finish(written, name) end) end
+									if written.discriminator ~= "done" then return writing.cancel(function() finish(written, name) end) end
 									copy(i + 1)
 								end)
 							end)
@@ -322,7 +322,7 @@ function M.open(options, told)
 					if own_round ~= round then return end
 					if problem then return retry(problem, again_in_ms) end
 					if trouble and not is_all then
-						if trouble.is == "failed" then return fail(trouble.error_message) end
+						if trouble.discriminator == "failed" then return fail(trouble.error_message) end
 						return retry(results.error_message_from_result(trouble), nil)
 					end
 					flush()
@@ -370,7 +370,7 @@ function M.open(options, told)
 			is_removed = true
 			then_(function(next_)
 				folders.remove_with_contents(sub, function(result)
-					local is_gone = result.is == "done"
+					local is_gone = result.discriminator == "done"
 					for i = #all, 1, -1 do
 						local one = all[i]
 						if is_gone and one and is_me(one) then table.remove(all, i) end
@@ -397,11 +397,11 @@ function M.open(options, told)
 			if not add_folder then return results.deliver_later(tools, told_it, results.failed(NOTHING_ADDED)) end
 			last_number = last_number + 1
 			own.set_current_operation(add_folder(("%06d"):format(last_number), function(added)
-				if added.is ~= "done" then return told_it(added) end
+				if added.discriminator ~= "done" then return told_it(added) end
 				local add_file = added.value.add_file
 				if not add_file then return told_it(results.failed(NOTHING_ADDED)) end
-				own.set_current_operation(add_file({ name = RECORD, content = json.write({ is = "object", fields = { address = address, name = record.name } }) }, function(kept)
-					if kept.is ~= "done" then return told_it(kept) end
+				own.set_current_operation(add_file({ name = RECORD, content = json.write({ discriminator = "object", fields = { address = address, name = record.name } }) }, function(kept)
+					if kept.discriminator ~= "done" then return told_it(kept) end
 					told_it(results.success(make(added.value, record, kept.value.file, {})))
 				end))
 			end))
@@ -416,24 +416,24 @@ function M.open(options, told)
 	end
 	steps.set_current_operation(results.list_all(options.kept.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local left = listed.value
 		table.sort(left, function(a, b) return a.name > b.name end)
 		local function go()
 			--: returns()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			local one = table.remove(left)
 			if not one then return finish() end
-			if one.is ~= "folder" then return go() end
+			if one.discriminator ~= "folder" then return go() end
 			last_number = math.max(last_number, tonumber(one.name) or 0)
 			local sub = one
 			steps.set_current_operation(results.list_all(sub.list, function(inner)
 				--: is(inner, results.Result(List(folders.Entry)))
-				if inner.is ~= "done" then return told(inner) end
+				if inner.discriminator ~= "done" then return told(inner) end
 				local pieces, record_file = {}, nil
 				--: is(pieces, List(Piece)); is(record_file, Optional(files.File))
 				for _, each in ipairs(inner.value) do
-					if each.is ~= "file" then continue end
+					if each.discriminator ~= "file" then continue end
 					local at = tonumber(each.name:match("^%d+$") or "")
 					if each.name == RECORD then record_file = each.file elseif at then pieces[#pieces + 1] = { at = at, file = each } end
 				end
@@ -448,7 +448,7 @@ function M.open(options, told)
 				-- It ended before anything was known of it.
 				if not found then return go() end
 				steps.set_current_operation(found.read(function(content)
-					if content.is ~= "done" then return told(content) end
+					if content.discriminator ~= "done" then return told(content) end
 					local record = read_record(content.value)
 					if record then make(sub, record, found, pieces) end
 					go()

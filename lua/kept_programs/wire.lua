@@ -33,7 +33,7 @@ function M.framed(fields, body)
 	--: is(body, String)
 	--: returns(String)
 	-- Names and paths can have any bytes in them.
-	return messages.framed(json.write_any({ is = "object", fields = fields }) .. "\n" .. body)
+	return messages.framed(json.write_any({ discriminator = "object", fields = fields }) .. "\n" .. body)
 end
 
 -- nil for what isn't one.

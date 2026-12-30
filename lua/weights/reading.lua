@@ -189,7 +189,7 @@ local function read(file, name, told, is_brief)
 		--: returns()
 		if is_over then return end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
-			if got.is == "done" then return give(got.value) end
+			if got.discriminator == "done" then return give(got.value) end
 			is_over = true
 			told(got)
 		end))
@@ -237,7 +237,7 @@ function M.read_json_view(file, name, told)
 	--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Shown)))
 	--: returns(results.Operation)
 	return read(file, name, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local own = found.value
 		local shown = nil --: is(shown, Optional(Shown))
 		if own then shown = { json = entries.write(own.entries), open = own.open } end
@@ -260,12 +260,12 @@ local function list_properties(facts)
 		--: returns()
 		-- Not in the middle of a character.
 		if text and #text > MOST_TO_FIND then text = text:sub(1, MOST_TO_FIND):gsub("[\192-\255]?[\128-\191]*$", "") end
-		if text then out[#out + 1] = { is = "text", name = name, text = text } end
+		if text then out[#out + 1] = { discriminator = "text", name = name, text = text } end
 	end
 	local function add_number(name, n)
 		--: is(name, String); is(n, Optional(Number))
 		--: returns()
-		if n and n == n and math.abs(n) ~= math.huge then out[#out + 1] = { is = "number", name = name, number = n } end
+		if n and n == n and math.abs(n) ~= math.huge then out[#out + 1] = { discriminator = "number", name = name, number = n } end
 	end
 	add_text("format", facts.format:match("^%S+"))
 	add_text(property.names.title, facts.name)
@@ -288,8 +288,8 @@ function M.find_by(others)
 		if not name or not M.is_named(name) then return others.read(file, name, told) end
 		return read(file, name, function(found)
 			-- Without them, the file can still be found by its name.
-			if found.is == "failed" then return told(results.success(nil)) end
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator == "failed" then return told(results.success(nil)) end
+			if found.discriminator ~= "done" then return told(found) end
 			local own = found.value
 			told(results.success(own and list_properties(own.facts) or nil))
 		end, true)

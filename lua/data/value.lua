@@ -43,11 +43,11 @@ function M.read(spoken, text)
 		local function value_of(one)
 			--: is(one, Entry)
 			--: returns(Json)
-			if one.node_type == "record" then return { is = "object", fields = fields_at(one.value_from, one.key) } end
+			if one.node_type == "record" then return { discriminator = "object", fields = fields_at(one.value_from, one.key) } end
 			if one.node_type == "list" then
 				local items = {} --: is(items, List(Json))
 				for i, item in ipairs(language.entries(doc.get_container_content(one.value_from, one.key))) do items[i] = value_of(item) end
-				return { is = "list", items = items }
+				return { discriminator = "list", items = items }
 			end
 			local typed, _, meant = spoken.typed_of(doc, one)
 			if one.node_type == "yes or no" then return typed == "true"
@@ -55,7 +55,7 @@ function M.read(spoken, text)
 				local number = number_of(typed)
 				if not number then error(line_of(one.value_from) .. ": “" .. typed .. "” can't be used as a number", 0) end
 				return number
-			elseif one.node_type == "nothing" then return { is = "null" } end
+			elseif one.node_type == "nothing" then return { discriminator = "null" } end
 			return meant or typed
 		end
 		for _, one in ipairs(language.entries(doc.get_container_content(at, key))) do fields[one.name or ""] = value_of(one) end

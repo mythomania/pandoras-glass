@@ -81,12 +81,12 @@ return function(options)
 				one.take(nil, results.failed(why))
 			elseif one and (one.is_sent or not was_open) then
 				questions[id] = nil
-				if one.is_sent and one.changes then one.take(nil, { is = "unclear", error_message = why }) else one.take(nil, { is = "not now", error_message = why, again_in_ms = nil }) end
+				if one.is_sent and one.changes then one.take(nil, { discriminator = "unclear", error_message = why }) else one.take(nil, { discriminator = "not now", error_message = why, again_in_ms = nil }) end
 			end
 		end
 		local asked = waiting
 		waiting = {}
-		for _, told in ipairs(asked) do told({ is = "not now", error_message = why, again_in_ms = nil }) end
+		for _, told in ipairs(asked) do told({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 		for _, one in ipairs(listening) do one.follower.interrupted(why) end
 	end
 	local function open() if way then way.open_way() end end
@@ -108,7 +108,7 @@ return function(options)
 				if question.is_sent then stop_there(id) end
 				return
 			end
-			tools.schedule(function() question.take(nil, { is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() question.take(nil, { discriminator = "stopped" }) end, tools.now_ms())
 		end }, id
 	end
 
@@ -147,7 +147,7 @@ return function(options)
 			from_instance = instance
 			local more = nil --: is(more, Optional(Function({ results.ResultCallback(results.ListPage(terminal.Line)) }, { Running })))
 			if has_more then more = function(own_told)
-				if from_instance ~= instance then return results.deliver_later(tools, own_told, { is = "not now", error_message = "the way there broke, so the list has to begin again", again_in_ms = nil }) end
+				if from_instance ~= instance then return results.deliver_later(tools, own_told, { discriminator = "not now", error_message = "the way there broke, so the list has to begin again", again_in_ms = nil }) end
 				local next_take, set_next = take_lines(own_told)
 				local running, own_id = ask({ put = function(out)
 					out:text("more")
@@ -218,7 +218,7 @@ return function(options)
 					local kind = from_there:text()
 					if kind == "heard" then
 						local one = wire.take_happening(from_there, got)
-						if one.is == "seen" then last_screen = one.screen else has_begun = true end
+						if one.discriminator == "seen" then last_screen = one.screen else has_begun = true end
 						steady.on_event(one)
 					elseif kind == "started" then
 						local gap = from_there:flag()
@@ -232,9 +232,9 @@ return function(options)
 						if not before then return steady.interrupted("what kept this terminal has ended, and with it the program") end
 						if before.ending then return end
 						steady.started({ can_have_missed_events = true })
-						steady.on_event({ is = "seen", screen = { columns = before.columns, rows = before.rows, cursor = nil, title = before.title, directory = before.directory, is_whole_page = before.is_whole_page,
+						steady.on_event({ discriminator = "seen", screen = { columns = before.columns, rows = before.rows, cursor = nil, title = before.title, directory = before.directory, is_whole_page = before.is_whole_page,
 							takes_pointer = false, takes_wheel = false, knows_pasting = false, colors = before.colors, waits_for = nil, progress = nil,
-							ending = { is = "unclear", error_message = "what kept this terminal has ended" } } })
+							ending = { discriminator = "unclear", error_message = "what kept this terminal has ended" } } })
 					end
 				end }))
 			end,
@@ -335,7 +335,7 @@ return function(options)
 				waiting[#waiting + 1] = tell
 				open()
 			end
-			return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+			return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 		end,
 		start = function(new, told)
 			return (ask({ put = function(out)

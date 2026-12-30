@@ -4,7 +4,7 @@
 --   Format: name: such as "ZIP". Each is created with what it needs, such as { tools }
 --     recognize(file, told): whether the file looks like this format; it can still be damaged. Reads only a little
 --     look_inside(file, told): the Inside. Fails if it isn't this format or is damaged
---   Inside, distinguished by `is`:
+--   Inside, distinguished by `discriminator`:
 --     "one content": file: the unpacked file, without a name, such as from gzip
 --     "folder": folder. "files": collection: parts without a hierarchy, described by properties
 --     problems: for the user: content that can't be represented, such as a name outside the archive
@@ -22,9 +22,9 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Operation
---: OneContent = { is = "one content", file = files.File }
---: FolderInside = { is = "folder", folder = folders.Folder, problems = List(String), loses_if_changed = List(results.DataLoss) }
---: FilesInside = { is = "files", collection = collections.Collection, problems = List(String), loses_if_changed = List(results.DataLoss) }
+--: OneContent = { discriminator = "one content", file = files.File }
+--: FolderInside = { discriminator = "folder", folder = folders.Folder, problems = List(String), loses_if_changed = List(results.DataLoss) }
+--: FilesInside = { discriminator = "files", collection = collections.Collection, problems = List(String), loses_if_changed = List(results.DataLoss) }
 --: Inside = OneOf(OneContent, FolderInside, FilesInside)
 --: Format = { name = String, recognize = results.ReadOnly(Function({ files.File, results.ResultCallback(Boolean) }, { Running })), look_inside = results.ReadOnly(Function({ files.File, results.ResultCallback(Inside) }, { Running })) }
 
@@ -41,7 +41,7 @@ function M.find_formats(formats, file, told)
 		local format = formats[at]
 		if not format then return told(results.success(found)) end
 		steps.set_current_operation(format.recognize(file, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			if result.value then found[#found + 1] = format end
 			go_on()
 		end))

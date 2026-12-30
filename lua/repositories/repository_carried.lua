@@ -6,7 +6,7 @@ local values = require("web.values")
 local weak = require("web.weak")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "cd6c5de5"
+local VERSION = "a93d82aa"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local FileThen_of = weak.create() --: is(FileThen_of, weak.WeakTable(carried.Entry, repository.FileThen))
@@ -361,7 +361,7 @@ function M.Conflicted(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = Conflicted_at.get(value)
-		if at then return carried.reference(at, { carried.field("is", "\"conflicted\"") }) end
+		if at then return carried.reference(at, { carried.field("discriminator", "\"conflicted\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_finish = value.finish
 		calls["finish"] = { side_effects = "changes", call = function(given, own_way, hear)
@@ -374,7 +374,7 @@ function M.Conflicted(side)
 				return carried.give(own_give_up, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.register_object(way, "repositories.repository.Conflicted", carried.join({ carried.field("is", "\"conflicted\""), carried.field("conflicts", carried.list(M.Conflict(side), side).write(value.conflicts, way .. "/conflicts")) }), calls)
+		local entry = side.register_object(way, "repositories.repository.Conflicted", carried.join({ carried.field("discriminator", "\"conflicted\""), carried.field("conflicts", carried.list(M.Conflict(side), side).write(value.conflicts, way .. "/conflicts")) }), calls)
 		Conflicted_of.set(entry, value)
 		return entry.text
 	end
@@ -389,7 +389,7 @@ function M.Conflicted(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
-			is = "conflicted",
+			discriminator = "conflicted",
 			conflicts = carried.list(M.Conflict(side), side).read(f.conflicts),
 			finish = function(given, told) return carried.ask(side, at, "finish", "changes", carried.content.write(given, ""), M.Version(side), told) end,
 			give_up = can["give_up"] and function(told) return carried.ask(side, at, "give_up", "changes", nil, carried.no_value, told) end or nil,
@@ -411,13 +411,13 @@ function M.MergedVersion(side)
 		--: is(value, repository.MergedVersion)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"merged\""), carried.field("version", M.Version(side).write(value.version, way .. "/version")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"merged\""), carried.field("version", M.Version(side).write(value.version, way .. "/version")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.MergedVersion)
 		local f = values.fields(value)
-		return { is = "merged", version = M.Version(side).read(f.version) }
+		return { discriminator = "merged", version = M.Version(side).read(f.version) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -432,13 +432,13 @@ function M.NothingNew(_)
 	local function write(_, _)
 		--: is(_, repository.NothingNew); is(_, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"nothing new\"") }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"nothing new\"") }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.NothingNew)
 		values.fields(value)
-		return { is = "nothing new" }
+		return { discriminator = "nothing new" }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -454,14 +454,14 @@ function M.Merged(side)
 		--: is(value, repository.Merged)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "merged" then return M.MergedVersion(side).write(value, way) end
-		if value.is == "nothing new" then return M.NothingNew(side).write(value, way) end
+		if value.discriminator == "merged" then return M.MergedVersion(side).write(value, way) end
+		if value.discriminator == "nothing new" then return M.NothingNew(side).write(value, way) end
 		return M.Conflicted(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Merged)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "merged" then return M.MergedVersion(side).read(value) end
 		if which == "nothing new" then return M.NothingNew(side).read(value) end
 		if which == "conflicted" then return M.Conflicted(side).read(value) end
@@ -470,8 +470,8 @@ function M.Merged(side)
 	local function key(value)
 		--: is(value, repository.Merged)
 		--: returns(Optional(String))
-		if value.is == "merged" then return M.MergedVersion(side).key(value) end
-		if value.is == "nothing new" then return M.NothingNew(side).key(value) end
+		if value.discriminator == "merged" then return M.MergedVersion(side).key(value) end
+		if value.discriminator == "nothing new" then return M.NothingNew(side).key(value) end
 		return M.Conflicted(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }
@@ -593,13 +593,13 @@ function M.GotAll(_)
 	local function write(_, _)
 		--: is(_, repository.GotAll); is(_, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"done\"") }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"done\"") }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.GotAll)
 		values.fields(value)
-		return { is = "done" }
+		return { discriminator = "done" }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -616,14 +616,14 @@ function M.NeedsLogin(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = NeedsLogin_at.get(value)
-		if at then return carried.reference(at, { carried.field("is", "\"needs login\"") }) end
+		if at then return carried.reference(at, { carried.field("discriminator", "\"needs login\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_go_on = value.go_on
 		calls["go_on"] = { side_effects = "changes", call = function(given, own_way, hear)
 			local own_given = carried.login.read(given)
 			return carried.give(function(told) return own_go_on(own_given, told) end, M.Got(side), own_way, hear)
 		end }
-		local entry = side.register_object(way, "repositories.repository.NeedsLogin", carried.join({ carried.field("is", "\"needs login\""), carried.field("for_what", carried.text.write(value.for_what, way .. "/for_what")) }), calls)
+		local entry = side.register_object(way, "repositories.repository.NeedsLogin", carried.join({ carried.field("discriminator", "\"needs login\""), carried.field("for_what", carried.text.write(value.for_what, way .. "/for_what")) }), calls)
 		NeedsLogin_of.set(entry, value)
 		return entry.text
 	end
@@ -637,7 +637,7 @@ function M.NeedsLogin(side)
 			return entry and NeedsLogin_of.get(entry) or values.wrong("NeedsLogin")
 		end
 		local own = {
-			is = "needs login",
+			discriminator = "needs login",
 			for_what = carried.text.read(f.for_what),
 			go_on = function(given, told) return carried.ask(side, at, "go_on", "changes", carried.login.write(given, ""), M.Got(side), told) end,
 		} --: is(own, repository.NeedsLogin)
@@ -658,13 +658,13 @@ function M.Got(side)
 		--: is(value, repository.Got)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "done" then return M.GotAll(side).write(value, way) end
+		if value.discriminator == "done" then return M.GotAll(side).write(value, way) end
 		return M.NeedsLogin(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(repository.Got)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "done" then return M.GotAll(side).read(value) end
 		if which == "needs login" then return M.NeedsLogin(side).read(value) end
 		return values.wrong("Got")
@@ -672,7 +672,7 @@ function M.Got(side)
 	local function key(value)
 		--: is(value, repository.Got)
 		--: returns(Optional(String))
-		if value.is == "done" then return M.GotAll(side).key(value) end
+		if value.discriminator == "done" then return M.GotAll(side).key(value) end
 		return M.NeedsLogin(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }

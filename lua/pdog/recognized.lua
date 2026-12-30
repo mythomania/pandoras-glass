@@ -62,7 +62,7 @@ function M.of_properties(properties)
 	--: returns(Set(String))
 	local out = {} --: is(out, Set(String))
 	for _, one in ipairs(properties) do
-		local text = one.is == "text" and one.name == M.CONTAINS and one.text
+		local text = one.discriminator == "text" and one.name == M.CONTAINS and one.text
 		if type(text) == "string" and by_id[text] then out[text] = true end
 	end
 	return out
@@ -72,7 +72,7 @@ function M.contains(id)
 	--: is(id, String)
 	--: returns(property.Text)
 	if not by_id[id] then error("no format " .. id .. " is recognized", 0) end
-	local one = { is = "text", name = M.CONTAINS, text = id } --: is(one, property.Text)
+	local one = { discriminator = "text", name = M.CONTAINS, text = id } --: is(one, property.Text)
 	return one
 end
 
@@ -88,8 +88,8 @@ function M.found_by(others)
 		if not name or not ENDINGS[(name:match("%.([^.]+)$") or ""):lower()] then return others.read(file, name, told) end
 		return file.read_part({ from_byte = 0, count_bytes = MOST_BYTES }, function(part)
 			-- Without them, the file can still be found by its name.
-			if part.is == "failed" then return told(results.success(nil)) end
-			if part.is ~= "done" then return told(part) end
+			if part.discriminator == "failed" then return told(results.success(nil)) end
+			if part.discriminator ~= "done" then return told(part) end
 			local out = {} --: is(out, List(property.Property))
 			for _, id in ipairs(INSIDE) do if M.is(part.value, id) then out[#out + 1] = M.contains(id) end end
 			told(results.success(#out > 0 and out or nil))

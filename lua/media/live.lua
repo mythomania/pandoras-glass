@@ -61,7 +61,7 @@ function M.newest(tools, live, told)
 		tell_all(results.success(image))
 	end, sound = nil, missed = function() end }, function(result)
 		local why = result
-		if why.is == "done" then ended = results.failed("it ended before there was a picture") else ended = why end
+		if why.discriminator == "done" then ended = results.failed("it ended before there was a picture") else ended = why end
 		local trouble = ended
 		if trouble then tell_all(trouble) end
 		told(result)
@@ -76,7 +76,7 @@ function M.newest(tools, live, told)
 		return { cancel = function()
 			if not waiting[own] then return end
 			waiting[own] = nil
-			tools.schedule(function() hear({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() hear({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end } }
 end
@@ -106,7 +106,7 @@ function M.record_to_memory(options, live, most, told)
 		local film = { seconds = ends_at, picture = nil, pictures_per_second = shown and shown.pictures_per_second, sounds = {}, subtitles = {}, chapters = {}, about = {}, cover = nil } --: is(film, films.Film)
 		local first = seen[1]
 		if shown and first then
-			film.picture = { is = "given", source = { width_px = shown.width_px, height_px = shown.height_px, seconds = ends_at, read = function(at, hear)
+			film.picture = { discriminator = "given", source = { width_px = shown.width_px, height_px = shown.height_px, seconds = ends_at, read = function(at, hear)
 				-- The last one that was there by then.
 				local low, high, found = 1, #seen, first
 				while low <= high do
@@ -119,7 +119,7 @@ function M.record_to_memory(options, live, most, told)
 		end
 		if sounding and #heard > 0 then
 			local rate, channels = sounding.samples_per_second, sounding.channels
-			local sound = { is = "given", source = { channels = channels, samples_per_second = rate, seconds = ends_at, read = function(stretch, hear)
+			local sound = { discriminator = "given", source = { channels = channels, samples_per_second = rate, seconds = ends_at, read = function(stretch, hear)
 				local from, count = stretch.first, stretch.count
 				local out = mixing.new(memory, rate, channels, count)
 				for _, one in ipairs(heard) do
@@ -165,8 +165,8 @@ function M.record_to_memory(options, live, most, told)
 	end
 	steps.set_current_operation(live.follow(on, function(result)
 		if is_over then return end
-		if result.is == "done" then return finish() end
-		if result.is == "stopped" or #seen == 0 and #heard == 0 then
+		if result.discriminator == "done" then return finish() end
+		if result.discriminator == "stopped" or #seen == 0 and #heard == 0 then
 			is_over = true
 			return told(result)
 		end

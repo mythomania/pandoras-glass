@@ -9,7 +9,7 @@
 --     add_event(event, told): the Event as it is then; of what repeats, the first. nil where one can only read
 --     follow_changes(follower): what was added, changed or removed from now on, wherever that was done. An event that repeats is told once, as its first time
 --     remove_with_all_events(told): for good
---   When.is:
+--   When.discriminator:
 --     "days": whole days, wherever one is. last_day: with it: the same as the first for a single one
 --     "times": from one time to another. zone_name: of the IANA database: by whose clocks it was planned, which matters for what repeats. nil: nobody said
 --     "wall clock": when the clocks show that, wherever one is. A Clock is times.days'
@@ -53,9 +53,9 @@ local M = {}
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: local Day = days.Day
---: OnDays = { is = "days", first_day = Day, last_day = Day }
---: AtTimes = { is = "times", from_unix_seconds = Number, to_unix_seconds = Number, zone_name = Optional(String) }
---: ByTheWall = { is = "wall clock", from_clock = Number, to_clock = Number }
+--: OnDays = { discriminator = "days", first_day = Day, last_day = Day }
+--: AtTimes = { discriminator = "times", from_unix_seconds = Number, to_unix_seconds = Number, zone_name = Optional(String) }
+--: ByTheWall = { discriminator = "wall clock", from_clock = Number, to_clock = Number }
 --: When = OneOf(OnDays, AtTimes, ByTheWall)
 --: Answer = OneOf("comes", "doesn't come", "may come", "hasn't answered")
 --: Guest = { name = String, address = String, answer = Answer, is_needed = Boolean, is_me = Boolean }
@@ -67,9 +67,9 @@ local M = {}
 --: Event = { key = results.Key(String), icalendar = Optional(results.Content(String)), title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, is_canceled = Boolean, guests = List(Guest), organizer = Optional(Guest), reminders = List(Reminder), series = Optional(Series), change = Optional(results.Idempotent(Function({ EventChanges, results.ResultCallback(Event) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))), answer = Optional(results.Idempotent(Function({ Answer, results.ResultCallback(Event) }, { Running }))) }
 --: NewEvent = { title = results.Content(String), when = When, place = results.Content(String), notes = results.Content(String), link = String, labels = List(String), is_busy = Boolean, guests = List(Invited), reminders = List(Reminder), repeats = Optional(Repeats) }
 --: Period = { from_unix_seconds = Number, before_unix_seconds = Number }
---: EventAdded = { is = "added", event = Event }
---: EventChanged = { is = "changed", event = Event }
---: EventRemoved = { is = "removed", event = Event }
+--: EventAdded = { discriminator = "added", event = Event }
+--: EventChanged = { discriminator = "changed", event = Event }
+--: EventRemoved = { discriminator = "removed", event = Event }
 --: EventHappening = OneOf(EventAdded, EventChanged, EventRemoved)
 --: Calendar = { name = String, list_events = results.ReadOnly(Function({ Period, results.ResultCallback(results.WithDataLosses(List(Event))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Event)) }, { Running })), add_event = Optional(Function({ NewEvent, results.ResultCallback(Event) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(EventHappening) }, { Running }))), remove_with_all_events = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: CalendarAccount = { list_calendars = results.ReadOnly(Function({ results.ResultCallback(List(Calendar)) }, { Running })), add_calendar = Optional(Function({ String, results.ResultCallback(Calendar) }, { Running })) }
@@ -88,8 +88,8 @@ function M.times_of(when, unix_of)
 	--: is(when, When)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(Number, Number)
-	if when.is == "times" then return when.from_unix_seconds, when.to_unix_seconds end
-	if when.is == "wall clock" then return unix_of(when.from_clock), unix_of(when.to_clock) end
+	if when.discriminator == "times" then return when.from_unix_seconds, when.to_unix_seconds end
+	if when.discriminator == "wall clock" then return unix_of(when.from_clock), unix_of(when.to_clock) end
 	return unix_of(days.number(when.first_day) * 86400), unix_of((days.number(when.last_day) + 1) * 86400)
 end
 
@@ -98,13 +98,13 @@ function M.properties_of(event, unix_of)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(List(property.Property))
 	local from, to = M.times_of(event.when, unix_of)
-	local all = { property.title(event.title), { is = "time", name = "starts_at", unix_seconds = from }, { is = "time", name = "ends_at", unix_seconds = to }, { is = "yes or no", name = "is_busy", is_true = event.is_busy },
-		{ is = "yes or no", name = "is_canceled", is_true = event.is_canceled } }
+	local all = { property.title(event.title), { discriminator = "time", name = "starts_at", unix_seconds = from }, { discriminator = "time", name = "ends_at", unix_seconds = to }, { discriminator = "yes or no", name = "is_busy", is_true = event.is_busy },
+		{ discriminator = "yes or no", name = "is_canceled", is_true = event.is_canceled } }
 	--: is(all, List(property.Property))
 	local function add(kind, text)
 		--: is(kind, String); is(text, String)
 		--: returns()
-		if text ~= "" then all[#all + 1] = { is = "text", name = kind, text = text } end
+		if text ~= "" then all[#all + 1] = { discriminator = "text", name = kind, text = text } end
 	end
 	add("place", event.place)
 	add("link", event.link)
@@ -128,7 +128,7 @@ function M.findable(calendar, period, unix_of)
 	--: returns(finding.SearchableSource(Event))
 	return finding.by_looking(function(told)
 		--: is(told, results.ResultCallback(results.ListPage(Event)))
-		return calendar.list_events(period, function(listed) if listed.is == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
+		return calendar.list_events(period, function(listed) if listed.discriminator == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
 	end, function(event)
 		--: is(event, Event)
 		return M.properties_of(event, unix_of)
@@ -176,7 +176,7 @@ function M.free_times(calendars, period, at_least_seconds, unix_of, told)
 		local calendar = calendars[i]
 		if not calendar then return finish() end
 		steps.set_current_operation(calendar.list_events(period, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			for _, event in ipairs(result.value.value) do
 				if event.is_busy and not event.is_canceled then
 					local from, to = M.times_of(event.when, unix_of)

@@ -37,7 +37,7 @@ local function element(tag, attributes, children)
 	--: is(attributes, List(Attribute))
 	--: is(children, List(Piece))
 	--: returns(Piece)
-	return { kind = "element", tag = tag, attributes = attributes, children = children }
+	return { discriminator = "element", tag = tag, attributes = attributes, children = children }
 end
 
 local VOID = { input = true, meta = true, link = true, img = true }
@@ -54,7 +54,7 @@ local function write(piece, out, ids, indent)
 	--: is(ids, Map(String, Boolean))
 	--: is(indent, Optional(String))
 	--: returns()
-	if piece.kind == "words" then
+	if piece.discriminator == "words" then
 		out[#out + 1] = escape(piece.text)
 		return
 	end
@@ -75,7 +75,7 @@ local function write(piece, out, ids, indent)
 	local deep = indent and (BLOCK[piece.tag] or piece.tag == "li" and #piece.children > 1) and #piece.children > 0
 	for _, child in ipairs(piece.children) do
 		-- Browsers read the content of a script literally, up to "</script" (HTML, section 13.2.5.4). In JSON, "<" only occurs in strings.
-		if piece.tag == "script" and child.kind == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
+		if piece.tag == "script" and child.discriminator == "words" then out[#out + 1] = (child.text:gsub("<", "\\u003c"))
 		else write(child, out, ids, deep and (indent or "") .. (piece.tag == "html" and "" or "\t") or nil) end
 	end
 	if deep and indent then out[#out + 1] = indent end
@@ -87,12 +87,12 @@ function M.html(page, o)
 	--: is(o, Options)
 	--: returns(String)
 	local head = { element("meta", { { "charset", "utf-8" } }, {}), element("meta", { { "name", "viewport" }, { "content", "width=device-width" } }, {}),
-		element("title", {}, { { kind = "words", text = page.title } }) }
+		element("title", {}, { { discriminator = "words", text = page.title } }) }
 	--: is(head, List(Piece))
 	for _, address in ipairs(o.styles) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address } }, {}) end
 	for _, address in ipairs(o.others or {}) do head[#head + 1] = element("link", { { "rel", "stylesheet" }, { "href", address }, { "media", "not all" } }, {}) end
 	for _, address in ipairs(o.scripts or {}) do head[#head + 1] = element("script", { { "type", "module" }, { "src", address } }, {}) end
-	if o.initial_data_json then head[#head + 1] = element("script", { { "type", "application/json" } }, { { kind = "words", text = o.initial_data_json } }) end
+	if o.initial_data_json then head[#head + 1] = element("script", { { "type", "application/json" } }, { { discriminator = "words", text = o.initial_data_json } }) end
 	local body, out = markup.page(page, { pictures = o.pictures, documents = o.documents, rows = function() return 1, o.rows end }), { "<!doctype html>" }
 	--: is(out, List(String))
 	local ids = {}

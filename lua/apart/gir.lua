@@ -206,8 +206,8 @@ return function(outside)
 	local wrap
 
 	local function thing_of(value, what)
-		local thing = type(value) == "table" and value.kind == "thing" and things[value.id]
-		if not thing then wrong(what .. ": " .. (type(value) == "table" and value.kind == "thing" and "it was already released" or "a " .. type(value) .. " wasn't created by this library")) end
+		local thing = type(value) == "table" and value.discriminator == "thing" and things[value.id]
+		if not thing then wrong(what .. ": " .. (type(value) == "table" and value.discriminator == "thing" and "it was already released" or "a " .. type(value) .. " wasn't created by this library")) end
 		return thing
 	end
 
@@ -219,12 +219,12 @@ return function(outside)
 			if free then free(pointer) end
 			local thing = by_address[key]
 			thing.sent = thing.sent + 1
-			return { kind = "thing", id = thing.id, type = thing.type }
+			return { discriminator = "thing", id = thing.id, type = thing.type }
 		end
 		last = last + 1
 		things[last] = { id = last, pointer = pointer, type = type_name, free = free, keeps = keeps, key = key, sent = 1 }
 		if key then by_address[key] = things[last] end
-		return { kind = "thing", id = last, type = type_name }
+		return { discriminator = "thing", id = last, type = type_name }
 	end
 
 	-- count: how often the program got it, before it gave all of that up. It may be on its way to it once more.
@@ -290,7 +290,7 @@ return function(outside)
 		local unsigned = ffi.cast("uint64_t", number)
 		local high, low = tonumber(unsigned / 2 ^ 32), tonumber(unsigned % 2 ^ 32)
 		if ffi.istype("int64_t", number) and high >= 2 ^ 31 then high = high - 2 ^ 32 end
-		return { kind = "whole", high = math.floor(high), low = low }
+		return { discriminator = "whole", high_32_bits = math.floor(high), low_32_bits = low }
 	end
 
 	function from_variant(variant)
@@ -309,10 +309,10 @@ return function(outside)
 		end
 		if class == "v" then return items[1] end
 		if class == "m" then return items[1] or NONE end
-		if not is_map then return { kind = "items", items = items } end
+		if not is_map then return { discriminator = "items", items = items } end
 		local fields = {}
 		for _, pair in ipairs(items) do fields[pair.items[1]] = pair.items[2] end
-		return { kind = "fields", fields = fields }
+		return { discriminator = "fields", fields = fields }
 	end
 
 	local function enum_name(entry, number)
@@ -355,7 +355,7 @@ return function(outside)
 		local entry = entry_of_gtype(gtype)
 		if entry and entry.kind == "object" then return wrap_struct(entry, pointer, false) end
 		-- An address that nothing is known about would be a number that only harms.
-		return { kind = "fields", fields = { unknown = text_of(G.g_type_name(gtype)) } }
+		return { discriminator = "fields", fields = { unknown = text_of(G.g_type_name(gtype)) } }
 	end
 
 	-- What an array has as elements in C: the type, and whether each is an address.
@@ -404,7 +404,7 @@ return function(outside)
 				at = at.next
 			end
 			if container_is_given or is_given then G[tag == "glist" and "g_list_free" or "g_slist_free"](ffi.cast("ApartList *", value)) end
-			return { kind = "items", items = items }
+			return { discriminator = "items", items = items }
 		elseif tag == "ghash" then
 			local fields, keys = {}, G.g_hash_table_get_keys(value)
 			local at = keys
@@ -414,10 +414,10 @@ return function(outside)
 			end
 			G.g_list_free(keys)
 			if container_is_given or is_given then G.g_hash_table_unref(value) end
-			return { kind = "fields", fields = fields }
+			return { discriminator = "fields", fields = fields }
 		elseif tag == "error" then
 			local it = ffi.cast("ApartError *", value)
-			return { kind = "fields", fields = { domain = text_of(G.g_quark_to_string(it.domain)) or "", code = it.code, text = text_of(it.message) or "" } }
+			return { discriminator = "fields", fields = { domain = text_of(G.g_quark_to_string(it.domain)) or "", code = it.code, text = text_of(it.message) or "" } }
 		elseif tag == "array" then
 			local of, data = type_.of[1], value
 			if type_.array ~= "c" then
@@ -435,7 +435,7 @@ return function(outside)
 			end
 			local result
 			if data == NULL then
-				result = { kind = "items", items = {} }
+				result = { discriminator = "items", items = {} }
 			elseif of.tag == "uint8" or of.tag == "int8" or of.tag == "void" and not of.is_pointer then
 				result = ffi.string(data, count)
 			else
@@ -450,7 +450,7 @@ return function(outside)
 						items[index + 1] = from_c(of, many[index], is_given, is_given, nil, keeps)
 					end
 				end
-				result = { kind = "items", items = items }
+				result = { discriminator = "items", items = items }
 			end
 			if container_is_given or is_given then
 				local free = type_.array == "array" and "g_array_unref" or type_.array == "ptr_array" and "g_ptr_array_unref" or type_.array == "byte_array" and "g_byte_array_unref" or "g_free"
@@ -458,16 +458,16 @@ return function(outside)
 			end
 			return result
 		end
-		return { kind = "fields", fields = { unknown = "void *" } }
+		return { discriminator = "fields", fields = { unknown = "void *" } }
 	end
 
 	-- Values to C ----------------------------------------------------------------------------------------------------
 
 	local function integer(tag, value, what)
-		if type(value) == "table" and value.kind == "whole" and (tag == "int64" or tag == "uint64") then
-			return ffi.cast(C_TYPES[tag], ffi.cast("int64_t", value.high) * 4294967296LL + ffi.cast("int64_t", value.low))
+		if type(value) == "table" and value.discriminator == "whole" and (tag == "int64" or tag == "uint64") then
+			return ffi.cast(C_TYPES[tag], ffi.cast("int64_t", value.high_32_bits) * 4294967296LL + ffi.cast("int64_t", value.low_32_bits))
 		end
-		if type(value) ~= "number" then wrong(what .. " has to be a number, and not a " .. (type(value) == "table" and value.kind or type(value))) end
+		if type(value) ~= "number" then wrong(what .. " has to be a number, and not a " .. (type(value) == "table" and value.discriminator or type(value))) end
 		if tag == "float" or tag == "double" then return value end
 		local limits = LIMITS[tag] or tag == "int64" and { -2 ^ 63, 2 ^ 63 - 1024 } or { 0, 2 ^ 64 - 2048 }
 		if value % 1 ~= 0 or value < limits[1] or value > limits[2] then wrong(what .. " has to be a whole number from " .. limits[1] .. " to " .. limits[2] .. ", and not " .. value) end
@@ -475,7 +475,7 @@ return function(outside)
 	end
 
 	local function enum_value(entry, value, what)
-		if type(value) == "table" and value.kind == "items" and entry.kind == "flags" then
+		if type(value) == "table" and value.discriminator == "items" and entry.kind == "flags" then
 			local sum, seen = 0, {}
 			for _, one in ipairs(value.items) do
 				if not seen[one] then sum, seen[one] = sum + enum_value(entry, one, what), true end
@@ -499,7 +499,7 @@ return function(outside)
 	local invoke
 
 	local function string_to_c(value, what, is_given, keep)
-		if type(value) ~= "string" then wrong(what .. " has to be a string, not a " .. (type(value) == "table" and value.kind or type(value))) end
+		if type(value) ~= "string" then wrong(what .. " has to be a string, not a " .. (type(value) == "table" and value.discriminator or type(value))) end
 		if value:find("\0", 1, true) then wrong(what .. " contains a zero byte, which would cut off the text in C") end
 		keep[#keep + 1] = value
 		local pointer = ffi.cast("const char *", value)
@@ -541,7 +541,7 @@ return function(outside)
 				return ffi.cast("void *", own)
 			elseif type_.name == "GObject.Closure" then
 				return library.closure(value, what)
-			elseif type(value) == "table" and value.kind == "fields" and entry.kind == "struct" then
+			elseif type(value) == "table" and value.discriminator == "fields" and entry.kind == "struct" then
 				local memory = struct_from_fields(entry, value, what, keep)
 				if not is_given then keep[#keep + 1] = ffi.gc(memory, G.g_free) end
 				return ffi.cast("void *", memory)
@@ -569,13 +569,13 @@ return function(outside)
 			keep[#keep + 1] = thing
 			return thing.pointer
 		elseif tag == "glist" or tag == "gslist" then
-			if type(value) ~= "table" or value.kind ~= "items" then wrong(what .. " has to be a list") end
+			if type(value) ~= "table" or value.discriminator ~= "items" then wrong(what .. " has to be a list") end
 			local list = ffi.cast("ApartList *", nil)
 			local append = G[tag == "glist" and "g_list_append" or "g_slist_append"]
 			for index, one in ipairs(value.items) do list = append(list, ffi.cast("void *", to_c(type_.of[1], one, what .. "[" .. index .. "]", is_given, keep))) end
 			return ffi.cast("void *", list)
 		elseif tag == "ghash" then
-			if type(value) ~= "table" or value.kind ~= "fields" then wrong(what .. " has to be a table with names and values") end
+			if type(value) ~= "table" or value.discriminator ~= "fields" then wrong(what .. " has to be a table with names and values") end
 			local free = ffi.cast("void *", G.g_free)
 			local hash = G.g_hash_table_new_full(symbol("g_str_hash"), symbol("g_str_equal"), free, free)
 			for name, one in pairs(value.fields) do G.g_hash_table_insert(hash, to_c(type_.of[1], name, what, true, keep), to_c(type_.of[2], one, what .. "." .. name, true, keep)) end
@@ -590,7 +590,7 @@ return function(outside)
 				memory = ffi.cast("uint8_t *", G.g_malloc0(count + 1))
 				ffi.copy(memory, value, count)
 			else
-				if type(value) ~= "table" or value.kind ~= "items" then wrong(what .. " has to be a list" .. (of.tag == "uint8" and ", or data" or "")) end
+				if type(value) ~= "table" or value.discriminator ~= "items" then wrong(what .. " has to be a list" .. (of.tag == "uint8" and ", or data" or "")) end
 				count = #value.items
 				local c = ffi.typeof(c_type)
 				memory = ffi.cast(ffi.typeof("$ *", c), G.g_malloc0((count + 1) * ffi.sizeof(c)))
@@ -613,7 +613,7 @@ return function(outside)
 		local own = ffi.gc(ffi.new("ApartValue"), G.g_value_unset)
 		G.g_value_init(own, gtype)
 		local fundamental, data = tonumber(G.g_type_fundamental(gtype)), own.data[0]
-		if type(value) == "table" and value.kind == "none" and fundamental >= F.STRING then return own end
+		if type(value) == "table" and value.discriminator == "none" and fundamental >= F.STRING then return own end
 		if fundamental == F.STRING then G.g_value_set_string(own, ffi.cast("const char *", string_to_c(value, what, false, keep)))
 		elseif fundamental == F.BOOLEAN then G.g_value_set_boolean(own, to_c({ tag = "boolean" }, value, what))
 		elseif fundamental == F.INT then data.v_int = integer("int32", value, what)
@@ -660,7 +660,7 @@ return function(outside)
 
 	local marshal, finalize
 	function library.closure(hearer, what)
-		if type(hearer) ~= "table" or hearer.kind ~= "hearer" then wrong(what .. " has to be a function") end
+		if type(hearer) ~= "table" or hearer.discriminator ~= "hearer" then wrong(what .. " has to be a function") end
 		if not marshal then
 			marshal = ffi.cast("ApartMarshal", function(closure, result, count, parameters)
 				local ok, why = pcall(function()
@@ -776,7 +776,7 @@ return function(outside)
 	end
 
 	local function make_callback(type_, value, scope, what)
-		if type(value) ~= "table" or value.kind ~= "hearer" then wrong(what .. " has to be a function") end
+		if type(value) ~= "table" or value.discriminator ~= "hearer" then wrong(what .. " has to be a function") end
 		local callback = entry_of(type_.name).callback
 		local plan = signature(callback, false)
 		if plan.why then wrong(what .. " can't be a function of the program: " .. plan.why) end
@@ -806,7 +806,7 @@ return function(outside)
 
 	function answer_of(callback, got)
 		local type_ = callback.result
-		if got == nil or got[1] == nil or type(got[1]) == "table" and got[1].kind == "none" then return C_TYPES[type_.tag] and 0 or type_.tag == "interface" and c_type_of(type_) ~= "void *" and 0 or NULL end
+		if got == nil or got[1] == nil or type(got[1]) == "table" and got[1].discriminator == "none" then return C_TYPES[type_.tag] and 0 or type_.tag == "interface" and c_type_of(type_) ~= "void *" and 0 or NULL end
 		local keep = {}
 		local value = to_c(type_, got[1], "the answer", callback.result_is_given, keep)
 		-- Nobody says how long C uses it, so it stays.
@@ -867,7 +867,7 @@ return function(outside)
 			if not plan.hidden[index] and parameter.is_in then
 				at = at + 1
 				value = given[at]
-				if type(value) == "table" and value.kind == "none" then value = nil end
+				if type(value) == "table" and value.discriminator == "none" then value = nil end
 			end
 			local type_, pointer, count = parameter.type, nil, nil
 			local entry = type_.tag == "interface" and entry_of(type_.name)
@@ -973,7 +973,7 @@ return function(outside)
 		local is_void = fn.result.tag == "void" and not fn.result.is_pointer
 		if not is_void and not (fn.can_fail and fn.result.tag == "boolean") then
 			results[1] = from_c(fn.result, result, fn.result_is_given, fn.result_container_is_given, count_of(fn.result), instance)
-			local thing = type(results[1]) == "table" and results[1].kind == "thing" and things[results[1].id]
+			local thing = type(results[1]) == "table" and results[1].discriminator == "thing" and things[results[1].id]
 			-- Whether C keeps what it was given isn't always said, so what it made keeps it.
 			if thing and #keep > 0 then thing.keeps = { thing.keeps, keep } end
 		end
@@ -1002,7 +1002,7 @@ return function(outside)
 
 	-- A list, a text or data where a struct is wanted: the type's own function that makes one of just that, or nil.
 	function library.make(entry, value)
-		if type(value) ~= "string" and not (type(value) == "table" and value.kind == "items") then return nil end
+		if type(value) ~= "string" and not (type(value) == "table" and value.discriminator == "items") then return nil end
 		for _, fn in ipairs(entry.functions) do
 			if not fn.is_method and fn.result.tag == "interface" and fn.result.name == name_of(entry) then
 				local plan = signature(fn, false)
@@ -1134,7 +1134,7 @@ return function(outside)
 				G.g_free(list)
 			end
 			add(gtype_named(v[1]))
-			return { { kind = "items", items = names } }
+			return { { discriminator = "items", items = names } }
 		end,
 		-- What an object or a type has, as it is now. Also for types that no typelib has.
 		["(describe)"] = function(v)
@@ -1145,7 +1145,7 @@ return function(outside)
 				local list = G.g_object_class_list_properties(class, count)
 				for index = 0, count[0] - 1 do
 					local spec = list[index]
-					properties[text_of(spec.name)] = { kind = "fields", fields = { type = text_of(G.g_type_name(spec.value_type)), text = text_of(G.g_param_spec_get_blurb(spec)) or "",
+					properties[text_of(spec.name)] = { discriminator = "fields", fields = { type = text_of(G.g_type_name(spec.value_type)), text = text_of(G.g_param_spec_get_blurb(spec)) or "",
 						flags = spec.flags, can_read = spec.flags % 2 == 1, can_set = spec.flags % 4 >= 2, only_when_made = spec.flags % 16 >= 8 } }
 				end
 				G.g_free(list)
@@ -1158,13 +1158,13 @@ return function(outside)
 					G.g_signal_query(list[index], query)
 					local types = {}
 					for i = 0, query.count - 1 do types[i + 1] = text_of(G.g_type_name(query.types[i])) end
-					signals[text_of(query.name)] = { kind = "items", items = types }
+					signals[text_of(query.name)] = { discriminator = "items", items = types }
 				end
 				G.g_free(list)
 				at = tonumber(G.g_type_parent(at))
 			end
 			G.g_type_class_unref(class)
-			return { { kind = "fields", fields = { properties = { kind = "fields", fields = properties }, signals = { kind = "fields", fields = signals } } } }
+			return { { discriminator = "fields", fields = { properties = { discriminator = "fields", fields = properties }, signals = { discriminator = "fields", fields = signals } } } }
 		end,
 	}
 
@@ -1192,7 +1192,7 @@ return function(outside)
 		end
 		local plan = signature(fn, instance ~= nil)
 		local gives_own = false
-		for _, value in ipairs(given) do gives_own = gives_own or type(value) == "table" and value.kind == "hearer" end
+		for _, value in ipairs(given) do gives_own = gives_own or type(value) == "table" and value.discriminator == "hearer" end
 		if not finish or not callback or gives_own or plan.why then
 			local results, stop = invoke(fn, instance, given)
 			return done(results), stop
@@ -1236,27 +1236,27 @@ return function(outside)
 		if type_.tag == "void" and type_.is_pointer then return "address" end
 		return type_.tag .. (#inside > 0 and "(" .. table.concat(inside, ", ") .. ")" or "")
 	end
-	local function items(list) return { kind = "items", items = list } end
+	local function items(list) return { discriminator = "items", items = list } end
 	local function describe_function(fn, instance)
 		local plan = signature(fn, instance)
 		local takes, gives = {}, {}
 		for _, index in ipairs(plan.given) do
 			local parameter = fn.parameters[index]
-			takes[#takes + 1] = { kind = "fields", fields = { name = parameter.name, type = type_text(parameter.type), may_be_nil = parameter.may_be_null } }
+			takes[#takes + 1] = { discriminator = "fields", fields = { name = parameter.name, type = type_text(parameter.type), may_be_nil = parameter.may_be_null } }
 		end
 		if (fn.result.tag ~= "void" or fn.result.is_pointer) and not (fn.can_fail and fn.result.tag == "boolean") then
-			gives[1] = { kind = "fields", fields = { name = "result", type = type_text(fn.result), may_be_nil = fn.result_may_be_null } }
+			gives[1] = { discriminator = "fields", fields = { name = "result", type = type_text(fn.result), may_be_nil = fn.result_may_be_null } }
 		end
 		for index, parameter in ipairs(fn.parameters) do
-			if parameter.is_out and not plan.hidden[index] then gives[#gives + 1] = { kind = "fields", fields = { name = parameter.name, type = type_text(parameter.type), may_be_nil = parameter.may_be_null } } end
+			if parameter.is_out and not plan.hidden[index] then gives[#gives + 1] = { discriminator = "fields", fields = { name = parameter.name, type = type_text(parameter.type), may_be_nil = parameter.may_be_null } } end
 		end
-		return { kind = "fields", fields = { takes = items(takes), gives = items(gives), can_fail = fn.can_fail, on_a_thing = instance or false, is_old = fn.is_deprecated, why_not = plan.why or "" } }
+		return { discriminator = "fields", fields = { takes = items(takes), gives = items(gives), can_fail = fn.can_fail, on_a_thing = instance or false, is_old = fn.is_deprecated, why_not = plan.why or "" } }
 	end
 	function library.describe(name)
 		local fields = {}
 		if spaces[name] then
 			for one, entry in pairs(spaces[name].entries) do fields[one] = entry.kind end
-			return { kind = "fields", fields = fields }
+			return { discriminator = "fields", fields = fields }
 		end
 		local fn = find(name)
 		if fn then return describe_function(fn, fn.is_method) end
@@ -1264,12 +1264,12 @@ return function(outside)
 		if not entry then wrong("there's no " .. name) end
 		local functions, properties, signals, known = {}, {}, {}, {}
 		for _, one in ipairs(entry.functions) do functions[one.name] = describe_function(one, one.is_method) end
-		for _, one in ipairs(entry.properties) do properties[one.name] = { kind = "fields", fields = { type = type_text(one.type), can_read = one.is_readable, can_set = one.is_writable and not one.is_construct_only } } end
+		for _, one in ipairs(entry.properties) do properties[one.name] = { discriminator = "fields", fields = { type = type_text(one.type), can_read = one.is_readable, can_set = one.is_writable and not one.is_construct_only } } end
 		for _, one in ipairs(entry.signals) do signals[one.name] = describe_function(one, true) end
 		for one, value in pairs(entry.values) do known[one] = value end
 		for _, one in ipairs(entry.fields) do fields[one.name] = type_text(one.type) end
-		return { kind = "fields", fields = { kind = entry.kind, parent = entry.parent, interfaces = items(entry.interfaces), functions = { kind = "fields", fields = functions },
-			properties = { kind = "fields", fields = properties }, signals = { kind = "fields", fields = signals }, values = { kind = "fields", fields = known }, fields = { kind = "fields", fields = fields } } }
+		return { discriminator = "fields", fields = { kind = entry.kind, parent = entry.parent, interfaces = items(entry.interfaces), functions = { discriminator = "fields", fields = functions },
+			properties = { discriminator = "fields", fields = properties }, signals = { discriminator = "fields", fields = signals }, values = { discriminator = "fields", fields = known }, fields = { discriminator = "fields", fields = fields } } }
 	end
 
 	-- For counting: all functions, each with what stands in its way or nil. Calls nothing.

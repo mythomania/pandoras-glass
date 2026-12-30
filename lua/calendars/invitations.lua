@@ -23,9 +23,9 @@ local M = {}
 --: local Running = results.Operation
 --: local Event = calendars.Event
 --: local Component = schema.Fields
---: Invited = { is = "invited", event = Event, answer = Function({ calendars.Answer, results.ResultCallback(Event) }, { Running }) }
---: EventCancellation = { is = "canceled", event = Event, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
---: Answered = { is = "answered", event = Event, guest = calendars.Guest, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
+--: Invited = { discriminator = "invited", event = Event, answer = Function({ calendars.Answer, results.ResultCallback(Event) }, { Running }) }
+--: EventCancellation = { discriminator = "canceled", event = Event, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
+--: Answered = { discriminator = "answered", event = Event, guest = calendars.Guest, accept = results.Idempotent(Function({ results.ResultCallback(Event) }, { Running })) }
 --: Invitation = OneOf(Invited, EventCancellation, Answered)
 --: Invitations = { read = results.ReadOnly(Function({ mails.MailContent, results.ResultCallback(results.WithDataLosses(List(Invitation))) }, { Running })), invite = Function({ Event, results.ResultCallback(List(mails.FailedRecipient)) }, { Running }) }
 
@@ -56,7 +56,7 @@ function M.of(options, sender)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { is = "object", fields = whole }, "VCALENDAR")
+		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	-- The card with this event, and what is in it; nil: there is none.
 	local function find(steps, uid, fail, next_)
@@ -66,7 +66,7 @@ function M.of(options, sender)
 		--: is(next_, Function({ Optional(card.Card), Component }, {}))
 		--: returns()
 		steps.set_current_operation(cards.list({ component = "VEVENT", from_unix_seconds = nil, before_unix_seconds = nil }, function(listed)
-			if listed.is ~= "done" then return fail(listed) end
+			if listed.discriminator ~= "done" then return fail(listed) end
 			for _, one in ipairs(listed.value) do
 				local whole = whole_of(format, one.text)
 				local event = whole and fields.list_components(whole, "VEVENT")[1]
@@ -137,9 +137,9 @@ function M.of(options, sender)
 			local organizer = event.organizer
 			local function written(result)
 				--: is(result, results.Result(card.Card))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local there = own.event_of(result.value, nil)
-				if not there then return told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
+				if not there then return told({ discriminator = "unclear", error_message = "it was written, but can't be read back" }) end
 				if not organizer then return told(results.success(there)) end
 				-- Only what one says oneself (RFC 5546, section 3.2.3).
 				local reply = fields.copy(new)
@@ -153,8 +153,8 @@ function M.of(options, sender)
 				fields.put_inner(reply, "VEVENT", said)
 				local subject = (VERBS[answer] or "") .. ": " .. event.title
 				steps.set_current_operation(send("REPLY", reply, { { name = organizer.name, address = organizer.address } }, subject, subject, function(sent)
-					local why = sent.is == "done" and (sent.value.not_sent_to[1] or { error_message = "" }).error_message or sent.is ~= "done" and results.error_message_from_result(sent) or ""
-					if why ~= "" then told({ is = "unclear", error_message = "it's in the calendar, but the answer may not have been sent: " .. why }) else told(results.success(there)) end
+					local why = sent.discriminator == "done" and (sent.value.not_sent_to[1] or { error_message = "" }).error_message or sent.discriminator ~= "done" and results.error_message_from_result(sent) or ""
+					if why ~= "" then told({ discriminator = "unclear", error_message = "it's in the calendar, but the answer may not have been sent: " .. why }) else told(results.success(there)) end
 				end))
 			end
 			--: is(written, results.ResultCallback(card.Card))
@@ -204,9 +204,9 @@ function M.of(options, sender)
 				end
 				fields.put_inner(whole, "VEVENT", events)
 				steps.set_current_operation(replace(text_of(whole), function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					local event = own.event_of(result.value, nil)
-					if event then told(results.success(event)) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
+					if event then told(results.success(event)) else told({ discriminator = "unclear", error_message = "it was written, but can't be read back" }) end
 				end))
 			end)
 			return steps.operation
@@ -229,16 +229,16 @@ function M.of(options, sender)
 				local key = method .. uid .. id_of(first)
 				if known[key] or uid == "" then return end
 				known[key] = true
-				if method == "REQUEST" then all[#all + 1] = { is = "invited", event = event, answer = invited(whole, uid, event) }
+				if method == "REQUEST" then all[#all + 1] = { discriminator = "invited", event = event, answer = invited(whole, uid, event) }
 				elseif method == "CANCEL" then
-					all[#all + 1] = { is = "canceled", event = event, accept = accepting(whole, uid, function(target, other)
+					all[#all + 1] = { discriminator = "canceled", event = event, accept = accepting(whole, uid, function(target, other)
 						fields.set_property(target, "STATUS", fields.property("CANCELLED", nil))
 						fields.set_property(target, "SEQUENCE", fields.find_property(other, "SEQUENCE"))
 					end) }
 				elseif method == "REPLY" then
 					local guest = event.guests[1]
 					if guest then
-						all[#all + 1] = { is = "answered", event = event, guest = guest, accept = accepting(whole, uid, function(target) kept.set_answer(target, guest.answer, { [guest.address:lower()] = true }) end) }
+						all[#all + 1] = { discriminator = "answered", event = event, guest = guest, accept = accepting(whole, uid, function(target) kept.set_answer(target, guest.answer, { [guest.address:lower()] = true }) end) }
 					end
 				end
 			else losses[#losses + 1] = { lost_item_description = one.name ~= "" and one.name or "an invitation", reason = "there is no event in it" } end
@@ -254,7 +254,7 @@ function M.of(options, sender)
 			local one = wanted[i]
 			if not one then return told(results.with_losses(all, losses)) end
 			steps.set_current_operation(one.read(function(got)
-				if got.is ~= "done" then return told(got) end
+				if got.discriminator ~= "done" then return told(got) end
 				take(one, got.value)
 				read_from(i + 1)
 			end))
@@ -281,7 +281,7 @@ function M.of(options, sender)
 		end
 		return send(event.is_canceled and "CANCEL"
  or "REQUEST", whole, to, (event.is_canceled and "Canceled: " or "Invitation: ") .. event.title, event.title .. "\n" .. event.place .. "\n" .. event.notes, function(sent)
-			if sent.is == "done" then told(results.success(sent.value.not_sent_to)) else told(sent) end
+			if sent.discriminator == "done" then told(results.success(sent.value.not_sent_to)) else told(sent) end
 		end)
 	end }
 end

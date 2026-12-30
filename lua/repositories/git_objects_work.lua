@@ -72,8 +72,8 @@ return function(sys)
 					return names
 				end } --: is(source, git_objects.Source)
 				local found = git_objects.committed(source, decoder, path, known, most)
-				if found.is == "text" then said = { what = 3, text = found.id .. "\n" .. found.bytes, from = 0, count = 0 }
-				elseif found.is == "same" then said = { what = 4, text = "", from = 0, count = 0 }
+				if found.discriminator == "text" then said = { what = 3, text = found.id .. "\n" .. found.bytes, from = 0, count = 0 }
+				elseif found.discriminator == "same" then said = { what = 4, text = "", from = 0, count = 0 }
 				else said = { what = 5, text = found.why, from = 0, count = 0 } end
 			end)
 		end

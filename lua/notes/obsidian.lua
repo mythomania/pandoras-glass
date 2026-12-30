@@ -149,7 +149,7 @@ function M.notation(options)
 			local within = paths.folder(key)
 			local said = {}
 			--: is(said, List(property.Property))
-			if within ~= "" then said[1] = { is = "text", name = "folder", text = within } end
+			if within ~= "" then said[1] = { discriminator = "text", name = "folder", text = within } end
 			return { title = (paths.split(paths.name(key))), properties = said, day = nil, document = text, reading = places, links = links, sayings = {}, tasks = {}, board = board }, nil
 		end
 		local document, reading, why = noted.open(tools, content, PARTS)
@@ -157,7 +157,7 @@ function M.notation(options)
 		local properties = noted.with_tags(front.read(content), document)
 		local folder, all = paths.folder(key), {}
 		--: is(all, List(keepings.RawTask))
-		if folder ~= "" then properties[#properties + 1] = { is = "text", name = "folder", text = folder } end
+		if folder ~= "" then properties[#properties + 1] = { discriminator = "text", name = "folder", text = folder } end
 		for i, box in ipairs(noted.tasks(document, reading, content)) do all[i] = boxes.read(box, PARTS, M.take_tag) end
 		local links = noted.links(document, reading)
 		for _, one in ipairs(front.links(content)) do
@@ -207,16 +207,16 @@ function M.notation(options)
 		--: is(index, Index); is(key, String); is(address, String)
 		--: returns(keepings.Meaning)
 		local inner = address:match("^%[%[(.*)%]%]$")
-		if not inner and (address:find("^%a[%w+.%-]*:") or address:find("^//")) then return { is = "address", address = address } end
+		if not inner and (address:find("^%a[%w+.%-]*:") or address:find("^//")) then return { discriminator = "address", address = address } end
 		local written = (inner or noted.decoded(address)):gsub("\194\160", " ")
 		local target, part = written:match("^([^#]*)#?(.*)$")
 		target = (target or ""):match("^%s*(.-)%s*$") or ""
 		local own_part = part and part ~= "" and part or nil
-		if target == "" then return { is = "note", key = key, part = own_part } end
+		if target == "" then return { discriminator = "note", key = key, part = own_part } end
 		local found, is_note = find(index, paths.folder(key), target)
-		if not found then return { is = "nothing yet", title = paths.name(target:gsub("%.[mM][dD]$", "")) } end
-		if is_note then return { is = "note", key = found, part = own_part } end
-		return { is = "file", key = found }
+		if not found then return { discriminator = "nothing yet", title = paths.name(target:gsub("%.[mM][dD]$", "")) } end
+		if is_note then return { discriminator = "note", key = found, part = own_part } end
+		return { discriminator = "file", key = found }
 	end
 
 	-- How the file is called in a link from there, without a doubt.
@@ -242,11 +242,11 @@ function M.notation(options)
 	local function goal_of(index, key, meant, is_relative)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(is_relative, Boolean)
 		--: returns(Optional(String), Optional(String))
-		if meant.is == "note" then
+		if meant.discriminator == "note" then
 			if meant.key == key and meant.part then return "", meant.part end
 			return called(index, key, meant.key, is_relative), meant.part
-		elseif meant.is == "file" then return called(index, key, meant.key, is_relative), nil
-		elseif meant.is == "nothing yet" then return meant.title, nil
+		elseif meant.discriminator == "file" then return called(index, key, meant.key, is_relative), nil
+		elseif meant.discriminator == "nothing yet" then return meant.title, nil
 		else return nil, nil end
 	end
 	-- A path as Markdown has it: with its ending.
@@ -254,20 +254,20 @@ function M.notation(options)
 		--: is(target, String); is(meant, keepings.Meaning)
 		--: returns(String)
 		if target == "" then return "" end
-		if meant.is == "file" or M.is_canvas(target) then return noted.encoded(target) else return noted.encoded(target .. ".md") end
+		if meant.discriminator == "file" or M.is_canvas(target) then return noted.encoded(target) else return noted.encoded(target .. ".md") end
 	end
 
 	local function link(index, key, meant, text, is_embedded)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning); is(text, String); is(is_embedded, Boolean)
 		--: returns(Optional(String), Optional(String))
 		if M.is_canvas(key) then return nil, "a link on a canvas is a card of the board, or in the text of one" end
-		if meant.is == "address" then return (is_embedded and "!" or "") .. "[" .. text:gsub("[%[%]\\*_`]", "\\%0") .. "](" .. noted.percent_encode_external_url(meant.address) .. ")", nil end
+		if meant.discriminator == "address" then return (is_embedded and "!" or "") .. "[" .. text:gsub("[%[%]\\*_`]", "\\%0") .. "](" .. noted.percent_encode_external_url(meant.address) .. ")", nil end
 		local target, part = goal_of(index, key, meant, link_format == "relative")
 		if not target then return nil, "links can't point there" end
 		if text:find("[%[%]\n]") then return nil, "this text can't be in a link in Obsidian" end
 		local problem = nil
 		--: is(problem, Optional(String))
-		if meant.is == "nothing yet" then problem = paths.problem(target, "#^[]") else problem = nil end
+		if meant.discriminator == "nothing yet" then problem = paths.problem(target, "#^[]") else problem = nil end
 		if problem then return nil, problem end
 		if uses_markdown then return noted.serialize_link({ is_embedded = is_embedded, is_wiki = false, target = in_markdown(target, meant), part = part and noted.encoded(part), text = text, tail = "" }), nil end
 		local whole = target .. (part and "#" .. part or "")
@@ -292,7 +292,7 @@ function M.notation(options)
 		--: returns(Optional(String), Optional(String))
 		if not M.is_canvas(key) then return relink_text(index, key, written, meant) end
 		if not canvases.is_card(written) then return canvases.in_text(written, function(text) return relink_text(index, key, text, meant) end) end
-		if meant.is == "note" then return canvases.card(written, meant.key, meant.part) elseif meant.is == "file" then return canvases.card(written, meant.key, nil) else return nil, "a card shows a file that is there" end
+		if meant.discriminator == "note" then return canvases.card(written, meant.key, meant.part) elseif meant.discriminator == "file" then return canvases.card(written, meant.key, nil) else return nil, "a card shows a file that is there" end
 	end
 
 	local function headings(read_)
@@ -301,7 +301,7 @@ function M.notation(options)
 		local all = {}
 		--: is(all, List(HeadingThere))
 		for _, block in ipairs(documents.texts(read_.document.blocks)) do
-			if block.is == "heading" then all[#all + 1] = { level = block.level, text = block.text, block = block } else continue end
+			if block.discriminator == "heading" then all[#all + 1] = { level = block.level, text = block.text, block = block } else continue end
 		end
 		return all
 	end
@@ -335,7 +335,7 @@ function M.notation(options)
 		--: is(content, String); is(read_, keepings.Read); is(block, documents.Block)
 		--: returns(Optional(String), Optional(String), Optional(String))
 		if read_.board then return nil, nil, "links can't point to a part of a canvas" end
-		if block.is == "heading" then
+		if block.discriminator == "heading" then
 			local name = heading_name(block.text) or ""
 			if name ~= "" and find_part(read_, name) == block then return name, content, nil end
 			-- With those that it's below.
@@ -379,14 +379,14 @@ function M.notation(options)
 		if not is_canvas then for _, one in ipairs(property.texts((front.read(head.content)), property.names.tag)) do in_front[one] = true end end
 		for _, one in ipairs(taken) do
 			if one.name == "folder" then
-				if one.is ~= "text" or one.text ~= folder then return nil, "it isn't in that folder" end
+				if one.discriminator ~= "text" or one.text ~= folder then return nil, "it isn't in that folder" end
 				folder = ""
-			elseif one.name == property.names.tag and one.is == "text" and not in_front[one.text] then return nil, ("#%s is in the text of the note, so it can only be removed there"):format(one.text)
+			elseif one.name == property.names.tag and one.discriminator == "text" and not in_front[one.text] then return nil, ("#%s is in the text of the note, so it can only be removed there"):format(one.text)
 			else before[#before + 1] = one end
 		end
 		for _, one in ipairs(put) do
 			if one.name == "folder" then
-				if one.is ~= "text" then return nil, "a folder has to be a text" end
+				if one.discriminator ~= "text" then return nil, "a folder has to be a text" end
 				if folder ~= "" then return nil, "a note in Obsidian can only be in one folder" end
 				for part in one.text:gmatch("[^/]+") do
 					local problem = paths.problem(part, "")
@@ -394,7 +394,7 @@ function M.notation(options)
 				end
 				folder = one.text:gsub("^/+", ""):gsub("/+$", "")
 			elseif one.name == property.names.tag then
-				if one.is ~= "text" then return nil, "a tag has to be a non-empty text" end
+				if one.discriminator ~= "text" then return nil, "a tag has to be a non-empty text" end
 				local name, ends = M.take_tag(one.text, 1)
 				if not name or ends ~= #one.text + 1 then return nil, ("%q can't be a tag in Obsidian"):format(one.text) end
 				after[#after + 1] = one
@@ -415,7 +415,7 @@ function M.notation(options)
 		--: returns(Optional(Placed), Optional(String))
 		local folder, title, others, text = new_folder, new.title, {}, new.text
 		--: is(others, List(property.Property))
-		for _, one in ipairs(new.properties) do if one.name == "folder" and one.is == "text" then folder = one.text else others[#others + 1] = one end end
+		for _, one in ipairs(new.properties) do if one.name == "folder" and one.discriminator == "text" then folder = one.text else others[#others + 1] = one end end
 		local day = new.day
 		if day then
 			if not names then return nil, no_days end
@@ -492,10 +492,10 @@ function M.open(vault, told)
 	--: returns(results.Operation)
 	local steps, tools = results.create_operation_sequence(), vault.tools
 	steps.set_current_operation(in_folder.read(tools, vault.folder, M.settings_needed({}), function(first)
-		if first.is ~= "done" then return told(first) end
+		if first.discriminator ~= "done" then return told(first) end
 		local settings = first.value
 		steps.set_current_operation(in_folder.read(tools, vault.folder, M.settings_needed(settings), function(more)
-			if more.is ~= "done" then return told(more) end
+			if more.discriminator ~= "done" then return told(more) end
 			for path, content in pairs(more.value) do settings[path] = content end
 			-- "./": beside the note that shows it; but here it's for all of them.
 			local files_in = (schema.text(fields_of(settings, APP).attachmentFolderPath) or ""):gsub("^%./.*$", ""):gsub("^/+", ""):gsub("/+$", "")

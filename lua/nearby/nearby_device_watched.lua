@@ -53,7 +53,7 @@ function kinds.Compare(watcher)
 		local kept = {} --: is(kept, List(nearby_device.Compare))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "compare",
+			discriminator = "compare",
 			code = value.code,
 			go_on = function(given, told)
 			local given_noted = watching.boolean.create_observed_value(given)
@@ -97,7 +97,7 @@ function kinds.TypeThere(watcher)
 		local kept = {} --: is(kept, List(nearby_device.TypeThere))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "type there",
+			discriminator = "type there",
 			code = value.code,
 			go_on = watching.wrap_async_function(own_go_on, kinds.Pairing(watcher), watcher.began, function(result)
 				local call = { does = "nearby_device.TypeThere.go_on", on = on(), result = result } --: is(call, TypeThere_go_on)
@@ -138,7 +138,7 @@ function kinds.TypeHere(watcher)
 		local kept = {} --: is(kept, List(nearby_device.TypeHere))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "type here",
+			discriminator = "type here",
 			go_on = function(given, told)
 			local given_noted = watching.text.create_observed_value(given)
 			return watching.wrap_async_function(function(own_told) return own_go_on(watching.text.unwrap(given), own_told) end, kinds.Pairing(watcher), watcher.began, function(result)
@@ -172,17 +172,17 @@ function kinds.Pairing(watcher)
 	local function unwrap(value)
 		--: is(value, nearby_device.Pairing)
 		--: returns(nearby_device.Pairing)
-		if value.is == "paired" then return kinds.Paired(watcher).unwrap(value)
-		elseif value.is == "compare" then return kinds.Compare(watcher).unwrap(value)
-		elseif value.is == "type there" then return kinds.TypeThere(watcher).unwrap(value)
+		if value.discriminator == "paired" then return kinds.Paired(watcher).unwrap(value)
+		elseif value.discriminator == "compare" then return kinds.Compare(watcher).unwrap(value)
+		elseif value.discriminator == "type there" then return kinds.TypeThere(watcher).unwrap(value)
 		else return kinds.TypeHere(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, nearby_device.Pairing)
 		--: returns(nearby_device.Pairing)
-		if value.is == "paired" then return kinds.Paired(watcher).wrap(value)
-		elseif value.is == "compare" then return kinds.Compare(watcher).wrap(value)
-		elseif value.is == "type there" then return kinds.TypeThere(watcher).wrap(value)
+		if value.discriminator == "paired" then return kinds.Paired(watcher).wrap(value)
+		elseif value.discriminator == "compare" then return kinds.Compare(watcher).wrap(value)
+		elseif value.discriminator == "type there" then return kinds.TypeThere(watcher).wrap(value)
 		else return kinds.TypeHere(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -190,18 +190,18 @@ end
 function texts.Pairing(value)
 	--: is(value, nearby_device.Pairing)
 	--: returns(String)
-		if value.is == "paired" then return texts.Paired(value)
-		elseif value.is == "compare" then return texts.Compare(value)
-		elseif value.is == "type there" then return texts.TypeThere(value)
+		if value.discriminator == "paired" then return texts.Paired(value)
+		elseif value.discriminator == "compare" then return texts.Compare(value)
+		elseif value.discriminator == "type there" then return texts.TypeThere(value)
 		else return texts.TypeHere(value) end
 end
 function walks.Pairing(value, visitor)
 	--: is(value, nearby_device.Pairing)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "paired" then return
-		elseif value.is == "compare" then walks.Compare(value, visitor)
-		elseif value.is == "type there" then walks.TypeThere(value, visitor)
+		if value.discriminator == "paired" then return
+		elseif value.discriminator == "compare" then walks.Compare(value, visitor)
+		elseif value.discriminator == "type there" then walks.TypeThere(value, visitor)
 		else walks.TypeHere(value, visitor) end
 end
 

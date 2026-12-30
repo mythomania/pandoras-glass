@@ -252,14 +252,14 @@ A field with a string literal only tells what a table is where nobody can assign
 another text to it is an error; if it hasn't, a file that requires it can assign any text and learns nothing from testing the field.
 
 ```lua
---: Key = { kind = "key", key = String }
---: Scroll = { kind = "scroll", distance = Number }
+--: Key = { discriminator = "key", key = String }
+--: Scroll = { discriminator = "scroll", distance = Number }
 --: Event = OneOf(Key, Scroll)
 
 local function describe(event)
 	--: is(event, Event)
 	local text = "?"
-	if event.kind == "key" then
+	if event.discriminator == "key" then
 		text = event.key
 	end
 	return text
@@ -268,8 +268,8 @@ return describe
 ```
 ```
 main.lua:8:2: error: this 'if' has no branch for Scroll, which 'event' can also be
-  8 |     if event.kind == "key" then
-    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  8 |     if event.discriminator == "key" then
+    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
   help: add a branch for Scroll, or 'else'
 ```
 

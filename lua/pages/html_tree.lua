@@ -307,7 +307,7 @@ function Builder:write(text)
 	if text == "" then return end
 	local parent, before = self:place(nil)
 	local last = parent.nodes[(before and before.index or #parent.nodes + 1) - 1]
-	if last and last.is == "text" then
+	if last and last.discriminator == "text" then
 		local parts = self.parts[last]
 		if parts then parts[#parts + 1] = text else self.parts[last] = { last.text, text } end
 	else tree.insert(parent, tree.text(text), before) end
@@ -1338,7 +1338,7 @@ function Builder:tidy(root)
 		local function add(node)
 			--: is(node, tree.Node)
 			--: returns()
-			if node.is == "text" then
+			if node.discriminator == "text" then
 				if not last then
 					last, parts = node, {}
 					nodes[#nodes + 1] = node
@@ -1363,11 +1363,11 @@ function Builder:tidy(root)
 			local node = table.remove(waiting)
 			if not node then break end
 			add(node)
-			if node.is == "element" and depth >= DEEPEST then
+			if node.discriminator == "element" and depth >= DEEPEST then
 				local own, others = {}, {}
 				--: is(own, List(tree.Node)); is(others, List(tree.Node))
 				for _, inner in ipairs(node.nodes) do
-					if inner.is == "text" then own[#own + 1] = inner else others[#others + 1] = inner end
+					if inner.discriminator == "text" then own[#own + 1] = inner else others[#others + 1] = inner end
 				end
 				node.nodes = own
 				for i = #others, 1, -1 do
@@ -1380,7 +1380,7 @@ function Builder:tidy(root)
 		element.nodes = nodes
 		for i, node in ipairs(nodes) do
 			node.parent, node.index = element, i
-			if node.is == "element" and #node.nodes > 0 then
+			if node.discriminator == "element" and #node.nodes > 0 then
 				todo[#todo + 1] = node
 				depths[#depths + 1] = depth + 1
 			else continue end

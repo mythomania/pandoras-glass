@@ -24,12 +24,12 @@ local function read_rules(value, wrong)
 	--: returns(List(Rule))
 	local out = {} --: is(out, List(Rule))
 	if value == nil then return out end
-	if type(value) ~= "table" or value.is ~= "list" then
+	if type(value) ~= "table" or value.discriminator ~= "list" then
 		wrong("it must be a list")
 		return out
 	end
 	for _, one in ipairs(value.items) do
-		if type(one) ~= "table" or one.is ~= "object" then
+		if type(one) ~= "table" or one.discriminator ~= "object" then
 			wrong("each entry must be an object, such as {} or { \"domain\": \"example.org\" }")
 			continue
 		end
@@ -63,9 +63,9 @@ function M.rules_json(rules)
 	for i, rule in ipairs(rules) do
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, text in pairs(rule) do fields[name] = text end
-		items[i] = { is = "object", fields = fields }
+		items[i] = { discriminator = "object", fields = fields }
 	end
-	local out = { is = "list", items = items } --: is(out, Json)
+	local out = { discriminator = "list", items = items } --: is(out, Json)
 	return out
 end
 
@@ -74,13 +74,13 @@ local function condition(name, type_, about)
 	--: returns(types.Field)
 	return { name = name, data_type = type_, is_required = false, description = about }
 end
-local TEXT = { is = "text" } --: is(TEXT, types.Type)
-local RULES = { is = "list", element_type = { is = "record", fields = {
-	condition("scheme", { is = "text", choices = { "https", "http" } }, "https: only encrypted."),
+local TEXT = { discriminator = "text" } --: is(TEXT, types.Type)
+local RULES = { discriminator = "list", element_type = { discriminator = "record", fields = {
+	condition("scheme", { discriminator = "text", choices = { "https", "http" } }, "https: only encrypted."),
 	condition("host", TEXT, "One host, such as img.example.org."),
 	condition("domain", TEXT, "A domain with all hosts below it, such as example.org."),
 	condition("path", TEXT, "A path prefix of whole segments, such as /badges."),
-	condition("kind", { is = "text", choices = { "picture", "schema" } }, "What is loaded."),
+	condition("kind", { discriminator = "text", choices = { "picture", "schema" } }, "What is loaded."),
 } } } --: is(RULES, types.Type)
 local function told(wrong)
 	--: is(wrong, Function({ String }, {}))

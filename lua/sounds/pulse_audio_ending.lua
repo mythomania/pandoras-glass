@@ -19,7 +19,7 @@ return function(options)
 		--: is(number, Number)
 		--: is(told, results.ResultCallback(results.NoValue))
 		local socket, why = options.connect()
-		if not socket then return results.deliver_later(tools, told, { is = "not now", error_message = why or "there's no sound server" }) end
+		if not socket then return results.deliver_later(tools, told, { discriminator = "not now", error_message = why or "there's no sound server" }) end
 		local close, is_over, is_asked = function() end, false, false
 		local ask = function() end
 		local give_up = function() end
@@ -38,7 +38,7 @@ return function(options)
 		local function lost(reason)
 			--: is(reason, String)
 			--: returns()
-			if is_asked then finish({ is = "unclear", error_message = reason }) else finish({ is = "not now", error_message = reason }) end
+			if is_asked then finish({ discriminator = "unclear", error_message = reason }) else finish({ discriminator = "not now", error_message = reason }) end
 		end
 		give_up = function() lost("the sound server doesn't answer") end
 		tools.schedule(give_up, tools.now_ms() + PATIENCE_MS)
@@ -52,6 +52,6 @@ return function(options)
 				if answer then finish(results.success_without_value) else finish(results.failed(reason or "the sound server refuses it")) end
 			end)
 		end
-		return { cancel = function() if not is_asked then finish({ is = "stopped" }) end end }
+		return { cancel = function() if not is_asked then finish({ discriminator = "stopped" }) end end }
 	end
 end

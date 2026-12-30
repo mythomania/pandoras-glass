@@ -82,12 +82,12 @@ function M.new(tools)
 		--: is(steps, results.OperationSequence); is(file, files.File); is(told, Function({ Optional(flattened.Format), Optional(archives.Archive), Optional(String) }, {}))
 		--: returns()
 		steps.set_current_operation(archives.open_file(tools, file, function(opened)
-			if opened.is ~= "done" then return told(nil, nil, results.error_message_from_result(opened)) end
+			if opened.discriminator ~= "done" then return told(nil, nil, results.error_message_from_result(opened)) end
 			local archive = opened.value
 			local named = archive.files.mimetype
 			if not named or (named.size_bytes or MOST_NAME + 1) > MOST_NAME then return told(nil, nil, "it has no entry “mimetype”") end
 			steps.set_current_operation(named.read(function(said)
-				if said.is ~= "done" then return told(nil, nil, results.error_message_from_result(said)) end
+				if said.discriminator ~= "done" then return told(nil, nil, results.error_message_from_result(said)) end
 				local format = flattened.find_format_by_mimetype(said.value)
 				if not format then return told(nil, nil, "its format isn't supported") end
 				told(format, archive, nil)
@@ -102,7 +102,7 @@ function M.new(tools)
 		local size = entry.size_bytes
 		if not size or size > most then return told(nil, ("the image in it is too large (%.0f MB)"):format((size or 0) / 1e6)) end
 		steps.set_current_operation(entry.read(function(read)
-			if read.is ~= "done" then return told(nil, results.error_message_from_result(read)) end
+			if read.discriminator ~= "done" then return told(nil, results.error_message_from_result(read)) end
 			told(read.value, nil)
 		end))
 	end
@@ -130,7 +130,7 @@ function M.new(tools)
 				if not size or not fit or size.width < fit.width * SHARE and size.height < fit.height * SHARE then return take_full() end
 				-- What the full image begins with says how large it is, and nothing more of it is unpacked for that.
 				steps.set_current_operation(full.read_part({ from_byte = 0, count_bytes = PNG_BEGINS }, function(begins)
-					local whole = begins.is == "done" and measure_png(begins.value) or nil
+					local whole = begins.discriminator == "done" and measure_png(begins.value) or nil
 					if not whole then return take_full() end
 					done(bytes, nil, { width = whole.width, height = whole.height })
 				end))

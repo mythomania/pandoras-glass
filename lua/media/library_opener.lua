@@ -52,7 +52,7 @@ return function(options)
 			if is_over then return end
 			is_over = true
 			cancel()
-			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end
 
@@ -70,7 +70,7 @@ return function(options)
 			end
 			seconds = sum
 		end
-		return { is = "given", source = { width_px = own.width, height_px = own.height, seconds = seconds, read = function(at, told)
+		return { discriminator = "given", source = { width_px = own.width, height_px = own.height, seconds = seconds, read = function(at, told)
 			local number = 0
 			for i = 2, own.count do if at >= (starts[i] or math.huge) then number = i - 1 end end
 			return asked(told, function(answer)
@@ -90,9 +90,9 @@ return function(options)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(file.read(function(read)
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			steps.set_current_operation(asked(function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local own, losses = result.value, {}
 				--: is(losses, List(results.DataLoss))
 				if own.problem then losses[#losses + 1] = { lost_item_description = "a part of the picture, or of its colors", reason = own.problem } end
@@ -118,17 +118,17 @@ return function(options)
 		--: is(number, Number)
 		--: is(sound, film_library.Sound)
 		--: returns(sounds.Sound)
-		return { is = "given", source = { channels = sound.channels, samples_per_second = sound.rate, seconds = sound.length, read = function(stretch, told)
+		return { discriminator = "given", source = { channels = sound.channels, samples_per_second = sound.rate, seconds = sound.length, read = function(stretch, told)
 			local from, count = stretch.first, stretch.count
 			local out, steps, at = mixing.new(memory, sound.rate, sound.channels, count), results.create_operation_sequence(), 0
 			local function next_piece()
 				--: returns()
 				if at >= count then return told(results.success(out)) end
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				local many = min(count - at, math.floor(MOST_SAMPLES / sound.channels))
 				steps.set_current_operation(asked(function(result)
 					--: is(result, results.Result(memories.Floats))
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					out.values:copy(at * sound.channels, result.value, 0, many * sound.channels)
 					at = at + many
 					next_piece()
@@ -147,11 +147,11 @@ return function(options)
 		--: is(own, film_library.Film)
 		--: is(number, Number)
 		--: returns(films.Texts)
-		return { is = "given", read = function(between, told)
+		return { discriminator = "given", read = function(between, told)
 			local from, to = between.from_seconds, between.to_seconds
 			return asked(function(result)
 				--: is(result, results.Result(List(film_library.Line)))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local out = {} --: is(out, List(films.Line))
 				for i, line in ipairs(result.value) do out[i] = { at_seconds = line.start_seconds, seconds = line.length, text = line.text } end
 				told(results.success(out))
@@ -179,13 +179,13 @@ return function(options)
 		--: is(picture, Optional(pictures.Picture))
 		--: is(rate, Optional(Number))
 		if shown then
-			picture, rate = { is = "given", source = { width_px = shown.width, height_px = shown.height, seconds = seconds, read = function(at, told)
+			picture, rate = { discriminator = "given", source = { width_px = shown.width, height_px = shown.height, seconds = seconds, read = function(at, told)
 				return asked(told, function(answer)
 					local request = own:picture(at, function(image, why) answer(image and images.of_screen(memory, image, 0, 0) or nil, why) end, nil)
 					return function() request:cancel() end
 				end)
 			end } }, shown.rate
-			if shown.rotation_degrees_clockwise ~= 0 then picture = { is = "turned", picture = picture, degrees_clockwise = shown.rotation_degrees_clockwise, mixing = nil } end
+			if shown.rotation_degrees_clockwise ~= 0 then picture = { discriminator = "turned", picture = picture, degrees_clockwise = shown.rotation_degrees_clockwise, mixing = nil } end
 		end
 		local tracks, subtitles, chapters = {}, {}, {}
 		--: is(tracks, List(films.Track))
@@ -201,7 +201,7 @@ return function(options)
 		--: is(belonging, Optional(pictures.Picture))
 		if cover then
 			local image = cover
-			belonging = { is = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.deliver_later(tools, told, results.success(image)) end } }
+			belonging = { discriminator = "given", source = { width_px = image.frame.width_px, height_px = image.frame.height_px, seconds = nil, read = function(_, told) return results.deliver_later(tools, told, results.success(image)) end } }
 		end
 		return { seconds = seconds, picture = picture, pictures_per_second = rate, sounds = tracks, subtitles = subtitles, chapters = chapters, about = own.metadata_tags, cover = belonging }
 	end
@@ -212,7 +212,7 @@ return function(options)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(copies_of.copy(options.copies, file, function(copied)
-			if copied.is ~= "done" then return told(copied) end
+			if copied.discriminator ~= "done" then return told(copied) end
 			local copy = copied.value
 			local function failed(trouble)
 				--: is(trouble, results.ErrorResult)
@@ -222,7 +222,7 @@ return function(options)
 			end
 			steps.set_current_operation(asked(function(result)
 				--: is(result, results.Result(film_library.Film))
-				if result.is ~= "done" then return failed(result) end
+				if result.discriminator ~= "done" then return failed(result) end
 				local own, losses = result.value, {}
 				--: is(losses, List(results.DataLoss))
 				local function ended(trouble)
@@ -261,8 +261,8 @@ return function(options)
 					if not own.has_cover then return finish(seconds, nil) end
 					steps.set_current_operation(asked(function(cover)
 						--: is(cover, results.Result(images.Image))
-						if cover.is == "stopped" then return ended(cover) end
-						if cover.is ~= "done" then
+						if cover.discriminator == "stopped" then return ended(cover) end
+						if cover.discriminator ~= "done" then
 							losses[#losses + 1] = { lost_item_description = "its cover", reason = results.error_message_from_result(cover) }
 							return finish(seconds, nil)
 						end
@@ -279,7 +279,7 @@ return function(options)
 				if not rate then return ended(results.failed("nobody can say how long this is")) end
 				steps.set_current_operation(asked(function(count)
 					--: is(count, results.Result(Number))
-					if count.is ~= "done" then return ended(count) end
+					if count.discriminator ~= "done" then return ended(count) end
 					look_for_cover(count.value / rate)
 				end, function(answer)
 					local request = own:count_pictures(function(count, why) answer(count, why) end)

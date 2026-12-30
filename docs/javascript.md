@@ -108,7 +108,7 @@ In a window, the UI calls the data objects directly. In a page, it calls proxies
 
 | Kind | Signature | In the page |
 |---|---|---|
-| read | returns one value, with `{ is = "waiting" }` as a possible case | returns what is there, or `waiting`; the view is updated when the value arrives or changes |
+| read | returns one value, with `{ discriminator = "waiting" }` as a possible case | returns what is there, or `waiting`; the view is updated when the value arrives or changes |
 | ask | last parameter is a callback with one value | answered later; meanwhile further input waits, so the order of keys stays right |
 | change | returns nothing; optional last parameter is a callback with `done`, `refused` (with `why`) or `unknown` | sent; the callback is called exactly once |
 

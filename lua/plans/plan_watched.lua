@@ -34,7 +34,7 @@ end
 function texts.Change(value)
 	--: is(value, plan.Change)
 	--: returns(String)
-	return watching.fields("Change", watching.field("is", texts.ChangeKind(value.is)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("previous_value", watching.optional_text(watching.quoted)(value.previous_value)) .. watching.field("new_value", watching.optional_text(watching.quoted)(value.new_value)) .. watching.field("waits_for_restart", watching.boolean_text(value.waits_for_restart)))
+	return watching.fields("Change", watching.field("discriminator", texts.ChangeKind(value.discriminator)) .. watching.field("label", watching.quoted(value.label)) .. watching.field("previous_value", watching.optional_text(watching.quoted)(value.previous_value)) .. watching.field("new_value", watching.optional_text(watching.quoted)(value.new_value)) .. watching.field("waits_for_restart", watching.boolean_text(value.waits_for_restart)))
 end
 
 function kinds.IrreversibleLoss(_)

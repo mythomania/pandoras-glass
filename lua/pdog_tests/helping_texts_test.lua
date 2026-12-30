@@ -39,7 +39,7 @@ function T.problems_fixes_suggestions_and_explanations()
 	local answer = made(settings.none())
 	local text = '{\n  "$schema": "https://example.com/s.json",\n  "color": "blue",\n  "count": 1\n}\n'
 	local found = answer("list_problems", { name = "a.json", text = text })
-	eq(found.is, "done")
+	eq(found.discriminator, "done")
 	eq(#found.value.problems, 1)
 	local one = found.value.problems[1]
 	eq(text:sub(one.from_byte + 1, one.to_byte), '"blue"')

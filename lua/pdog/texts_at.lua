@@ -49,13 +49,13 @@ end
 local function object(given)
 	--: is(given, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = given }
+	return { discriminator = "object", fields = given }
 end
 local function fields_of(given)
 	--: is(given, Optional(Json))
 	--: returns(Map(String, Json))
 	local out = {} --: is(out, Map(String, Json))
-	if type(given) == "table" and given.is == "object" then
+	if type(given) == "table" and given.discriminator == "object" then
 		for key, one in pairs(given.fields) do out[key] = one end
 	else return out end
 	return out
@@ -101,11 +101,11 @@ function M.new(o)
 		--: is(path, String); is(told, Function({ Optional(files.File), String, Optional(String) }, {}))
 		--: returns()
 		folders.get_entry(o.folder(path:match("^(.*)/[^/]*$") ~= "" and path:match("^(.*)/[^/]*$") or "/"), name_of(path), function(found)
-			if found.is ~= "done" then return told(nil, "", results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, "", results.error_message_from_result(found)) end
 			local entry = found.value
-			if entry.is ~= "file" then return told(nil, "", "It isn't a file anymore.") end
+			if entry.discriminator ~= "file" then return told(nil, "", "It isn't a file anymore.") end
 			entry.file.read(function(got)
-				if got.is ~= "done" then return told(nil, "", results.error_message_from_result(got)) end
+				if got.discriminator ~= "done" then return told(nil, "", results.error_message_from_result(got)) end
 				if not text_files.is_text(got.value) then return told(nil, "", "It isn't text anymore.") end
 				told(entry.file, got.value, nil)
 			end)
@@ -231,7 +231,7 @@ function M.new(o)
 			if not replace then return told("The file can't be changed.") end
 			local now = pieces.get_text(saved.content)
 			replace(text_files.write(now, form), function(result)
-				if result.is ~= "done" then return told(results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return told(results.error_message_from_result(result)) end
 				-- Whoever opened it meanwhile has noticed that the file was changed.
 				if not o.windows()[path] then close(path, now, false) end
 				told(nil)

@@ -52,7 +52,7 @@ local function searched(self)
 			local none = { count = 0, at = 0, said = "" }
 			--: is(none, engines.Found)
 			now = none
-			if result.is == "done" then now = result.value else end
+			if result.discriminator == "done" then now = result.value else end
 			self.changes:record_change("found")
 		end)
 	end
@@ -100,11 +100,11 @@ local function read(self, view)
 	--: returns()
 	view.copy(function(result)
 		--: is(result, results.Result(String))
-		if result.is == "done" then if self.view == view then self.copied = result.value end else end
+		if result.discriminator == "done" then if self.view == view then self.copied = result.value end else end
 	end)
 	view.read(function(result)
 		--: is(result, results.Result(engines.Spoken))
-		if result.is == "done" then
+		if result.discriminator == "done" then
 			if self.view ~= view then return end
 			local found = {}
 			--: is(found, List(engines.Spoken))
@@ -130,7 +130,7 @@ local function start(self, source)
 	local options = self.options
 	local text = nil
 	--: is(text, Optional(String))
-	if source.is == "page" then text = source.html else text = "<!DOCTYPE html>" .. html.serialize(self.viewing:html().root) end
+	if source.discriminator == "page" then text = source.html else text = "<!DOCTYPE html>" .. html.serialize(self.viewing:html().root) end
 	local view = nil
 	--: is(view, Optional(engines.View))
 	local function is_over() return self.shown ~= source end
@@ -164,7 +164,7 @@ local function start(self, source)
 	--: is(whole, engines.Source)
 	self.running = options.engine.open(whole, hearing, function(result)
 		--: is(result, results.Result(engines.View))
-		if result.is == "done" then
+		if result.discriminator == "done" then
 			view = result.value
 			if is_over() then return result.value.close() end
 			self.view, self.running = result.value, nil
@@ -227,7 +227,7 @@ local function nothing() end
 local BEHIND = arrange.padded_with_background(0, 0)
 local function nobody()
 	--: returns(elements.Element)
-	return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} }
+	return { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {} }
 end
 local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function() return "" end }
 --: is(ONE, controls.Source)
@@ -262,11 +262,11 @@ function Borrowed:element()
 		--: is(drawer, elements.Draw)
 		self.list = drawer
 	end
-	children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer, args = { self.stamp } }
+	children[1] = { discriminator = "drawing", w = 0, h = 0, draw = drawer, args = { self.stamp } }
 	local spoken = self.spoken
 	for i, one in ipairs(spoken) do
 		local box = one.box
-		children[i + 1] = { kind = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = one.role, name = one.name, press = function(p)
+		children[i + 1] = { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = one.role, name = one.name, press = function(p)
 			--: is(p, controls.PressEvent)
 			if p.device == "reader" then return view.press(one) end
 			if box then press(self, box.x + p.x, box.y + p.y, p) end
@@ -304,11 +304,11 @@ function Borrowed:element()
 		--: is(fill, elements.ScrollingLayout)
 		self.arranged, self.fill = arranged, fill
 	end
-	local inside = { kind = "group", children = children, arrange = arranged }
+	local inside = { discriminator = "group", children = children, arrange = arranged }
 	--: is(inside, elements.Group)
-	local surface = { kind = "view", key = "engine", single_element = inside, source = ONE, item = nobody, fill = fill }
+	local surface = { discriminator = "view", key = "engine", single_element = inside, source = ONE, item = nobody, fill = fill }
 	--: is(surface, elements.View)
-	return { kind = "group", children = { surface }, arrange = BEHIND, is = {role = "document", name = self.options.name(), focusable = true,
+	return { discriminator = "group", children = { surface }, arrange = BEHIND, is = {role = "document", name = self.options.name(), focusable = true,
 		press = function(p) press(self, p.x, p.y, p) end, drag = function(d) drag(self, d.x, d.y, d) end,
 		copy = function() return self.copied ~= "" and self.copied or nil end,
 		key = function(e)

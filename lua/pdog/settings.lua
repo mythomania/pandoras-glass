@@ -46,7 +46,7 @@ local spoken = assert(languages.find_format_by_file_name(M.NAME)).language
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- As data.setting takes it. What isn't a record comes first, so that TOML can have the others as tables below it.
@@ -54,17 +54,17 @@ local function in_a_line(value)
 	--: is(value, Json)
 	--: returns(String)
 	if type(value) ~= "table" then return json.write(value) end
-	if value.is == "list" then
+	if value.discriminator == "list" then
 		local out = {} --: is(out, List(String))
 		for i, one in ipairs(value.items) do out[i] = in_a_line(one) end
 		return "[" .. table.concat(out, ", ") .. "]"
-	elseif value.is ~= "object" then return json.write(value) end
+	elseif value.discriminator ~= "object" then return json.write(value) end
 	local names, out = {}, {} --: is(names, List(String)); is(out, List(String))
 	local function is_table(name)
 		--: is(name, String)
 		--: returns(Boolean)
 		local one = value.fields[name]
-		return type(one) == "table" and one.is == "object" and next(one.fields) ~= nil
+		return type(one) == "table" and one.discriminator == "object" and next(one.fields) ~= nil
 	end
 	for name in pairs(value.fields) do names[#names + 1] = name end
 	table.sort(names, function(a, b)
@@ -83,7 +83,7 @@ end
 local function added(before, after)
 	--: is(before, Optional(Json)); is(after, Optional(Json))
 	--: returns(Optional(List(Json)))
-	if type(before) ~= "table" or before.is ~= "list" or type(after) ~= "table" or after.is ~= "list" then return nil end
+	if type(before) ~= "table" or before.discriminator ~= "list" or type(after) ~= "table" or after.discriminator ~= "list" then return nil end
 	local from, to, out = before.items, after.items, {} --: is(out, List(Json))
 	if #from == 0 or #to <= #from then return nil end
 	for i, one in ipairs(to) do

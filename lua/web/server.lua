@@ -301,15 +301,15 @@ local function next_message(self)
 			return nil
 		end
 		-- Of many pings, only the last wants an answer (RFC 6455, section 5.5.3).
-		if got and got.is == "ping" then
+		if got and got.discriminator == "ping" then
 			pong = got.data
-		elseif got and got.is == "close" then
+		elseif got and got.discriminator == "close" then
 			local line = self.line
 			if line then line:gone() end
 			hang_up(self, 1000)
 			return nil
 		else
-			local text = got and got.is == "text" and got.text or nil
+			local text = got and got.discriminator == "text" and got.text or nil
 			if text or not got then
 				if pong then send(self, frames.pong(pong)) end
 				if text and self.state == "line" then return text end
@@ -394,8 +394,8 @@ local function pour(self)
 		self.leave = nil
 		giving.is_reading = false
 		-- The browser sees that it's incomplete, as the size was said before, or the end of the last part is missing.
-		if part.is ~= "done" or to and #part.value < count then
-			self.log("a file couldn't be sent to its end: " .. (part.is ~= "done" and part.is ~= "stopped" and part.error_message or "it's shorter than expected"))
+		if part.discriminator ~= "done" or to and #part.value < count then
+			self.log("a file couldn't be sent to its end: " .. (part.discriminator ~= "done" and part.discriminator ~= "stopped" and part.error_message or "it's shorter than expected"))
 			return close(self, true)
 		end
 		local bytes = part.value
@@ -576,7 +576,7 @@ local function reach_content(self, request, device, path)
 	local running = calls:content(percent.decoded(at), function(found)
 		self.leave = nil
 		if self.state ~= "asked" then return end
-		if found.is ~= "done" then return plain(self, found.is == "not now" and 503 or 404, found.is ~= "stopped" and found.error_message or "It was stopped.") end
+		if found.discriminator ~= "done" then return plain(self, found.discriminator == "not now" and 503 or 404, found.discriminator ~= "stopped" and found.error_message or "It was stopped.") end
 		give_content(self, request, found.value)
 	end)
 	if self.state == "asked" then self.leave = running.cancel end

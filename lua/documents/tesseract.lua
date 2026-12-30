@@ -37,7 +37,7 @@ function M.reader(options)
 				local blocks, losses, words, last = {}, {}, {}, ""
 				--: is(blocks, List(documents.Block)); is(losses, List(results.DataLoss)); is(words, List(String))
 				local function flush()
-					if #words > 0 then blocks[#blocks + 1] = { is = "paragraph", text = table.concat(words, " "), marks = {} } end
+					if #words > 0 then blocks[#blocks + 1] = { discriminator = "paragraph", text = table.concat(words, " "), marks = {} } end
 					words = {}
 				end
 				for line in output:gmatch("[^\n]+") do

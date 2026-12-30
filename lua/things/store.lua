@@ -1210,8 +1210,8 @@ end
 local function is_about_all(condition)
 	--: is(condition, property.Condition)
 	--: returns(Boolean)
-	if condition.is == "not" then return true end
-	if condition.is ~= "any of" then return false end
+	if condition.discriminator == "not" then return true end
+	if condition.discriminator ~= "any of" then return false end
 	for _, one in ipairs(condition.conditions) do if is_about_all(one) then return true end end
 	return false
 end

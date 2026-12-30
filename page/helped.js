@@ -149,7 +149,7 @@ class HelpedField {
 		addEventListener("scroll", () => this.#put(), { capture: true, passive: true, signal });
 		this.#sizes.observe(node);
 		this.#running(helping.ask(({ list_problems }) => list_problems({ name: helping.name, text: "" }, (result) => {
-			if (result.is !== "done") return;
+			if (result.discriminator !== "done") return;
 			this.#is_known = true;
 			this.#check();
 		})));
@@ -220,8 +220,8 @@ class HelpedField {
 		}
 		this.#checking = ask(({ list_problems }) => list_problems({ name, text }, (result) => {
 			if (text !== this.#text) return;
-			if (result.is === "not now") return this.#check_soon(result.again_in_ms ?? 1000);
-			if (result.is !== "done") return;
+			if (result.discriminator === "not now") return this.#check_soon(result.again_in_ms ?? 1000);
+			if (result.discriminator !== "done") return;
 			this.#found = this.#found_of(text, result.value.problems);
 			this.#found_in = text;
 			this.#draw();
@@ -401,12 +401,12 @@ class HelpedField {
 			for (const one of running) one.cancel();
 		};
 		if (found.length > 0) running.push(ask(({ list_fixes }) => list_fixes(place, (result) => {
-			if (result.is !== "done") return;
+			if (result.discriminator !== "done") return;
 			popup.items = this.#items_of(text, result.value.choices);
 			show();
 		})));
 		if (with_explanation) running.push(ask(({ explain }) => explain(place, (result) => {
-			if (result.is !== "done") return;
+			if (result.discriminator !== "done") return;
 			popup.about = result.value.about;
 			show();
 		})));
@@ -417,7 +417,7 @@ class HelpedField {
 		this.#close_popup();
 		if (found.length === 0) return;
 		const running = ask(({ list_fixes }) => list_fixes({ name, text, at_byte: byte_of(text, at) }, (result) => {
-			if (result.is !== "done" || text !== this.#text) return;
+			if (result.discriminator !== "done" || text !== this.#text) return;
 			const items = this.#items_of(text, result.value.choices);
 			this.#show({ kind: "fixes", text, at: found[0]?.from ?? at, caret: at, found, about: [], items, active: items.length > 0 ? 0 : -1, is_called: true, by_pointer: false });
 		}));
@@ -447,7 +447,7 @@ class HelpedField {
 		const node = this.#node, text = node.value, at = node.selectionStart, { name, ask } = this.#helping;
 		const running = ask(({ complete }) => complete({ name, text, at_byte: byte_of(text, at) }, (result) => {
 			if (text !== node.value || node.selectionStart !== at || document.activeElement !== node) return;
-			const items = result.is === "done" ? this.#items_of(text, result.value.choices) : [], only = items.length === 1 ? items[0]?.changes[0] : undefined;
+			const items = result.discriminator === "done" ? this.#items_of(text, result.value.choices) : [], only = items.length === 1 ? items[0]?.changes[0] : undefined;
 			// What is there already isn't suggested, unless the person asks.
 			if (items.length === 0 || (only && !is_called && text.slice(only.from, only.to) === only.text)) return this.#close_popup();
 			let begins = at;

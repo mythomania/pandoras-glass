@@ -325,7 +325,7 @@ function CHECKS.says_when_it_is_gone(world, engine, eq)
 	assert(own.why:find("signal 9", 1, true), own.why)
 	local pictures = own.pictures
 	own.view.resize(SIZE)
-	eq(world.ask(function(told) return own.view.copy(told) end).is, "failed")
+	eq(world.ask(function(told) return own.view.copy(told) end).discriminator, "failed")
 	eq(own.pictures, pictures)
 	-- And if it was closed by us, nothing is said.
 	own = show(world, engine, "<!doctype html><p>text")
@@ -341,7 +341,7 @@ function CHECKS.can_be_stopped(world, engine, eq)
 	wait(world, 50)
 	running.stop()
 	world.run(function() return told end)
-	eq(told.is, "stopped")
+	eq(told.discriminator, "stopped")
 	wait(world, 300)
 end
 

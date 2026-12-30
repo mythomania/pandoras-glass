@@ -34,7 +34,7 @@ return function(options)
 		--: is(name, String); is(list, List(Value)); is(told, results.ResultCallback(results.NoValue))
 		--: returns(results.Operation)
 		return alsa.ask(name, list, true, function(result)
-			if result.is == "done" then told(results.success_without_value) else told(result) end
+			if result.discriminator == "done" then told(results.success_without_value) else told(result) end
 		end)
 	end
 
@@ -45,7 +45,7 @@ return function(options)
 			--: is(told, results.ResultCallback(sound_devices.Level))
 			--: returns(results.Operation)
 			return alsa.ask("level", { card, is_recording, control }, false, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local level = fields_of(result.value[1])
 				local own = { volume = number_in(level, "volume"), is_muted = not boolean_in(level, "is_on") } --: is(own, sound_devices.Level)
 				told(results.success(own))
@@ -92,7 +92,7 @@ return function(options)
 			local all = {} --: is(all, List(sound_devices.SoundDevice))
 			if not alsa.has_cards() then return results.deliver_later(tools, told, results.success(all)) end
 			return alsa.ask("cards", {}, false, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				for _, one in ipairs(items_of(result.value[1])) do
 					local card = fields_of(one)
 					local own = items_of(card.fields[is_recording and "inputs" or "outputs"])
@@ -191,7 +191,7 @@ return function(options)
 		begin = function()
 			if is_stopped then return end
 			alsa.ask("follow", { hearer }, false, function(result)
-				if result.is ~= "done" then return lost(results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return lost(results.error_message_from_result(result)) end
 				if is_stopped then return end
 				steady.started({ can_have_missed_events = has_been })
 				has_been = true

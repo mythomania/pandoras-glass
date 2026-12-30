@@ -58,16 +58,16 @@ local WATCHED = "workspace/didChangeWatchedFiles"
 
 local fields_of, items_of, text_of, number_of = schema.fields, schema.items, schema.text, schema.number
 local NOTHING = {} --: is(NOTHING, Fields)
-local NULL = { is = "null" } --: is(NULL, Json)
+local NULL = { discriminator = "null" } --: is(NULL, Json)
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 local escaped, plain_uri = lsp_texts.escaped, lsp_texts.plain
@@ -369,7 +369,7 @@ function M.helper(options)
 	-- As helper.lua has it: the text has to be opened again.
 	local function no_server()
 		--: returns(results.Unavailable)
-		return { is = "not now", error_message = server_name .. " ended", again_in_ms = nil }
+		return { discriminator = "not now", error_message = server_name .. " ended", again_in_ms = nil }
 	end
 	-- What is asked, as a Running. A server that ended is asked nothing any more, and nobody else is.
 	local function ask(own, method, params, told, next_)
@@ -383,7 +383,7 @@ function M.helper(options)
 			is_over = true
 			if failure then
 				-- -32801: the text changed; -32802: it has better things to do; -32002: it isn't ready yet (3.17, "Response Message").
-				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ is = "not now", error_message = server_name .. " isn't ready yet", again_in_ms = 500 }) end
+				if failure.code == -32801 or failure.code == -32802 or failure.code == -32002 then return told({ discriminator = "not now", error_message = server_name .. " isn't ready yet", again_in_ms = 500 }) end
 				-- RequestFailed: nothing is wrong with the question, but there is no answer, such as while another file has a syntax error.
 				if failure.code == -32803 then return told(results.failed(server_name .. " can't answer this now")) end
 				return told(results.failed(("%s reported error %d"):format(server_name, failure.code)))
@@ -397,7 +397,7 @@ function M.helper(options)
 			is_over = true
 			own.peer.forget(number)
 			own.peer.send_notification("$/cancelRequest", { id = number })
-			told({ is = "not now", error_message = server_name .. " doesn't respond", again_in_ms = options.patience_ms })
+			told({ discriminator = "not now", error_message = server_name .. " doesn't respond", again_in_ms = options.patience_ms })
 		end, tools.now_ms() + options.patience_ms)
 		return { cancel = function()
 			local number = id
@@ -405,7 +405,7 @@ function M.helper(options)
 			is_over = true
 			own.peer.forget(number)
 			own.peer.send_notification("$/cancelRequest", { id = number })
-			tools.schedule(function() told({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() told({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end
 
@@ -431,12 +431,12 @@ function M.helper(options)
 				--: is(at, folders.Folder); is(i, Number)
 				--: returns()
 				steps.set_current_operation(folders.get_entry(at, names[i] or "", function(found)
-					if found.is ~= "done" then return fail(found) end
+					if found.discriminator ~= "done" then return fail(found) end
 					local entry = found.value
-					if entry.is == "folder" then return find(entry, i + 1) end
-					if entry.is ~= "file" then return fail(results.failed((names[i] or "") .. " isn't a file")) end
+					if entry.discriminator == "folder" then return find(entry, i + 1) end
+					if entry.discriminator ~= "file" then return fail(results.failed((names[i] or "") .. " isn't a file")) end
 					steps.set_current_operation(entry.file.read(function(content)
-						if content.is ~= "done" then return fail(content) end
+						if content.discriminator ~= "done" then return fail(content) end
 						contents[uri] = content.value
 						go()
 					end))
@@ -458,7 +458,7 @@ function M.helper(options)
 			local open = own.texts[plain_uri(one.uri)]
 			is_other = is_other or one.version ~= nil and open ~= nil and one.version ~= open.version
 		end
-		local function changed() fail({ is = "not now", error_message = "a text was changed while the server answered", again_in_ms = 0 }) end
+		local function changed() fail({ discriminator = "not now", error_message = "a text was changed while the server answered", again_in_ms = 0 }) end
 		if is_other then return changed() end
 		read_files(own, uris, steps, fail, function(contents)
 			if own.count_changes ~= count then return changed() end
@@ -704,10 +704,10 @@ function M.helper(options)
 				-- It says so by itself when it has looked, and never that it won't.
 				tools.schedule(function()
 					own.stops[stop] = nil
-					finish({ is = "not now", error_message = server_name .. " is still checking", again_in_ms = 500 })
+					finish({ discriminator = "not now", error_message = server_name .. " is still checking", again_in_ms = 500 })
 				end, tools.now_ms() + options.patience_ms)
 			end
-			return { cancel = function() tools.schedule(function() finish({ is = "stopped" }) end, tools.now_ms()) end }
+			return { cancel = function() tools.schedule(function() finish({ discriminator = "stopped" }) end, tools.now_ms()) end }
 		end
 
 		local result = { name = name, content = content, list_problems = list_problems, change = function(new, told)
@@ -791,7 +791,7 @@ function M.helper(options)
 			if is_over then return end
 			leave = connect(function(own, why)
 				if is_over then return end
-				if not own then return finish({ is = "not now", error_message = why, again_in_ms = nil }) end
+				if not own then return finish({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 				local uri = uri_of(new.name)
 				local key, hold = plain_uri(uri), { at_version = nil }
 				--: is(hold, TextHold)
@@ -812,7 +812,7 @@ function M.helper(options)
 		return { cancel = function()
 			tools.schedule(function()
 				if is_over then return end
-				finish({ is = "stopped" })
+				finish({ discriminator = "stopped" })
 				if leave then leave() end
 			end, tools.now_ms())
 		end }

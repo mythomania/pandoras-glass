@@ -43,7 +43,7 @@ end
 local function text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Text)
-	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
 
@@ -55,8 +55,8 @@ local function row_of(scope, seen)
 	local about, since = service.about, seen.since_unix_seconds
 	if about then all[#all + 1] = text(property.names.note, about) end
 	if phase then all[#all + 1] = text("state", STATES[phase] or phase) end
-	if starts ~= nil then all[#all + 1] = { is = "yes or no", name = "starts_with_computer", is_true = starts } end
-	if since and phase == "running" then all[#all + 1] = { is = "time", name = "running_since", unix_seconds = since } end
+	if starts ~= nil then all[#all + 1] = { discriminator = "yes or no", name = "starts_with_computer", is_true = starts } end
+	if since and phase == "running" then all[#all + 1] = { discriminator = "time", name = "running_since", unix_seconds = since } end
 	local at_start = service.at_start
 	local function choose(whether)
 		--: is(whether, Boolean)
@@ -75,7 +75,7 @@ local function row_of(scope, seen)
 		return function(told)
 			--: is(told, results.ResultCallback(results.NoValue))
 			return act(function(result)
-				if result.is == "failed" then return told(results.failed("Can't " .. verb .. " “" .. service.name .. "”: " .. result.error_message)) end
+				if result.discriminator == "failed" then return told(results.failed("Can't " .. verb .. " “" .. service.name .. "”: " .. result.error_message)) end
 				told(result)
 			end)
 		end
@@ -113,7 +113,7 @@ return function(options)
 		if left == 0 then tools.schedule(finish, tools.now_ms()) end
 		for i, one in ipairs(all) do
 			runs[i] = one.source.list(function(listed)
-				if listed.is == "done" then
+				if listed.discriminator == "done" then
 					for _, seen in ipairs(listed.value) do
 						local row = row_of(one.scope, seen)
 						if not new[row.key] then
@@ -196,7 +196,7 @@ return function(options)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
@@ -217,7 +217,7 @@ return function(options)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))

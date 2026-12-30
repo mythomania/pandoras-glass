@@ -241,7 +241,7 @@ return function(o)
 			if not mount then return told(nil, "Can't mount “" .. (path:match("[^/]*$") or path) .. "”: not supported on this computer.") end
 			mount(path, function(result)
 				--: is(result, results.Result(String))
-				if result.is == "done" then return told(result.value, "") end
+				if result.discriminator == "done" then return told(result.value, "") end
 				told(nil, results.error_message_from_result(result))
 			end)
 		end

@@ -87,7 +87,7 @@ function M.write(service, wanted, about)
 		local real, has_null = {}, false
 		--: is(real, List(Type))
 		for _, one in ipairs(own.types) do
-			local is_null = types.flat(one, names).is == "null"
+			local is_null = types.flat(one, names).discriminator == "null"
 			if is_null then has_null = true else real[#real + 1] = one end
 		end
 		return #real == 1 and real[1] or nil, has_null
@@ -118,7 +118,7 @@ function M.write(service, wanted, about)
 			reads[#reads + 1] = is_required and ("\tif v%d == nil then return nil end\n"):format(i) or ("\tif v%d == nil and M.is_something(fields%s) then return nil end\n"):format(i, at)
 			gives[#gives + 1] = ("%s = v%d"):format(called, i)
 		end
-		writes[#writes + 1] = "\treturn { is = \"object\", fields = fields }\n"
+		writes[#writes + 1] = "\treturn { discriminator = \"object\", fields = fields }\n"
 		reads[#reads + 1] = "\treturn { " .. table.concat(gives, ", ") .. " }\n"
 		declared[#declared + 1] = "--: " .. name .. " = { " .. table.concat(parts, ", ") .. " }"
 		put(name, name, table.concat(writes), table.concat(reads))
@@ -133,7 +133,7 @@ function M.write(service, wanted, about)
 		local own = { text = text, name = free("list_of_" .. one.name) }
 		--: is(own, Known)
 		by_text[text] = own
-		put(own.name, text, ("\tlocal items = {}\n\t--: is(items, List(Json))\n\tfor i, one in ipairs(value) do items[i] = M.write_%s(one) end\n\treturn { is = \"list\", items = items }\n"):format(one.name),
+		put(own.name, text, ("\tlocal items = {}\n\t--: is(items, List(Json))\n\tfor i, one in ipairs(value) do items[i] = M.write_%s(one) end\n\treturn { discriminator = \"list\", items = items }\n"):format(one.name),
 			("\tlocal items, own = schema.items(value), {}\n\t--: is(own, %s)\n\tif not items then return nil end\n\tfor i, each in ipairs(items) do\n\t\tlocal one = M.read_%s(each)\n\t\tif one == nil then return nil end\n\t\town[i] = one\n\tend\n\treturn own\n"):format(text, one.name))
 		return own
 	end
@@ -146,7 +146,7 @@ function M.write(service, wanted, about)
 		local own = { text = text, name = free("map_of_" .. one.name) }
 		--: is(own, Known)
 		by_text[text] = own
-		put(own.name, text, ("\tlocal fields = {}\n\t--: is(fields, schema.Fields)\n\tfor name, one in pairs(value) do fields[name] = M.write_%s(one) end\n\treturn { is = \"object\", fields = fields }\n"):format(one.name),
+		put(own.name, text, ("\tlocal fields = {}\n\t--: is(fields, schema.Fields)\n\tfor name, one in pairs(value) do fields[name] = M.write_%s(one) end\n\treturn { discriminator = \"object\", fields = fields }\n"):format(one.name),
 			("\tlocal fields, own = schema.fields(value), {}\n\t--: is(own, %s)\n\tif not fields then return nil end\n\tfor name, each in pairs(fields) do\n\t\tlocal one = M.read_%s(each)\n\t\tif one == nil then return nil end\n\t\town[name] = one\n\tend\n\treturn own\n"):format(text, one.name))
 		return own
 	end
@@ -156,23 +156,23 @@ function M.write(service, wanted, about)
 		--: is(type_, Type)
 		--: is(hint, String)
 		--: returns(Known)
-		local called = type_.is == "named" and type_.name or nil
+		local called = type_.discriminator == "named" and type_.name or nil
 		local before = called and by_name[called]
 		if before then return before end
 		local own = types.flat(type_, names)
 		local result = ANY
-		if own.is == "text" or own.is == "bytes" then result = TEXT
-		elseif own.is == "number" then result = NUMBER
-		elseif own.is == "boolean" then result = BOOLEAN
-		elseif own.is == "list" then
+		if own.discriminator == "text" or own.discriminator == "bytes" then result = TEXT
+		elseif own.discriminator == "number" then result = NUMBER
+		elseif own.discriminator == "boolean" then result = BOOLEAN
+		elseif own.discriminator == "list" then
 			-- A list of itself, of which there is no end.
 			if called then by_name[called] = ANY end
 			result = list_of(known(own.element_type, hint .. "_item"))
-		elseif own.is == "either" then
+		elseif own.discriminator == "either" then
 			local one = real_one(own)
 			if called then by_name[called] = ANY end
 			if one then result = known(one, hint) end
-		elseif own.is == "record" then
+		elseif own.discriminator == "record" then
 			local others = own.additional_fields_type
 			if #own.fields > 0 and #own.fields <= MOST_FIELDS then
 				local name = free(called or hint)
@@ -212,7 +212,7 @@ function M.write(service, wanted, about)
 					local real = real_one(either)
 					if real then flat = types.flat(real, names) end
 				end
-				if flat.is == "text" and one == TEXT then
+				if flat.discriminator == "text" and one == TEXT then
 					local choices = flat.choices
 					if choices and #choices > 1 and #choices <= MOST_CHOICES then
 						local words, seen = {}, {}
@@ -231,7 +231,7 @@ function M.write(service, wanted, about)
 			declared[#declared + 1] = "--: " .. takes .. " = { " .. table.concat(parts, ", ") .. " }"
 			local gives = known(operation.gives, called .. "_gives")
 			local first = operation.about:match("^%s*([^\n]*)") or ""
-			bodies[#bodies + 1] = (first ~= "" and "-- " .. first:sub(1, 200):gsub("%s+$", "") .. "\n" or "") .. ("function M.%s(connection, arguments, done, hearing)\n\t--: is(connection, services.Connection)\n\t--: is(arguments, %s)\n\t--: is(done, Function({ Optional(%s), services.CallOutcome }, {}))\n\t--: is(hearing, Optional(Hearing))\n\t--: returns(services.Call)\n\tlocal own = {}\n\t--: is(own, services.Arguments)\n%s\treturn connection.call(%s, own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)\n\t\tif outcome.is == \"answer\" then done(M.read_%s(outcome.value), outcome) else done(nil, outcome) end\n\tend })\nend\n")
+			bodies[#bodies + 1] = (first ~= "" and "-- " .. first:sub(1, 200):gsub("%s+$", "") .. "\n" or "") .. ("function M.%s(connection, arguments, done, hearing)\n\t--: is(connection, services.Connection)\n\t--: is(arguments, %s)\n\t--: is(done, Function({ Optional(%s), services.CallOutcome }, {}))\n\t--: is(hearing, Optional(Hearing))\n\t--: returns(services.Call)\n\tlocal own = {}\n\t--: is(own, services.Arguments)\n%s\treturn connection.call(%s, own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)\n\t\tif outcome.discriminator == \"answer\" then done(M.read_%s(outcome.value), outcome) else done(nil, outcome) end\n\tend })\nend\n")
 				:format(called, takes, gives.text, table.concat(writes), ("%q"):format(operation.name), gives.name)
 		end
 	end
@@ -250,7 +250,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)

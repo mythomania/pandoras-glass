@@ -20,17 +20,17 @@
 --: Keyboard = OneOf("never", "when clicked", "all")
 --: Edges = { top = Boolean, right = Boolean, bottom = Boolean, left = Boolean }
 --: Gaps = { top = Number, right = Number, bottom = Number, left = Number }
---: KeepsFree = { is = "keeps free", size = Optional(Number) }
---: StaysOut = { is = "stays out" }
---: Ignores = { is = "ignores" }
+--: KeepsFree = { discriminator = "keeps free", size = Optional(Number) }
+--: StaysOut = { discriminator = "stays out" }
+--: Ignores = { discriminator = "ignores" }
 --: Room = OneOf(KeepsFree, StaysOut, Ignores)
---: Ordinary = { is = "ordinary" }
---: Pinned = { is = "pinned", level = Level, edges = Edges, gaps = Optional(Gaps), width = Optional(Number), height = Optional(Number), room = Room, screen = Optional(String), keyboard = Keyboard }
+--: Ordinary = { discriminator = "ordinary" }
+--: Pinned = { discriminator = "pinned", level = Level, edges = Edges, gaps = Optional(Gaps), width = Optional(Number), height = Optional(Number), room = Room, screen = Optional(String), keyboard = Keyboard }
 --: WindowRole = OneOf(Ordinary, Pinned)
 
 local M = {}
 
-M.ORDINARY = { is = "ordinary" } --: is(M.ORDINARY, Ordinary)
+M.ORDINARY = { discriminator = "ordinary" } --: is(M.ORDINARY, Ordinary)
 
 function M.kept_edge(pinned)
 	--: is(pinned, Pinned)
@@ -45,15 +45,15 @@ end
 function M.screen(where)
 	--: is(where, WindowRole)
 	--: returns(Optional(String))
-	if where.is == "ordinary" then return nil end
+	if where.discriminator == "ordinary" then return nil end
 	return where.screen
 end
 
 function M.problem(where)
 	--: is(where, WindowRole)
 	--: returns(Optional(String))
-	if where.is == "ordinary" then return nil end
-	if where.room.is == "keeps free" and not M.kept_edge(where) then return "room can only be kept free at one edge of the screen" end
+	if where.discriminator == "ordinary" then return nil end
+	if where.room.discriminator == "keeps free" and not M.kept_edge(where) then return "room can only be kept free at one edge of the screen" end
 	return nil
 end
 

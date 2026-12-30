@@ -34,7 +34,7 @@ local PROGRESS_MS = 500
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function M.new(o)
@@ -52,7 +52,7 @@ function M.new(o)
 	local function call(at, name, given, told)
 		--: is(at, String); is(name, String); is(given, Optional(Json)); is(told, Function({ Optional(Json), Optional(String) }, {}))
 		--: returns()
-		reach.call(at, name, given, function(got) if got.is == "done" then told(got.value.value, nil) else told(nil, results.error_message_from_result(got)) end end)
+		reach.call(at, name, given, function(got) if got.discriminator == "done" then told(got.value.value, nil) else told(nil, results.error_message_from_result(got)) end end)
 	end
 	-- As a text, which is what goes to the computer.
 	local function read(blob, told)
@@ -94,7 +94,7 @@ function M.new(o)
 			end
 			call(at, "add_file_in_pieces", object({ name = name, size_bytes = file.size }), function(writing, why)
 				if why then return told(why) end
-				local own_at = type(writing) == "table" and writing.is == "object" and writing.fields.at or nil
+				local own_at = type(writing) == "table" and writing.discriminator == "object" and writing.fields.at or nil
 				if type(own_at) ~= "string" then return told("Unexpected response from the computer.") end
 				local function give_up(trouble)
 					--: is(trouble, Optional(String))

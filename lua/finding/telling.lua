@@ -69,10 +69,10 @@ function M.put_properties(out, properties)
 	--: returns()
 	out[#out + 1] = digits(#properties)
 	for _, one in ipairs(properties) do
-		out[#out + 1], out[#out + 2] = one.is, one.name
-		if one.is == "text" then out[#out + 1] = one.text
-		elseif one.is == "number" then out[#out + 1] = digits(one.number)
-		elseif one.is == "time" then out[#out + 1] = digits(one.unix_seconds)
+		out[#out + 1], out[#out + 2] = one.discriminator, one.name
+		if one.discriminator == "text" then out[#out + 1] = one.text
+		elseif one.discriminator == "number" then out[#out + 1] = digits(one.number)
+		elseif one.discriminator == "time" then out[#out + 1] = digits(one.unix_seconds)
 		else out[#out + 1] = one.is_true and "yes" or "no" end
 	end
 end
@@ -87,17 +87,17 @@ end
 local function put_condition(out, one)
 	--: is(out, List(String)); is(one, property.Condition)
 	--: returns()
-	out[#out + 1] = one.is
-	if one.is == "not" then return put_condition(out, one.condition) end
-	if one.is == "any of" then return M.put_conditions(out, one.conditions) end
+	out[#out + 1] = one.discriminator
+	if one.discriminator == "not" then return put_condition(out, one.condition) end
+	if one.discriminator == "any of" then return M.put_conditions(out, one.conditions) end
 	put_optional(out, one.name)
-	if one.is == "has" then return end
-	if one.is == "text has" then out[#out + 1] = one.text
-	elseif one.is == "text is" then out[#out + 1] = one.text
-	elseif one.is == "number from to" then
+	if one.discriminator == "has" then return end
+	if one.discriminator == "text has" then out[#out + 1] = one.text
+	elseif one.discriminator == "text is" then out[#out + 1] = one.text
+	elseif one.discriminator == "number from to" then
 		put_optional(out, one.min_number and digits(one.min_number))
 		put_optional(out, one.max_number and digits(one.max_number))
-	elseif one.is == "time from before" then
+	elseif one.discriminator == "time from before" then
 		put_optional(out, one.from_unix_seconds and digits(one.from_unix_seconds))
 		put_optional(out, one.before_unix_seconds and digits(one.before_unix_seconds))
 	else out[#out + 1] = one.is_true and "yes" or "no" end
@@ -134,10 +134,10 @@ function M.taker(list, from)
 		--: is(all, List(property.Property))
 		for i = 1, number() do
 			local kind, name = text(), text()
-			if kind == "text" then all[i] = { is = "text", name = name, text = text() }
-			elseif kind == "number" then all[i] = { is = "number", name = name, number = number() }
-			elseif kind == "time" then all[i] = { is = "time", name = name, unix_seconds = number() }
-			else all[i] = { is = "yes or no", name = name, is_true = text() == "yes" } end
+			if kind == "text" then all[i] = { discriminator = "text", name = name, text = text() }
+			elseif kind == "number" then all[i] = { discriminator = "number", name = name, number = number() }
+			elseif kind == "time" then all[i] = { discriminator = "time", name = name, unix_seconds = number() }
+			else all[i] = { discriminator = "yes or no", name = name, is_true = text() == "yes" } end
 		end
 		return all
 	end
@@ -146,23 +146,23 @@ function M.taker(list, from)
 		--: returns(property.Condition)
 		local kind = text()
 		if kind == "not" then
-			local own = { is = "not", condition = condition() } --: is(own, property.Condition)
+			local own = { discriminator = "not", condition = condition() } --: is(own, property.Condition)
 			return own
 		elseif kind == "any of" then
-			local own = { is = "any of", conditions = conditions() } --: is(own, property.Condition)
+			local own = { discriminator = "any of", conditions = conditions() } --: is(own, property.Condition)
 			return own
 		end
 		local name = optional()
-		local own = { is = "has", name = name or "" } --: is(own, property.Condition)
-		if kind == "text has" then own = { is = "text has", name = name, text = text() }
-		elseif kind == "text is" then own = { is = "text is", name = name, text = text() }
+		local own = { discriminator = "has", name = name or "" } --: is(own, property.Condition)
+		if kind == "text has" then own = { discriminator = "text has", name = name, text = text() }
+		elseif kind == "text is" then own = { discriminator = "text is", name = name, text = text() }
 		elseif kind == "number from to" then
 			local low, high = tonumber(optional() or ""), tonumber(optional() or "")
-			own = { is = "number from to", name = name, min_number = low, max_number = high }
+			own = { discriminator = "number from to", name = name, min_number = low, max_number = high }
 		elseif kind == "time from before" then
 			local low, high = tonumber(optional() or ""), tonumber(optional() or "")
-			own = { is = "time from before", name = name, from_unix_seconds = low, before_unix_seconds = high }
-		elseif kind == "is so" then own = { is = "is so", name = name, is_true = text() == "yes" } end
+			own = { discriminator = "time from before", name = name, from_unix_seconds = low, before_unix_seconds = high }
+		elseif kind == "is so" then own = { discriminator = "is so", name = name, is_true = text() == "yes" } end
 		return own
 	end
 	conditions = function()

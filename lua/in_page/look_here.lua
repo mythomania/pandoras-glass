@@ -36,7 +36,7 @@ function M.new(o)
 		if not text then return {} end
 		local worked, all = pcall(function()
 			local value = json.read(text)
-			return type(value) == "table" and value.is == "object" and value.fields or {}
+			return type(value) == "table" and value.discriminator == "object" and value.fields or {}
 		end)
 		if not worked then o.log("Can't read the appearance that was set here. " .. all) end
 		return declared.fields_at(worked and all or {}, { "appearance" })
@@ -51,8 +51,8 @@ function M.new(o)
 		local ok, why = pcall(function()
 			for of, fields in pairs({ [""] = general, [" " .. o.share] = single }) do
 				local all = {} --: is(all, Fields)
-				all.appearance = { is = "object", fields = fields }
-				storage.setItem(ALL .. of, json.write_any({ is = "object", fields = all }))
+				all.appearance = { discriminator = "object", fields = fields }
+				storage.setItem(ALL .. of, json.write_any({ discriminator = "object", fields = all }))
 			end
 		end)
 		if ok or is_told then return end
@@ -62,7 +62,7 @@ function M.new(o)
 	local function fields()
 		--: returns(Fields)
 		local all = {} --: is(all, Fields)
-		all.appearance = { is = "object", fields = mine }
+		all.appearance = { discriminator = "object", fields = mine }
 		return all
 	end
 

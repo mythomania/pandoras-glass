@@ -32,7 +32,7 @@ local HOW = { completed = "done", error = "failed" } --: is(HOW, Map(String, ses
 local function words_of(entry)
 	--: is(entry, sessions.Entry)
 	--: returns(String)
-	if entry.is == "action" then return entry.how .. " " .. sessions.describe(entry.does) .. "\n" .. (entry.result or "") end
+	if entry.discriminator == "action" then return entry.how .. " " .. sessions.describe(entry.does) .. "\n" .. (entry.result or "") end
 	return entry.text
 end
 
@@ -85,11 +85,11 @@ return function(options)
 		local name, input, metadata = text_of(tool.name) or "", fields_of(state.input) or NONE, fields_of(state.metadata) or NONE
 		local path, command, prompt = either(input, "path", "filePath"), text_of(input.command), text_of(input.prompt)
 		local content, old, new = text_of(input.content), text_of(input.oldString), text_of(input.newString)
-		if (name == "shell" or name == "bash") and command then return { is = "runs", command = command, directory = text_of(input.workdir) } end
-		if name == "write" and path and content then return { is = "changes", files = { { is = "written", path = path, content = content } } } end
-		if name == "edit" and path and old and new then return { is = "changes", files = { { is = "edited", path = path, parts = { { old_text = old, new_text = new } } } } } end
-		if (name == "subagent" or name == "task") and prompt then return { is = "delegates", task = prompt, session = find_session(either(metadata, "sessionID", "sessionId")) } end
-		return { is = "other", name = name, given = json.write(state.input or "") }
+		if (name == "shell" or name == "bash") and command then return { discriminator = "runs", command = command, directory = text_of(input.workdir) } end
+		if name == "write" and path and content then return { discriminator = "changes", files = { { discriminator = "written", path = path, content = content } } } end
+		if name == "edit" and path and old and new then return { discriminator = "changes", files = { { discriminator = "edited", path = path, parts = { { old_text = old, new_text = new } } } } } end
+		if (name == "subagent" or name == "task") and prompt then return { discriminator = "delegates", task = prompt, session = find_session(either(metadata, "sessionID", "sessionId")) } end
+		return { discriminator = "other", name = name, given = json.write(state.input or "") }
 	end
 
 	local function result_of(state)
@@ -182,7 +182,7 @@ return function(options)
 			--: is(told, results.ResultCallback(results.ListPage(sessions.Entry)))
 			--: returns(Running)
 			local found = read(function(db) return messages(db, "seq < ? order by seq desc limit " .. MESSAGES_AT_ONCE, { id, before }) end)
-			if found.is ~= "done" then return results.deliver_later(tools, told, found) end
+			if found.discriminator ~= "done" then return results.deliver_later(tools, told, found) end
 			local all, last = {}, found.value[#found.value]
 			--: is(all, List(sessions.Entry))
 			for _, message in ipairs(found.value) do
@@ -235,10 +235,10 @@ return function(options)
 					if is_first then return messages(db, "seq >= (select coalesce(max(seq), 0) from session_message where session_id = ?) order by seq", { id, id }) end
 					return messages(db, "(seq > ? or time_updated >= ?) order by seq", { id, last_seq, from_ms })
 				end)
-				if found.is ~= "done" then
+				if found.discriminator ~= "done" then
 					is_over = true
 					steps.operation.cancel()
-					return follower.interrupted(found.is == "failed" and found.error_message or "it can't be read now")
+					return follower.interrupted(found.discriminator == "failed" and found.error_message or "it can't be read now")
 				end
 				for _, message in ipairs(found.value) do
 					last_seq, from_ms = math.max(last_seq, message.seq), math.max(from_ms, message.updated_ms)
@@ -248,7 +248,7 @@ return function(options)
 						local before = told_before[key]
 						told_before[key] = now
 						if not is_first and before ~= now and not is_over then
-							if before then follower.on_event({ is = "changed", entry = entry }) else follower.on_event({ is = "added", entry = entry }) end
+							if before then follower.on_event({ discriminator = "changed", entry = entry }) else follower.on_event({ discriminator = "added", entry = entry }) end
 						end
 					end
 				end
@@ -302,7 +302,7 @@ return function(options)
 		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
 		--: returns(Running)
 		local found = read_sessions("1 order by time_updated desc, id desc limit " .. SESSIONS_AT_ONCE .. " offset ?", { from })
-		if found.is ~= "done" then return results.deliver_later(tools, told, found) end
+		if found.discriminator ~= "done" then return results.deliver_later(tools, told, found) end
 		if #found.value < SESSIONS_AT_ONCE then return results.deliver_later(tools, told, results.list_page_result(found.value, nil)) end
 		return results.deliver_later(tools, told, results.list_page_result(found.value, function(hear) return list_sessions(from + SESSIONS_AT_ONCE, hear) end))
 	end
@@ -310,9 +310,9 @@ return function(options)
 	return { find_one = function(key, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(there)
-			if there.is ~= "done" then return told(there) end
+			if there.discriminator ~= "done" then return told(there) end
 			local found = read_sessions("s.id = ?", { key })
-			if found.is == "done" then told(results.success(found.value[1])) else told(found) end
+			if found.discriminator == "done" then told(results.success(found.value[1])) else told(found) end
 		end))
 		return steps.operation
 	end, list_sessions = function(told)
@@ -320,7 +320,7 @@ return function(options)
 		local steps = results.create_operation_sequence()
 		-- Opening a file that isn't there would make it.
 		steps.set_current_operation(folders.get_entry(options.folder, options.name, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			steps.set_current_operation(list_sessions(0, told))
 		end))
 		return steps.operation

@@ -57,8 +57,8 @@ local function make(world, own, count)
 	return entries
 end
 local function find(world, own, conditions) return world.value(function(told) return results.list_all(function(part) return own.log.find_entries(conditions, part) end, told) end) end
-local function of_program(name) return { is = "text is", name = "program_name", text = name } end
-local function has(text) return { is = "text has", name = property.names.text, text = text } end
+local function of_program(name) return { discriminator = "text is", name = "program_name", text = name } end
+local function has(text) return { discriminator = "text has", name = property.names.text, text = text } end
 local function newest_first(entries, fits)
 	local wanted = {}
 	for i = #entries, 1, -1 do if fits(entries[i]) then wanted[#wanted + 1] = entries[i].text end end
@@ -89,7 +89,7 @@ function CHECKS.finding_some(world, own, eq)
 	same(eq, find(world, own, { has("has it \\e [ALL] 100%") }), newest_first(entries, function(one) return one.text:find("Has It", 1, true) end))
 	same(eq, find(world, own, { has("nobody wrote this") }), {})
 	local from, to = entries[100].at, entries[430].at
-	local between = { is = "time from before", name = "written_at", from_unix_seconds = from, before_unix_seconds = to }
+	local between = { discriminator = "time from before", name = "written_at", from_unix_seconds = from, before_unix_seconds = to }
 	same(eq, find(world, own, { between }), newest_first(entries, function(one) return one.at >= from and one.at < to end))
 	same(eq, find(world, own, { between, of_program("one"), has("entry 2") }), newest_first(entries, function(one) return one.at >= from and one.at < to and one.name == "one" and one.text:find("Entry 2", 1, true) end))
 	same(eq, find(world, own, { logs.at_least("warning") }), newest_first(entries, function(one) return own.has_severity and one.priority <= 4 end))

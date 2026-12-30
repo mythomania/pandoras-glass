@@ -167,8 +167,8 @@ return function(workshop, memory)
 	local function why_not(step)
 		--: is(step, painting.Step)
 		--: returns(Optional(String))
-		if step.is == "SVG" then return "FFmpeg can only draw SVG if it was built with librsvg, and few are" end
-		if step.is == "blurred" and step.standard_deviation_px > WIDEST then return ("FFmpeg would need hundreds of passes for more than %d px"):format(WIDEST) end
+		if step.discriminator == "SVG" then return "FFmpeg can only draw SVG if it was built with librsvg, and few are" end
+		if step.discriminator == "blurred" and step.standard_deviation_px > WIDEST then return ("FFmpeg would need hundreds of passes for more than %d px"):format(WIDEST) end
 		return nil
 	end
 
@@ -176,14 +176,14 @@ return function(workshop, memory)
 		--: is(step, painting.Step)
 		--: returns(Work)
 		local frame = step.frame
-		if step.is == "calculated" then return calculated(step)
-		elseif step.is == "mixed" then return calculated(by_formula.mixed(step))
-		elseif step.is == "laid" then return calculated(by_formula.laid(step))
-		elseif step.is == "blurred" then
+		if step.discriminator == "calculated" then return calculated(step)
+		elseif step.discriminator == "mixed" then return calculated(by_formula.mixed(step))
+		elseif step.discriminator == "laid" then return calculated(by_formula.laid(step))
+		elseif step.discriminator == "blurred" then
 			local more = ceil(5 * step.standard_deviation_px) + 1
 			return through(step.image, { opened(step.mixing, false), ("pad=iw+%d:ih+%d:%d:%d"):format(2 * more, 2 * more, more, more), ("fillborders=%d:%d:%d:%d:mode=smear"):format(more, more, more, more), gaussians(step.standard_deviation_px),
 				("crop=%d:%d:%d:%d:exact=1"):format(frame.width_px, frame.height_px, more, more), closed(step.mixing, false) })
-		elseif step.is == "resized" then
+		elseif step.discriminator == "resized" then
 			-- Its usual scaler has 15 bits in between, which are too few for light. zscale mirrors what is at the edge.
 			local padded, x, y, width, height = padding.padded(memory, step)
 			local scale = ("zscale=%d:%d:filter=%s,crop=%d:%d:%d:%d:exact=1"):format(width, height, step.kernel == "triangle" and "bilinear" or "lanczos:param_a=3", frame.width_px, frame.height_px, x, y)
@@ -191,7 +191,7 @@ return function(workshop, memory)
 			local parts = {} --: is(parts, List(String))
 			for _, plane in ipairs({ "g", "b", "r", "a" }) do parts[#parts + 1] = ("[%s]%s[%s2]"):format(plane, scale, plane) end
 			return through(padded, { opened(step.mixing, true), "extractplanes=r+g+b+a[r][g][b][a];" .. table.concat(parts, ";") .. ";[g2][b2][r2][a2]mergeplanes=0x00102030:gbrap16le", closed(step.mixing, true) })
-		elseif step.is == "moved" then
+		elseif step.discriminator == "moved" then
 			local own, cos, sin = step.image.frame, math.cos(math.rad(step.degrees_clockwise)), math.sin(math.rad(step.degrees_clockwise))
 			local right, down = frame.left_px + 0.5 - step.right_px - step.around_x_px, frame.top_px + 0.5 - step.down_px - step.around_y_px
 			-- geq reads between pixels, bilinear, and counts from the middle of the first.
@@ -199,7 +199,7 @@ return function(workshop, memory)
 			local v = ("(Y+%s)*%s-(X+%s)*%s+%s"):format(number(down), number(cos), number(right), number(sin), number(step.around_y_px - own.top_px - 0.5 + AROUND))
 			return through(step.image, { opened(step.mixing, false), ("pad=%d:%d:%d:%d:color=black@0"):format(max(own.width_px + 2 * AROUND, frame.width_px), max(own.height_px + 2 * AROUND, frame.height_px), AROUND, AROUND),
 				geq(function(channel) return ("%s(%s,%s)+0.5"):format(LETTERS[channel] or "", u, v) end), ("crop=%d:%d:0:0:exact=1"):format(frame.width_px, frame.height_px), closed(step.mixing, false) })
-		elseif step.is == "noise" then
+		elseif step.discriminator == "noise" then
 			-- geq's random() goes on from pixel to pixel in each of its threads, so the numbers are made of the place: the usual hash of shaders.
 			local function uniform(a, b, c)
 				--: is(a, String); is(b, String); is(c, String)
@@ -209,7 +209,7 @@ return function(workshop, memory)
 			local seed = step.seed % 9973
 			local gray = ("clip(%s+%s*sqrt(-2*log(max(%s,1e-12)))*cos(2*PI*%s),0,1)*65535+0.5"):format(number(step.mean), number(step.standard_deviation), uniform("12.9898", "78.233", number(seed * 0.6180339)), uniform("39.3468", "11.1353", number(seed * 0.7548777 + 1)))
 			return through(images.new(memory, frame), { geq(function(channel) return channel == "opacity" and "65535" or gray end) })
-		elseif step.is == "text" then
+		elseif step.discriminator == "text" then
 			local color, times = step.color, painting.larger(frame)
 			local none = images.filled(memory, { left_px = 0, top_px = 0, width_px = 1, height_px = 1 }, { red = 0, green = 0, blue = 0, opacity = 1 })
 			return { inputs = { input(none), { ending = "font", content = step.font.content }, { ending = "txt", content = step.text } }, sizes = { none.frame }, filters = function(names)

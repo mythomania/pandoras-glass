@@ -36,11 +36,11 @@ local M = {}
 --: extends(RemoteFoldersDependencies, sftp_folder.Tools)
 --: extends(RemoteFoldersDependencies, keeping.EventLoop)
 --: Options = { dependencies = RemoteFoldersDependencies, program = Function({ List(String), String }, { streams.Connector }), read = sftp.ProtocolDescription, on_server_state_changed = Function({ String }, {}) }
---: State = { is = OneOf("none", "connecting", "there", "away"), error_message = String }
+--: State = { discriminator = OneOf("none", "connecting", "there", "away"), error_message = String }
 --: Server = { token = String, state = State, is_held = Boolean, inner = Optional(services.Connection), host = String }
 --: Remote = { open = Function({ String, results.ResultCallback(folders.Folder) }, { results.Operation }), folder_from_address = Function({ String }, { Optional(folders.Folder) }), folder_of = Function({ String }, { Optional(folders.Folder) }), connect = Function({ String }, {}), state = Function({ String }, { State }), reconnect = Function({ String }, {}), disconnect = Function({ String }, {}), servers = Function({}, { List(String) }), server_of_token = Function({ String }, { Optional(String) }), close = Function({}, {}) }
 
-local NONE = { is = "none", error_message = "" } --: is(NONE, State)
+local NONE = { discriminator = "none", error_message = "" } --: is(NONE, State)
 local NO_FIELDS = {} --: is(NO_FIELDS, Map(String, json.Json))
 -- S_IFMT and S_IFDIR of POSIX, as folders.sftp has them.
 local KINDS, RIGHTS, FOLDER = 0x10000, 0x1000, 0x4000
@@ -102,7 +102,7 @@ function M.new(o)
 	local function be(name, own, state)
 		--: is(name, String); is(own, Server); is(state, State)
 		--: returns()
-		if own.state.is == state.is and own.state.error_message == state.error_message then return end
+		if own.state.discriminator == state.discriminator and own.state.error_message == state.error_message then return end
 		own.state = state
 		o.on_server_state_changed(name)
 	end
@@ -116,18 +116,18 @@ function M.new(o)
 		local token = (tools.random(16):gsub(".", function(one) return ("%02x"):format(one:byte() or 0) end))
 		local reach = o.program(arguments_of(address), token)
 		-- Nobody is asked to log in before the person has said so (connect), so a window of the last run comes back without a question.
-		local own = { token = token, state = { is = "away", error_message = "Not connected to “" .. address.host .. "”." }, is_held = true, inner = nil, host = address.host } --: is(own, Server)
+		local own = { token = token, state = { discriminator = "away", error_message = "Not connected to “" .. address.host .. "”." }, is_held = true, inner = nil, host = address.host } --: is(own, Server)
 		-- Each login is a Connection of its own, as one that has failed waits ever longer before it tries again (net.keeping), and here the person says when.
 		local function connect()
 			--: returns(services.Connection)
 			local is_current = true
 			local inner = sftp.connect(tools, { name = reach.name, open = function(done)
-				be(name, own, { is = "connecting", error_message = "" })
+				be(name, own, { discriminator = "connecting", error_message = "" })
 				return reach.open(function(stream, why)
 					if not stream then
 						if is_current then
 							own.is_held = true
-							be(name, own, { is = "away", error_message = said(why or "ssh can't be started", address.host) })
+							be(name, own, { discriminator = "away", error_message = said(why or "ssh can't be started", address.host) })
 						end
 						return done(nil, why)
 					end
@@ -135,7 +135,7 @@ function M.new(o)
 						--: is(trouble, String)
 						if not is_current then return end
 						is_current, own.is_held = false, true
-						be(name, own, { is = "away", error_message = said(trouble, address.host) })
+						be(name, own, { discriminator = "away", error_message = said(trouble, address.host) })
 					end }, Heard)
 					done(heard, nil)
 				end)
@@ -146,11 +146,11 @@ function M.new(o)
 			if own.is_held then
 				local why = own.state.error_message
 				local is_over = false
-				tools.schedule(function() if not is_over then hearing.on_ended({ is = "not now", error_message = why, after_ms = nil }) end end, tools.now_ms())
+				tools.schedule(function() if not is_over then hearing.on_ended({ discriminator = "not now", error_message = why, after_ms = nil }) end end, tools.now_ms())
 				return { cancel = function()
 					if is_over then return end
 					is_over = true
-					hearing.on_ended({ is = "stopped", was_sent = false })
+					hearing.on_ended({ discriminator = "stopped", was_sent = false })
 				end }
 			end
 			local inner = own.inner
@@ -160,9 +160,9 @@ function M.new(o)
 			end
 			return inner.call(operation, arguments, { on_partial_result = hearing.on_partial_result, progress = hearing.progress, on_ended = function(outcome)
 				-- Both mean that the machine itself has answered.
-				local has_answered = outcome.is == "answer" or outcome.is == "refused"
-				if has_answered and not own.is_held then be(name, own, { is = "there", error_message = "" }) end
-				if outcome.is == "not now" and own.state.is == "away" then return hearing.on_ended({ is = "not now", error_message = own.state.error_message, after_ms = nil }) end
+				local has_answered = outcome.discriminator == "answer" or outcome.discriminator == "refused"
+				if has_answered and not own.is_held then be(name, own, { discriminator = "there", error_message = "" }) end
+				if outcome.discriminator == "not now" and own.state.discriminator == "away" then return hearing.on_ended({ discriminator = "not now", error_message = own.state.error_message, after_ms = nil }) end
 				hearing.on_ended(outcome)
 			end })
 		end } --: is(outer, services.Connection)
@@ -202,24 +202,24 @@ function M.new(o)
 		local function fail(outcome, what)
 			--: is(outcome, services.CallOutcome); is(what, String)
 			--: returns()
-			if outcome.is == "stopped" then return told({ is = "stopped" }) end
-			if outcome.is == "refused" then return told(results.failed(outcome.code == "NO_SUCH_FILE" and "“" .. what .. "” doesn't exist on “" .. address.host .. "”." or outcome.code == "PERMISSION_DENIED" and "You don't have permission to open “" .. what .. "” on “" .. address.host .. "”." or "Can't open “" .. what .. "”: " .. (outcome.error_message ~= "" and outcome.error_message or outcome.code))) end
-			if outcome.is == "not now" then return told(results.failed(outcome.error_message)) end
-			if own.state.is == "away" then return told(results.failed(own.state.error_message)) end
-			if outcome.is == "unclear" then return told(results.failed("Can't open “" .. what .. "”: " .. outcome.error_message)) end
-			if outcome.is == "broken" then return told(results.failed("Can't open “" .. what .. "”: " .. outcome.error_message)) end
+			if outcome.discriminator == "stopped" then return told({ discriminator = "stopped" }) end
+			if outcome.discriminator == "refused" then return told(results.failed(outcome.code == "NO_SUCH_FILE" and "“" .. what .. "” doesn't exist on “" .. address.host .. "”." or outcome.code == "PERMISSION_DENIED" and "You don't have permission to open “" .. what .. "” on “" .. address.host .. "”." or "Can't open “" .. what .. "”: " .. (outcome.error_message ~= "" and outcome.error_message or outcome.code))) end
+			if outcome.discriminator == "not now" then return told(results.failed(outcome.error_message)) end
+			if own.state.discriminator == "away" then return told(results.failed(own.state.error_message)) end
+			if outcome.discriminator == "unclear" then return told(results.failed("Can't open “" .. what .. "”: " .. outcome.error_message)) end
+			if outcome.discriminator == "broken" then return told(results.failed("Can't open “" .. what .. "”: " .. outcome.error_message)) end
 			told(results.failed("Can't open “" .. what .. "”: the answer can't be understood"))
 		end
 		-- The path as the machine has it, so that a folder that is renamed or left is found from its top.
 		call = connection.call("realpath", { path = address.path == "" and "." or address.path }, { on_ended = function(outcome)
 			if is_over then return end
-			local first = outcome.is == "answer" and (schema.items(outcome.value) or {})[1] or nil
+			local first = outcome.discriminator == "answer" and (schema.items(outcome.value) or {})[1] or nil
 			local path = (schema.fields(first) or NO_FIELDS).filename
-			if outcome.is ~= "answer" or type(path) ~= "string" then return fail(outcome, address.path == "" and address.host or address.path) end
+			if outcome.discriminator ~= "answer" or type(path) ~= "string" then return fail(outcome, address.path == "" and address.host or address.path) end
 			call = connection.call("stat", { path = path }, { on_ended = function(looked)
 				if is_over then return end
-				local rights = looked.is == "answer" and (schema.fields(looked.value) or NO_FIELDS).permissions or nil
-				if looked.is ~= "answer" then return fail(looked, path) end
+				local rights = looked.discriminator == "answer" and (schema.fields(looked.value) or NO_FIELDS).permissions or nil
+				if looked.discriminator ~= "answer" then return fail(looked, path) end
 				if type(rights) == "number" and rights % KINDS - rights % RIGHTS ~= FOLDER then return told(results.failed("“" .. path .. "” on “" .. address.host .. "” isn't a folder.")) end
 				local key = addresses.write(address)
 				local folder = opened[key] or folder_on(address, connection, path)
@@ -263,7 +263,7 @@ function M.new(o)
 		if not own then return end
 		leave(own)
 		own.is_held = true
-		be(name, own, { is = "away", error_message = "Disconnected from “" .. own.host .. "”." })
+		be(name, own, { discriminator = "away", error_message = "Disconnected from “" .. own.host .. "”." })
 	end, servers = function()
 		local all = {} --: is(all, List(String))
 		for name in pairs(servers) do all[#all + 1] = name end

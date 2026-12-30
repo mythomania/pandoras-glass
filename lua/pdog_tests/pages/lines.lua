@@ -51,7 +51,7 @@ local function lines_of(root, contents, depth)
 		for i, node in ipairs(element.nodes) do
 			eq(node.index, i, "the index of a node")
 			assert(node.parent == element, "a node doesn't know its parent")
-			if node.is == "text" then add(at, node.text, true) else
+			if node.discriminator == "text" then add(at, node.text, true) else
 				add(at, "<" .. (node.kind == "html" and "" or node.kind .. " ") .. node.name .. ">", false)
 				local attributes = {}
 				--: is(attributes, List(String))
@@ -80,7 +80,7 @@ end
 local function list_in(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(json.Json))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return {}
 end
 

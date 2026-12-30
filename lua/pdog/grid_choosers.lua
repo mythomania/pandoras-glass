@@ -36,7 +36,7 @@ local function choices_of(grid, text, chosen, others)
 		local column = grid.table.columns[index]
 		if column then out[i] = { id = "column " .. index, label = grids.get_column_label(column), is_checked = index == chosen } end
 	end
-	return { label = more > 0 and "Column (" .. more .. " more: " .. others .. ")" or "Column", is = "one", choices = out }
+	return { label = more > 0 and "Column (" .. more .. " more: " .. others .. ")" or "Column", discriminator = "one", choices = out }
 end
 
 local function without(text, start)
@@ -48,8 +48,8 @@ end
 local function is_value(one, id)
 	--: is(one, property.Condition); is(id, String)
 	--: returns(Boolean)
-	if one.is == "text is" or one.is == "is so" or one.is == "time from before" then return one.name == id end
-	return one.is == "number from to" and one.name == id and one.min_number == one.max_number
+	if one.discriminator == "text is" or one.discriminator == "is so" or one.discriminator == "time from before" then return one.name == id end
+	return one.discriminator == "number from to" and one.name == id and one.min_number == one.max_number
 end
 
 function M.new(grid, around)
@@ -121,10 +121,10 @@ function M.new(grid, around)
 		--: returns(Optional(property.Condition), List(property.Condition))
 		for _, one in ipairs(grid.conditions) do
 			if one ~= typed then
-				local all = one.is == "any of" and one.conditions or { one } --: is(all, List(property.Condition))
+				local all = one.discriminator == "any of" and one.conditions or { one } --: is(all, List(property.Condition))
 				local is_own = true
 				for _, each in ipairs(all) do
-					if not (is_value(each, id) or each.is == "not" and each.condition.is == "has" and each.condition.name == id) then is_own = false end
+					if not (is_value(each, id) or each.discriminator == "not" and each.condition.discriminator == "has" and each.condition.name == id) then is_own = false end
 				end
 				if is_own then return one, all end
 			end
@@ -148,7 +148,7 @@ function M.new(grid, around)
 			local says = grid:describe_condition(condition)
 			if offered[says] then return end
 			offered[says] = condition
-			local short = condition.is == "not" and "(empty)" or condition.is == "text is" and condition.text or condition.is == "is so" and tostring(condition.is_true) or without(says, name .. " is ")
+			local short = condition.discriminator == "not" and "(empty)" or condition.discriminator == "text is" and condition.text or condition.discriminator == "is so" and tostring(condition.is_true) or without(says, name .. " is ")
 			out[#out + 1] = { id = "value " .. says, label = short, is_checked = is_on }
 		end
 		local _, all = ticked(own.id)
@@ -171,7 +171,7 @@ function M.new(grid, around)
 			return one and grids.get_column_label(one) .. (is_down and " ↓" or " ↑") or nil
 		end, is_kept = function() return false end, clear = by and unsorted or nil, groups = function()
 			grid.changes:read("")
-			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", is = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
+			return { choices_of(grid, wanted:text(), by, "type a name"), { label = "", discriminator = "one", choices = { { id = "up", label = label_up, is_checked = by ~= nil and not is_down }, { id = "down", label = label_down, is_checked = by ~= nil and is_down } } } }
 		end, pick = function(id)
 			local index = tonumber((id:match("^column (%d+)$")))
 			if index then return grid:sort(index, is_down and "down" or "up") end
@@ -190,12 +190,12 @@ function M.new(grid, around)
 		end or nil, groups = function()
 			grid.changes:read("")
 			local index = filtered()
-			local out = { choices_of(grid, "", index, "select a cell there"), { label = "Values", is = "any", choices = values_of(index) } } --: is(out, List(choosers.Group))
+			local out = { choices_of(grid, "", index, "select a cell there"), { label = "Values", discriminator = "any", choices = values_of(index) } } --: is(out, List(choosers.Group))
 			-- What was set in another way, or in another column, can be removed on its own.
 			if #conditions > 1 then
 				local set = {} --: is(set, List(choosers.Choice))
 				for i, one in ipairs(conditions) do set[i] = { id = "set " .. i, label = grid:describe_condition(one), is_checked = true } end
-				out[#out + 1] = { label = "", is = "any", choices = set }
+				out[#out + 1] = { label = "", discriminator = "any", choices = set }
 			end
 			return out
 		end, pick = function(id)
@@ -222,7 +222,7 @@ function M.new(grid, around)
 					local new, was_on = {}, false --: is(new, List(property.Condition))
 					for _, one in ipairs(all) do if grid:describe_condition(one) == says then was_on = true else new[#new + 1] = one end end
 					if not was_on then new[#new + 1] = condition end
-					local several = { is = "any of", conditions = new } --: is(several, property.Condition)
+					local several = { discriminator = "any of", conditions = new } --: is(several, property.Condition)
 					instead(before, #new > 1 and several or new[1])
 					return
 				end

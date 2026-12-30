@@ -34,7 +34,7 @@ local NONE = {}
 local function object(fields)
 	--: is(fields, schema.Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function M.list_properties(component, name)
@@ -102,7 +102,7 @@ function M.list(texts)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(texts) do items[i] = one end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 function M.property(value, parameters)
@@ -126,7 +126,7 @@ function M.put_all(component, name, properties)
 		if next(one.parameters) then own.parameters = object(one.parameters) end
 		items[i] = object(own)
 	end
-	if #items == 0 then component[name] = nil else component[name] = { is = "list", items = items } end
+	if #items == 0 then component[name] = nil else component[name] = { discriminator = "list", items = items } end
 end
 function M.set_property(component, name, property)
 	--: is(component, Component)
@@ -165,7 +165,7 @@ function M.put_inner(component, name, inner)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(inner) do items[i] = object(one) end
-	if #items == 0 then component[name] = nil else component[name] = { is = "list", items = items } end
+	if #items == 0 then component[name] = nil else component[name] = { discriminator = "list", items = items } end
 end
 
 local function copied(value)
@@ -177,7 +177,7 @@ local function copied(value)
 	local own = {}
 	--: is(own, List(Json))
 	for i, one in ipairs(items) do own[i] = copied(one) end
-	return { is = "list", items = own }
+	return { discriminator = "list", items = own }
 end
 function M.copy(component)
 	--: is(component, Component)

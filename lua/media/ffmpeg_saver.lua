@@ -162,7 +162,7 @@ return function(options)
 		local kind = found
 		local format, quality, losses, progress = kind.format, how.quality, saving.losses_of_film(how), results.steps_with_progress()
 		local is_rounded = false
-		local is_exact = quality.is == "exact" or quality.is == "alike" and not format.can_be_smaller
+		local is_exact = quality.discriminator == "exact" or quality.discriminator == "alike" and not format.can_be_smaller
 		local picture = kind.pictures and film.picture or nil
 		local count_of_sounds = min(#film.sounds, format.most_sounds)
 		if kind.muxer == "mp4" then
@@ -312,8 +312,8 @@ return function(options)
 				local source = nil --: is(source, Optional(Arguments))
 				if master then source = { command.i(master) } end
 				local picture_bits, sound_bits, tries = 0, 0, 0
-				if quality.is == "bits per second" then picture_bits, sound_bits = floor(quality.pictures), sound_within(quality.each_sound)
-				elseif quality.is == "at most" then
+				if quality.discriminator == "bits per second" then picture_bits, sound_bits = floor(quality.pictures), sound_within(quality.each_sound)
+				elseif quality.discriminator == "at most" then
 					local all = quality.bytes * 8 / film.seconds * AIM
 					sound_bits = sound_within(source and min(GOOD_SOUND, all * SOUND_SHARE / max(1, count_of_sounds)) or all / max(1, count_of_sounds))
 					picture_bits = floor(all - sound_bits * count_of_sounds)
@@ -325,7 +325,7 @@ return function(options)
 					local name = bench.name(format.ending)
 					local function look()
 						--: returns()
-						if quality.is ~= "at most" then return finish(name) end
+						if quality.discriminator ~= "at most" then return finish(name) end
 						local most = quality.bytes
 						bench.find(name, function(file)
 							local size = file.size_bytes or 0
@@ -404,14 +404,14 @@ return function(options)
 								local one = compared[i]
 								if not one then return next_(true) end
 								bench.steps.set_current_operation(file.read_part({ from_byte = (i - 1) * size, count_bytes = size }, function(part)
-									if part.is ~= "done" then return bench.tell(part) end
+									if part.discriminator ~= "done" then return bench.tell(part) end
 									bench.find(one.name, function(painted) bench.steps.set_current_operation(painted.read(function(before)
-										if before.is ~= "done" then return bench.tell(before) end
+										if before.discriminator ~= "done" then return bench.tell(before) end
 										local frame = { left_px = 0, top_px = 0, width_px = width, height_px = height } --: is(frame, images.Frame)
 										local first, second = images.of_text(memory, frame, before.value), images.of_text(memory, frame, part.value)
 										if not first or not second then return bench.tell(results.failed("FFmpeg saved another film")) end
 										bench.steps.set_current_operation(options.finder.measure_similarity({ one = first, other = second }, function(similarity)
-											if similarity.is ~= "done" then return bench.tell(similarity) end
+											if similarity.discriminator ~= "done" then return bench.tell(similarity) end
 											if similarity.value < wanted then return next_(false) end
 											go_on(i + 1)
 										end))
@@ -470,7 +470,7 @@ return function(options)
 				local compared, by_number, half = {}, {}, floor(picture_rate * AROUND / 2)
 				--: is(compared, List(Compared))
 				--: is(by_number, Map(Number, Compared))
-				local is_alike = quality.is == "alike" and not is_exact
+				local is_alike = quality.discriminator == "alike" and not is_exact
 				if is_alike then
 					local before, count = 0, min(COMPARED, total_pictures)
 					for i = 1, count do
@@ -500,7 +500,7 @@ return function(options)
 				bench.feed(call, function(give)
 					if number >= total_pictures then return give(nil) end
 					bench.steps.set_current_operation(own.read(min((number + 0.5) / picture_rate, film.seconds), function(result)
-						if result.is ~= "done" then return bench.tell(result) end
+						if result.discriminator ~= "done" then return bench.tell(result) end
 						local image = result.value
 						if not format.has_opacity then
 							local black = images.on_black(memory, image)
@@ -519,9 +519,9 @@ return function(options)
 					if is_clear then losses[#losses + 1] = { lost_item_description = "what could be seen through its pictures", reason = format.name .. " has no opacity here. There's black behind them now" } end
 					if is_fine then losses[#losses + 1] = { lost_item_description = "steps of its colors that are finer than 8 bits", reason = format.name .. " has no more" } end
 					if is_exact then finish(name)
-					elseif PLAIN[kind.pictures or ""] and quality.is == "at most" then encode_within(name, quality.bytes)
-					elseif PLAIN[kind.pictures or ""] and quality.is == "bits per second" then encode_within(name, quality.pictures * film.seconds / 8)
-					elseif quality.is == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
+					elseif PLAIN[kind.pictures or ""] and quality.discriminator == "at most" then encode_within(name, quality.bytes)
+					elseif PLAIN[kind.pictures or ""] and quality.discriminator == "bits per second" then encode_within(name, quality.pictures * film.seconds / 8)
+					elseif quality.discriminator == "alike" then encode_alike(name, quality.similarity, width, height, compared) else encode_smaller(name) end
 				end)
 			end
 
@@ -545,7 +545,7 @@ return function(options)
 				local own = painting.source({ tools = tools, memory = memory, painter = options.painter }, cover, 1, nil)
 				if not own then return bench.tell(results.failed("the cover has no edges")) end
 				bench.steps.set_current_operation(own.read(0, function(result)
-					if result.is ~= "done" then return bench.tell(result) end
+					if result.discriminator ~= "done" then return bench.tell(result) end
 					local name = bench.name("png")
 					bench.run(command.call({ command.hide_banner(), command.loglevel("error"), command.f("rawvideo"), command.pix_fmt("rgba", nil), command.s(("%dx%d"):format(own.width_px, own.height_px), nil), command.i("pipe:0"), command.c("png", "v"), command.f("image2"), command.raw("-update"), command.raw("1"),
 						command.raw(name) }), images.text_of_8_bits(memory, result.value), function()
@@ -560,7 +560,7 @@ return function(options)
 				local texts = film.subtitles[#text_files + 1]
 				if not texts or not format.has_subtitles then return add_cover() end
 				bench.steps.set_current_operation(films.lines_between(tools, texts.texts, 0, film.seconds, function(lines)
-					if lines.is ~= "done" then return bench.tell(lines) end
+					if lines.discriminator ~= "done" then return bench.tell(lines) end
 					local name, inside = bench.name("srt"), {}
 					--: is(inside, List(films.Line))
 					-- A line that goes on after the film would make it longer.
@@ -587,7 +587,7 @@ return function(options)
 					if at >= total then return give(nil, nil) end
 					local count = min(total - at, PIECE * rate)
 					bench.steps.set_current_operation(mixing.mix({ tools = tools, memory = memory, mixer = options.mixer }, { sound = track.sound, samples_per_second = rate, channels = channels, first = at, count = count }, function(result)
-						if result.is ~= "done" then return give(nil, result) end
+						if result.discriminator ~= "done" then return give(nil, result) end
 						at = at + count
 						if format.sample_bits == 24 and not is_rounded then
 							local values = result.value.values
@@ -601,7 +601,7 @@ return function(options)
 						give(result.value.values:bytes():text(0, count * channels * 4), nil)
 					end))
 				end, function(written)
-					if written.is ~= "done" then return bench.tell(written) end
+					if written.discriminator ~= "done" then return bench.tell(written) end
 					track_files[#track_files + 1] = name
 					add_sounds()
 				end))
@@ -609,7 +609,7 @@ return function(options)
 			add_sounds()
 		end, function(result)
 			--: is(result, results.Result(files.File))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.with_losses(result.value, losses))
 		end))
 		return progress.operation

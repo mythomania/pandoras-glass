@@ -86,7 +86,7 @@ function M.mailbox(options)
 				local function unclear(trouble)
 					--: is(trouble, results.ErrorResult)
 					--: returns()
-					told({ is = "unclear", error_message = "the labels were set, but can't be read back: " .. results.error_message_from_result(trouble) })
+					told({ discriminator = "unclear", error_message = "the labels were set, but can't be read back: " .. results.error_message_from_result(trouble) })
 				end
 				-- One that it knew before stays in the case that it had.
 				steps.set_current_operation(mailpit.GetAllTags(connection, {}, outcomes.expect(false, unclear, function(known)
@@ -112,7 +112,7 @@ function M.mailbox(options)
 			local steps = results.create_operation_sequence()
 			if_there(id, steps, told, function()
 				steps.set_current_operation(mailpit.SetReadStatusParams(connection, { tz = nil, body = { IDs = only(id), Read = is_read, Search = nil } }, function(_, outcome)
-					if outcome.is == "answer" then told(results.success(mail(id, about, is_read, labels))) else told(outcomes.error_result_from_outcome(outcome, true)) end
+					if outcome.discriminator == "answer" then told(results.success(mail(id, about, is_read, labels))) else told(outcomes.error_result_from_outcome(outcome, true)) end
 				end))
 			end)
 			return steps.operation
@@ -139,7 +139,7 @@ function M.mailbox(options)
 			mark_as_read = changed(id, about, true, labels), mark_as_unread = changed(id, about, false, labels),
 			remove_for_good = function(told)
 				return mailpit.DeleteMessagesParams(connection, { body = { IDs = only(id) } }, function(_, outcome)
-					if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
+					if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
 				end)
 			end } --: is(made, Mail)
 		return made
@@ -225,7 +225,7 @@ function M.mailbox(options)
 		local steps = results.create_operation_sequence()
 		-- What it tells of a mail by its id alone marks it as read, so it's looked for by a header.
 		steps.set_current_operation(mailpit.GetHeadersParams(connection, { ID = key }, function(answer, outcome)
-			if not answer then return told(outcome.is == "refused" and outcome.code == "404" and results.success(nil) or outcomes.error_result_from_outcome(outcome, false)) end
+			if not answer then return told(outcome.discriminator == "refused" and outcome.code == "404" and results.success(nil) or outcomes.error_result_from_outcome(outcome, false)) end
 			for name, all in pairs(answer) do
 				local message_id = name:lower() == "message-id" and all[1]
 				if message_id then return look_for(steps, message_id, function(one) return one.ID == key end, told) end

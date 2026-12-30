@@ -24,7 +24,7 @@ local M = {}
 --: NewCard = { uid = String, text = String }
 --: Wanted = { component = String, from_unix_seconds = Optional(Number), before_unix_seconds = Optional(Number) }
 --: Cards = { list = Function({ Wanted, results.ResultCallback(List(Card)) }, { Running }), find_one = Function({ String, results.ResultCallback(Optional(Card)) }, { Running }), list_changes = Function({ changes.PreviousState, results.ResultCallback(changes.ChangeSet(Card)) }, { Running }), list_parts = Optional(Function({ String, results.ResultCallback(List(Card)) }, { Running })), add_card = Optional(Function({ NewCard, results.ResultCallback(Card) }, { Running })), remove_all = Optional(Function({ results.ResultCallback(results.NoValue) }, { Running })) }
---: Changed = { is = OneOf("added", "changed", "removed"), card = Card }
+--: Changed = { discriminator = OneOf("added", "changed", "removed"), card = Card }
 
 --: function ToFind(T) return { event_loop = results.EventLoop, poll_ms = Number, card_store = Cards, item_from_card = Function({ Card }, { Optional(T) }), find_one = Function({ String, results.ResultCallback(Optional(T)) }, { Running }), properties_of = Function({ T }, { List(property.Property) }) } end
 
@@ -35,10 +35,10 @@ function M.source(options)
 	local function ask_for(_, thing, _, next_) return next_(properties_of(thing), nil) end
 	--: is(ask_for, sources.RequestProperties(T))
 	return { list_changes = function(known, told)
-		return options.card_store.list_changes(known, function(new) if new.is == "done" then told(results.success(changes.map_items(new.value, options.item_from_card))) else told(new) end end)
+		return options.card_store.list_changes(known, function(new) if new.discriminator == "done" then told(results.success(changes.map_items(new.value, options.item_from_card))) else told(new) end end)
 	end, find_by_keys = sources.one_by_one(function(key, told)
 		return find_one(key, function(one)
-			if one.is ~= "done" then return told(one) end
+			if one.discriminator ~= "done" then return told(one) end
 			local thing = one.value
 			if thing == nil then return told(results.success(nil)) end
 			local own = { key = key, stamp = "", item = thing } --: is(own, changes.ChangedItem(T))
@@ -73,7 +73,7 @@ function M.subscribe_by_polling(tools, poll_ms, cards, given)
 		--: returns()
 		steps.set_current_operation(cards.list_changes(changes.previous_state_from_stamps(tools, token, stamps), function(listed)
 			if is_over then return end
-			if listed.is ~= "done" then
+			if listed.discriminator ~= "done" then
 				follower.interrupted(results.error_message_from_result(listed))
 				return again()
 			end
@@ -95,12 +95,12 @@ function M.subscribe_by_polling(tools, poll_ms, cards, given)
 				known[one.key], stamps[one.key] = thing, one.stamp
 				if was_first or not thing then continue end
 				if is_over then return end
-				if not old then follower.on_event({ is = "added", card = thing }) elseif old.text ~= thing.text then follower.on_event({ is = "changed", card = thing }) end
+				if not old then follower.on_event({ discriminator = "added", card = thing }) elseif old.text ~= thing.text then follower.on_event({ discriminator = "changed", card = thing }) end
 			end
 			for _, key in ipairs(gone) do
 				local old = known[key]
 				known[key], stamps[key] = nil, nil
-				if old and not is_over then follower.on_event({ is = "removed", card = old }) end
+				if old and not is_over then follower.on_event({ discriminator = "removed", card = old }) end
 			end
 			again()
 		end))

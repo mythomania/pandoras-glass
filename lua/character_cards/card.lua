@@ -68,7 +68,7 @@ end
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(Map(String, json.Json)))
-	return type(value) == "table" and value.is == "object" and value.fields or nil
+	return type(value) == "table" and value.discriminator == "object" and value.fields or nil
 end
 
 -- With LF where the card has CR LF or a lone CR, as cards written on other systems do.
@@ -82,7 +82,7 @@ local function texts_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(String))
 	local out = {} --: is(out, List(String))
-	for _, one in ipairs(type(value) == "table" and value.is == "list" and value.items or {}) do out[#out + 1] = text_of(one) end
+	for _, one in ipairs(type(value) == "table" and value.discriminator == "list" and value.items or {}) do out[#out + 1] = text_of(one) end
 	return out
 end
 

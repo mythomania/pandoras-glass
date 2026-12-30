@@ -17,7 +17,7 @@
 --       somebody who follows hasn't heard them all, unless the program has to wait: then that one has lost track
 --     end_program(patience_ms, told): its input ends, and after patience_ms it's stopped. Done once it has ended. What was said stays until remove_program(told), which only one that has
 --       ended allows
---   ProgramHappening.is: "message": written_by: "program" or "us", whoever that was. stands_from: smaller than message_number if it stands for those from there on
+--   ProgramHappening.discriminator: "message": written_by: "program" or "us", whoever that was. stands_from: smaller than message_number if it stands for those from there on
 --     "up to now": all from before was told. After each beginning, once. last_by_us: the number of the last message by "us", also if that isn't there any more. lost_messages: how many were
 --       lost until now, in all. is_ended_by_then: "ended" comes next
 --     "full": so much is kept that the program has to wait until something is shortened. Nothing is ever dropped by itself. kept_until: the number of the last message by then
@@ -34,15 +34,15 @@ local M = {}
 --: WrittenBy = OneOf("program", "us")
 --: ProgramAbout = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String }
 --: NewProgram = { kept_id = String, program_kind = String, program_note = results.Content(String), runs_in_directory = String, program_path = String, program_words = List(String), program_variables = results.Password(List(String)), message_framing = MessageFraming, lives_on = Boolean }
---: KeptMessage = { is = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number }
---: UpToNow = { is = "up to now", last_by_us = Number, lost_messages = Number, is_ended_by_then = Boolean }
---: Fullness = { is = "full", has_to_wait = Boolean, kept_until = Number }
---: ProgramEnded = { is = "ended", exit_status = Optional(Number), ended_by_signal = Optional(Number), end_reason = Optional(String), stderr_tail = results.Content(String), was_asked = Boolean }
---: LostTrack = { is = "lost track" }
+--: KeptMessage = { discriminator = "message", message_number = Number, stands_from = Number, written_by = WrittenBy, message_text = results.Content(String), told_at_unix_seconds = Number }
+--: UpToNow = { discriminator = "up to now", last_by_us = Number, lost_messages = Number, is_ended_by_then = Boolean }
+--: Fullness = { discriminator = "full", has_to_wait = Boolean, kept_until = Number }
+--: ProgramEnded = { discriminator = "ended", exit_status = Optional(Number), ended_by_signal = Optional(Number), end_reason = Optional(String), stderr_tail = results.Content(String), was_asked = Boolean }
+--: LostTrack = { discriminator = "lost track" }
 --: ProgramHappening = OneOf(KeptMessage, UpToNow, Fullness, ProgramEnded, LostTrack)
 --: MessageWriting = { heard_number = Number, writing_tag = String, written_text = results.Content(String) }
---: MessageWritten = { is = "written", written_number = Number }
---: OthersWrote = { is = "others wrote" }
+--: MessageWritten = { discriminator = "written", written_number = Number }
+--: OthersWrote = { discriminator = "others wrote" }
 --: WriteOutcome = OneOf(MessageWritten, OthersWrote)
 --: Shortening = { shortened_numbers = List(Number), stand_in_text = Optional(results.Content(String)), is_loss = Boolean }
 --: KeptProgram = { kept_id = results.Key(String), program_kind = String, program_note = results.Content(String), runs_in_directory = String, most_kept_bytes = Number, follow_happenings = results.ReadOnly(Function({ Number, results.Follower(ProgramHappening) }, { Running })), write_message = results.Idempotent(Function({ MessageWriting, results.ResultCallback(WriteOutcome) }, { Running })), shorten_messages = Function({ Shortening, results.ResultCallback(Fullness) }, { Running }), end_program = results.Idempotent(Function({ Number, results.ResultCallback(Nothing) }, { Running })), remove_program = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
@@ -53,12 +53,12 @@ local M = {}
 function M.create_written_result(number)
 	--: is(number, Number)
 	--: returns(results.Result(WriteOutcome))
-	local outcome = { is = "written", written_number = number } --: is(outcome, WriteOutcome)
+	local outcome = { discriminator = "written", written_number = number } --: is(outcome, WriteOutcome)
 	return results.success(outcome)
 end
 function M.others_wrote()
 	--: returns(results.Result(WriteOutcome))
-	local outcome = { is = "others wrote" } --: is(outcome, WriteOutcome)
+	local outcome = { discriminator = "others wrote" } --: is(outcome, WriteOutcome)
 	return results.success(outcome)
 end
 

@@ -151,15 +151,15 @@ function M.new(o)
 	local travel = { get_current_entry = places.get_current_entry, prepare_navigation_to_neighbor = places.prepare_navigation_to_neighbor, show_neighbor = places.show_neighbor, navigate_into = places.navigate_into, prepare_navigation_to_address = places.prepare_navigation_to_address, up = places.up, prepare_navigation_back = function(own) return revisiting(places.prepare_navigation_back(own)) end, forward = function(own) return revisiting(places.forward(own)) end } --: is(travel, thing_windows.Travel)
 
 	return { travel = travel, tabs = all.tabbing, left = all.remove_tab, state = all.state, open_kept = function(state, open)
-		local kept = state or { is = "object", fields = {} } --: is(kept, Json)
+		local kept = state or { discriminator = "object", fields = {} } --: is(kept, Json)
 		all.restoring(kept, function(into) open(into, function(own) all.finish_tab_restoration(kept, own, into ~= nil) end) end)
 	end, from = function(at, window)
 		if not window or not window.is_navigation_container() or window.resource.address == at or o.shows(at) then return false end
 		local from = window
 		o.reach.find_resource(at, function(found)
-			local one = found.is == "done" and thing.read(o.types, found.value.type_name, found.value.value) or nil
+			local one = found.discriminator == "done" and thing.read(o.types, found.value.type_name, found.value.value) or nil
 			-- What can't be reached says so where it's opened.
-			if found.is ~= "done" or not one or not o.is_open(from) then return o.go(at) end
+			if found.discriminator ~= "done" or not one or not o.is_open(from) then return o.go(at) end
 			local known = { address = at, versioned_address = found.value.address, type_name = one.type_name, name = one.name ~= "" and one.name or o.name_of(at), value = one.value, can = one.can } --: is(known, thing.Resource)
 			if not places.navigate_into(known, from, false, nil) then o.go(at) end
 		end)
@@ -172,7 +172,7 @@ function M.new(o)
 		if run then run() end
 		return run ~= nil
 	end, restore = function(own, state)
-		local been = type(state) == "table" and state.is == "object" and state.fields.visits or nil
+		local been = type(state) == "table" and state.discriminator == "object" and state.fields.visits or nil
 		if been ~= nil then own.visits = visits.new(been) end
 	end }
 end

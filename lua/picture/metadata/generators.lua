@@ -16,12 +16,12 @@ local M = {}
 local function record(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Map(String, Json)))
-	return type(value) == "table" and value.is == "object" and value.fields or nil
+	return type(value) == "table" and value.discriminator == "object" and value.fields or nil
 end
 local function items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	return type(value) == "table" and value.is == "list" and value.items or {}
+	return type(value) == "table" and value.discriminator == "list" and value.items or {}
 end
 local function text(value)
 	--: is(value, Optional(Json))
@@ -310,7 +310,7 @@ function M.card(content)
 		known[name] = true
 		if value == nil or value == "" then return end
 		if type(value) == "table" then
-			if value.is == "list" and #value.items == 0 or value.is == "object" and next(value.fields) == nil or value.is == "null" then return end
+			if value.discriminator == "list" and #value.items == 0 or value.discriminator == "object" and next(value.fields) == nil or value.discriminator == "null" then return end
 			out[#out + 1] = entries.source(label, json.write(value))
 		else out[#out + 1] = entries.source(label, json.write(value)) end
 	end

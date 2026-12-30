@@ -87,7 +87,7 @@ function T.read_and_written()
 	local wanted = { width_limits = exactly(800), shorter_side_limits = { at_most = 500 }, scale_percent = 150, when_misfit = "border" }
 	eq(resizing.label(wanted), "150%, width 800 px, shorter side at most 500 px, white border")
 	eq(resizing.label(assert(resizing.read(resizing.json_from_dimensions(wanted)))), resizing.label(wanted))
-	eq(resizing.read({ is = "object", fields = { misfit = "cut" } }), nil)
+	eq(resizing.read({ discriminator = "object", fields = { misfit = "cut" } }), nil)
 end
 
 -- Pixels ---------------------------------------------------------------------

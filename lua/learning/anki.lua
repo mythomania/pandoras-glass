@@ -43,12 +43,12 @@ local function numbers(all)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(all) do items[i] = one end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 local function object(fields)
 	--: is(fields, schema.Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function numbers_in(value)
 	--: is(value, Optional(Json))
@@ -88,7 +88,7 @@ function M.open(options)
 	local function ask(steps, action, params, is_change, fail, next_)
 		--: is(steps, results.OperationSequence); is(action, String); is(params, schema.Fields); is(is_change, Boolean); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(Json) }, {}))
 		--: returns()
-		if steps.is_stopped() then return fail({ is = "stopped" }) end
+		if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 		steps.set_current_operation(anki_connect.ask(connection, { body = { action = action, version = VERSION, key = options.secret, params = params } }, outcomes.expect(is_change, fail, function(answer)
 			if answer.error then return fail(results.failed(answer.error)) end
 			next_(answer.result)
@@ -177,16 +177,16 @@ function M.open(options)
 		local function tell_now(steps, told)
 			--: is(steps, results.OperationSequence); is(told, results.ResultCallback(Card))
 			--: returns()
-			look_at(steps, { id }, function(trouble) told({ is = "unclear", error_message = "it was done, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(now)
+			look_at(steps, { id }, function(trouble) told({ discriminator = "unclear", error_message = "it was done, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(now)
 				local there = now[1]
-				if there then told(results.success(make(there))) else told({ is = "unclear", error_message = "it was done, but it no longer exists" }) end
+				if there then told(results.success(make(there))) else told({ discriminator = "unclear", error_message = "it was done, but it no longer exists" }) end
 			end)
 		end
 		local own = { question = blocks_of(schema.text(field(info, "question")) or ""), answer = blocks_of(answer), properties = own_properties, comes_back_at_unix_seconds = entry.back, is_due = entry.is_due, is_same_as = function(other) return ids[other] == id end, read_note = nil, change = nil,
 		grade = function(how, told)
 			local steps = results.create_operation_sequence()
 			unless_changed(steps, told, function()
-				ask(steps, "answerCards", { answers = { is = "list", items = { object({ cardId = id, ease = GRADES[how] or 1 }) } } }, true, told, function(done)
+				ask(steps, "answerCards", { answers = { discriminator = "list", items = { object({ cardId = id, ease = GRADES[how] or 1 }) } } }, true, told, function(done)
 					if (schema.items(done) or {})[1] ~= true then return told(results.failed("it no longer exists")) end
 					tell_now(steps, told)
 				end)
@@ -234,11 +234,11 @@ function M.open(options)
 	return { name = options.name, find_items = function(wanted, told)
 		return list("", function(listed)
 			--: is(listed, results.Result(List(Card)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(Card))
 			for _, one in ipairs(listed.value) do
-				local known = { { is = "text", name = "question", text = documents.plain(one.question) }, { is = "text", name = "answer", text = documents.plain(one.answer) } }
+				local known = { { discriminator = "text", name = "question", text = documents.plain(one.question) }, { discriminator = "text", name = "answer", text = documents.plain(one.answer) } }
 				--: is(known, List(property.Property))
 				for _, own in ipairs(one.properties) do known[#known + 1] = own end
 				if property.fits(known, wanted) then all[#all + 1] = one end
@@ -248,7 +248,7 @@ function M.open(options)
 	end, list_due = function(told)
 		return list(" (is:due OR is:new) -is:suspended -is:buried", function(listed)
 			--: is(listed, results.Result(List(Card)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			-- Those that wait come before new ones, the longest first.
 			local all = listed.value
 			local at = {}
@@ -261,27 +261,27 @@ function M.open(options)
 		local steps, tags = results.create_operation_sequence(), {}
 		--: is(tags, List(Json))
 		for _, one in ipairs(card.properties) do
-			if one.name ~= property.names.tag or one.is ~= "text" then return results.deliver_later(tools, told, results.failed("cards in Anki can only have tags, not the property " .. one.name)) end
+			if one.name ~= property.names.tag or one.discriminator ~= "text" then return results.deliver_later(tools, told, results.failed("cards in Anki can only have tags, not the property " .. one.name)) end
 			if one.text:find("%s") or one.text == "" then return results.deliver_later(tools, told, results.failed(("%q can't be a tag in Anki: it has a space"):format(one.text))) end
 			tags[#tags + 1] = one.text
 		end
 		local front, why = written(card.question)
 		local back, reason = written(card.answer)
 		if why or reason then return results.deliver_later(tools, told, results.failed(why or reason or "")) end
-		local wanted = object({ deckName = options.name, modelName = options.note_type, fields = object({ [FRONT] = front, [BACK] = back }), tags = { is = "list", items = tags } })
+		local wanted = object({ deckName = options.name, modelName = options.note_type, fields = object({ [FRONT] = front, [BACK] = back }), tags = { discriminator = "list", items = tags } })
 		ask(steps, "createDeck", { deck = options.name }, true, told, function()
 			ask(steps, "addNote", { note = wanted }, true, told, function(added)
 				local note = schema.number(added)
-				if not note then return told({ is = "unclear", error_message = "Anki didn't confirm the change" }) end
+				if not note then return told({ discriminator = "unclear", error_message = "Anki didn't confirm the change" }) end
 				local function lost(trouble)
 					--: is(trouble, results.ErrorResult)
 					--: returns()
-					told({ is = "unclear", error_message = "it was added, but then an error occurred: " .. results.error_message_from_result(trouble) })
+					told({ discriminator = "unclear", error_message = "it was added, but then an error occurred: " .. results.error_message_from_result(trouble) })
 				end
 				ask(steps, "findCards", { query = ("nid:%d"):format(note) }, false, lost, function(found)
 					look_at(steps, { numbers_in(found)[1] }, lost, function(entries)
 						local first = entries[1]
-						if first then told(results.success(make(first))) else told({ is = "unclear", error_message = "it was added, but no longer exists" }) end
+						if first then told(results.success(make(first))) else told({ discriminator = "unclear", error_message = "it was added, but no longer exists" }) end
 					end)
 				end)
 			end)

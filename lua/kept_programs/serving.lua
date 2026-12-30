@@ -22,7 +22,7 @@ local PATIENCE_MS = 1000
 local function described(program)
 	--: is(program, KeptProgram)
 	--: returns(json.Json)
-	return { is = "object", fields = { program_id = program.kept_id, kind = program.program_kind, note = program.program_note, directory = program.runs_in_directory, most_kept_bytes = program.most_kept_bytes } }
+	return { discriminator = "object", fields = { program_id = program.kept_id, kind = program.program_kind, note = program.program_note, directory = program.runs_in_directory, most_kept_bytes = program.most_kept_bytes } }
 end
 
 return function(kept, tools)
@@ -54,13 +54,13 @@ return function(kept, tools)
 			--: is(id, Number)
 			--: is(result, results.ErrorResult)
 			--: returns()
-			say(id, { is = result.is == "not now" and "not now" or "failed", why = results.error_message_from_result(result) }, "")
+			say(id, { is = result.discriminator == "not now" and "not now" or "failed", why = results.error_message_from_result(result) }, "")
 		end
 		local function plain(id)
 			--: is(id, Number)
 			--: returns(results.ResultCallback(results.NoValue))
 			return function(result)
-				if result.is ~= "done" then return trouble(id, result) end
+				if result.discriminator ~= "done" then return trouble(id, result) end
 				say(id, { is = "done" }, "")
 			end
 		end
@@ -77,7 +77,7 @@ return function(kept, tools)
 				--: returns()
 				pausing[id] = nil
 				following = program.follow_happenings(heard, { started = function() end, interrupted = function() end, on_event = function(happening)
-					if happening.is == "message" then
+					if happening.discriminator == "message" then
 						heard = happening.message_number
 						say(id, { is = "message", number = happening.message_number, from = happening.stands_from, by = happening.written_by, at = happening.told_at_unix_seconds }, happening.message_text)
 						if link and link:get_buffered_byte_count() > FULL then
@@ -85,11 +85,11 @@ return function(kept, tools)
 							if own then own.cancel() end
 							pausing[id] = go_on
 						end
-					elseif happening.is == "up to now" then
+					elseif happening.discriminator == "up to now" then
 						if not was_up_to_now then say(id, { is = "up to now", last_by_us = happening.last_by_us, lost = happening.lost_messages, has_ended = happening.is_ended_by_then }, "") end
 						was_up_to_now = true
-					elseif happening.is == "full" then say(id, { is = "full", is_full = happening.has_to_wait, last = happening.kept_until }, "")
-					elseif happening.is == "ended" then
+					elseif happening.discriminator == "full" then say(id, { is = "full", is_full = happening.has_to_wait, last = happening.kept_until }, "")
+					elseif happening.discriminator == "ended" then
 						local fields = { is = "ended", said = happening.stderr_tail, was_asked = happening.was_asked } --: is(fields, Fields)
 						fields.exit_code, fields.signal, fields.why = happening.exit_status, happening.ended_by_signal, happening.end_reason
 						say(id, fields, "")
@@ -114,7 +114,7 @@ return function(kept, tools)
 			if framing ~= "lines" and framing ~= "content lengths" then return trouble(id, results.failed("what keeps the programs doesn't know this framing: " .. (framing or "none"))) end
 			kept.start_program({ kept_id = program_id, program_kind = kind, program_note = text_of(asked.note) or "", program_path = path, program_words = wire.texts(asked.words), runs_in_directory = directory, program_variables = wire.texts(asked.variables),
 				message_framing = framing == "lines" and "lines" or "content lengths", lives_on = is_kept }, function(result)
-				if result.is ~= "done" then return trouble(id, result) end
+				if result.discriminator ~= "done" then return trouble(id, result) end
 				local program = result.value
 				programs[program.kept_id] = program
 				if not is_kept then own_programs[#own_programs + 1] = program end
@@ -134,7 +134,7 @@ return function(kept, tools)
 					local all = {}
 					--: is(all, List(json.Json))
 					for i, one in ipairs(list) do all[i] = described(one) end
-					say(id, { is = "list", programs = { is = "list", items = all } }, "")
+					say(id, { is = "list", programs = { discriminator = "list", items = all } }, "")
 				end })
 				return
 			end
@@ -151,16 +151,16 @@ return function(kept, tools)
 			if does == "follow" then running[id] = follow(id, program, number_of(asked.after) or 0)
 			elseif does == "write" then
 				program.write_message({ heard_number = number_of(asked.after) or 0, writing_tag = text_of(asked.tag) or "", written_text = body }, function(result)
-					if result.is ~= "done" then return trouble(id, result) end
+					if result.discriminator ~= "done" then return trouble(id, result) end
 					local written = result.value
-					if written.is == "written" then say(id, { is = "done", number = written.written_number }, "") else say(id, { is = "others wrote" }, "") end
+					if written.discriminator == "written" then say(id, { is = "done", number = written.written_number }, "") else say(id, { is = "others wrote" }, "") end
 				end)
 			elseif does == "shorten" then
 				local numbers = {}
 				--: is(numbers, List(Number))
 				for _, one in ipairs(items_of(asked.numbers) or {}) do numbers[#numbers + 1] = number_of(one) end
 				program.shorten_messages({ shortened_numbers = numbers, stand_in_text = asked.has_text == true and body or nil, is_loss = asked.is_loss == true }, function(result)
-					if result.is ~= "done" then return trouble(id, result) end
+					if result.discriminator ~= "done" then return trouble(id, result) end
 					say(id, { is = "done", is_full = result.value.has_to_wait, last = result.value.kept_until }, "")
 				end)
 			elseif does == "end" then program.end_program(number_of(asked.patience_ms) or 0, plain(id))

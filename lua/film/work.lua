@@ -262,7 +262,7 @@ return function(sys)
 				it:want(mode, numbers[1] or 0, numbers[2] or 0, numbers[3] or 0, numbers[4] == 1)
 				go = function(is_late)
 					local found = it:go_on(is_late)
-					return found and { found.tick, found.length, ({ opaque = 0, alpha = 1, none = 2, planes = 3 })[found.is], found.format, found.size }
+					return found and { found.tick, found.length, ({ opaque = 0, alpha = 1, none = 2, planes = 3 })[found.discriminator], found.format, found.size }
 				end
 				return nil
 			end

@@ -57,7 +57,7 @@ function M.new(o)
 		--: is(id, String); is(said, String); is(bookmarks, List(sources.Bookmark)); is(told, doing.Done); is(finish, Function({}, {}))
 		--: returns()
 		o.importing.run(id, said, bookmarks, function(done)
-			if done.is ~= "done" then
+			if done.discriminator ~= "done" then
 				told(nil, "Can't import bookmarks from " .. said .. ": " .. results.error_message_from_result(done))
 				return finish()
 			end
@@ -97,7 +97,7 @@ function M.new(o)
 			if not profile then return context.finish() end
 			local said = browser.label .. " (" .. profile.name .. ")"
 			browser.read(profile, function(read)
-				if read.is ~= "done" then
+				if read.discriminator ~= "done" then
 					told(nil, "Can't import bookmarks from " .. said .. ": " .. results.error_message_from_result(read))
 					return context.finish()
 				end

@@ -19,13 +19,13 @@ local made = {}
 local function make(lay)
 	--: is(lay, LayoutStyle)
 	--: returns(types.Arrangement)
-	if lay.kind == "down" then return down(lay)
-	elseif lay.kind == "across" then return across(lay)
-	elseif lay.kind == "places" then return places(lay)
+	if lay.discriminator == "down" then return down(lay)
+	elseif lay.discriminator == "across" then return across(lay)
+	elseif lay.discriminator == "places" then return places(lay)
 	else return tiles(lay) end
 end
 
-M.NONE = down({ kind = "down" })
+M.NONE = down({ discriminator = "down" })
 
 function M.layout_from_style(lay)
 	--: is(lay, LayoutStyle)

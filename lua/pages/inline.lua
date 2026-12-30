@@ -33,12 +33,12 @@ local EPS = 1 / 64
 --: Size = { w = Number, h = Number, baseline = Number }
 --: Atom = { widths = Function({}, { Number, Number }), lay = Function({ Number }, { Size }) }
 -- is_opaque: spaces before and after it are still one after another, such as around <wbr>.
---: TextPiece = { is = "text", text = String, style = Style, element = Optional(Element), is_opaque = Boolean }
+--: TextPiece = { discriminator = "text", text = String, style = Style, element = Optional(Element), is_opaque = Boolean }
 -- is_start, is_end: whether it really begins or ends there, or only goes on after a block that stood in it.
---: OpenPiece = { is = "open", style = Style, element = Optional(Element), is_start = Boolean }
---: ClosePiece = { is = "close", is_end = Boolean }
---: AtomPiece = { is = "atom", style = Style, element = Optional(Element), atom = Atom }
---: BreakPiece = { is = "break", element = Optional(Element) }
+--: OpenPiece = { discriminator = "open", style = Style, element = Optional(Element), is_start = Boolean }
+--: ClosePiece = { discriminator = "close", is_end = Boolean }
+--: AtomPiece = { discriminator = "atom", style = Style, element = Optional(Element), atom = Atom }
+--: BreakPiece = { discriminator = "break", element = Optional(Element) }
 --: Piece = OneOf(TextPiece, OpenPiece, ClosePiece, AtomPiece, BreakPiece)
 -- is_old: a page in quirks mode, or nearly so, where a line without text of its own may be lower than one with. language: of an element's text.
 --: Options = { fonts = fonts.Fonts, is_old = Boolean, language = Function({ Optional(Element) }, { Optional(String) }) }
@@ -187,7 +187,7 @@ function M.read(pieces, root, options)
 	end
 
 	for _, piece in ipairs(pieces) do
-		if piece.is == "text" then
+		if piece.discriminator == "text" then
 			local style = piece.style
 			local text = casing.apply(piece.text, style.transform, options.language(piece.element), before)
 			before = piece.text:match("[%z\1-\127\194-\244][\128-\191]*$") or before
@@ -216,7 +216,7 @@ function M.read(pieces, root, options)
 					is_after_space = is_after_space and piece.is_opaque
 				end
 			end
-		elseif piece.is == "open" then
+		elseif piece.discriminator == "open" then
 			local style = piece.style
 			count = count + 1
 			local made = { id = count, style = style, element = piece.element, outer = box, is_start = piece.is_start, is_end = false, font = font_of(style), size = properties.shown_size(style) }
@@ -225,7 +225,7 @@ function M.read(pieces, root, options)
 			waiting[place] = made
 			box = waiting[place]
 			if style.isolates == "isolate" then put(style.is_rtl and RLI or LRI, span_of(style, piece.element, nil, true)) elseif style.isolates == "plaintext" then put(FSI, span_of(style, piece.element, nil, true)) end
-		elseif piece.is == "close" then
+		elseif piece.discriminator == "close" then
 			local own = box
 			if own then
 				if own.style.isolates ~= "normal" then put(PDI, span_of(own.style, own.element, nil, true)) end
@@ -248,7 +248,7 @@ function M.read(pieces, root, options)
 				-- What comes next has only what is around both in common with what was before.
 				meets = box and box.style or root
 			end
-		elseif piece.is == "atom" then
+		elseif piece.discriminator == "atom" then
 			before = ""
 			put(OBJECT, span_of(piece.style, piece.element, piece.atom, false))
 			is_after_space = false

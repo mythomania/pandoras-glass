@@ -54,27 +54,27 @@ local M = {}
 --: Font = { content = results.Content(String) }
 --: Stop = { at = Number, color = images.Color }
 
---: Given = { is = "given", source = PictureSource }
---: Plain = { is = "color", color = images.Color }
---: Gradient = { is = "gradient", shape = OneOf("linear", "radial"), from_x_px = Value, from_y_px = Value, to_x_px = Value, to_y_px = Value, stops = List(Stop), mixing = Optional(Mixing) }
---: Noise = { is = "noise", seed = Number, mean = Number, standard_deviation = Number }
---: Text = { is = "text", text = results.Content(String), font = Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: Svg = { is = "SVG", content = results.Content(String), width_px = Number, height_px = Number }
---: Framed = { is = "framed", picture = Picture, left_px = Value, top_px = Value, width_px = Value, height_px = Value }
---: Moved = { is = "moved", picture = Picture, right_px = Value, down_px = Value, mixing = Optional(Mixing) }
---: Flipped = { is = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }
---: Turned = { is = "turned", picture = Picture, degrees_clockwise = Value, mixing = Optional(Mixing) }
---: Resized = { is = "resized", picture = Picture, width_px = Number, height_px = Number, kernel = Optional(Kernel), mixing = Optional(Mixing) }
---: Blurred = { is = "blurred", picture = Picture, standard_deviation_px = Value, edges = Optional(OneOf("go on", "transparent")), mixing = Optional(Mixing) }
---: Sharpened = { is = "sharpened", picture = Picture, standard_deviation_px = Value, amount = Value, mixing = Optional(Mixing) }
---: Recolored = { is = "recolored", picture = Picture, brightness = Value, contrast = Value, saturation = Value, mixing = Optional(Mixing) }
---: Faded = { is = "faded", picture = Picture, opacity = Value }
---: InTime = { is = "in time", picture = Picture, from_seconds = Number, speed = Number }
---: Laid = { is = "laid", below = Picture, above = Picture, blend = Optional(Blend), mixing = Optional(Mixing) }
---: Mixed = { is = "mixed", from = Picture, to = Picture, share = Value, mask = Optional(Picture), mixing = Optional(Mixing) }
+--: Given = { discriminator = "given", source = PictureSource }
+--: Plain = { discriminator = "color", color = images.Color }
+--: Gradient = { discriminator = "gradient", shape = OneOf("linear", "radial"), from_x_px = Value, from_y_px = Value, to_x_px = Value, to_y_px = Value, stops = List(Stop), mixing = Optional(Mixing) }
+--: Noise = { discriminator = "noise", seed = Number, mean = Number, standard_deviation = Number }
+--: Text = { discriminator = "text", text = results.Content(String), font = Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
+--: Svg = { discriminator = "SVG", content = results.Content(String), width_px = Number, height_px = Number }
+--: Framed = { discriminator = "framed", picture = Picture, left_px = Value, top_px = Value, width_px = Value, height_px = Value }
+--: Moved = { discriminator = "moved", picture = Picture, right_px = Value, down_px = Value, mixing = Optional(Mixing) }
+--: Flipped = { discriminator = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }
+--: Turned = { discriminator = "turned", picture = Picture, degrees_clockwise = Value, mixing = Optional(Mixing) }
+--: Resized = { discriminator = "resized", picture = Picture, width_px = Number, height_px = Number, kernel = Optional(Kernel), mixing = Optional(Mixing) }
+--: Blurred = { discriminator = "blurred", picture = Picture, standard_deviation_px = Value, edges = Optional(OneOf("go on", "transparent")), mixing = Optional(Mixing) }
+--: Sharpened = { discriminator = "sharpened", picture = Picture, standard_deviation_px = Value, amount = Value, mixing = Optional(Mixing) }
+--: Recolored = { discriminator = "recolored", picture = Picture, brightness = Value, contrast = Value, saturation = Value, mixing = Optional(Mixing) }
+--: Faded = { discriminator = "faded", picture = Picture, opacity = Value }
+--: InTime = { discriminator = "in time", picture = Picture, from_seconds = Number, speed = Number }
+--: Laid = { discriminator = "laid", below = Picture, above = Picture, blend = Optional(Blend), mixing = Optional(Mixing) }
+--: Mixed = { discriminator = "mixed", from = Picture, to = Picture, share = Value, mask = Optional(Picture), mixing = Optional(Mixing) }
 --: Part = { picture = Picture, seconds = Optional(Number) }
---: Sequence = { is = "sequence", parts = List(Part) }
---: Calculated = { is = "calculated", pictures = List(Picture), red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = Optional(formulas.Formula), mixing = Optional(Mixing) }
+--: Sequence = { discriminator = "sequence", parts = List(Part) }
+--: Calculated = { discriminator = "calculated", pictures = List(Picture), red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = Optional(formulas.Formula), mixing = Optional(Mixing) }
 --: Picture = OneOf(Given, Plain, Gradient, Noise, Text, Svg, Framed, Moved, Flipped, Turned, Resized, Blurred, Sharpened, Recolored, Faded, InTime, Laid, Mixed, Sequence, Calculated)
 --: local Formula = formulas.Formula
 
@@ -95,14 +95,14 @@ function M.frame_at(picture, at)
 	--: is(picture, Picture)
 	--: is(at, Number)
 	--: returns(Optional(Frame))
-	if picture.is == "given" then return { left_px = 0, top_px = 0, width_px = picture.source.width_px, height_px = picture.source.height_px }
-	elseif picture.is == "color" or picture.is == "gradient" or picture.is == "noise" or picture.is == "text" then return nil
-	elseif picture.is == "SVG" then return { left_px = 0, top_px = 0, width_px = picture.width_px, height_px = picture.height_px }
-	elseif picture.is == "framed" then return { left_px = values.evaluate_at(picture.left_px, at), top_px = values.evaluate_at(picture.top_px, at), width_px = values.evaluate_at(picture.width_px, at), height_px = values.evaluate_at(picture.height_px, at) }
-	elseif picture.is == "in time" then return M.frame_at(picture.picture, picture.from_seconds + at * picture.speed)
-	elseif picture.is == "laid" then return M.frame_at(picture.below, at) or M.frame_at(picture.above, at)
-	elseif picture.is == "mixed" then return M.frame_at(picture.from, at) or M.frame_at(picture.to, at)
-	elseif picture.is == "sequence" then
+	if picture.discriminator == "given" then return { left_px = 0, top_px = 0, width_px = picture.source.width_px, height_px = picture.source.height_px }
+	elseif picture.discriminator == "color" or picture.discriminator == "gradient" or picture.discriminator == "noise" or picture.discriminator == "text" then return nil
+	elseif picture.discriminator == "SVG" then return { left_px = 0, top_px = 0, width_px = picture.width_px, height_px = picture.height_px }
+	elseif picture.discriminator == "framed" then return { left_px = values.evaluate_at(picture.left_px, at), top_px = values.evaluate_at(picture.top_px, at), width_px = values.evaluate_at(picture.width_px, at), height_px = values.evaluate_at(picture.height_px, at) }
+	elseif picture.discriminator == "in time" then return M.frame_at(picture.picture, picture.from_seconds + at * picture.speed)
+	elseif picture.discriminator == "laid" then return M.frame_at(picture.below, at) or M.frame_at(picture.above, at)
+	elseif picture.discriminator == "mixed" then return M.frame_at(picture.from, at) or M.frame_at(picture.to, at)
+	elseif picture.discriminator == "sequence" then
 		local begin = 0
 		for _, part in ipairs(picture.parts) do
 			local frame = M.frame_at(part.picture, math.max(0, at - begin))
@@ -110,7 +110,7 @@ function M.frame_at(picture, at)
 			begin = begin + (part.seconds or 0)
 		end
 		return nil
-	elseif picture.is == "calculated" then
+	elseif picture.discriminator == "calculated" then
 		for _, one in ipairs(picture.pictures) do
 			local frame = M.frame_at(one, at)
 			if frame then return frame end
@@ -119,9 +119,9 @@ function M.frame_at(picture, at)
 	end
 	local frame = M.frame_at(picture.picture, at)
 	if not frame then return nil end
-	if picture.is == "moved" then return { left_px = frame.left_px + values.evaluate_at(picture.right_px, at), top_px = frame.top_px + values.evaluate_at(picture.down_px, at), width_px = frame.width_px, height_px = frame.height_px }
-	elseif picture.is == "resized" then return { left_px = frame.left_px * picture.width_px / frame.width_px, top_px = frame.top_px * picture.height_px / frame.height_px, width_px = picture.width_px, height_px = picture.height_px }
-	elseif picture.is == "turned" then return M.turned_frame(frame, values.evaluate_at(picture.degrees_clockwise, at))
+	if picture.discriminator == "moved" then return { left_px = frame.left_px + values.evaluate_at(picture.right_px, at), top_px = frame.top_px + values.evaluate_at(picture.down_px, at), width_px = frame.width_px, height_px = frame.height_px }
+	elseif picture.discriminator == "resized" then return { left_px = frame.left_px * picture.width_px / frame.width_px, top_px = frame.top_px * picture.height_px / frame.height_px, width_px = picture.width_px, height_px = picture.height_px }
+	elseif picture.discriminator == "turned" then return M.turned_frame(frame, values.evaluate_at(picture.degrees_clockwise, at))
 	else return frame end
 end
 function M.frame_of(picture)
@@ -133,33 +133,33 @@ end
 local function color_of(picture, channel)
 	--: is(picture, Number); is(channel, formulas.Channel)
 	--: returns(Formula)
-	return { is = "color of", picture = picture, channel = channel }
+	return { discriminator = "color of", picture = picture, channel = channel }
 end
 local function sum(list)
 	--: is(list, List(Formula))
 	--: returns(Formula)
-	return { is = "sum", of = list }
+	return { discriminator = "sum", of = list }
 end
 local function product(list)
 	--: is(list, List(Formula))
 	--: returns(Formula)
-	return { is = "product", of = list }
+	return { discriminator = "product", of = list }
 end
 local function difference(a, b)
 	--: is(a, Formula); is(b, Formula)
 	--: returns(Formula)
-	return { is = "difference", a = a, b = b }
+	return { discriminator = "difference", a = a, b = b }
 end
 local function quotient(a, b)
 	--: is(a, Formula); is(b, Formula)
 	--: returns(Formula)
-	return { is = "quotient", a = a, b = b }
+	return { discriminator = "quotient", a = a, b = b }
 end
 
 local function gradient(picture)
 	--: is(picture, Gradient)
 	--: returns(Picture)
-	local x, y = { is = "x px" }, { is = "y px" } --: is(x, Formula)
+	local x, y = { discriminator = "x px" }, { discriminator = "y px" } --: is(x, Formula)
 	--: is(y, Formula)
 	local right, down = difference(picture.to_x_px, picture.from_x_px), difference(picture.to_y_px, picture.from_y_px)
 	local far = sum({ product({ right, right }), product({ down, down }) })
@@ -167,7 +167,7 @@ local function gradient(picture)
 	local along = 0
 	--: is(along, Formula)
 	if picture.shape == "linear" then along = quotient(sum({ product({ own_x, right }), product({ own_y, down }) }), far)
-	else along = { is = "power", base = quotient(sum({ product({ own_x, own_x }), product({ own_y, own_y }) }), far), exponent = 0.5 } end
+	else along = { discriminator = "power", base = quotient(sum({ product({ own_x, own_x }), product({ own_y, own_y }) }), far), exponent = 0.5 } end
 	local mixing = picture.mixing
 	-- Between two stops, colors times opacity are mixed, as everywhere.
 	local function channel(of)
@@ -179,7 +179,7 @@ local function gradient(picture)
 			local a, b = picture.stops[i - 1], picture.stops[i]
 			if a and b then
 				local share = quotient(difference(along, a.at), b.at - a.at)
-				all = { is = "if less", a = along, b = a.at, then_ = all, otherwise = { is = "if less", a = along, b = b.at, then_ = sum({ of(a.color), product({ share, of(b.color) - of(a.color) }) }), otherwise = of(b.color) } }
+				all = { discriminator = "if less", a = along, b = a.at, then_ = all, otherwise = { discriminator = "if less", a = along, b = b.at, then_ = sum({ of(a.color), product({ share, of(b.color) - of(a.color) }) }), otherwise = of(b.color) } }
 			end
 		end
 		return all
@@ -190,7 +190,7 @@ local function gradient(picture)
 		return quotient(channel(function(color) return (mixing == "sRGB" and of(color) or images.light(of(color))) * color.opacity end), channel(function(color) return color.opacity end))
 	end
 	local none = {} --: is(none, List(Picture))
-	return { is = "calculated", pictures = none, red = one(function(color) return color.red end), green = one(function(color) return color.green end), blue = one(function(color) return color.blue end), opacity = channel(function(color) return color.opacity end), mixing = mixing }
+	return { discriminator = "calculated", pictures = none, red = one(function(color) return color.red end), green = one(function(color) return color.green end), blue = one(function(color) return color.blue end), opacity = channel(function(color) return color.opacity end), mixing = mixing }
 end
 
 local function recolored(picture)
@@ -209,25 +209,25 @@ local function recolored(picture)
 		--: returns(Formula)
 		return sum({ gray, product({ s, difference(brought(channel), gray) }) })
 	end
-	return { is = "calculated", pictures = { picture.picture }, red = one("red"), green = one("green"), blue = one("blue"), opacity = nil, mixing = picture.mixing }
+	return { discriminator = "calculated", pictures = { picture.picture }, red = one("red"), green = one("green"), blue = one("blue"), opacity = nil, mixing = picture.mixing }
 end
 
 function M.simplified(picture)
 	--: is(picture, Picture)
 	--: returns(Picture)
-	if picture.is == "gradient" then return gradient(picture)
-	elseif picture.is == "recolored" then return recolored(picture)
-	elseif picture.is == "sharpened" then
+	if picture.discriminator == "gradient" then return gradient(picture)
+	elseif picture.discriminator == "recolored" then return recolored(picture)
+	elseif picture.discriminator == "sharpened" then
 		local amount = picture.amount
 		local function one(channel)
 			--: is(channel, formulas.Channel)
 			--: returns(Formula)
 			return sum({ color_of(1, channel), product({ amount, difference(color_of(1, channel), color_of(2, channel)) }) })
 		end
-		local blurred = { is = "blurred", picture = picture.picture, standard_deviation_px = picture.standard_deviation_px, edges = nil, mixing = picture.mixing } --: is(blurred, Picture)
-		return { is = "calculated", pictures = { picture.picture, blurred }, red = one("red"), green = one("green"), blue = one("blue"), opacity = nil, mixing = picture.mixing }
-	elseif picture.is == "faded" then
-		return { is = "calculated", pictures = { picture.picture }, red = color_of(1, "red"), green = color_of(1, "green"), blue = color_of(1, "blue"), opacity = product({ color_of(1, "opacity"), picture.opacity }), mixing = "sRGB" }
+		local blurred = { discriminator = "blurred", picture = picture.picture, standard_deviation_px = picture.standard_deviation_px, edges = nil, mixing = picture.mixing } --: is(blurred, Picture)
+		return { discriminator = "calculated", pictures = { picture.picture, blurred }, red = one("red"), green = one("green"), blue = one("blue"), opacity = nil, mixing = picture.mixing }
+	elseif picture.discriminator == "faded" then
+		return { discriminator = "calculated", pictures = { picture.picture }, red = color_of(1, "red"), green = color_of(1, "green"), blue = color_of(1, "blue"), opacity = product({ color_of(1, "opacity"), picture.opacity }), mixing = "sRGB" }
 	else return picture end
 end
 
@@ -238,11 +238,11 @@ function M.crossfaded(first, first_seconds, second, fade_seconds)
 	--: is(fade_seconds, Number)
 	--: returns(Picture)
 	local alone = first_seconds - fade_seconds
-	local rest = { is = "in time", picture = first, from_seconds = alone, speed = 1 } --: is(rest, Picture)
-	return { is = "sequence", parts = {
+	local rest = { discriminator = "in time", picture = first, from_seconds = alone, speed = 1 } --: is(rest, Picture)
+	return { discriminator = "sequence", parts = {
 		{ picture = first, seconds = alone },
-		{ seconds = nil, picture = { is = "mixed", from = rest, to = second, mask = nil, mixing = nil,
-			share = { is = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = fade_seconds, value = 1, to_next = "straight" } } } } } } }
+		{ seconds = nil, picture = { discriminator = "mixed", from = rest, to = second, mask = nil, mixing = nil,
+			share = { discriminator = "moving", points = { { at_seconds = 0, value = 0, to_next = "straight" }, { at_seconds = fade_seconds, value = 1, to_next = "straight" } } } } } } }
 end
 
 function M.changed_only(picture, changed, mask, from_seconds, to_seconds)
@@ -251,7 +251,7 @@ function M.changed_only(picture, changed, mask, from_seconds, to_seconds)
 	--: is(mask, Optional(Picture))
 	--: is(from_seconds, Number); is(to_seconds, Number)
 	--: returns(Picture)
-	return { is = "mixed", from = picture, to = changed, share = values.create_rectangular_pulse(from_seconds, to_seconds), mask = mask, mixing = nil }
+	return { discriminator = "mixed", from = picture, to = changed, share = values.create_rectangular_pulse(from_seconds, to_seconds), mask = mask, mixing = nil }
 end
 
 local function first_problem(list)
@@ -273,7 +273,7 @@ end
 local function own_problem(picture)
 	--: is(picture, Picture)
 	--: returns(Optional(String))
-	if picture.is == "gradient" then
+	if picture.discriminator == "gradient" then
 		local last = -1
 		for _, stop in ipairs(picture.stops) do
 			if stop.at <= last or stop.at > 1 then return "the stops of a gradient have to go up, from 0 to 1" end
@@ -281,23 +281,23 @@ local function own_problem(picture)
 		end
 		if #picture.stops == 0 then return "a gradient needs a stop" end
 		return first_problem({ picture.from_x_px, picture.from_y_px, picture.to_x_px, picture.to_y_px })
-	elseif picture.is == "noise" then return picture.standard_deviation < 0 and "a standard deviation can't be below 0" or nil
-	elseif picture.is == "text" then
+	elseif picture.discriminator == "noise" then return picture.standard_deviation < 0 and "a standard deviation can't be below 0" or nil
+	elseif picture.discriminator == "text" then
 		if picture.text:find("[%z\1-\31]") then return "a text can only be one line" end
 		return not is_length(picture.size_px) and "letters need a size" or nil
-	elseif picture.is == "SVG" or picture.is == "resized" then return not (is_length(picture.width_px) and is_length(picture.height_px)) and "this needs a width and a height above 0" or nil
-	elseif picture.is == "framed" then return first_problem({ picture.left_px, picture.top_px, picture.width_px, picture.height_px })
-	elseif picture.is == "moved" then return first_problem({ picture.right_px, picture.down_px })
-	elseif picture.is == "turned" then return first_problem({ picture.degrees_clockwise })
-	elseif picture.is == "blurred" then return first_problem({ picture.standard_deviation_px })
-	elseif picture.is == "sharpened" then return first_problem({ picture.standard_deviation_px, picture.amount })
-	elseif picture.is == "recolored" then return first_problem({ picture.brightness, picture.contrast, picture.saturation })
-	elseif picture.is == "faded" then return first_problem({ picture.opacity })
-	elseif picture.is == "mixed" then return first_problem({ picture.share })
-	elseif picture.is == "sequence" then
+	elseif picture.discriminator == "SVG" or picture.discriminator == "resized" then return not (is_length(picture.width_px) and is_length(picture.height_px)) and "this needs a width and a height above 0" or nil
+	elseif picture.discriminator == "framed" then return first_problem({ picture.left_px, picture.top_px, picture.width_px, picture.height_px })
+	elseif picture.discriminator == "moved" then return first_problem({ picture.right_px, picture.down_px })
+	elseif picture.discriminator == "turned" then return first_problem({ picture.degrees_clockwise })
+	elseif picture.discriminator == "blurred" then return first_problem({ picture.standard_deviation_px })
+	elseif picture.discriminator == "sharpened" then return first_problem({ picture.standard_deviation_px, picture.amount })
+	elseif picture.discriminator == "recolored" then return first_problem({ picture.brightness, picture.contrast, picture.saturation })
+	elseif picture.discriminator == "faded" then return first_problem({ picture.opacity })
+	elseif picture.discriminator == "mixed" then return first_problem({ picture.share })
+	elseif picture.discriminator == "sequence" then
 		for _, part in ipairs(picture.parts) do if not ((part.seconds or 0) >= 0) then return "a part can't take less than no time" end end
 		return #picture.parts == 0 and "a sequence needs a part" or nil
-	elseif picture.is == "calculated" then
+	elseif picture.discriminator == "calculated" then
 		for _, one in ipairs({ picture.red, picture.green, picture.blue, picture.opacity or 0 }) do
 			local problem = formulas.problem_of(one, #picture.pictures, nil)
 			if problem then return problem end
@@ -310,14 +310,14 @@ function M.list_child_images(picture)
 	--: is(picture, Picture)
 	--: returns(List(Picture))
 	local list = {} --: is(list, List(Picture))
-	if picture.is == "given" or picture.is == "color" or picture.is == "gradient" or picture.is == "noise" or picture.is == "text" or picture.is == "SVG" then return list
-	elseif picture.is == "laid" then return { picture.below, picture.above }
-	elseif picture.is == "mixed" then
+	if picture.discriminator == "given" or picture.discriminator == "color" or picture.discriminator == "gradient" or picture.discriminator == "noise" or picture.discriminator == "text" or picture.discriminator == "SVG" then return list
+	elseif picture.discriminator == "laid" then return { picture.below, picture.above }
+	elseif picture.discriminator == "mixed" then
 		list = { picture.from, picture.to }
 		local mask = picture.mask
 		if mask then list[3] = mask end
-	elseif picture.is == "sequence" then for i, part in ipairs(picture.parts) do list[i] = part.picture end
-	elseif picture.is == "calculated" then return picture.pictures
+	elseif picture.discriminator == "sequence" then for i, part in ipairs(picture.parts) do list[i] = part.picture end
+	elseif picture.discriminator == "calculated" then return picture.pictures
 	else return { picture.picture } end
 	return list
 end

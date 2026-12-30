@@ -102,16 +102,16 @@ function M.reader(options)
 		local call = parse.call({ parse.lib_path(language.parser), parse.lang_name(language.called), parse.raw("/dev/stdin") })
 		local run, why, refusal = options.program:run(call, { directory = options.place, environment = nil, input = true, network = false, notes_files = nil }, {
 			output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said[#said + 1] = bytes end, on_exit = function(ending)
-				if ending.stopped then return told({ is = "stopped" }) end
+				if ending.stopped then return told({ discriminator = "stopped" }) end
 				-- It returns 1 also when there is a mistake in the text.
 				local read = (ending.code == 0 or ending.code == 1) and read_tree(text, table.concat(output), language.kinds)
 				if read then return told(results.success(read)) end
-				if not ending.code then return told({ is = "not now", error_message = "tree-sitter was ended", again_in_ms = nil }) end
+				if not ending.code then return told({ discriminator = "not now", error_message = "tree-sitter was ended", again_in_ms = nil }) end
 				told(results.failed(table.concat(said):match("^%s*(.-)%s*$") or ""))
 			end })
 		if not run then
 			local reason = why or "it can't be started"
-			if refusal == "not_now" then return results.deliver_later(tools, told, { is = "not now", error_message = reason, again_in_ms = nil }) end
+			if refusal == "not_now" then return results.deliver_later(tools, told, { discriminator = "not now", error_message = reason, again_in_ms = nil }) end
 			return results.deliver_later(tools, told, results.failed(reason))
 		end
 		local running = run

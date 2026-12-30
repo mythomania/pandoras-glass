@@ -36,7 +36,7 @@ local function fields_of(line)
 	--: is(line, String)
 	--: returns(Optional(Map(String, json.Json)))
 	local value = json.read(line)
-	return type(value) == "table" and value.is == "object" and value.fields or nil
+	return type(value) == "table" and value.discriminator == "object" and value.fields or nil
 end
 
 local function has_name(line, name)
@@ -108,7 +108,7 @@ function M.message(line)
 	if not all or type(name) ~= "string" or not said then return nil end
 	local swipes, chosen = {}, nil --: is(swipes, List(String)); is(chosen, Optional(Number))
 	local listed, id = all.swipes, all.swipe_id
-	if type(listed) == "table" and listed.is == "list" then
+	if type(listed) == "table" and listed.discriminator == "list" then
 		for _, one in ipairs(listed.items) do swipes[#swipes + 1] = text_of(one) or "" end
 		if type(id) == "number" and swipes[id + 1] then chosen = id + 1 end
 	else end

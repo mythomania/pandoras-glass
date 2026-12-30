@@ -57,19 +57,19 @@ return function(tools)
 		--: is(next_, Function({ one_content.Seen }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
-			if got.is ~= "done" then return fail(got) end
+			if got.discriminator ~= "done" then return fail(got) end
 			local head = read_head(got.value)
 			if not head then return fail(results.failed("it isn't gzip data")) end
 			local properties = {}
 			--: is(properties, List(property.Property))
 			local name, comment = head.name, head.comment
-			if name then properties[#properties + 1] = { is = "text", name = "name", text = name } end
-			if comment then properties[#properties + 1] = { is = "text", name = "comment", text = comment } end
+			if name then properties[#properties + 1] = { discriminator = "text", name = "name", text = name } end
+			if comment then properties[#properties + 1] = { discriminator = "text", name = "comment", text = comment } end
 			next_({ size_bytes = nil, changed_at_unix_seconds = head.seconds > 0 and head.seconds or nil, properties = properties, start = function() return unpacked.inflating(tools, file, 0, nil, "", "") end, pack = function() return gzip_packer(tools, deflate.pack, inflate.crc32, name, comment) end })
 		end))
 	end
 
 	return one_content({ tools = tools, name = "gzip", look = look, recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.is == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = 3 }, function(got) if got.discriminator == "done" then told(results.success(got.value == "\31\139\8")) else told(got) end end)
 	end })
 end

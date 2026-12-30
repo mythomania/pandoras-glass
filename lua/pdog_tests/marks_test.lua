@@ -8,7 +8,7 @@ local results = require("results")
 local support = ...
 local eq = support.eq
 
-local function async(world, value) return function(told) return results.deliver_later(world.tools, told, value.is and value or results.success(value)) end end
+local function async(world, value) return function(told) return results.deliver_later(world.tools, told, value.discriminator and value or results.success(value)) end end
 local function noting(note) return function(thing)
 	local own = note(thing)
 	if own then return own end
@@ -40,13 +40,13 @@ end, "bookmarks.html")
 
 local function put(world, own, thing, properties) return world.value(function(told) return own.shelf.put_on({ thing = thing, properties = properties }, told) end) end
 local function find(world, own, wanted) return world.value(function(told) return own.shelf.find_items(wanted, told) end).items end
-local function tagged(text) return { { is = "text is", name = "tag", text = text } } end
+local function tagged(text) return { { discriminator = "text is", name = "tag", text = text } } end
 
 function CHECKS.one_page(world, own)
 	eq(#find(world, own, {}), 0)
-	local mark = put(world, own, PAGE, { property.title("A <b> & \"c\" ä"), property.tag("blue"), property.tag("to read"), property.create_note_property("one\ntwo &amp;"), { is = "time", name = "added_at", unix_seconds = 1772442000 } })
+	local mark = put(world, own, PAGE, { property.title("A <b> & \"c\" ä"), property.tag("blue"), property.tag("to read"), property.create_note_property("one\ntwo &amp;"), { discriminator = "time", name = "added_at", unix_seconds = 1772442000 } })
 	eq(world.value(mark.open).address, PAGE.address)
-	eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = {} }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = {} }, told) end).discriminator, "failed")
 	put(world, own, { address = "https://example.org/2" }, { property.title("Second"), property.tag("blue") })
 	local all = find(world, own, tagged("BLUE"))
 	eq(#all, 2)
@@ -55,38 +55,38 @@ function CHECKS.one_page(world, own)
 	eq(table.concat(property.texts(all[1].properties, "tag"), "|"), "blue|to read")
 	eq(world.value(all[1].open).address, PAGE.address)
 	eq(#find(world, own, property.conditions_from_search_text("TWO Ä")), 1)
-	eq(#find(world, own, { { is = "time from before", name = "added_at", before_unix_seconds = 1772442000 } }), 0)
-	eq(#find(world, own, { { is = "not", condition = { is = "has", name = "note" } } }), 1)
+	eq(#find(world, own, { { discriminator = "time from before", name = "added_at", before_unix_seconds = 1772442000 } }), 0)
+	eq(#find(world, own, { { discriminator = "not", condition = { discriminator = "has", name = "note" } } }), 1)
 	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end).value, 1)
 	local changed = world.value(function(told) return mark.change({ property.title("New"), property.tag("green") }, told) end)
-	eq(world.ask(function(told) return mark.change({}, told) end).is, "failed")
+	eq(world.ask(function(told) return mark.change({}, told) end).discriminator, "failed")
 	eq(#find(world, own, tagged("blue")), 1)
 	eq(#find(world, own, tagged("green")), 1)
 	world.value(changed.take_out)
-	eq(world.ask(changed.take_out).is, "failed")
+	eq(world.ask(changed.take_out).discriminator, "failed")
 	eq(#find(world, own, {}), 1)
 	eq(#world.value(function(told) return own.shelf.list_marks_of(PAGE, told) end).value, 0)
 end
 
 function CHECKS.what_not_everything_can_hold(world, own)
-	local rating = { is = "number", name = "rating", number = 4.5 }
+	local rating = { discriminator = "number", name = "rating", number = 4.5 }
 	if own.file_name == "bookmarks.html" then
-		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { rating } }, told) end).is, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { property.tag("a,b") } }, told) end).is, "failed")
-		eq(world.ask(function(told) return own.shelf.put_on({ thing = GAMES[1], properties = {} }, told) end).is, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { rating } }, told) end).discriminator, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = PAGE, properties = { property.tag("a,b") } }, told) end).discriminator, "failed")
+		eq(world.ask(function(told) return own.shelf.put_on({ thing = GAMES[1], properties = {} }, told) end).discriminator, "failed")
 		eq(#find(world, own, {}), 0)
 		return
 	end
-	local mark = put(world, own, GAMES[1], { rating, property.tag("a,b"), { is = "yes or no", name = "finished", is_true = false } })
+	local mark = put(world, own, GAMES[1], { rating, property.tag("a,b"), { discriminator = "yes or no", name = "finished", is_true = false } })
 	eq(world.value(mark.open), GAMES[1])
-	eq(#find(world, own, { { is = "number from to", name = "rating", min_number = 4 } }), 1)
-	eq(#find(world, own, { { is = "number from to", name = "rating", max_number = 4 } }), 0)
-	eq(#find(world, own, { { is = "any of", conditions = { { is = "is so", name = "finished", is_true = true }, { is = "text is", name = "tag", text = "a,b" } } } }), 1)
+	eq(#find(world, own, { { discriminator = "number from to", name = "rating", min_number = 4 } }), 1)
+	eq(#find(world, own, { { discriminator = "number from to", name = "rating", max_number = 4 } }), 0)
+	eq(#find(world, own, { { discriminator = "any of", conditions = { { discriminator = "is so", name = "finished", is_true = true }, { discriminator = "text is", name = "tag", text = "a,b" } } } }), 1)
 	-- The thing is gone, what was said about it isn't.
 	own.games[1] = nil
-	eq(world.ask(mark.open).is, "failed")
+	eq(world.ask(mark.open).discriminator, "failed")
 	eq(#find(world, own, {}), 1)
-	eq(world.ask(function(told) return own.shelf.put_on({ thing = { neither = true }, properties = {} }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.shelf.put_on({ thing = { neither = true }, properties = {} }, told) end).discriminator, "failed")
 end
 
 -- What is on a shelf and can't be understood, as others have written it, is told beside what is found.
@@ -149,7 +149,7 @@ function tests.across_everything()
 	local heard, lost = {}, {}
 	local function hear(part)
 		for _, one in ipairs(part.losses) do lost[#lost + 1] = one.lost_item_description .. ": " .. one.reason end
-		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.is == "found" and one.item or one.result.error_message) end
+		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.discriminator == "found" and one.item or one.result.error_message) end
 		return part.list_more
 	end
 	local wanted = property.conditions_from_search_text("red")

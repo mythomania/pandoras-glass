@@ -48,7 +48,7 @@ function M.text_from_board(board)
 	local out = {} --: is(out, List(String))
 	for _, one in ipairs(board.items) do
 		local what, text = one.content, nil --: is(text, Optional(String))
-		if what.is == "text" or what.is == "group" then text = what.text elseif what.is == "shape" or what.is == "line" then text = what.text elseif what.is == "address" or what.is == "file" then text = what.address else end
+		if what.discriminator == "text" or what.discriminator == "group" then text = what.text elseif what.discriminator == "shape" or what.discriminator == "line" then text = what.text elseif what.discriminator == "address" or what.discriminator == "file" then text = what.address else end
 		if text and text ~= "" then out[#out + 1] = text end
 	end
 	return out[1] and table.concat(out, "\n") or nil
@@ -65,22 +65,22 @@ local function suited(item, board, letters, has_colors)
 	end
 	local what, look, own, place = item.content, item.style, item.metadata, item.rectangle
 	local new = what --: is(new, boards.ItemContent)
-	if not can(what.is) or what.is == "unknown" then
-		local shape = what.is == "shape" and what or nil
+	if not can(what.discriminator) or what.discriminator == "unknown" then
+		local shape = what.discriminator == "shape" and what or nil
 		local words = shape and shape.text
 		if not words or words == "" or not can("text") then return nil end
-		new = { is = "text", text = words, is_markdown = false, is_wrapped = true }
+		new = { discriminator = "text", text = words, is_markdown = false, is_wrapped = true }
 	else end
-	local text, size, width, height = new.is == "text" and new or nil, look.text_size, place.width, place.height
+	local text, size, width, height = new.discriminator == "text" and new or nil, look.text_size, place.width, place.height
 	if text then
 		-- A board without sizes of letters has cards, whose text is Markdown.
 		local is_card = not can("text_size")
 		if is_card and not text.is_markdown then width, height = width + CARD_EDGE, height + CARD_EDGE end
-		new = { is = "text", text = text.text, is_markdown = is_card, is_wrapped = is_card or text.is_wrapped }
+		new = { discriminator = "text", text = text.text, is_markdown = is_card, is_wrapped = is_card or text.is_wrapped }
 		size = size or letters
 	end
-	local shape = new.is == "shape" and new or nil
-	if shape and shape.text and not can("shape text") then new = { is = "shape", shape = shape.shape, text = nil } end
+	local shape = new.discriminator == "shape" and new or nil
+	if shape and shape.text and not can("shape text") then new = { discriminator = "shape", shape = shape.shape, text = nil } end
 	local groups = {} --: is(groups, List(String))
 	return { id = item.id, rectangle = { x = place.x, y = place.y, width = width, height = height, turned_radians = can("turned") and place.turned_radians or 0 }, content = new,
 		style = { color = has_colors and can("color") and look.color or nil, fill = can("fill") and look.fill or nil, line_width = can("line_width") and look.line_width or nil, opacity = can("opacity") and look.opacity or nil, text_size = can("text_size") and size or nil,
@@ -106,9 +106,9 @@ function M.fit(source, board, new_id, x, y, letters)
 	local is_new = {} --: is(is_new, Set(String))
 	for _, id in ipairs(new) do is_new[id] = true end
 	for _, edit in ipairs(edits) do
-		local item = edit.is == "add" and edit.item or nil
+		local item = edit.discriminator == "add" and edit.item or nil
 		if not item then continue end
-		local own, is = item.metadata, item.content.is
+		local own, is = item.metadata, item.content.discriminator
 		-- A frame that didn't come along is on another board, or elsewhere: it belongs to the one that it lies in now.
 		if own.frame and not is_new[own.frame] or not own.frame and is ~= "group" and is ~= "line" then
 			item.metadata = { groups = own.groups, frame = changing.frame_at(board, item.rectangle, nil), link = own.link, is_locked = own.is_locked }

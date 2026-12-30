@@ -74,7 +74,7 @@ local function files_in(tool)
 		local own = fields_of(one) or NONE
 		local path, before, after = text_of(own.path), text_of(own.oldText), text_of(own.newText)
 		if own.type == "diff" and path and after then
-			if before then files[#files + 1] = { is = "edited", path = path, parts = M.edited(before, after) } else files[#files + 1] = { is = "written", path = path, content = after } end
+			if before then files[#files + 1] = { discriminator = "edited", path = path, parts = M.edited(before, after) } else files[#files + 1] = { discriminator = "written", path = path, content = after } end
 		end
 	end
 	return files
@@ -95,14 +95,14 @@ function M.parse_tool_call(tool)
 	--: is(tool, Fields)
 	--: returns(sessions.Doing)
 	local command, directory = command_in(tool)
-	if command then return { is = "runs", command = command, directory = directory } end
+	if command then return { discriminator = "runs", command = command, directory = directory } end
 	if tool.kind ~= "execute" then
 		local files = files_in(tool)
-		if #files > 0 then return { is = "changes", files = files } end
+		if #files > 0 then return { discriminator = "changes", files = files } end
 	end
 	local given = {} --: is(given, Fields)
 	for _, name in ipairs({ "title", "rawInput", "locations", "content" }) do given[name] = tool[name] end
-	return { is = "other", name = text_of(tool.name) or text_of(tool.kind) or "something that the agent doesn't name", given = json.write({ is = "object", fields = given }) }
+	return { discriminator = "other", name = text_of(tool.name) or text_of(tool.kind) or "something that the agent doesn't name", given = json.write({ discriminator = "object", fields = given }) }
 end
 
 function M.explained(tool)
@@ -122,7 +122,7 @@ function M.output_text_from_tool_call(tool)
 	local text = texts_in(tool)
 	if text ~= "" then return text end
 	local raw = tool.rawOutput
-	if raw == nil or type(raw) == "table" and raw.is == "null" then return nil end
+	if raw == nil or type(raw) == "table" and raw.discriminator == "null" then return nil end
 	return text_of(raw) or json.write(raw)
 end
 

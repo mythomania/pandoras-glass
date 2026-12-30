@@ -36,9 +36,9 @@ local M
 --: Person = { key = results.Key(String), name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), read_picture = Optional(results.ReadOnly(Function({ results.ResultCallback(Picture) }, { Running }))), change = Optional(results.Idempotent(Function({ PersonChanges, results.ResultCallback(Person) }, { Running }))), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: PersonChanges = { name = Optional(String), nicknames = Optional(List(String)), organization = Optional(String), position = Optional(String), mail_addresses = Optional(List(MailAddress)), phone_numbers = Optional(List(PhoneNumber)), postal_addresses = Optional(List(PostalAddress)), links = Optional(List(String)), birthday = Optional(Birthday), is_without_birthday = Optional(Boolean), notes = Optional(results.Content(String)), labels = Optional(List(String)), picture = Optional(Picture), is_without_picture = Optional(Boolean) }
 --: NewPerson = { name = String, nicknames = List(String), organization = String, position = String, mail_addresses = List(MailAddress), phone_numbers = List(PhoneNumber), postal_addresses = List(PostalAddress), links = List(String), birthday = Optional(Birthday), notes = results.Content(String), labels = List(String), picture = Optional(Picture) }
---: PersonAdded = { is = "added", person = Person }
---: PersonChanged = { is = "changed", person = Person }
---: PersonRemoved = { is = "removed", person = Person }
+--: PersonAdded = { discriminator = "added", person = Person }
+--: PersonChanged = { discriminator = "changed", person = Person }
+--: PersonRemoved = { discriminator = "removed", person = Person }
 --: PersonHappening = OneOf(PersonAdded, PersonChanged, PersonRemoved)
 --: AddressBook = { name = String, list_people = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Person)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Person)) }, { Running })), add_person = Optional(Function({ NewPerson, results.ResultCallback(Person) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(PersonHappening) }, { Running }))), remove_with_all_people = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: AddressBookAccount = { list_address_books = results.ReadOnly(Function({ results.ResultCallback(List(AddressBook)) }, { Running })), add_address_book = Optional(Function({ String, results.ResultCallback(AddressBook) }, { Running })) }
@@ -58,7 +58,7 @@ function M.properties_of(person)
 	local function add(kind, text)
 		--: is(kind, String); is(text, String)
 		--: returns()
-		if text ~= "" then all[#all + 1] = { is = "text", name = kind, text = text } end
+		if text ~= "" then all[#all + 1] = { discriminator = "text", name = kind, text = text } end
 	end
 	add("organization", person.organization)
 	add("position", person.position)

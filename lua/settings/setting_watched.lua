@@ -4,9 +4,9 @@ local results = require("results")
 local watching = require("watching")
 
 --: ContentPlace = OneOf("OtherValue.written", "TextValue.text", "TextsValue.texts")
---: TextValue = { is = "text", text = watching.Content }
---: TextsValue = { is = "texts", texts = List(watching.Content) }
---: OtherValue = { is = "other", written = watching.Content }
+--: TextValue = { discriminator = "text", text = watching.Content }
+--: TextsValue = { discriminator = "texts", texts = List(watching.Content) }
+--: OtherValue = { discriminator = "other", written = watching.Content }
 --: Value = OneOf(setting.YesOrNoValue, setting.NumberValue, TextValue, TextsValue, OtherValue)
 --: Place = { name = String, value = Optional(Value), change = Optional(Function({ setting.Value, results.ResultCallback(setting.Changed) }, { results.Operation })), forget = Optional(Function({ results.ResultCallback(setting.Changed) }, { results.Operation })) }
 --: State = { in_effect = Optional(Value), default = Optional(Value), places = List(Place), comes_from = Optional(Place), waits_for = Optional(setting.Moment) }
@@ -64,7 +64,7 @@ function kinds.TextValue(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.TextValue)
 		--: returns(TextValue)
-		local own = { is = "text", text = watching.content(keeps(watcher, "TextValue.text")).create_observed_value(value.text) } --: is(own, TextValue)
+		local own = { discriminator = "text", text = watching.content(keeps(watcher, "TextValue.text")).create_observed_value(value.text) } --: is(own, TextValue)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -81,7 +81,7 @@ function kinds.TextsValue(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.TextsValue)
 		--: returns(TextsValue)
-		local own = { is = "texts", texts = watching.list(watching.content(keeps(watcher, "TextsValue.texts"))).create_observed_value(value.texts) } --: is(own, TextsValue)
+		local own = { discriminator = "texts", texts = watching.list(watching.content(keeps(watcher, "TextsValue.texts"))).create_observed_value(value.texts) } --: is(own, TextsValue)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -98,7 +98,7 @@ function kinds.OtherValue(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.OtherValue)
 		--: returns(OtherValue)
-		local own = { is = "other", written = watching.content(keeps(watcher, "OtherValue.written")).create_observed_value(value.written) } --: is(own, OtherValue)
+		local own = { discriminator = "other", written = watching.content(keeps(watcher, "OtherValue.written")).create_observed_value(value.written) } --: is(own, OtherValue)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -115,10 +115,10 @@ function kinds.Value(watcher)
 	local function create_observed_value(value)
 		--: is(value, setting.Value)
 		--: returns(Value)
-		if value.is == "yes or no" then return kinds.YesOrNoValue(watcher).create_observed_value(value)
-		elseif value.is == "number" then return kinds.NumberValue(watcher).create_observed_value(value)
-		elseif value.is == "text" then return kinds.TextValue(watcher).create_observed_value(value)
-		elseif value.is == "texts" then return kinds.TextsValue(watcher).create_observed_value(value)
+		if value.discriminator == "yes or no" then return kinds.YesOrNoValue(watcher).create_observed_value(value)
+		elseif value.discriminator == "number" then return kinds.NumberValue(watcher).create_observed_value(value)
+		elseif value.discriminator == "text" then return kinds.TextValue(watcher).create_observed_value(value)
+		elseif value.discriminator == "texts" then return kinds.TextsValue(watcher).create_observed_value(value)
 		else return kinds.OtherValue(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -126,10 +126,10 @@ end
 function texts.Value(value)
 	--: is(value, Value)
 	--: returns(String)
-		if value.is == "yes or no" then return texts.YesOrNoValue(value)
-		elseif value.is == "number" then return texts.NumberValue(value)
-		elseif value.is == "text" then return texts.TextValue(value)
-		elseif value.is == "texts" then return texts.TextsValue(value)
+		if value.discriminator == "yes or no" then return texts.YesOrNoValue(value)
+		elseif value.discriminator == "number" then return texts.NumberValue(value)
+		elseif value.discriminator == "text" then return texts.TextValue(value)
+		elseif value.discriminator == "texts" then return texts.TextsValue(value)
 		else return texts.OtherValue(value) end
 end
 
@@ -207,11 +207,11 @@ end
 function texts.Allowed(value)
 	--: is(value, setting.Allowed)
 	--: returns(String)
-		if value.is == "yes or no" then return texts.AllowedYesOrNo(value)
-		elseif value.is == "number" then return texts.AllowedNumber(value)
-		elseif value.is == "choice" then return texts.AllowedChoice(value)
-		elseif value.is == "text" then return texts.AllowedText(value)
-		elseif value.is == "texts" then return texts.AllowedTexts(value)
+		if value.discriminator == "yes or no" then return texts.AllowedYesOrNo(value)
+		elseif value.discriminator == "number" then return texts.AllowedNumber(value)
+		elseif value.discriminator == "choice" then return texts.AllowedChoice(value)
+		elseif value.discriminator == "text" then return texts.AllowedText(value)
+		elseif value.discriminator == "texts" then return texts.AllowedTexts(value)
 		else return texts.AllowedAnything(value) end
 end
 

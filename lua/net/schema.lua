@@ -25,13 +25,13 @@ local M = {}
 function M.fields(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Fields))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return nil
 end
 function M.items(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Json)))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return nil
 end
 function M.text(value)
@@ -82,7 +82,7 @@ end
 local function in_order(value)
 	--: is(value, Optional(Json))
 	--: returns(List(String))
-	if type(value) ~= "table" or value.is ~= "object" then return {} end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return {} end
 	return value.order or M.sorted(value.fields)
 end
 
@@ -142,11 +142,11 @@ function M.reader(document, gaps, among)
 		--: is(value, Json); is(base, String)
 		--: returns()
 		if type(value) ~= "table" then return end
-		if value.is == "list" then
+		if value.discriminator == "list" then
 			for _, one in ipairs(value.items) do index(one, base) end
 			return
 		end
-		if value.is ~= "object" then return end
+		if value.discriminator ~= "object" then return end
 		local own = value.fields
 		local id = text_of(own["$id"]) or text_of(own.id)
 		if id then
@@ -199,23 +199,23 @@ function M.reader(document, gaps, among)
 		for _, one in ipairs(list) do
 			if type(one) == "string" then texts[#texts + 1] = one
 			elseif type(one) == "number" then numbers[#numbers + 1] = one
-			elseif type(one) == "boolean" then others[1] = { is = "boolean" }
-			elseif one.is == "null" then others[#others + 1] = { is = "null" }
+			elseif type(one) == "boolean" then others[1] = { discriminator = "boolean" }
+			elseif one.discriminator == "null" then others[#others + 1] = { discriminator = "null" }
 			else gap(place, "a choice that is a list or a record") return types.anything("one of several lists or records") end
 		end
 		-- Some write the choices of a text as numbers.
 		if #numbers > 0 and value.type == "string" then
 			for _, n in ipairs(numbers) do texts[#texts + 1] = json.number(n) end
-			return { is = "text", choices = texts }
+			return { discriminator = "text", choices = texts }
 		end
-		if #texts > 0 then others[#others + 1] = { is = "text", choices = texts, format = text_of(value.format) } end
-		if #numbers > 0 then others[#others + 1] = { is = "number", is_integer = value.type == "integer", choices = numbers } end
+		if #texts > 0 then others[#others + 1] = { discriminator = "text", choices = texts, format = text_of(value.format) } end
+		if #numbers > 0 then others[#others + 1] = { discriminator = "number", is_integer = value.type == "integer", choices = numbers } end
 		if #others == 1 then return others[1] end
 		if #others == 0 then
 			gap(place, "a choice of nothing")
 			return types.anything("a choice of nothing")
 		end
-		return { is = "either", types = others }
+		return { discriminator = "either", types = others }
 	end
 
 	local function limit(value, name, exclusive, is_whole, step)
@@ -288,14 +288,14 @@ function M.reader(document, gaps, among)
 			end
 			if rest then each[#each + 1] = rest end
 			if #each > 1 then among.unchecked.patternProperties = true end
-			return { is = "record", fields = own, additional_fields_type = #each > 1 and { is = "either", types = each } or each[1] }
+			return { discriminator = "record", fields = own, additional_fields_type = #each > 1 and { discriminator = "either", types = each } or each[1] }
 		end
 		for _, pattern in ipairs(M.sorted(fields_of(value.patternProperties) or {})) do
 			local inner = (fields_of(value.patternProperties) or NONE)[pattern]
-			local is_open = not rest or rest.is == "anything"
+			local is_open = not rest or rest.discriminator == "anything"
 			if inner ~= nil and is_open then rest = read(inner, place .. "." .. pattern) end
 		end
-		return { is = "record", fields = own, additional_fields_type = rest }
+		return { discriminator = "record", fields = own, additional_fields_type = rest }
 	end
 
 	local function read_plain(value, kind, place)
@@ -306,16 +306,16 @@ function M.reader(document, gaps, among)
 		local format = text_of(value.format)
 		if kind == "string" then
 			-- "byte" is Base64 in OpenAPI 2.0 and 3.0, contentEncoding in 3.1. It stays a text, as it is one on its way.
-			if format == "binary" then return { is = "bytes" } end
-			return { is = "text", format = format or text_of(value.contentEncoding), pattern = text_of(value.pattern),
+			if format == "binary" then return { discriminator = "bytes" } end
+			return { discriminator = "text", format = format or text_of(value.contentEncoding), pattern = text_of(value.pattern),
 				min_length = number_of(value.minLength), max_length = number_of(value.maxLength) }
 		elseif kind == "integer" or kind == "number" then
 			local is_whole = kind == "integer"
-			return { is = "number", is_integer = is_whole, format = format, min_value = limit(value, "minimum", "exclusiveMinimum", is_whole, 1),
+			return { discriminator = "number", is_integer = is_whole, format = format, min_value = limit(value, "minimum", "exclusiveMinimum", is_whole, 1),
 				max_value = limit(value, "maximum", "exclusiveMaximum", is_whole, -1) }
-		elseif kind == "boolean" then return { is = "boolean" }
-		elseif kind == "null" then return { is = "null" }
-		elseif kind == "file" then return { is = "bytes" }
+		elseif kind == "boolean" then return { discriminator = "boolean" }
+		elseif kind == "null" then return { discriminator = "null" }
+		elseif kind == "file" then return { discriminator = "bytes" }
 		elseif kind == "array" then
 			local of = nil
 			--: is(of, Optional(Type))
@@ -324,10 +324,10 @@ function M.reader(document, gaps, among)
 				local each = {}
 				--: is(each, List(Type))
 				for i, one in ipairs(list) do each[#each + 1] = read(one, place .. "[" .. i .. "]") end
-				of = #each == 1 and each[1] or #each > 0 and { is = "either", types = each } or types.anything("items without a type")
+				of = #each == 1 and each[1] or #each > 0 and { discriminator = "either", types = each } or types.anything("items without a type")
 			elseif value.items ~= nil then of = read(value.items or false, place .. "[]")
 			else of = types.anything("items without a type") end
-			return { is = "list", element_type = of, min_items = number_of(value.minItems), max_items = number_of(value.maxItems) }
+			return { discriminator = "list", element_type = of, min_items = number_of(value.minItems), max_items = number_of(value.maxItems) }
 		elseif kind == "object" then return read_record(value, place) end
 		if kind == "any" then return types.anything("any") end
 		gap(place, "an unknown type: " .. kind)
@@ -369,11 +369,11 @@ function M.reader(document, gaps, among)
 				local more, says_more = {}, false --: is(more, Fields)
 				for key, one in pairs(value) do if key ~= "$ref" and key ~= "$dynamicRef" and key ~= "$recursiveRef" then more[key] = one end end
 				for _, word in ipairs(SAYS_MORE) do says_more = says_more or more[word] ~= nil end
-				local named = { is = "named", name = name } --: is(named, Type)
+				local named = { discriminator = "named", name = name } --: is(named, Type)
 				if not says_more then return named end
-				local rest = { is = "object", fields = more } --: is(rest, Json)
+				local rest = { discriminator = "object", fields = more } --: is(rest, Json)
 				base_of[rest] = base_of[given_value]
-				return { is = "all", types = { named, read(rest, place) } }
+				return { discriminator = "all", types = { named, read(rest, place) } }
 			end
 		end
 		if reference then
@@ -387,7 +387,7 @@ function M.reader(document, gaps, among)
 				gap(place, "a reference to nothing: " .. reference)
 				return types.anything("a reference to nothing: " .. reference)
 			end
-			return { is = "named", name = reference == "#" and name_of("#/itself") or name_of(reference) }
+			return { discriminator = "named", name = reference == "#" and name_of("#/itself") or name_of(reference) }
 		end
 		local is_nullable = value.nullable == true or value["x-nullable"] == true
 		local chosen = choices_of(value, place)
@@ -399,7 +399,7 @@ function M.reader(document, gaps, among)
 			for _, kind in ipairs(kinds) do
 				if type(kind) == "string" then each[#each + 1] = read_plain(value, kind, place) end
 			end
-			parts[#parts + 1] = #each == 1 and each[1] or { is = "either", types = each }
+			parts[#parts + 1] = #each == 1 and each[1] or { discriminator = "either", types = each }
 		else
 			local kind = text_of(value.type) or guess(value)
 			if kind then parts[#parts + 1] = read_plain(value, kind, place) end
@@ -418,7 +418,7 @@ function M.reader(document, gaps, among)
 					if not says_only_required then each[#each + 1] = read(one, place .. " (" .. i .. ")") elseif among then among.unchecked[word] = true end
 				end
 				if #each == 1 then parts[#parts + 1] = each[1]
-				elseif #each > 0 then parts[#parts + 1] = { is = "either", types = each } end
+				elseif #each > 0 then parts[#parts + 1] = { discriminator = "either", types = each } end
 			end
 		end
 		local result = types.anything("no type is given")
@@ -427,14 +427,14 @@ function M.reader(document, gaps, among)
 		elseif #parts > 1 then
 			-- `type: object` next to allOf says nothing of its own.
 			local first = parts[1]
-			local is_empty = first and first.is == "record" and #first.fields == 0 and not is_record
+			local is_empty = first and first.discriminator == "record" and #first.fields == 0 and not is_record
 			if is_empty then table.remove(parts, 1) end
-			if #parts == 1 then result = parts[1] or result else result = { is = "all", types = parts } end
+			if #parts == 1 then result = parts[1] or result else result = { discriminator = "all", types = parts } end
 		end
 		if is_nullable then
-			local either = { result, { is = "null" } }
+			local either = { result, { discriminator = "null" } }
 			--: is(either, List(Type))
-			return { is = "either", types = either }
+			return { discriminator = "either", types = either }
 		end
 		return result
 	end

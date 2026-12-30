@@ -56,7 +56,7 @@ function IMPLS.as_sent(world)
 end
 
 local function open(world, own, path) return world.value(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end) end
-local function why(world, own, path) return world.ask(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end).is end
+local function why(world, own, path) return world.ask(function(told) return own.web.open("http://127.0.0.1:" .. own.site.port .. path, told) end).discriminator end
 
 function CHECKS.what_is_on_a_page(world, own)
 	local page = open(world, own, "/old")
@@ -92,8 +92,8 @@ function CHECKS.forms(world, own)
 	eq(#login.fields, 3)
 	local user, password, stay = login.fields[1], login.fields[2], login.fields[3]
 	eq(user.label .. "|" .. password.label .. "|" .. stay.label, "User|Password|Stay")
-	eq(password.is .. " " .. stay.is .. " " .. tostring(stay.is_chosen), "secret yes or no true")
-	eq(world.ask(function(told) return login.submit({}, told) end).is, "failed")
+	eq(password.discriminator .. " " .. stay.discriminator .. " " .. tostring(stay.is_chosen), "secret yes or no true")
+	eq(world.ask(function(told) return login.submit({}, told) end).discriminator, "failed")
 	eq(why(world, own, "/inside"), "failed")
 	local inside = world.value(function(told) return login.submit({ { field = user, values = { "ä b" } }, { field = password, values = { "s&t" } } }, told) end)
 	eq(inside.title, "Inside")
@@ -104,8 +104,8 @@ function CHECKS.forms(world, own)
 	eq(search.fields[2].value, "b")
 	eq(search.fields[3].value, "x")
 	eq(#search.fields[4].choices, 2)
-	eq(world.ask(function(told) return search.submit({ { field = search.fields[2], values = { "c" } } }, told) end).is, "failed")
-	eq(world.ask(function(told) return search.submit({ { field = user, values = { "c" } } }, told) end).is, "failed")
+	eq(world.ask(function(told) return search.submit({ { field = search.fields[2], values = { "c" } } }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return search.submit({ { field = user, values = { "c" } } }, told) end).discriminator, "failed")
 	local found = world.value(function(told) return search.submit({ { field = search.fields[1], values = { "new & old" } }, { field = search.fields[2], values = { "a" } }, { field = search.fields[4], values = { "2" } } }, told) end)
 	eq(found.title, "Found")
 	assert(found.text:find("/a/search?q=new+%26+old&where=a&t=x&r=2&go=Go", 1, true), found.text)
@@ -117,12 +117,12 @@ function CHECKS.what_does_not_come(world, own)
 	eq(why(world, own, "/round"), "failed")
 	eq(open(world, own, "/western").title, "ä")
 	eq(open(world, own, "/scripted").text, "without")
-	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).is, "failed", text) end
+	for _, text in ipairs({ "nothing", "file:///etc/passwd", "http://made-up.invalid/" }) do eq(world.ask(function(told) return own.web.open(text, told) end).discriminator, "failed", text) end
 	local result = nil
 	local running = own.web.open("http://127.0.0.1:" .. own.site.port .. "/a/front", function(one) result = one end)
 	running.cancel()
 	world.run(function() return result end)
-	eq(result.is, "stopped")
+	eq(result.discriminator, "stopped")
 	eq(open(world, own, "/a/front").title, "News & more")
 	own.site.close()
 	eq(why(world, own, "/a/front"), "not now")
@@ -135,7 +135,7 @@ function tests.reading_html_that_is_wrong()
 	local read = reader()
 	local function shown(element)
 		local all = {}
-		for _, node in ipairs(element.nodes) do all[#all + 1] = node.is == "text" and node.text or node.element.name .. "(" .. shown(node.element) .. ")" end
+		for _, node in ipairs(element.nodes) do all[#all + 1] = node.discriminator == "text" and node.text or node.element.name .. "(" .. shown(node.element) .. ")" end
 		return table.concat(all, " ")
 	end
 	for text, wanted in pairs({

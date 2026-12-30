@@ -23,7 +23,7 @@ local SOURCES = {
 local function inside(value)
 	--: is(value, values.Value)
 	--: returns(values.Value)
-	if value.type == "variant" then return inside(value.value) end
+	if value.discriminator == "variant" then return inside(value.value) end
 	return value
 end
 

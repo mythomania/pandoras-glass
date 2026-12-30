@@ -133,7 +133,7 @@ return function(tools, bus)
 			tools.schedule(late, nil)
 			local new, own = made, path
 			local is_joined = false
-			if result.is == "done" then is_joined = result.value.is == "joined" else is_joined = false end
+			if result.discriminator == "done" then is_joined = result.value.discriminator == "joined" else is_joined = false end
 			if not is_joined then
 				-- Whatever becomes of these: what was to happen didn't.
 				if new then connection_made.call.Delete(service.object(new), OPTIONS, function() end)
@@ -144,7 +144,7 @@ return function(tools, bus)
 		local function need(is_first)
 			--: is(is_first, Boolean)
 			--: returns()
-			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return join(way, own, tell) end }
+			local needs = { discriminator = "needs password", is_first = is_first, go_on = function(own, tell) return join(way, own, tell) end }
 			--: is(needs, networks.NeedsPassword)
 			finish(results.success(needs))
 		end
@@ -153,7 +153,7 @@ return function(tools, bus)
 			local now = own and said[own]
 			if not now then return end
 			if now.state == ACTIVATED then
-				local joined = { is = "joined" } --: is(joined, networks.InIt)
+				local joined = { discriminator = "joined" } --: is(joined, networks.InIt)
 				return finish(results.success(joined))
 			end
 			if now.state ~= DEACTIVATED then return end
@@ -172,7 +172,7 @@ return function(tools, bus)
 			is_late = true
 			check()
 		end
-		expire = function() finish({ is = "unclear", error_message = "it takes too long" }) end
+		expire = function() finish({ discriminator = "unclear", error_message = "it takes too long" }) end
 		tools.schedule(expire, tools.now_ms() + JOIN_MS)
 		stop_hearing = manager.subscribe_to_subtree_signals(active_made.NAME, "StateChanged", function(got)
 			local from = got and got.message.path
@@ -224,7 +224,7 @@ return function(tools, bus)
 		return { cancel = function()
 			if is_over then return end
 			steps.operation.cancel()
-			finish({ is = "unclear", error_message = "it was stopped on the way" })
+			finish({ discriminator = "unclear", error_message = "it was stopped on the way" })
 		end }
 	end
 
@@ -267,7 +267,7 @@ return function(tools, bus)
 			if not one then return next_(all) end
 			bus_outcomes.ask(steps, false, function(done) return connection_made.call.GetSettings(service.object(one.path), OPTIONS, done) end, function(trouble)
 				-- It can have gone meanwhile.
-				if trouble.is == "stopped" or trouble.is == "not now" then return fail(trouble) end
+				if trouble.discriminator == "stopped" or trouble.discriminator == "not now" then return fail(trouble) end
 				next_one()
 			end, function(answer)
 				local own = answer.settings
@@ -337,7 +337,7 @@ return function(tools, bus)
 								return results.deliver_later(tools, tell, results.failed("this network wants an account, and there is no profile with the certificate that says whose network it is"))
 							end
 							if not way.profile and one.protection == "password" then
-								local needs = { is = "needs password", is_first = true, go_on = function(own, told_again) return join(way, own, told_again) end }
+								local needs = { discriminator = "needs password", is_first = true, go_on = function(own, told_again) return join(way, own, told_again) end }
 								--: is(needs, networks.NeedsPassword)
 								return results.deliver_later(tools, tell, results.success(needs))
 							end
@@ -351,7 +351,7 @@ return function(tools, bus)
 						local way = { profile = profile, device = "/", point = "/", name = profile.name, key = nil } --: is(way, Way)
 						all[#all + 1] = { name = profile.ssid or profile.name, of_kind = kind, is_joined = joined ~= nil and joined.state == ACTIVATED, is_known = true, is_in_reach = is_in_reach == true, strength = nil,
 							protection = profile.ssid and (profile.settings[SECURITY] and "password" or "nothing") or "unknown", join = function(tell)
-								if kind == "Wi-Fi" then return results.deliver_later(tools, tell, { is = "not now", error_message = "it isn't in reach", again_in_ms = nil }) end
+								if kind == "Wi-Fi" then return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", again_in_ms = nil }) end
 								return join(way, nil, tell)
 							end, leave = leave(joined), forget = forget({ profile }) }
 					end

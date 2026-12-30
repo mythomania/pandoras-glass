@@ -77,7 +77,7 @@ return function(options)
 		--: is(next_, Function({ Optional(Found) }, {}))
 		--: returns()
 		steps.set_current_operation(dav.propfind(connection, { href = href(path), depth = "0", propfind = PROPERTIES }, function(answer, outcome)
-			if outcome.is == "refused" and outcome.code == "404" then return next_(nil) end
+			if outcome.discriminator == "refused" and outcome.code == "404" then return next_(nil) end
 			if not answer then return fail(outcomes.error_result_from_outcome(outcome, false)) end
 			local response = answer.response and answer.response[1]
 			local now = response and read(response)
@@ -123,11 +123,11 @@ return function(options)
 		local function move()
 			steps.set_current_operation(dav.move(connection, { href = href(part), destination = href(path), overwrite = before and "T" or "F" }, function(answer, outcome)
 				if not answer then
-					if outcome.is == "refused" and outcome.code == "412" and not before then return give_up(there(name)) end
+					if outcome.discriminator == "refused" and outcome.code == "412" and not before then return give_up(there(name)) end
 					return give_up(outcomes.error_result_from_outcome(outcome, true))
 				end
-				look(steps, path, function() told({ is = "unclear", error_message = "it was written, but can't be found" }) end, function(now)
-					if now then told(results.success(make(now))) else told({ is = "unclear", error_message = "it was written, but doesn't exist" }) end
+				look(steps, path, function() told({ discriminator = "unclear", error_message = "it was written, but can't be found" }) end, function(now)
+					if now then told(results.success(make(now))) else told({ discriminator = "unclear", error_message = "it was written, but doesn't exist" }) end
 				end)
 			end))
 		end
@@ -179,16 +179,16 @@ return function(options)
 				local target = before.is_folder and to .. "/" or to
 				steps.set_current_operation(dav.move(connection, { href = href(path), destination = href(target), overwrite = "F", ["if-match"] = before.etag }, function(answer, outcome)
 					if not answer then
-						if outcome.is ~= "refused" or outcome.code ~= "412" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+						if outcome.discriminator ~= "refused" or outcome.code ~= "412" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 						-- 412 doesn't say whether If-Match or `overwrite` failed.
 						return look(steps, to, told, function(since) told(since and there(to_name) or changed(name)) end)
 					end
-					look(steps, target, function() told({ is = "unclear", error_message = "it was done, but the result can't be found" }) end, function(moved)
-						if not moved then return told({ is = "unclear", error_message = "it was done, but the result doesn't exist" }) end
+					look(steps, target, function() told({ discriminator = "unclear", error_message = "it was done, but the result can't be found" }) end, function(moved)
+						if not moved then return told({ discriminator = "unclear", error_message = "it was done, but the result doesn't exist" }) end
 						-- The ETag isn't compared, because it may change with a rename.
 						if moved.is_folder ~= before.is_folder or moved.size ~= before.size and not moved.is_folder then
 							return steps.set_current_operation(dav.move(connection, { href = href(target), destination = href(path), overwrite = "F" }, function(_, back)
-								told(results.failed(name .. " has changed since it was loaded" .. (back.is == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. to_name)))
+								told(results.failed(name .. " has changed since it was loaded" .. (back.discriminator == "answer" and "" or ". The changed version couldn't be renamed back, and is now called " .. to_name)))
 							end))
 						end
 						places.renamed((path:gsub("/$", "")), to)
@@ -268,7 +268,7 @@ return function(options)
 			return rename(path, name, latest.found, to, to_name, told, function(now) told(results.success(M.placed(to_name, now))) end)
 		end
 		return places.register_placed_file(path, {
-			is = "file", entity_tag = (found.etag or found.changed_at) and found.tag or "", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
+			discriminator = "file", entity_tag = (found.etag or found.changed_at) and found.tag or "", name = name, file = M.file(name, found, latest), is_same_place = places_of.never,
 			rename = function(to, told) return renamed(path:sub(1, #path - #name) .. to, to, told) end,
 			move_to = function(place, told)
 				local to = into(place, told)
@@ -280,8 +280,8 @@ return function(options)
 				look(steps, path, told, function(now)
 					if not is_still(now, latest.found) then return told(changed(name)) end
 					steps.set_current_operation(dav.delete(connection, { href = href(path), ["if-match"] = latest.found.etag }, function(_, outcome)
-						if outcome.is == "refused" and outcome.code == "412" then return told(changed(name)) end
-						if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+						if outcome.discriminator == "refused" and outcome.code == "412" then return told(changed(name)) end
+						if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 						places.removed(path)
 						told(results.success_without_value)
 					end))
@@ -332,7 +332,7 @@ return function(options)
 				--: is(next_, Function({}, {}))
 				--: returns()
 				steps.set_current_operation(list(from, name, function(listed)
-					if listed.is ~= "done" then return not_so(listed) end
+					if listed.discriminator ~= "done" then return not_so(listed) end
 					if #listed.value > 0 then return not_so(results.failed(name .. " isn't empty")) end
 					next_()
 				end))
@@ -342,7 +342,7 @@ return function(options)
 				--: is(not_so, Function({ results.ErrorResult }, {}))
 				--: returns()
 				steps.set_current_operation(dav.delete(connection, { href = href(from) }, function(_, outcome)
-					if outcome.is ~= "answer" then return not_so(outcomes.error_result_from_outcome(outcome, true)) end
+					if outcome.discriminator ~= "answer" then return not_so(outcomes.error_result_from_outcome(outcome, true)) end
 					places.removed((path:gsub("/$", "")))
 					told(results.success_without_value)
 				end))
@@ -351,13 +351,13 @@ return function(options)
 				--: is(trouble, results.ErrorResult)
 				--: returns()
 				steps.set_current_operation(dav.move(connection, { href = href(aside), destination = href(path), overwrite = "F" }, function(_, outcome)
-					told(outcome.is == "answer" and trouble or results.failed(results.error_message_from_result(trouble) .. ". It's now called " .. part))
+					told(outcome.discriminator == "answer" and trouble or results.failed(results.error_message_from_result(trouble) .. ". It's now called " .. part))
 				end))
 			end
 			empty(path, told, function()
 				steps.set_current_operation(dav.move(connection, { href = href(path), destination = href(aside), overwrite = "F" }, function(_, outcome)
-					if outcome.is == "refused" then return delete(path, told) end
-					if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+					if outcome.discriminator == "refused" then return delete(path, told) end
+					if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 					empty(aside, give_back, function() delete(aside, give_back) end)
 				end))
 			end)
@@ -392,7 +392,7 @@ return function(options)
 			end,
 			list = function(told)
 				return list(path, name_there, function(listed)
-					if listed.is == "done" then told(results.list_page_result(listed.value, nil)) else told(listed) end
+					if listed.discriminator == "done" then told(results.list_page_result(listed.value, nil)) else told(listed) end
 				end)
 			end,
 			add_file = function(file, told)
@@ -408,9 +408,9 @@ return function(options)
 				look(steps, path .. name, told, function(now)
 					if now then return told(there(name)) end
 					steps.set_current_operation(dav.mkcol(connection, { href = href(path .. name .. "/") }, function(_, outcome)
-						if outcome.is == "answer" then told(results.success(M.subfolder(path .. name .. "/", name)))
+						if outcome.discriminator == "answer" then told(results.success(M.subfolder(path .. name .. "/", name)))
 						-- RFC 4918, section 9.3.1
-						elseif outcome.is == "refused" and outcome.code == "405" then told(there(name))
+						elseif outcome.discriminator == "refused" and outcome.code == "405" then told(there(name))
 						else told(outcomes.error_result_from_outcome(outcome, true)) end
 					end))
 				end)

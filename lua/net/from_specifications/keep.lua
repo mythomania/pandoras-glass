@@ -18,7 +18,7 @@ local file = assert(io.open(path, "rb"))
 local document = assert(json.read(file:read("*a"), 400))
 file:close()
 
-local function object(fields) return { is = "object", fields = fields } end
+local function object(fields) return { discriminator = "object", fields = fields } end
 
 -- By what is asked for, starting with `queue`: take(name) -> the value to keep. look(value, more) calls more(name) for each that this one needs.
 local function reach(queue, take, look)
@@ -44,12 +44,12 @@ local FOR_PEOPLE = { description = true, summary = true, example = true, example
 -- are_names: whether the fields are called as whoever wrote it wanted.
 local function without_words(value, are_names)
 	if type(value) ~= "table" then return value end
-	if value.is == "list" then
+	if value.discriminator == "list" then
 		local items = {}
 		for i, one in ipairs(value.items) do items[i] = without_words(one, false) end
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end
-	if value.is ~= "object" then return value end
+	if value.discriminator ~= "object" then return value end
 	local fields = {}
 	for name, one in pairs(value.fields) do
 		if are_names or not (FOR_PEOPLE[name] or name:find("^x%-")) then fields[name] = without_words(one, not are_names and (name == "properties" or name == "responses" or name == "headers" or name == "default")) end
@@ -71,7 +71,7 @@ function KEEP.smithy()
 					operations[#operations + 1] = one
 				end
 			end
-			shape.fields.operations = { is = "list", items = operations }
+			shape.fields.operations = { discriminator = "list", items = operations }
 			shape.fields.resources = nil
 		end
 		local function strip(traits)
@@ -160,13 +160,13 @@ function KEEP.butlerd()
 				links(one, function(name) queue[#queue + 1] = name end)
 			end
 		end
-		document.fields[list] = { is = "list", items = kept }
+		document.fields[list] = { discriminator = "list", items = kept }
 	end
 	local kept = reach(queue, function(name) return by_name[name].value end, links)
 	for _, list in ipairs({ "structTypes", "enumTypes" }) do
 		local some = {}
 		for _, one in ipairs(document.fields[list].items) do if kept[one.fields.name] then some[#some + 1] = one end end
-		document.fields[list] = { is = "list", items = some }
+		document.fields[list] = { discriminator = "list", items = some }
 	end
 	local function strip(value)
 		if type(value) ~= "table" then return end
@@ -194,7 +194,7 @@ function KEEP.codex()
 	local kept = reach(queue, function(name) return all[name] and without_words(all[name], false) end, function(value, more)
 		each_text(value, function(key, text) if key == "$ref" then more(text:match("[^/]+$")) end end)
 	end)
-	document = object({ requests = { is = "list", items = requests }, definitions = object(kept) })
+	document = object({ requests = { discriminator = "list", items = requests }, definitions = object(kept) })
 end
 
 assert(KEEP[kind], "openapi, smithy, butlerd or codex?")()

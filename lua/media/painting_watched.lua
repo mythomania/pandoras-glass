@@ -12,14 +12,14 @@ local pictures = require("media.pictures")
 local pictures_watched = require("media.pictures_watched")
 
 --: Place = OneOf("Font.content", "Image.values", "Svg.content", "SvgStep.content", "Text.text", "TextStep.text")
---: TextStep = { is = "text", frame = images.Frame, text = watching.Content, font = pictures_watched.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: SvgStep = { is = "SVG", frame = images.Frame, content = watching.Content }
---: BlurredStep = { is = "blurred", frame = images.Frame, image = images_watched.Image, standard_deviation_px = Number, mixing = pictures.Mixing }
---: ResizedStep = { is = "resized", frame = images.Frame, image = images_watched.Image, kernel = painting.Smooth, mixing = pictures.Mixing }
---: MovedStep = { is = "moved", frame = images.Frame, image = images_watched.Image, degrees_clockwise = Number, around_x_px = Number, around_y_px = Number, right_px = Number, down_px = Number, mixing = pictures.Mixing }
---: CalculatedStep = { is = "calculated", frame = images.Frame, images = List(images_watched.Image), px_per_unit = Number, red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = formulas.Formula, mixing = pictures.Mixing }
---: MixedStep = { is = "mixed", frame = images.Frame, from = images_watched.Image, to = images_watched.Image, share = Number, mask = Optional(images_watched.Image), mixing = pictures.Mixing }
---: LaidStep = { is = "laid", frame = images.Frame, below = images_watched.Image, above = images_watched.Image, blend = pictures.Blend, mixing = pictures.Mixing }
+--: TextStep = { discriminator = "text", frame = images.Frame, text = watching.Content, font = pictures_watched.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
+--: SvgStep = { discriminator = "SVG", frame = images.Frame, content = watching.Content }
+--: BlurredStep = { discriminator = "blurred", frame = images.Frame, image = images_watched.Image, standard_deviation_px = Number, mixing = pictures.Mixing }
+--: ResizedStep = { discriminator = "resized", frame = images.Frame, image = images_watched.Image, kernel = painting.Smooth, mixing = pictures.Mixing }
+--: MovedStep = { discriminator = "moved", frame = images.Frame, image = images_watched.Image, degrees_clockwise = Number, around_x_px = Number, around_y_px = Number, right_px = Number, down_px = Number, mixing = pictures.Mixing }
+--: CalculatedStep = { discriminator = "calculated", frame = images.Frame, images = List(images_watched.Image), px_per_unit = Number, red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = formulas.Formula, mixing = pictures.Mixing }
+--: MixedStep = { discriminator = "mixed", frame = images.Frame, from = images_watched.Image, to = images_watched.Image, share = Number, mask = Optional(images_watched.Image), mixing = pictures.Mixing }
+--: LaidStep = { discriminator = "laid", frame = images.Frame, below = images_watched.Image, above = images_watched.Image, blend = pictures.Blend, mixing = pictures.Mixing }
 --: Step = OneOf(painting.NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
 --: Painter_why_not = { does = "painting.Painter.why_not", on = painting.Painter, given = Step, answer = Optional(watching.ReturnValue(Optional(String))) }
 --: Painter_paint = { does = "painting.Painter.paint", on = painting.Painter, given = Step, result = Optional(results.Result(images_watched.Image)) }
@@ -120,7 +120,7 @@ function kinds.TextStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.TextStep)
 		--: returns(TextStep)
-		local own = { is = "text", frame = value.frame, text = watching.content(keeps(watcher, "TextStep.text")).create_observed_value(value.text), font = kind_pictures_Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, TextStep)
+		local own = { discriminator = "text", frame = value.frame, text = watching.content(keeps(watcher, "TextStep.text")).create_observed_value(value.text), font = kind_pictures_Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, TextStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -137,7 +137,7 @@ function kinds.SvgStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.SvgStep)
 		--: returns(SvgStep)
-		local own = { is = "SVG", frame = value.frame, content = watching.content(keeps(watcher, "SvgStep.content")).create_observed_value(value.content) } --: is(own, SvgStep)
+		local own = { discriminator = "SVG", frame = value.frame, content = watching.content(keeps(watcher, "SvgStep.content")).create_observed_value(value.content) } --: is(own, SvgStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -154,7 +154,7 @@ function kinds.BlurredStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.BlurredStep)
 		--: returns(BlurredStep)
-		local own = { is = "blurred", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), standard_deviation_px = value.standard_deviation_px, mixing = value.mixing } --: is(own, BlurredStep)
+		local own = { discriminator = "blurred", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), standard_deviation_px = value.standard_deviation_px, mixing = value.mixing } --: is(own, BlurredStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -182,7 +182,7 @@ function kinds.ResizedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.ResizedStep)
 		--: returns(ResizedStep)
-		local own = { is = "resized", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), kernel = value.kernel, mixing = value.mixing } --: is(own, ResizedStep)
+		local own = { discriminator = "resized", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), kernel = value.kernel, mixing = value.mixing } --: is(own, ResizedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -199,7 +199,7 @@ function kinds.MovedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.MovedStep)
 		--: returns(MovedStep)
-		local own = { is = "moved", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), degrees_clockwise = value.degrees_clockwise, around_x_px = value.around_x_px, around_y_px = value.around_y_px, right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, MovedStep)
+		local own = { discriminator = "moved", frame = value.frame, image = kind_images_Image(watcher).create_observed_value(value.image), degrees_clockwise = value.degrees_clockwise, around_x_px = value.around_x_px, around_y_px = value.around_y_px, right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, MovedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -216,7 +216,7 @@ function kinds.CalculatedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.CalculatedStep)
 		--: returns(CalculatedStep)
-		local own = { is = "calculated", frame = value.frame, images = watching.list(kind_images_Image(watcher)).create_observed_value(value.images), px_per_unit = value.px_per_unit, red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, CalculatedStep)
+		local own = { discriminator = "calculated", frame = value.frame, images = watching.list(kind_images_Image(watcher)).create_observed_value(value.images), px_per_unit = value.px_per_unit, red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, CalculatedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -233,7 +233,7 @@ function kinds.MixedStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.MixedStep)
 		--: returns(MixedStep)
-		local own = { is = "mixed", frame = value.frame, from = kind_images_Image(watcher).create_observed_value(value.from), to = kind_images_Image(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kind_images_Image(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, MixedStep)
+		local own = { discriminator = "mixed", frame = value.frame, from = kind_images_Image(watcher).create_observed_value(value.from), to = kind_images_Image(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kind_images_Image(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, MixedStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -250,7 +250,7 @@ function kinds.LaidStep(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.LaidStep)
 		--: returns(LaidStep)
-		local own = { is = "laid", frame = value.frame, below = kind_images_Image(watcher).create_observed_value(value.below), above = kind_images_Image(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, LaidStep)
+		local own = { discriminator = "laid", frame = value.frame, below = kind_images_Image(watcher).create_observed_value(value.below), above = kind_images_Image(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, LaidStep)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -267,14 +267,14 @@ function kinds.Step(watcher)
 	local function create_observed_value(value)
 		--: is(value, painting.Step)
 		--: returns(Step)
-		if value.is == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
-		elseif value.is == "text" then return kinds.TextStep(watcher).create_observed_value(value)
-		elseif value.is == "SVG" then return kinds.SvgStep(watcher).create_observed_value(value)
-		elseif value.is == "blurred" then return kinds.BlurredStep(watcher).create_observed_value(value)
-		elseif value.is == "resized" then return kinds.ResizedStep(watcher).create_observed_value(value)
-		elseif value.is == "moved" then return kinds.MovedStep(watcher).create_observed_value(value)
-		elseif value.is == "calculated" then return kinds.CalculatedStep(watcher).create_observed_value(value)
-		elseif value.is == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
+		if value.discriminator == "noise" then return kinds.NoiseStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "text" then return kinds.TextStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "SVG" then return kinds.SvgStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "blurred" then return kinds.BlurredStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "resized" then return kinds.ResizedStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "moved" then return kinds.MovedStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "calculated" then return kinds.CalculatedStep(watcher).create_observed_value(value)
+		elseif value.discriminator == "mixed" then return kinds.MixedStep(watcher).create_observed_value(value)
 		else return kinds.LaidStep(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -282,14 +282,14 @@ end
 function texts.Step(value)
 	--: is(value, Step)
 	--: returns(String)
-		if value.is == "noise" then return texts.NoiseStep(value)
-		elseif value.is == "text" then return texts.TextStep(value)
-		elseif value.is == "SVG" then return texts.SvgStep(value)
-		elseif value.is == "blurred" then return texts.BlurredStep(value)
-		elseif value.is == "resized" then return texts.ResizedStep(value)
-		elseif value.is == "moved" then return texts.MovedStep(value)
-		elseif value.is == "calculated" then return texts.CalculatedStep(value)
-		elseif value.is == "mixed" then return texts.MixedStep(value)
+		if value.discriminator == "noise" then return texts.NoiseStep(value)
+		elseif value.discriminator == "text" then return texts.TextStep(value)
+		elseif value.discriminator == "SVG" then return texts.SvgStep(value)
+		elseif value.discriminator == "blurred" then return texts.BlurredStep(value)
+		elseif value.discriminator == "resized" then return texts.ResizedStep(value)
+		elseif value.discriminator == "moved" then return texts.MovedStep(value)
+		elseif value.discriminator == "calculated" then return texts.CalculatedStep(value)
+		elseif value.discriminator == "mixed" then return texts.MixedStep(value)
 		else return texts.LaidStep(value) end
 end
 

@@ -10,7 +10,7 @@
 --     read_state(told). follow(follower): its State, as it is at first and after each change
 --     pause(told): what is there stays. go_on(told): from there on, if that's possible, or else from the start. It also tries one again that failed
 --     remove(told): it's no longer in the list. Complete files stay, and what is there of others goes
---   State.is: "waiting": for its turn, for the other side, or for the next try: why. "loading". "paused". "complete". "failed": why: it won't be tried again by itself
+--   State.discriminator: "waiting": for its turn, for the other side, or for the next try: why. "loading". "paused". "complete". "failed": why: it won't be tried again by itself
 --     name: as far as it's known. done_bytes, total_bytes: nil: nobody knows yet. is_shared: others get it from here, as with torrents: pause ends that, too
 --     files: paths in the folder, once they are known
 local folders = require("folders.folder")
@@ -22,7 +22,7 @@ local M = {}
 --: local Nothing = results.NoValue
 --: LoadedFile = { path = String, size_bytes = Number, done_bytes = Number }
 --: Stage = OneOf("waiting", "loading", "paused", "complete", "failed")
---: State = { is = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
+--: State = { stage = Stage, why = String, name = String, done_bytes = Number, total_bytes = Optional(Number), is_shared = Boolean, files = List(LoadedFile) }
 --: Download = { read_state = results.ReadOnly(Function({ results.ResultCallback(State) }, { Running })), follow = results.ReadOnly(Function({ results.Follower(State) }, { Running })), pause = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })), go_on = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })),
 --:   remove = results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: Downloads = { start = Function({ String, results.ResultCallback(Download) }, { Running }), start_torrent = Optional(Function({ results.Content(String), results.ResultCallback(Download) }, { Running })), list = results.ReadOnly(Function({ results.ResultCallback(List(Download)) }, { Running })),
@@ -32,7 +32,7 @@ function M.is_same(a, b)
 	--: is(a, State)
 	--: is(b, State)
 	--: returns(Boolean)
-	if a.is ~= b.is or a.why ~= b.why or a.name ~= b.name or a.done_bytes ~= b.done_bytes or a.total_bytes ~= b.total_bytes or a.is_shared ~= b.is_shared or #a.files ~= #b.files then return false end
+	if a.stage ~= b.stage or a.why ~= b.why or a.name ~= b.name or a.done_bytes ~= b.done_bytes or a.total_bytes ~= b.total_bytes or a.is_shared ~= b.is_shared or #a.files ~= #b.files then return false end
 	for i, one in ipairs(a.files) do
 		local other = b.files[i]
 		if not other or one.path ~= other.path or one.done_bytes ~= other.done_bytes then return false end
@@ -54,7 +54,7 @@ function M.following(tools, read_state, poll_ms, follower)
 		if steps.is_stopped() then return end
 		steps.set_current_operation(read_state(function(result)
 			if steps.is_stopped() then return end
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				own.started({ can_have_missed_events = not is_first })
 				is_first = false
 				local before = last
@@ -78,17 +78,17 @@ function M.remove_file(folder, path, told)
 	local above, below = path:match("^([^/]+)/(.*)$")
 	steps.set_current_operation(results.list_all(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		for _, one in ipairs(listed.value) do
 			if one.name ~= (above or path) then continue end
-			if one.is == "folder" and below then
+			if one.discriminator == "folder" and below then
 				return steps.set_current_operation(M.remove_file(one, below, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					local remove_if_empty = one.remove_if_empty
 					if remove_if_empty then steps.set_current_operation(remove_if_empty(function() told(results.success_without_value) end)) else told(results.success_without_value) end
 				end))
 			end
-			if one.is == "file" and not below then
+			if one.discriminator == "file" and not below then
 				local remove = one.remove
 				if remove then return steps.set_current_operation(remove(told)) end
 				return told(results.failed("nothing can be removed there"))

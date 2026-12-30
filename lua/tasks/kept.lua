@@ -60,7 +60,7 @@ function M.task_list(options)
 		--: is(due, tasks.DueDateOrTime)
 		--: returns(Optional(String))
 		local moment
-		if due.is == "day" then
+		if due.discriminator == "day" then
 			if not days.is_real(due.day) then return "there is no such day" end
 			moment = { clock = days.number(due.day) * 86400, is_day = true, zone = nil } --: is(moment, fields.DateOrDateTime)
 		else
@@ -141,7 +141,7 @@ function M.task_list(options)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { is = "object", fields = whole }, "VCALENDAR")
+		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	local function no(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))
@@ -176,9 +176,9 @@ function M.task_list(options)
 			if why then return no(told, why) end
 			stamp(new)
 			return replace(text_of(new_whole), function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local now = read(result.value)
-				if now then told(results.success(make(now, parts, depth))) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
+				if now then told(results.success(make(now, parts, depth))) else told({ discriminator = "unclear", error_message = "it was written, but can't be read back" }) end
 			end)
 		end
 		local said, due = fields.find_property(own, "DUE"), nil
@@ -186,8 +186,8 @@ function M.task_list(options)
 		local moment = said and found.moments(said)[1]
 		if moment then
 			local zone = moment.zone
-			if moment.is_day then due = { is = "day", day = days.from_number(moment.clock / 86400) }
-			else due = { is = "time", unix_seconds = zones.unix_seconds(zone or here, moment.clock), zone_name = zone and zone.name } end
+			if moment.is_day then due = { discriminator = "day", day = days.from_number(moment.clock / 86400) }
+			else due = { discriminator = "time", unix_seconds = zones.unix_seconds(zone or here, moment.clock), zone_name = zone and zone.name } end
 		end
 		local priority, done_at = tonumber(fields.text(own, "PRIORITY")) or 0, fields.find_property(own, "COMPLETED")
 		local done_moment = done_at and found.moments(done_at)[1]
@@ -210,7 +210,7 @@ function M.task_list(options)
 				for i, one in ipairs(inner) do all[i] = one end
 				local function remove_next(result)
 					--: is(result, results.Result(results.NoValue))
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					local part = table.remove(all)
 					local remove_part = part and part.remove
 					steps.set_current_operation(remove_part and remove_part(remove_next) or remove(told))
@@ -249,9 +249,9 @@ function M.task_list(options)
 		if part_of ~= "" then fields.set_property(own, "RELATED-TO", fields.property(part_of, nil)) end
 		fields.put_inner(whole, "VTODO", { own })
 		return cards_add({ uid = uid, text = text_of(whole) }, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local found = read(result.value)
-			if found then told(results.success(make(found, {}, 0))) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
+			if found then told(results.success(make(found, {}, 0))) else told({ discriminator = "unclear", error_message = "it was written, but can't be read back" }) end
 		end)
 	end
 
@@ -288,7 +288,7 @@ function M.task_list(options)
 		local steps, parts, list_parts = results.create_operation_sequence(), {}, cards.list_parts
 		--: is(parts, Map(String, List(Read)))
 		steps.set_current_operation(cards.find_one(key, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local there = got.value
 			if not there then return told(results.success(nil)) end
 			local found = read(there)
@@ -296,7 +296,7 @@ function M.task_list(options)
 			local outer = found
 			if not list_parts then
 				return steps.set_current_operation(look(function(listed)
-					if listed.is ~= "done" then return told(listed) end
+					if listed.discriminator ~= "done" then return told(listed) end
 					put_parts(parts, (read_all(listed.value)))
 					told(results.success(make(outer, parts, 0)))
 				end))
@@ -308,7 +308,7 @@ function M.task_list(options)
 				local uid = table.remove(left)
 				if not uid then return told(results.success(make(outer, parts, 0))) end
 				steps.set_current_operation(ask(uid, function(listed)
-					if listed.is ~= "done" then return told(listed) end
+					if listed.discriminator ~= "done" then return told(listed) end
 					local own = {}
 					--: is(own, List(Read))
 					for _, one in ipairs((read_all(listed.value))) do
@@ -326,7 +326,7 @@ function M.task_list(options)
 	end
 	local list = { name = options.name, find_one = find_one, list_tasks = function(told)
 		return look(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local there, parts, outer = {}, {}, {}
 			--: is(there, Set(String)); is(parts, Map(String, List(Read))); is(outer, List(Task))
 			local all, losses = read_all(listed.value)
@@ -340,7 +340,7 @@ function M.task_list(options)
 			local found = read(changed.card)
 			local task = found and make(found, {}, 0)
 			if not task then return end
-			if changed.is == "added" then follower.on_event({ is = "added", task = task }) elseif changed.is == "changed" then follower.on_event({ is = "changed", task = task }) else follower.on_event({ is = "removed", task = task }) end
+			if changed.discriminator == "added" then follower.on_event({ discriminator = "added", task = task }) elseif changed.discriminator == "changed" then follower.on_event({ discriminator = "changed", task = task }) else follower.on_event({ discriminator = "removed", task = task }) end
 		end })
 	end, remove_with_all_tasks = cards.remove_all } --: is(list, tasks.TaskList)
 	-- What it's a part of or what its parts are makes no difference to whether it's found.

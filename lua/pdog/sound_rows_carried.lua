@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local property_carried = require("finding.property_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "abca9f87"
+local VERSION = "cffd3ce2"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local Row_of = weak.create() --: is(Row_of, weak.WeakTable(carried.Entry, sound_rows.Row))

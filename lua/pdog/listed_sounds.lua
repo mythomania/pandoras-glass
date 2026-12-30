@@ -53,7 +53,7 @@ end
 local function text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Text)
-	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
 
@@ -91,7 +91,7 @@ function M.listing(options)
 			end
 			running = views.read_graph(function(looked)
 				if is_over then return end
-				if looked.is ~= "done" then
+				if looked.discriminator ~= "done" then
 					is_over = true
 					return fail(results.error_message_from_result(looked))
 				end
@@ -100,7 +100,7 @@ function M.listing(options)
 				local go = function(_) end --: is(go, results.ResultCallback(Nothing))
 				go = function(result)
 					if is_over then return end
-					if result.is ~= "done" then
+					if result.discriminator ~= "done" then
 						is_over = true
 						return fail(results.error_message_from_result(result))
 					end
@@ -124,7 +124,7 @@ function M.listing(options)
 				is_over = true
 				local now = running
 				if now then now.cancel() end
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end
 	end
@@ -164,9 +164,9 @@ function M.listing(options)
 			end
 			local members, is_active = {}, false --: is(members, Set(String))
 			for _, key in ipairs(tile.members) do members[key], is_active = true, is_active or is_busy[key] == true end
-			all[#all + 1] = { is = "yes or no", name = "is_active", is_true = is_active }
+			all[#all + 1] = { discriminator = "yes or no", name = "is_active", is_true = is_active }
 			local signs = { name, table.concat(tile.members, "\n") } --: is(signs, List(String))
-			for _, one in ipairs(all) do signs[#signs + 1] = one.name .. "=" .. (one.is == "text" and one.text or one.is == "yes or no" and tostring(one.is_true) or "") end
+			for _, one in ipairs(all) do signs[#signs + 1] = one.name .. "=" .. (one.discriminator == "text" and one.text or one.discriminator == "yes or no" and tostring(one.is_true) or "") end
 			local row = { key = key_of(tile.key), name = name, properties = all, disconnect_all_audio = others and disconnect(members, name) or nil } --: is(row, Row)
 			found[#found + 1] = { row = row, sign = table.concat(signs, "\n\n") }
 		end
@@ -180,7 +180,7 @@ function M.listing(options)
 		local is_over = false
 		local running = views.read_graph(function(looked)
 			if is_over then return end
-			if looked.is ~= "done" then
+			if looked.discriminator ~= "done" then
 				is_over = true
 				return done(nil, results.error_message_from_result(looked))
 			end
@@ -236,7 +236,7 @@ function M.listing(options)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
@@ -258,7 +258,7 @@ function M.listing(options)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(Changes))

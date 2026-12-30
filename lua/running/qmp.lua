@@ -114,7 +114,7 @@ return function(tools, reach)
 			--: returns()
 			if is_over then return end
 			finish()
-			if is_change then fail({ is = "unclear", error_message = why }) else fail({ is = "not now", error_message = why, again_in_ms = nil }) end
+			if is_change then fail({ discriminator = "unclear", error_message = why }) else fail({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 		end
 		give_up = function() lost("it doesn't answer") end
 		waiting[id] = { lost = lost, answered = function(value, why)
@@ -124,14 +124,14 @@ return function(tools, reach)
 			next_(value)
 		end }
 		tools.schedule(give_up, tools.now_ms() + PATIENCE_MS)
-		local line = json.write({ is = "object", fields = { execute = command, arguments = { is = "object", fields = arguments }, id = id } }) .. "\n"
+		local line = json.write({ discriminator = "object", fields = { execute = command, arguments = { discriminator = "object", fields = arguments }, id = id } }) .. "\n"
 		local own = link
 		open()
 		if is_open and own then own:send(line) else queue[#queue + 1] = line end
 		steps.set_current_operation({ cancel = function()
 			if is_over then return end
 			finish()
-			if is_change then fail({ is = "unclear", error_message = "it was stopped on the way" }) else fail({ is = "stopped" }) end
+			if is_change then fail({ discriminator = "unclear", error_message = "it was stopped on the way" }) else fail({ discriminator = "stopped" }) end
 		end })
 	end, follow = function(heard, lost)
 		last = last + 1

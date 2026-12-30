@@ -435,7 +435,7 @@ end
 -- What is in such a view is given to it as `only`.
 local function nobody()
 	--: returns(elements.Element)
-	return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} }
+	return { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {} }
 end
 local ONE = { count = function() return 1 end, key_at = function() return "all" end, index_of = function() return 1, true end, name = function() return "" end }
 --: is(ONE, controls.Source)
@@ -455,7 +455,7 @@ local function item(self, key)
 	--: returns(elements.Element)
 	local viewing = self.viewing
 	local one = viewing:get_block_layout(key)
-	if not one then return { kind = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
+	if not one then return { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {} } end
 	local stamp, room = viewing:stamp(key), viewing.room.w
 	local is_wide = one.wide > room + 1
 	-- Whatever is kept from here has to go by what the piece is then.
@@ -476,11 +476,11 @@ local function item(self, key)
 			across = sideways(function() return now().wide end, function() return now().h end)
 			self.fills[key] = across
 		end
-		local inner = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, false, true), args = stamp }
+		local inner = { discriminator = "drawing", w = 0, h = 0, draw = drawer(self, key, false, true), args = stamp }
 		--: is(inner, elements.Drawing)
-		children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, true, false), args = stamp }
-		children[2] = { kind = "view", key = "wide", single_element = inner, source = ONE, item = nobody, grows = true, fill = across }
-	else children[1] = { kind = "drawing", w = 0, h = 0, draw = drawer(self, key, true, true), args = stamp } end
+		children[1] = { discriminator = "drawing", w = 0, h = 0, draw = drawer(self, key, true, false), args = stamp }
+		children[2] = { discriminator = "view", key = "wide", single_element = inner, source = ONE, item = nobody, grows = true, fill = across }
+	else children[1] = { discriminator = "drawing", w = 0, h = 0, draw = drawer(self, key, true, true), args = stamp } end
 	local rows = rows_of(one)
 	if rows then
 		local lines = {}
@@ -489,9 +489,9 @@ local function item(self, key)
 			local cells = {}
 			--: is(cells, List(elements.Element))
 			for c, cell in ipairs(row.cells) do
-				cells[c] = { kind = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = cell.is_heading and "columnheader" or "cell", name = cell.name } }
+				cells[c] = { discriminator = "drawing", w = 0, h = 0, draw = nothing, args = {}, is = { role = cell.is_heading and "columnheader" or "cell", name = cell.name } }
 			end
-			lines[r] = { kind = "group", is = { role = "row", name = "" }, children = cells, arrange = arranged(self, key, "row " .. r, function()
+			lines[r] = { discriminator = "group", is = { role = "row", name = "" }, children = cells, arrange = arranged(self, key, "row " .. r, function()
 				local own = rows_of(now())
 				local line, out = own and own[r], {}
 				--: is(out, List(Area))
@@ -499,7 +499,7 @@ local function item(self, key)
 				return out
 			end) }
 		end
-		children[#children + 1] = { kind = "group", is = { role = "table", name = "" }, children = lines, arrange = arranged(self, key, "table", function()
+		children[#children + 1] = { discriminator = "group", is = { role = "table", name = "" }, children = lines, arrange = arranged(self, key, "table", function()
 			local out = {}
 			--: is(out, List(Area))
 			for r, row in ipairs(rows_of(now()) or {}) do out[r] = { x = row.x, y = row.y, w = row.w, h = row.h } end
@@ -523,7 +523,7 @@ local function item(self, key)
 			--: is(ring, elements.Draw)
 			self.draws[name] = ring
 		end
-		children[#children + 1] = { kind = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = { viewing.version }, is = { role = lead.to and "link" or "button", name = lead.name, expanded = lead.is_open, focusable = true, should_preserve_focus = nil, cursor = "pointer",
+		children[#children + 1] = { discriminator = "drawing", key = "link " .. i, w = 0, h = 0, draw = ring, args = { viewing.version }, is = { role = lead.to and "link" or "button", name = lead.name, expanded = lead.is_open, focusable = true, should_preserve_focus = nil, cursor = "pointer",
 			press = function(p)
 				--: is(p, controls.PressEvent)
 				local own = now().leads[i] or lead
@@ -539,7 +539,7 @@ local function item(self, key)
 				return true
 			end } }
 	end
-	return { kind = "group", children = children, arrange = arranged(self, key, (is_wide and "wide" or "") .. (rows and " rows" or ""), function()
+	return { discriminator = "group", children = children, arrange = arranged(self, key, (is_wide and "wide" or "") .. (rows and " rows" or ""), function()
 		local out = { whole() }
 		--: is(out, List(Area))
 		if is_wide then out[#out + 1] = whole() end
@@ -626,10 +626,10 @@ function Part:element(key, grows)
 			return false
 		end } --: is(is, controls.ControlProperties)
 	self.controls[#self.controls + 1] = is
-	local view = { kind = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = is }
+	local view = { discriminator = "view", key = "pieces", scroll_position = options.ui_state:get_scroll_position(options.scroll_position_key), bar = self.bar, grows = grows, source = source, fill = lines, item = function(name) return item(self, name) end, is = is }
 	--: is(view, elements.View)
-	local whole = { kind = "group", key = key, arrange = fitted, children = { elements.create_part("canvas", function()
-		return { kind = "drawing", w = 0, h = 0, draw = canvas, args = { viewing:canvas() } }
+	local whole = { discriminator = "group", key = key, arrange = fitted, children = { elements.create_part("canvas", function()
+		return { discriminator = "drawing", w = 0, h = 0, draw = canvas, args = { viewing:canvas() } }
 	end, ""), view } }
 	--: is(whole, elements.Group)
 	local borrowed, shown = options.borrowed, whole
@@ -644,7 +644,7 @@ function Part:element(key, grows)
 			return room.w, high
 		end }
 		--: is(fits, elements.LayoutManager)
-		shown = { kind = "group", key = key, arrange = fits, children = { elements.create_part("way", function() return borrowed:element() or whole end, "") } }
+		shown = { discriminator = "group", key = key, arrange = fits, children = { elements.create_part("way", function() return borrowed:element() or whole end, "") } }
 	end
 	self.known[name] = shown
 	return shown

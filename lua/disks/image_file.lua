@@ -51,7 +51,7 @@ return function(options)
 		local none = {} --: is(none, Map(String, String))
 		running.run_read_only(prober, steps, blkid.itself.call({ blkid.itself.probe(), blkid.itself.output("export"), blkid.itself.offset(words.number(offset)), blkid.itself.size(words.number(size)), blkid.itself.path(image) }), function(trouble)
 			-- blkid(8), "EXIT STATUS": nothing was found.
-			if trouble.is == "failed" and trouble.error_message == options.blkid.name .. " ended with 2" then return next_(none) end
+			if trouble.discriminator == "failed" and trouble.error_message == options.blkid.name .. " ended with 2" then return next_(none) end
 			fail(trouble)
 		end, function(output)
 			local all = {} --: is(all, Map(String, String))
@@ -78,7 +78,7 @@ return function(options)
 			found[#found + 1] = { number = number, identity = ("%s %d %d %s %s"):format(number or "", offset, size, about.UUID or "", about.TYPE or ""), part = { volume = volume, offset_bytes = offset, size_bytes = size } }
 		end
 		running.run_read_only(tabler, steps, sfdisk.itself.call({ sfdisk.itself.json(image.path) }), function(trouble)
-			if trouble.is ~= "failed" or not trouble.error_message:find("does not contain a recognized partition table", 1, true) then return fail(trouble) end
+			if trouble.discriminator ~= "failed" or not trouble.error_message:find("does not contain a recognized partition table", 1, true) then return fail(trouble) end
 			probe(steps, 0, options.size_bytes, fail, function(about)
 				add(nil, 0, options.size_bytes, nil, about)
 				next_({ found = found, is_divided = false, sector_bytes = 512, is_gpt = true })
@@ -172,7 +172,7 @@ return function(options)
 				--: is(trouble, results.ErrorResult)
 				--: returns()
 				local far = how_far
-				if far and trouble.is ~= "unclear" then return told(results.failed(results.error_message_from_result(trouble) .. "; " .. far)) end
+				if far and trouble.discriminator ~= "unclear" then return told(results.failed(results.error_message_from_result(trouble) .. "; " .. far)) end
 				told(trouble)
 			end
 			local at = 0

@@ -51,7 +51,7 @@ return function(options)
 			is_same_as = function(other) return other == own end }
 		--: is(message, Message)
 		own = message
-		each(function(one) one.follower.on_event({ is = "said", message = message }) end)
+		each(function(one) one.follower.on_event({ discriminator = "said", message = message }) end)
 		return message
 	end
 	local function away(why)
@@ -74,8 +74,8 @@ return function(options)
 	local function heard(happening)
 		--: is(happening, services.ServiceEvent)
 		--: returns()
-		if happening.is == "away" then return away(happening.error_message) end
-		if happening.is == "there" then
+		if happening.discriminator == "away" then return away(happening.error_message) end
+		if happening.discriminator == "there" then
 			is_in, nick = false, options.nick
 			if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end
 			return
@@ -112,7 +112,7 @@ return function(options)
 		steps.set_current_operation(irc.JOIN(connection, { channel = { channel }, key = nil }, function(answer, outcome)
 			if not answer then
 				local why = outcomes.error_result_from_outcome(outcome, false)
-				if why.is == "failed" then
+				if why.discriminator == "failed" then
 					away(why.error_message)
 					tools.schedule(function() if next(followers) then join(results.create_operation_sequence(), function() end, function() end) end end, tools.now_ms() + AGAIN_MS)
 				else is_in = false end

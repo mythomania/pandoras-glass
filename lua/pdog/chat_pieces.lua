@@ -27,7 +27,7 @@ function M.read(file, from, told)
 		--: is(count, Number); is(hear, Function({ String, Number }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = count }, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
 			if stop then return hear(got.value:sub(1, stop - 1), stop) end
 			if #got.value < count then return hear(got.value, #got.value) end
@@ -40,7 +40,7 @@ function M.read(file, from, told)
 		--: is(front, String); is(at, Number)
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = LONGEST }, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local stop = got.value:find("\n", 1, true)
 			if not stop and #got.value == LONGEST then return skip(front, at + LONGEST) end
 			local markdown = front .. ("*A message larger than %d MiB isn't shown.*\n"):format(LONGEST / 2 ^ 20)
@@ -52,7 +52,7 @@ function M.read(file, from, told)
 		--: is(front, String); is(at, Number); is(count, Number)
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local part, all, done, is_end = got.value, {}, 0, #got.value < count --: is(all, List(chats.Message))
 			while done < #part and #all < MESSAGES do
 				local stop = part:find("\n", done + 1, true)

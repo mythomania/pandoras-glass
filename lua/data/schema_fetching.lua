@@ -34,8 +34,8 @@ return function(o)
 			return false
 		end })
 		visitor.fetch(goal, o.most_bytes, function(result)
-			if result.is == "done" then return told(result.value.content, nil, nil) end
-			told(nil, no or result.is ~= "stopped" and result.error_message or "canceled", leads_to)
+			if result.discriminator == "done" then return told(result.value.content, nil, nil) end
+			told(nil, no or result.discriminator ~= "stopped" and result.error_message or "canceled", leads_to)
 		end)
 	end
 	return fetch

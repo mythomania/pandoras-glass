@@ -59,7 +59,7 @@ end
 function texts.State(value)
 	--: is(value, download.State)
 	--: returns(String)
-	return watching.fields("State", watching.field("is", texts.Stage(value.is)) .. watching.field("why", watching.quoted(value.why)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("done_bytes", watching.number_text(value.done_bytes)) .. watching.field("total_bytes", watching.optional_text(watching.number_text)(value.total_bytes)) .. watching.field("is_shared", watching.boolean_text(value.is_shared)) .. watching.field("files", watching.list_text(texts.LoadedFile)(value.files)))
+	return watching.fields("State", watching.field("stage", texts.Stage(value.stage)) .. watching.field("why", watching.quoted(value.why)) .. watching.field("name", watching.quoted(value.name)) .. watching.field("done_bytes", watching.number_text(value.done_bytes)) .. watching.field("total_bytes", watching.optional_text(watching.number_text)(value.total_bytes)) .. watching.field("is_shared", watching.boolean_text(value.is_shared)) .. watching.field("files", watching.list_text(texts.LoadedFile)(value.files)))
 end
 
 function kinds.Download(watcher)

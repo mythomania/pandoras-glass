@@ -59,7 +59,7 @@ function M.new(spoken, description)
 		if one.node_type ~= "record" or one.count > MANY or not type_ then return nil end
 		local inside = now.get_container_content(one.value_from, one.key)
 		local within = within_of(now, inside, type_)
-		if not within or within.is ~= "record" then return nil end
+		if not within or within.discriminator ~= "record" then return nil end
 		local there = {} --: is(there, Set(String))
 		for _, each in ipairs(language.entries(inside)) do there[each.name or ""] = true end
 		-- YAML's way to take over what another one has.

@@ -124,7 +124,7 @@ return function(outside)
 		end)
 		C.sqlite3_finalize(query)
 		if not ok then error(trouble, 0) end
-		return { kind = "items", items = { columns, ffi.string(room, at) } }, before + at
+		return { discriminator = "items", items = { columns, ffi.string(room, at) } }, before + at
 	end
 
 	local function run_all(statements)

@@ -469,15 +469,15 @@ local function open_one(system, o, where, heard, uses, native)
 			e = left
 		end
 		-- Several events can come between two frames. Who has the focus is what the one before has led to, and not what was drawn last.
-		local is_typed = e.type == "key" or e.type == "ime"
+		local is_typed = e.discriminator == "key" or e.discriminator == "ime"
 		local hearing = uses.next
-		local is_use = e.type == "key" or e.type == "pointer_button" and e.is_pressed
+		local is_use = e.discriminator == "key" or e.discriminator == "pointer_button" and e.is_pressed
 		if is_use and #hearing > 0 then
 			uses.next = {}
 			for _, one in ipairs(hearing) do one(win) end
 		end
 		if is_typed then ui:update() end
-		if e.type == "pointer_button" then
+		if e.discriminator == "pointer_button" then
 			if e.is_pressed and not e.popup then input:by_pointer() end
 		else
 			-- Only a press says that somebody goes on with the pointer.
@@ -485,15 +485,15 @@ local function open_one(system, o, where, heard, uses, native)
 		if with and with.event(e) then return end
 		if menu and menu:event(e) then
 			if menu and menu.gone then close_menu() end
-		elseif e.type == "close" then
+		elseif e.discriminator == "close" then
 			open, lasting.is_closing = false, true
-		elseif e.type == "drag" then
+		elseif e.discriminator == "drag" then
 			dragged(e)
-		elseif e.type == "resize" then
+		elseif e.discriminator == "resize" then
 			ui:resize(win.w / win.scale, win.h / win.scale, win.scale)
-		elseif e.type == "decoration" then
+		elseif e.discriminator == "decoration" then
 			frame:record_change("")
-		elseif e.type == "focus" then
+		elseif e.discriminator == "focus" then
 			ui:set_active(e.focused)
 			has_keyboard = e.focused
 			if has_keyboard then
@@ -502,24 +502,24 @@ local function open_one(system, o, where, heard, uses, native)
 				for _, one in ipairs(all) do if system.now_ms() < one.until_ms then one.hear(win:get_data_offer("clipboard")) end end
 			end
 			if not e.focused then o.paused() end
-		elseif e.type == "pointer_move" then
+		elseif e.discriminator == "pointer_move" then
 			-- While the desktop has the pointer for resizing, nothing of it comes here.
 			pulled = ""
 			has_pointer, pointer_x, pointer_y = true, e.x, e.y
 			input:move(e.x / win.scale, e.y / win.scale)
 			show_cursor()
-		elseif e.type == "pointer_leave" then
+		elseif e.discriminator == "pointer_leave" then
 			has_pointer = false
 			input:leave()
-		elseif e.type == "pointer_button" then
+		elseif e.discriminator == "pointer_button" then
 			button(e)
-		elseif e.type == "scroll" then
+		elseif e.discriminator == "scroll" then
 			local steps, across, shift, ctrl = e.steps_y, e.steps_x, win:modifiers()
 			local dx, dy = across and across * STEP or e.dx / win.scale, steps and steps * STEP or e.dy / win.scale
 			-- As in browsers.
 			if shift and dx == 0 then dx, dy = dy, 0 end
 			input:wheel(e.x / win.scale, e.y / win.scale, dy, dx, ctrl)
-		elseif e.type == "key" then
+		elseif e.discriminator == "key" then
 			local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
 			--: is(key, controls.Key)
 			if not input:keeps(key) and key_for_all(e) then return end
@@ -527,7 +527,7 @@ local function open_one(system, o, where, heard, uses, native)
 			if not is_taken and (e.key == "menu" or e.key == "f10" and e.shift) and not key.is_repeat then open_menu(win.w / 2, win.h / 2) end
 			local above = overlay
 			if not is_taken and not (above and above.on_unhandled_key(e)) and with then with.on_unhandled_event(e) end
-		elseif e.type == "ime" then
+		elseif e.discriminator == "ime" then
 			local field = input:field()
 			if field then
 				typing.get_editor(field):ime(update_of(e))
@@ -661,13 +661,13 @@ local function open_one(system, o, where, heard, uses, native)
 	local function stand(before)
 		--: is(before, Stands)
 		--: returns()
-		if before.has_keyboard then handle({ type = "focus", focused = true }) end
+		if before.has_keyboard then handle({ discriminator = "focus", focused = true }) end
 		local x, y = before.x, before.y
-		if x and y then handle({ type = "pointer_move", x = x, y = y }) end
+		if x and y then handle({ discriminator = "pointer_move", x = x, y = y }) end
 	end
 	shown.rest = function()
-		if has_keyboard then handle({ type = "focus", focused = false }) end
-		if has_pointer then handle({ type = "pointer_leave" }) end
+		if has_keyboard then handle({ discriminator = "focus", focused = false }) end
+		if has_pointer then handle({ discriminator = "pointer_leave" }) end
 		close_menu()
 		local hide = with and with.hide
 		if hide then hide() end
@@ -715,7 +715,7 @@ function Windows:problem_with(where)
 	if one then return one.win:problem_with(where) end
 	local problem = self.system.problem_with_window
 	if problem then return problem(where) end
-	return where.is == "pinned" and "here are only ordinary windows" or nil
+	return where.discriminator == "pinned" and "here are only ordinary windows" or nil
 end
 
 -- What is shown in a window, apart from the window: so that something else can be shown there, and this again later.
@@ -913,13 +913,13 @@ local function goes_on(self, shown, e)
 	if not heir then return false end
 	if heir.shown == shown then
 		local has_focus = false
-		if e.type == "focus" then has_focus = e.focused else
+		if e.discriminator == "focus" then has_focus = e.focused else
 			-- Only that ends it.
 		end
 		if has_focus then self.heir = nil end
 		return false
 	end
-	if e.type ~= "key" then return false end
+	if e.discriminator ~= "key" then return false end
 	local inside = heir.shown.inside
 	if not inside or self.system.now_ms() > heir.until_ms then
 		self.heir = nil

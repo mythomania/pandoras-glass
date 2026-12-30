@@ -92,7 +92,7 @@ function M.open(options)
 		--: is(name, String); is(list, List(Value)); is(is_change, Boolean); is(told, results.ResultCallback(List(Value)))
 		--: returns(Running)
 		local server = options.server
-		if server and not exists(server.socket) then return results.deliver_later(options.tools, told, { is = "not now", error_message = "the sound server isn't there" }) end
+		if server and not exists(server.socket) then return results.deliver_later(options.tools, told, { discriminator = "not now", error_message = "the sound server isn't there" }) end
 		if not server and not exists(CARDS) then return results.deliver_later(options.tools, told, results.failed("this computer has no sound card")) end
 		local own, why = library, nil
 		if not own then own, why = start() end
@@ -108,20 +108,20 @@ function M.open(options)
 		own:call(name, list, function(got, trouble)
 			if got then return tell(results.success(got)) end
 			local text, kind = trouble and trouble.text or "", trouble and trouble.discriminator or ""
-			if trouble and IN_USE[trouble.code] then tell({ is = "not now", error_message = text })
+			if trouble and IN_USE[trouble.code] then tell({ discriminator = "not now", error_message = text })
 			elseif kind ~= "gone" or not was_there then tell(results.failed(text))
-			elseif is_change then tell({ is = "unclear", error_message = text })
-			else tell({ is = "not now", error_message = text }) end
+			elseif is_change then tell({ discriminator = "unclear", error_message = text })
+			else tell({ discriminator = "not now", error_message = text }) end
 		end)
 		-- A change can't be taken back, so what became of it is told.
-		return { cancel = function() if not is_change then tell({ is = "stopped" }) end end }
+		return { cancel = function() if not is_change then tell({ discriminator = "stopped" }) end end }
 	end
 	local function hearer(f)
 		--: is(f, Function({ List(Value) }, {}))
 		--: returns(values.CallbackReference)
 		last = last + 1
 		hearers[last] = f
-		return { kind = "hearer", id = last }
+		return { discriminator = "hearer", id = last }
 	end
 	local function forget(one)
 		--: is(one, values.CallbackReference)
@@ -160,13 +160,13 @@ end
 function M.fields_of(value)
 	--: is(value, Optional(Value))
 	--: returns(values.Fields)
-	if type(value) == "table" and value.kind == "fields" then return value end
-	return { kind = "fields", fields = {} }
+	if type(value) == "table" and value.discriminator == "fields" then return value end
+	return { discriminator = "fields", fields = {} }
 end
 function M.items_of(value)
 	--: is(value, Optional(Value))
 	--: returns(List(Value))
-	if type(value) == "table" and value.kind == "items" then return value.items end
+	if type(value) == "table" and value.discriminator == "items" then return value.items end
 	return {}
 end
 

@@ -105,15 +105,15 @@ return function(o)
 			if there then return hear(there) end
 			if type(size) ~= "number" or size > o.most_bytes then return hear(results.failed("The file is too large.")) end
 			reach.call(file_at, "read", nil, function(got)
-				local value = got.is == "done" and got.value.value or nil
+				local value = got.discriminator == "done" and got.value.value or nil
 				if type(value) ~= "string" then return hear(results.failed("Can't read the file.")) end
 				local result = results.success(value) --: is(result, results.Result(String))
 				content = result
 				hear(result)
 			end)
 		end
-		reach.call(file_at, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
-			local begins = got.is == "done" and got.value.value or nil
+		reach.call(file_at, "read_part", { discriminator = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
+			local begins = got.discriminator == "done" and got.value.value or nil
 			if type(begins) ~= "string" then return done() end
 			local last = 0
 			local function ask()
@@ -245,7 +245,7 @@ return function(o)
 		asked[at] = true
 		reach.find_resource(at, function(found)
 			-- One that isn't there isn't asked for again at each frame.
-			if found.is ~= "done" then return end
+			if found.discriminator ~= "done" then return end
 			local own, seen = thing.read(o.types, found.value.type_name, found.value.value), found.value.address
 			if not own then return end
 			asked[at] = nil

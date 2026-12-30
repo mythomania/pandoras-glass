@@ -221,7 +221,7 @@ function M.new(o)
 		running = running + 1
 		o.find_file(one.where, one.name, function(file)
 			if not file then return done(NONE, "failed") end
-			reader.read(file, one.name, function(got) if got.is == "done" then done(only_wanted(got.value or NONE), "read") else done(NONE, "failed") end end)
+			reader.read(file, one.name, function(got) if got.discriminator == "done" then done(only_wanted(got.value or NONE), "read") else done(NONE, "failed") end end)
 		end)
 	end
 	go_on = function()

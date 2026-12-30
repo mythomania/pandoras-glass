@@ -301,8 +301,8 @@ return function(tools, reach)
 			--: returns()
 			if is_over then return end
 			over()
-			if is_committed then return told({ is = "unclear", error_message = why }) end
-			told({ is = "not now", error_message = why, again_in_ms = nil })
+			if is_committed then return told({ discriminator = "unclear", error_message = why }) end
+			told({ discriminator = "not now", error_message = why, again_in_ms = nil })
 		end
 		late = function() lost("the desktop doesn't answer") end
 		tools.schedule(late, tools.now_ms() + PATIENCE_MS)
@@ -318,8 +318,8 @@ return function(tools, reach)
 		return { cancel = function()
 			if is_over then return end
 			over()
-			if is_committed then return told({ is = "unclear", error_message = "it was stopped on the way" }) end
-			told({ is = "stopped" })
+			if is_committed then return told({ discriminator = "unclear", error_message = "it was stopped on the way" }) end
+			told({ discriminator = "stopped" })
 		end }
 	end
 
@@ -345,7 +345,7 @@ return function(tools, reach)
 				if by_name[one.screen.name] then return refuse(one.screen.name .. " is there twice") end
 				if own ~= serial then
 					over()
-					return told({ is = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil })
+					return told({ discriminator = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil })
 				end
 				by_name[one.screen.name] = one
 			end
@@ -353,7 +353,7 @@ return function(tools, reach)
 				local said = HEARD_OF_CONFIGURATION[number]
 				over()
 				if said == "succeeded" then return told(results.success_without_value) end
-				if said == "cancelled" then return told({ is = "not now", error_message = "the screens have changed meanwhile", again_in_ms = nil }) end
+				if said == "cancelled" then return told({ discriminator = "not now", error_message = "the screens have changed meanwhile", again_in_ms = nil }) end
 				told(results.failed("the desktop can't show that"))
 			end)
 			connection.say(connection.manager(), SAY.create, wire.u32(own) .. wire.u32(serial))

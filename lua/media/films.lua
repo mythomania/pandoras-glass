@@ -24,12 +24,12 @@ local max, min = math.max, math.min
 local M = {}
 
 --: Line = { at_seconds = Number, seconds = Optional(Number), text = results.Content(String) }
---: TextLines = { is = "lines", lines = List(Line) }
+--: TextLines = { discriminator = "lines", lines = List(Line) }
 --: Between = { from_seconds = Number, to_seconds = Number }
---: GivenTexts = { is = "given", read = results.ReadOnly(Function({ Between, results.ResultCallback(List(Line)) }, { results.Operation })) }
---: TextsInTime = { is = "in time", texts = Texts, from_seconds = Number }
+--: GivenTexts = { discriminator = "given", read = results.ReadOnly(Function({ Between, results.ResultCallback(List(Line)) }, { results.Operation })) }
+--: TextsInTime = { discriminator = "in time", texts = Texts, from_seconds = Number }
 --: TextsPart = { texts = Texts, seconds = Number }
---: TextSequence = { is = "sequence", parts = List(TextsPart) }
+--: TextSequence = { discriminator = "sequence", parts = List(TextsPart) }
 --: Texts = OneOf(TextLines, GivenTexts, TextsInTime, TextSequence)
 --: Track = { sound = sounds.Sound, language = Optional(String), title = Optional(String) }
 --: Subtitles = { texts = Texts, language = Optional(String), title = Optional(String) }
@@ -46,7 +46,7 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 	--: is(fail, Function({ results.ErrorResult }, {}))
 	--: is(next_, Function({ List(Line) }, {}))
 	--: returns()
-	if texts.is == "lines" then
+	if texts.discriminator == "lines" then
 		local out = {} --: is(out, List(Line))
 		for i, line in ipairs(texts.lines) do
 			local following = texts.lines[i + 1]
@@ -54,12 +54,12 @@ local function collect(tools, steps, texts, from, to, fail, next_)
 			if line.at_seconds < to and line.at_seconds + seconds > from then out[#out + 1] = line end
 		end
 		return next_(out)
-	elseif texts.is == "given" then
+	elseif texts.discriminator == "given" then
 		steps.set_current_operation(texts.read({ from_seconds = from, to_seconds = to }, function(result)
-			if result.is ~= "done" then return fail(result) end
+			if result.discriminator ~= "done" then return fail(result) end
 			next_(result.value)
 		end))
-	elseif texts.is == "in time" then
+	elseif texts.discriminator == "in time" then
 		local shift = texts.from_seconds
 		collect(tools, steps, texts.texts, from + shift, to + shift, fail, function(lines)
 			local out = {} --: is(out, List(Line))
@@ -100,7 +100,7 @@ function M.lines_between(tools, texts, from_seconds, to_seconds, told)
 	local steps, is_over = results.create_operation_sequence(), false
 	-- What is there already is told after this has returned, too.
 	steps.set_current_operation(results.deliver_later(tools, function(started)
-		if started.is ~= "done" then return told(started) end
+		if started.discriminator ~= "done" then return told(started) end
 		collect(tools, steps, texts, from_seconds, to_seconds, function(trouble) told(trouble) end, function(lines)
 			if is_over then return end
 			is_over = true
@@ -123,16 +123,16 @@ function M.trim_video(film, from_seconds, to_seconds)
 	--: is(chapters, List(Chapter))
 	--: is(before, Optional(Chapter))
 	for i, track in ipairs(film.sounds) do
-		tracks[i] = { sound = { is = "sequence", parts = { { sound = { is = "in time", sound = track.sound, from_seconds = from, speed = nil }, seconds = seconds } } }, language = track.language, title = track.title }
+		tracks[i] = { sound = { discriminator = "sequence", parts = { { sound = { discriminator = "in time", sound = track.sound, from_seconds = from, speed = nil }, seconds = seconds } } }, language = track.language, title = track.title }
 	end
 	for i, one in ipairs(film.subtitles) do
-		subtitles[i] = { texts = { is = "sequence", parts = { { texts = { is = "in time", texts = one.texts, from_seconds = from }, seconds = seconds } } }, language = one.language, title = one.title }
+		subtitles[i] = { texts = { discriminator = "sequence", parts = { { texts = { discriminator = "in time", texts = one.texts, from_seconds = from }, seconds = seconds } } }, language = one.language, title = one.title }
 	end
 	for _, chapter in ipairs(film.chapters) do
 		if chapter.at_seconds <= from then before = chapter elseif chapter.at_seconds < to then chapters[#chapters + 1] = { at_seconds = chapter.at_seconds - from, title = chapter.title } end
 	end
 	if before then table.insert(chapters, 1, { at_seconds = 0, title = before.title }) end
-	return { seconds = seconds, picture = picture and { is = "sequence", parts = { { picture = { is = "in time", picture = picture, from_seconds = from, speed = 1 }, seconds = seconds } } } or nil,
+	return { seconds = seconds, picture = picture and { discriminator = "sequence", parts = { { picture = { discriminator = "in time", picture = picture, from_seconds = from, speed = 1 }, seconds = seconds } } } or nil,
 		pictures_per_second = film.pictures_per_second, sounds = tracks, subtitles = subtitles, chapters = chapters, about = film.about, cover = film.cover }
 end
 
@@ -145,9 +145,9 @@ local function fitted(picture, frame)
 	if not own or own.width_px == frame.width_px and own.height_px == frame.height_px and own.left_px == frame.left_px and own.top_px == frame.top_px then return picture end
 	local times = min(frame.width_px / own.width_px, frame.height_px / own.height_px)
 	local width, height = max(1, math.floor(own.width_px * times + 0.5)), max(1, math.floor(own.height_px * times + 0.5))
-	local resized = times == 1 and picture or { is = "resized", picture = picture, width_px = width, height_px = height, kernel = nil, mixing = nil } --: is(resized, pictures.Picture)
+	local resized = times == 1 and picture or { discriminator = "resized", picture = picture, width_px = width, height_px = height, kernel = nil, mixing = nil } --: is(resized, pictures.Picture)
 	local now = pictures.frame_of(resized) or frame
-	return { is = "framed", left_px = frame.left_px, top_px = frame.top_px, width_px = frame.width_px, height_px = frame.height_px, picture = { is = "moved", picture = resized, mixing = nil,
+	return { discriminator = "framed", left_px = frame.left_px, top_px = frame.top_px, width_px = frame.width_px, height_px = frame.height_px, picture = { discriminator = "moved", picture = resized, mixing = nil,
 		right_px = math.floor(frame.left_px + (frame.width_px - width) / 2 - now.left_px + 0.5), down_px = math.floor(frame.top_px + (frame.height_px - height) / 2 - now.top_px + 0.5) } }
 end
 
@@ -161,17 +161,17 @@ local function two(a, b, fade)
 	--: is(tracks, List(Track))
 	--: is(subtitles, List(Subtitles))
 	--: is(chapters, List(Chapter))
-	local quiet = { is = "silence" } --: is(quiet, sounds.Sound)
+	local quiet = { discriminator = "silence" } --: is(quiet, sounds.Sound)
 	for i = 1, max(#a.sounds, #b.sounds) do
 		local first, second = a.sounds[i], b.sounds[i]
 		local one, other = first and first.sound or quiet, second and second.sound or quiet
-		local sound = fade > 0 and sounds.crossfaded(one, a.seconds, other, fade) or { is = "sequence", parts = { { sound = one, seconds = a.seconds }, { sound = other, seconds = nil } } } --: is(sound, sounds.Sound)
+		local sound = fade > 0 and sounds.crossfaded(one, a.seconds, other, fade) or { discriminator = "sequence", parts = { { sound = one, seconds = a.seconds }, { sound = other, seconds = nil } } } --: is(sound, sounds.Sound)
 		tracks[i] = { sound = sound, language = first and first.language or second and second.language or nil, title = first and first.title or second and second.title or nil }
 	end
 	for i = 1, max(#a.subtitles, #b.subtitles) do
 		local first, second = a.subtitles[i], b.subtitles[i]
-		local none = { is = "lines", lines = {} } --: is(none, Texts)
-		subtitles[i] = { texts = { is = "sequence", parts = { { texts = first and first.texts or none, seconds = begin }, { texts = second and second.texts or none, seconds = b.seconds } } },
+		local none = { discriminator = "lines", lines = {} } --: is(none, Texts)
+		subtitles[i] = { texts = { discriminator = "sequence", parts = { { texts = first and first.texts or none, seconds = begin }, { texts = second and second.texts or none, seconds = b.seconds } } },
 			language = first and first.language or second and second.language or nil, title = first and first.title or second and second.title or nil }
 	end
 	for _, chapter in ipairs(a.chapters) do if chapter.at_seconds < begin then chapters[#chapters + 1] = chapter end end
@@ -179,11 +179,11 @@ local function two(a, b, fade)
 	local first, second, picture = a.picture, b.picture, nil
 	--: is(picture, Optional(pictures.Picture))
 	if first or second then
-		local clear = { is = "color", color = { red = 0, green = 0, blue = 0, opacity = 1 } } --: is(clear, pictures.Picture)
+		local clear = { discriminator = "color", color = { red = 0, green = 0, blue = 0, opacity = 1 } } --: is(clear, pictures.Picture)
 		local frame = first and pictures.frame_of(first) or second and pictures.frame_of(second) or nil
 		local one, other = first or clear, second or clear
 		if frame then other = fitted(other, frame) end
-		picture = fade > 0 and pictures.crossfaded(one, a.seconds, other, fade) or { is = "sequence", parts = { { picture = one, seconds = a.seconds }, { picture = other, seconds = nil } } } --: is(picture, pictures.Picture)
+		picture = fade > 0 and pictures.crossfaded(one, a.seconds, other, fade) or { discriminator = "sequence", parts = { { picture = one, seconds = a.seconds }, { picture = other, seconds = nil } } } --: is(picture, pictures.Picture)
 	end
 	return { seconds = begin + b.seconds, picture = picture, pictures_per_second = a.pictures_per_second or b.pictures_per_second, sounds = tracks, subtitles = subtitles, chapters = chapters, about = a.about, cover = a.cover }
 end

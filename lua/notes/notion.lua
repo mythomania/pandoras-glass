@@ -68,9 +68,9 @@ end
 local function object(fields)
 	--: is(fields, schema.Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
-local NOTHING = { is = "null" } --: is(NOTHING, Json)
+local NOTHING = { discriminator = "null" } --: is(NOTHING, Json)
 
 local function is_day(text)
 	--: is(text, String)
@@ -113,20 +113,20 @@ local function said_by(column, value)
 	elseif kind == "select" or kind == "status" then text = schema.text(field(own, "name"))
 	elseif kind == "url" or kind == "email" or kind == "phone_number" then text = schema.text(own)
 	elseif kind == "multi_select" then
-		for _, one in ipairs(schema.items(own) or {}) do all[#all + 1] = { is = "text", name = name, text = schema.text(field(one, "name")) or "" } end
+		for _, one in ipairs(schema.items(own) or {}) do all[#all + 1] = { discriminator = "text", name = name, text = schema.text(field(one, "name")) or "" } end
 	elseif kind == "number" then
 		local number = schema.number(own)
-		if number then all[1] = { is = "number", name = name, number = number } end
-	elseif kind == "checkbox" then all[1] = { is = "yes or no", name = name, is_true = own == true }
+		if number then all[1] = { discriminator = "number", name = name, number = number } end
+	elseif kind == "checkbox" then all[1] = { discriminator = "yes or no", name = name, is_true = own == true }
 	elseif kind == "date" then
 		local start = schema.text(field(own, "start"))
 		-- One with an end is a span, which no property is.
 		if start and not schema.text(field(own, "end")) then
 			local seconds = times.seconds(start)
-			if seconds then all[1] = { is = "time", name = name, unix_seconds = seconds } else text = start end
+			if seconds then all[1] = { discriminator = "time", name = name, unix_seconds = seconds } else text = start end
 		end
 	end
-	if text and text ~= "" then all[1] = { is = "text", name = name, text = text } end
+	if text and text ~= "" then all[1] = { discriminator = "text", name = name, text = text } end
 	return all
 end
 
@@ -144,7 +144,7 @@ local function content_of(page, text, is_partial)
 	local all = { property.title(title_of(page)) }
 	--: is(all, List(property.Property))
 	for column, value in pairs(page.properties) do for _, one in ipairs(said_by(column, value)) do all[#all + 1] = one end end
-	if is_partial then all[#all + 1] = { is = "yes or no", name = PARTIAL, is_true = true } end
+	if is_partial then all[#all + 1] = { discriminator = "yes or no", name = PARTIAL, is_true = true } end
 	return header.serialize_note(all, text)
 end
 
@@ -160,7 +160,7 @@ local function rich(text)
 		items[#items + 1] = object({ type = "text", text = object({ content = text:sub(1, stop) }) })
 		text = text:sub(stop + 1)
 	end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 -- What a column has to be sent for these; none: it's emptied.
 local function value_for(kind, all)
@@ -171,14 +171,14 @@ local function value_for(kind, all)
 	if kind == "multi_select" then
 		local items = {}
 		--: is(items, List(Json))
-		for _, one in ipairs(all) do if one.is == "text" then items[#items + 1] = object({ name = one.text }) else return object({ [kind] = NOTHING }) end end
-		value = { is = "list", items = items }
-	elseif kind == "rich_text" then value = rich(first and first.is == "text" and first.text or "")
-	elseif kind == "checkbox" then value = first ~= nil and first.is == "yes or no" and first.is_true
+		for _, one in ipairs(all) do if one.discriminator == "text" then items[#items + 1] = object({ name = one.text }) else return object({ [kind] = NOTHING }) end end
+		value = { discriminator = "list", items = items }
+	elseif kind == "rich_text" then value = rich(first and first.discriminator == "text" and first.text or "")
+	elseif kind == "checkbox" then value = first ~= nil and first.discriminator == "yes or no" and first.is_true
 	elseif not first then value = NOTHING
-	elseif first.is == "number" then value = first.number
-	elseif first.is == "time" then value = object({ start = dates.write(first.unix_seconds) })
-	elseif first.is == "yes or no" then value = first.is_true
+	elseif first.discriminator == "number" then value = first.number
+	elseif first.discriminator == "time" then value = object({ start = dates.write(first.unix_seconds) })
+	elseif first.discriminator == "yes or no" then value = first.is_true
 	elseif kind == "select" or kind == "status" then value = object({ name = first.text })
 	elseif kind == "date" then value = object({ start = first.text })
 	else value = first.text end
@@ -205,7 +205,7 @@ local tag = { trigger_characters = "<", read = function(text, at, run)
 	local after = at + (name and more and #name + #more + 2 or 0)
 	local address = more and (" " .. more):match(' url="([^"]*)"')
 	if not name or not LEADS[name] or not more or not address or not run.can_link then return nil end
-	local function make(from_byte, to_byte) return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
+	local function make(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
 	--: is(make, markdown.MarkFactory)
 	if more:find("/%s*$") then
 		run.add_mark(make, at, at, after, after)
@@ -244,11 +244,11 @@ function M.open(options, told)
 		local count = 0
 		local function try()
 			--: returns()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			count = count + 1
 			steps.set_current_operation(start(function(answer, outcome)
 				if answer ~= nil then return next_(answer) end
-				local after_ms = outcome.is == "not now" and outcome.after_ms or nil
+				local after_ms = outcome.discriminator == "not now" and outcome.after_ms or nil
 				if after_ms and count < TRIES then return tools.schedule(try, tools.now_ms() + math.max(after_ms, 1)) end
 				fail(outcomes.error_result_from_outcome(outcome, is_change))
 			end))
@@ -261,14 +261,14 @@ function M.open(options, told)
 		--: is(steps, results.OperationSequence); is(key, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(service.Page), String, String }, {}))
 		--: returns()
 		steps.set_current_operation(service.get_page(connection, { page_id = key }, function(first, outcome)
-			if not first and outcome.is == "refused" then return next_(nil, "", "") end
+			if not first and outcome.discriminator == "refused" then return next_(nil, "", "") end
 			local function go_on(page)
 				--: is(page, service.Page)
 				--: returns()
 				ask(steps, false, fail, function(done) return service.get_markdown(connection, { page_id = key, markdown_version = "v2" }, done) end, function(got) next_(page, content_of(page, got.markdown, got.truncated), got.markdown) end)
 			end
 			if first then return go_on(first) end
-			if outcome.is ~= "not now" then return fail(outcomes.error_result_from_outcome(outcome, false)) end
+			if outcome.discriminator ~= "not now" then return fail(outcomes.error_result_from_outcome(outcome, false)) end
 			ask(steps, false, fail, function(done) return service.get_page(connection, { page_id = key }, done) end, go_on)
 		end))
 	end
@@ -344,7 +344,7 @@ function M.open(options, told)
 			local function finish(key)
 				--: is(key, String)
 				--: returns()
-				look_at(own, key, function(trouble) heard({ is = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(_, content) 					local wrote = { key = key, content = content } --: is(wrote, keepings.Wrote)
+				look_at(own, key, function(trouble) heard({ discriminator = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(_, content) 					local wrote = { key = key, content = content } --: is(wrote, keepings.Wrote)
 					heard(results.success(wrote))
 				end)
 			end
@@ -368,7 +368,7 @@ function M.open(options, told)
 				local function unclear(trouble)
 					--: is(trouble, results.ErrorResult)
 					--: returns()
-					heard({ is = "unclear", error_message = "a part of it was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
+					heard({ discriminator = "unclear", error_message = "a part of it was written, but then an error occurred: " .. results.error_message_from_result(trouble) })
 				end
 				local function put_properties(fail)
 					--: is(fail, Function({ results.ErrorResult }, {}))
@@ -413,13 +413,13 @@ function M.open(options, told)
 			local kind = column and KINDS[columns[column] or ""]
 			if not column or not kind then return "these pages don't have the column " .. one.name end
 			if kind == "text or time" then
-				if one.is == "time" then return nil end
-				if one.is ~= "text" or not is_day(one.text) then return one.name .. " is a day there, such as \"2026-12-26\", or a time" end
+				if one.discriminator == "time" then return nil end
+				if one.discriminator ~= "text" or not is_day(one.text) then return one.name .. " is a day there, such as \"2026-12-26\", or a time" end
 				return nil
 			end
-			if one.is ~= kind then return ("%s is a %s there"):format(one.name, kind) end
-			if one.is == "text" and one.text == "" then return one.name .. " can't be empty there" end
-			if one.is == "text" and (columns[column] == "select" or columns[column] == "multi_select" or columns[column] == "status") and one.text:find(",", 1, true) then return "a choice in Notion can't have a comma" end
+			if one.discriminator ~= kind then return ("%s is a %s there"):format(one.name, kind) end
+			if one.discriminator == "text" and one.text == "" then return one.name .. " can't be empty there" end
+			if one.discriminator == "text" and (columns[column] == "select" or columns[column] == "multi_select" or columns[column] == "status") and one.text:find(",", 1, true) then return "a choice in Notion can't have a comma" end
 			return nil
 		end, only_one = only_one, always = {}, shows_notes = false, has_days = false, to_dos = false }) })))
 	end)

@@ -8,5 +8,5 @@ return {
 	Vips = { start = { { "Vips.init", "pdog" } }, fails = { text = "Vips.error_buffer_copy" } },
 	-- wp_init registers WirePlumber's types. All of WpInitFlags but WP_INIT_SET_GLIB_LOG, which would send GLib's messages to PipeWire's log.
 	Wp = { start = { { "Wp.init", 7 } } },
-	Gst = { start = { { "Gst.init_check", { kind = "none" } } } },
+	Gst = { start = { { "Gst.init_check", { discriminator = "none" } } } },
 }

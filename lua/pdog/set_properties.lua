@@ -100,7 +100,7 @@ local MOST_FOUND = 20
 function M.format_property(one)
 	--: is(one, property.Property)
 	--: returns(String)
-	if one.is == "text" and one.name == TAG then return one.text end
+	if one.discriminator == "text" and one.name == TAG then return one.text end
 	return one.name .. ": " .. property_kind.format_value(one)
 end
 
@@ -109,7 +109,7 @@ function M.meant(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Property, Boolean)
 	if value == "" then return property.tag(name), true end
-	return { is = "text", name = name, text = value }, name == TAG
+	return { discriminator = "text", name = name, text = value }, name == TAG
 end
 
 function M.new(o)
@@ -161,9 +161,9 @@ function M.new(o)
 				return running
 			end
 			running = o.folder(place == "" and "/" or place).find_one(name, function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
-				if not entry or entry.is ~= "file" then return told(results.failed(NO_FILE)) end
+				if not entry or entry.discriminator ~= "file" then return told(results.failed(NO_FILE)) end
 				running = run(entry)
 			end)
 			return { cancel = function() running.cancel() end }
@@ -238,14 +238,14 @@ function M.new(o)
 				--: returns()
 				local one = come[j]
 				if not one then return go_on(i + 1) end
-				step.on.add_another(one, function(done) if done.is == "done" then put(j + 1) else hear(results.error_message_from_result(done)) end end)
+				step.on.add_another(one, function(done) if done.discriminator == "done" then put(j + 1) else hear(results.error_message_from_result(done)) end end)
 			end
 			local function take(j)
 				--: is(j, Number)
 				--: returns()
 				local one = gone[j]
 				if not one then return put(1) end
-				step.on.remove(one, function(done) if done.is == "done" then take(j + 1) else hear(results.error_message_from_result(done)) end end)
+				step.on.remove(one, function(done) if done.discriminator == "done" then take(j + 1) else hear(results.error_message_from_result(done)) end end)
 			end
 			take(1)
 		end
@@ -270,7 +270,7 @@ function M.new(o)
 			end
 			local on = of(one)
 			on.list(function(listed)
-				if listed.is ~= "done" then
+				if listed.discriminator ~= "done" then
 					told(nil, "Can't read the properties of “" .. one.name .. "”: " .. results.error_message_from_result(listed))
 					return finish()
 				end
@@ -299,7 +299,7 @@ function M.new(o)
 		local names, values, is_name, is_value = {}, { { value = "", label = "No value" } }, {}, {}
 		--: is(names, List(invoking.Choice)); is(values, List(invoking.Choice)); is(is_name, Set(String)); is(is_value, Set(String))
 		for _, one in ipairs(kept.list_recent_properties()) do
-			if one.is ~= "text" then continue
+			if one.discriminator ~= "text" then continue
 			else
 				local name = one.name == TAG and one.text or one.name
 				if not is_name[name] then names[#names + 1], is_name[name] = { value = name, label = name, secondary_text = one.name == TAG and "No value" or nil }, true end
@@ -404,8 +404,8 @@ function M.new(o)
 							return ended()
 						end
 						find(one.at, function(found)
-							if found.is == "there" and found.name ~= "" then one.item.label = found.name
-							elseif found.is == "gone" then one.item.secondary_text = "Missing · " .. (one.item.secondary_text or "") end
+							if found.discriminator == "there" and found.name ~= "" then one.item.label = found.name
+							elseif found.discriminator == "gone" then one.item.secondary_text = "Missing · " .. (one.item.secondary_text or "") end
 							name_from(i + 1)
 						end)
 					end

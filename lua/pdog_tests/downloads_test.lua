@@ -68,8 +68,8 @@ local function follow(world, download)
 	return own
 end
 local function until_(world, own, is)
-	world.run(function() return own.now and (own.now.is == is or own.now.is == "failed") end, function() return own.now and own.now.is .. " " .. own.now.why .. " " .. own.now.done_bytes or "nothing heard" end)
-	eq(own.now.is, is, own.now.why)
+	world.run(function() return own.now and (own.now.stage == is or own.now.stage == "failed") end, function() return own.now and own.now.stage .. " " .. own.now.why .. " " .. own.now.done_bytes or "nothing heard" end)
+	eq(own.now.stage, is, own.now.why)
 	return own.now
 end
 
@@ -99,11 +99,11 @@ function CHECKS.paused_and_going_on(world, own)
 	own.site.per_ms = 2000
 	local download = own.start("large.bin")
 	local heard = follow(world, download)
-	world.run(function() return heard.now and heard.now.done_bytes > 300000 end, function() return heard.now and heard.now.is .. " " .. heard.now.why .. " " .. heard.now.done_bytes .. " " .. table.concat(own.site.sent_from, ",") end)
+	world.run(function() return heard.now and heard.now.done_bytes > 300000 end, function() return heard.now and heard.now.stage .. " " .. heard.now.why .. " " .. heard.now.done_bytes .. " " .. table.concat(own.site.sent_from, ",") end)
 	world.value(download.pause)
 	local paused = until_(world, heard, "paused")
 	assert(paused.done_bytes >= 300000 and paused.done_bytes < #content, paused.done_bytes)
-	eq(world.value(download.read_state).is, "paused")
+	eq(world.value(download.read_state).stage, "paused")
 	own.restart()
 	local again = world.value(own.downloads.list)
 	eq(#again, 1)
@@ -140,7 +140,7 @@ function CHECKS.removed_before_it_is_complete(world, own)
 end
 
 function CHECKS.what_goes_wrong(world, own)
-	eq(world.ask(function(told) return own.downloads.start("nothing at all", told) end).is, "failed")
+	eq(world.ask(function(told) return own.downloads.start("nothing at all", told) end).discriminator, "failed")
 	local content = made_up(400000, 4)
 	own.site.files["/cut.bin"] = { content = content, etag = '"1"', cut_after = 150000 }
 	own.site.files["/busy.bin"] = { content = "x", etag = '"1"', is_busy = true }
@@ -149,10 +149,10 @@ function CHECKS.what_goes_wrong(world, own)
 	until_(world, follow(world, own.start("busy.bin")), "complete")
 	local missing = own.start("missing.bin")
 	local heard = follow(world, missing)
-	world.run(function() return heard.now and heard.now.is == "failed" end)
+	world.run(function() return heard.now and heard.now.stage == "failed" end)
 	own.site.files["/missing.bin"] = { content = "there now", etag = '"1"' }
 	world.value(missing.go_on)
-	world.run(function() return heard.now.is == "complete" end)
+	world.run(function() return heard.now.stage == "complete" end)
 	eq(own.there.read("missing.bin"), "there now")
 	-- Nothing is written over.
 	own.site.files["/missing.bin"].content = "another"

@@ -175,7 +175,7 @@ function M.sheets(root)
 		--: is(list, List(css.Rule))
 		--: returns()
 		for _, one in ipairs(list) do
-			if one.is == "style" then
+			if one.discriminator == "style" then
 				local says, all = says_of(one.declarations), selectors.read(one.prelude) or {}
 				for _, selector in ipairs(#says > 0 and all or {}) do
 					local kind, name = selectors.key(selector)

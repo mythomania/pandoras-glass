@@ -158,7 +158,7 @@ local function list_properties(found)
 	local function add(name, text)
 		--: is(name, String); is(text, Optional(String))
 		--: returns()
-		if text and text ~= "" then out[#out + 1] = { is = "text", name = name, text = text:sub(1, 1000):gsub("[\192-\255]?[\128-\191]*$", "") } end
+		if text and text ~= "" then out[#out + 1] = { discriminator = "text", name = name, text = text:sub(1, 1000):gsub("[\192-\255]?[\128-\191]*$", "") } end
 	end
 	local elf, pe = found.elf, found.pe
 	if elf then
@@ -193,7 +193,7 @@ local function read(file, name, told)
 		--: is(at, Number); is(count, Number); is(give, Function({ String }, {}))
 		if is_over then return end
 		steps.set_current_operation(file.read_part({ from_byte = at, count_bytes = count }, function(got)
-			if got.is == "done" then return give(got.value) end
+			if got.discriminator == "done" then return give(got.value) end
 			is_over = true
 			told(got)
 		end))
@@ -224,7 +224,7 @@ function M.new(o)
 		--: is(file, files.File); is(name, Optional(String)); is(told, results.ResultCallback(Optional(Shown)))
 		--: returns(results.Operation)
 		return read(file, name, function(read_)
-			if read_.is ~= "done" then return told(read_) end
+			if read_.discriminator ~= "done" then return told(read_) end
 			local found = read_.value
 			local elf, pe = found and found.elf, found and found.pe
 			told(results.success(elf and show_elf(elf, o.file_exists) or pe and show_pe(pe) or nil))
@@ -234,7 +234,7 @@ function M.new(o)
 		--: is(file, files.File); is(told, results.ResultCallback(Optional(String)))
 		--: returns(results.Operation)
 		return read(file, nil, function(read_)
-			if read_.is ~= "done" then return told(results.success(nil)) end
+			if read_.discriminator ~= "done" then return told(results.success(nil)) end
 			local found = read_.value
 			local pe = found and found.pe
 			told(results.success(pe and pe.icon or nil))
@@ -249,8 +249,8 @@ function M.new(o)
 			if not name or not is_named(name) and name:find(".", 2, true) then return others.read(file, name, told) end
 			return read(file, name, function(read_)
 				-- Without them, the file can still be found by its name.
-				if read_.is == "failed" then return told(results.success(nil)) end
-				if read_.is ~= "done" then return told(read_) end
+				if read_.discriminator == "failed" then return told(results.success(nil)) end
+				if read_.discriminator ~= "done" then return told(read_) end
 				local found = read_.value
 				if not found then return others.read(file, name, told) end
 				told(results.success(list_properties(found)))

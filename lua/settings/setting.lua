@@ -31,18 +31,18 @@ local results = require("results")
 local M = {}
 
 --: local Running = results.Operation
---: YesOrNoValue = { is = "yes or no", yes = Boolean }
---: NumberValue = { is = "number", number = Number }
---: TextValue = { is = "text", text = results.Content(String) }
---: TextsValue = { is = "texts", texts = List(results.Content(String)) }
---: OtherValue = { is = "other", written = results.Content(String) }
+--: YesOrNoValue = { discriminator = "yes or no", yes = Boolean }
+--: NumberValue = { discriminator = "number", number = Number }
+--: TextValue = { discriminator = "text", text = results.Content(String) }
+--: TextsValue = { discriminator = "texts", texts = List(results.Content(String)) }
+--: OtherValue = { discriminator = "other", written = results.Content(String) }
 --: Value = OneOf(YesOrNoValue, NumberValue, TextValue, TextsValue, OtherValue)
---: AllowedYesOrNo = { is = "yes or no" }
---: AllowedNumber = { is = "number", least = Optional(Number), most = Optional(Number), is_whole = Boolean }
---: AllowedChoice = { is = "choice", choices = List(String) }
---: AllowedText = { is = "text" }
---: AllowedTexts = { is = "texts", choices = Optional(List(String)) }
---: AllowedAnything = { is = "anything" }
+--: AllowedYesOrNo = { discriminator = "yes or no" }
+--: AllowedNumber = { discriminator = "number", least = Optional(Number), most = Optional(Number), is_whole = Boolean }
+--: AllowedChoice = { discriminator = "choice", choices = List(String) }
+--: AllowedText = { discriminator = "text" }
+--: AllowedTexts = { discriminator = "texts", choices = Optional(List(String)) }
+--: AllowedAnything = { discriminator = "anything" }
 --: Allowed = OneOf(AllowedYesOrNo, AllowedNumber, AllowedChoice, AllowedText, AllowedTexts, AllowedAnything)
 --: Moment = OneOf("now", "when the program starts again", "after the next login", "after the next start of the computer", "nobody knows")
 --: Changed = { takes_effect = Moment, is_overruled = Boolean }
@@ -56,11 +56,11 @@ function M.is_same_value(a, b)
 	--: is(a, Value)
 	--: is(b, Value)
 	--: returns(Boolean)
-	if a.is == "yes or no" then return b.is == "yes or no" and a.yes == b.yes
-	elseif a.is == "number" then return b.is == "number" and a.number == b.number
-	elseif a.is == "text" then return b.is == "text" and a.text == b.text
-	elseif a.is == "other" then return b.is == "other" and a.written == b.written end
-	if b.is ~= "texts" or #a.texts ~= #b.texts then return false end
+	if a.discriminator == "yes or no" then return b.discriminator == "yes or no" and a.yes == b.yes
+	elseif a.discriminator == "number" then return b.discriminator == "number" and a.number == b.number
+	elseif a.discriminator == "text" then return b.discriminator == "text" and a.text == b.text
+	elseif a.discriminator == "other" then return b.discriminator == "other" and a.written == b.written end
+	if b.discriminator ~= "texts" or #a.texts ~= #b.texts then return false end
 	for i, one in ipairs(a.texts) do if b.texts[i] ~= one then return false end end
 	return true
 end
@@ -85,23 +85,23 @@ function M.problem_of(value, allowed)
 	--: is(value, Value)
 	--: is(allowed, Allowed)
 	--: returns(Optional(String))
-	if allowed.is == "anything" or value.is == "other" then return nil end
-	if allowed.is == "yes or no" then
-		if value.is ~= "yes or no" then return "it can only be yes or no" end
-	elseif allowed.is == "number" then
-		if value.is ~= "number" then return "it has to be a number" end
+	if allowed.discriminator == "anything" or value.discriminator == "other" then return nil end
+	if allowed.discriminator == "yes or no" then
+		if value.discriminator ~= "yes or no" then return "it can only be yes or no" end
+	elseif allowed.discriminator == "number" then
+		if value.discriminator ~= "number" then return "it has to be a number" end
 		local number, least, most = value.number, allowed.least, allowed.most
 		if number ~= number then return "it has to be a number" end
 		if allowed.is_whole and number % 1 ~= 0 then return "it has to be a whole number" end
 		if least and number < least then return ("it can't be less than %s"):format(least) end
 		if most and number > most then return ("it can't be more than %s"):format(most) end
-	elseif allowed.is == "text" then
-		if value.is ~= "text" then return "it has to be a text" end
-	elseif allowed.is == "choice" then
-		if value.is ~= "text" then return "it has to be one of the choices" end
+	elseif allowed.discriminator == "text" then
+		if value.discriminator ~= "text" then return "it has to be a text" end
+	elseif allowed.discriminator == "choice" then
+		if value.discriminator ~= "text" then return "it has to be one of the choices" end
 		if not has(allowed.choices, value.text) then return "there is no such choice: " .. value.text end
 	else
-		if value.is ~= "texts" then return "it has to be a list of texts" end
+		if value.discriminator ~= "texts" then return "it has to be a list of texts" end
 		local choices = allowed.choices
 		for _, one in ipairs(value.texts) do
 			if choices and not has(choices, one) then return "there is no such choice: " .. one end
@@ -117,7 +117,7 @@ function M.get_setting(list, name, told)
 	--: returns(Running)
 	return results.list_all(list.list, function(result)
 		--: is(result, results.Result(List(Setting)))
-		if result.is ~= "done" then return told(result) end
+		if result.discriminator ~= "done" then return told(result) end
 		for _, one in ipairs(result.value) do if one.name == name then return told(results.success(one)) end end
 		told(results.failed("there is no such setting: " .. name))
 	end)
@@ -132,7 +132,7 @@ local function typed(setting, read, write)
 		--: is(told, results.ResultCallback(Optional(T)))
 		return setting.find_state(function(result)
 			--: is(result, results.Result(State))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local state = result.value
 			local from = state.comes_from
 			local value = state.in_effect or from and from.value or state.default
@@ -145,42 +145,42 @@ end
 function M.as_yes_or_no(setting)
 	--: is(setting, Setting)
 	--: returns(Optional(Typed(Boolean)))
-	if setting.allowed.is ~= "yes or no" then return nil end
+	if setting.allowed.discriminator ~= "yes or no" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
-		if value.is == "yes or no" then return value.yes end
+		if value.discriminator == "yes or no" then return value.yes end
 		return nil
-	end, function(yes) return { is = "yes or no", yes = yes } end)
+	end, function(yes) return { discriminator = "yes or no", yes = yes } end)
 end
 function M.as_number(setting)
 	--: is(setting, Setting)
 	--: returns(Optional(Typed(Number)))
-	if setting.allowed.is ~= "number" then return nil end
+	if setting.allowed.discriminator ~= "number" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
-		if value.is == "number" then return value.number end
+		if value.discriminator == "number" then return value.number end
 		return nil
-	end, function(number) return { is = "number", number = number } end)
+	end, function(number) return { discriminator = "number", number = number } end)
 end
 function M.as_text(setting)
 	--: is(setting, Setting)
 	--: returns(Optional(Typed(String)))
-	if setting.allowed.is ~= "text" and setting.allowed.is ~= "choice" then return nil end
+	if setting.allowed.discriminator ~= "text" and setting.allowed.discriminator ~= "choice" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
-		if value.is == "text" then return value.text end
+		if value.discriminator == "text" then return value.text end
 		return nil
-	end, function(text) return { is = "text", text = text } end)
+	end, function(text) return { discriminator = "text", text = text } end)
 end
 function M.as_texts(setting)
 	--: is(setting, Setting)
 	--: returns(Optional(Typed(List(String))))
-	if setting.allowed.is ~= "texts" then return nil end
+	if setting.allowed.discriminator ~= "texts" then return nil end
 	return typed(setting, function(value)
 		--: is(value, Value)
-		if value.is == "texts" then return value.texts end
+		if value.discriminator == "texts" then return value.texts end
 		return nil
-	end, function(texts) return { is = "texts", texts = texts } end)
+	end, function(texts) return { discriminator = "texts", texts = texts } end)
 end
 
 return M

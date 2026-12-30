@@ -123,7 +123,7 @@ function M.new(o)
 		if not reader then return told(nil, {}, nil) end
 		around.read_again(function(content)
 			--: is(content, results.Result(String))
-			if content.is ~= "done" then return told(nil, {}, results.error_message_from_result(content)) end
+			if content.discriminator ~= "done" then return told(nil, {}, results.error_message_from_result(content)) end
 			M.apply_edits(o.tools, reader, content.value, edits, told)
 		end)
 	end, read = function(around, format, text, told)
@@ -132,7 +132,7 @@ function M.new(o)
 		around.read_again(function(content)
 			--: is(content, results.Result(String))
 			if is_stopped then return end
-			if content.is ~= "done" then return told(nil, results.error_message_from_result(content)) end
+			if content.discriminator ~= "done" then return told(nil, results.error_message_from_result(content)) end
 			stop = read(format, content.value, told)
 		end)
 		return function()

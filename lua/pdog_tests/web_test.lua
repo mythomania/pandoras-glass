@@ -116,7 +116,7 @@ end
 local function things_of(songs)
 	--: is(songs, Songs)
 	--: returns(lines.Things)
-	local get = { kind = "read", prepare = function(given)
+	local get = { discriminator = "read", prepare = function(given)
 		values.count(given, 1)
 		local id = values.text(given[1])
 		return function()
@@ -128,7 +128,7 @@ local function things_of(songs)
 		end
 	end }
 	--: is(get, lines.Reading)
-	local rename = { kind = "change", prepare = function(given)
+	local rename = { discriminator = "change", prepare = function(given)
 		values.count(given, 2)
 		local id, to = values.text(given[1]), values.text(given[2])
 		return function(ended)
@@ -153,7 +153,7 @@ local function things_of(songs)
 		end
 	end }
 	--: is(rename, lines.Changing)
-	local all = { kind = "ask", prepare = function(given)
+	local all = { discriminator = "ask", prepare = function(given)
 		values.count(given, 0)
 		return function(answer) songs.waiting[#songs.waiting + 1] = answer end
 	end }

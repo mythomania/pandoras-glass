@@ -81,7 +81,7 @@ local M = {}
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- told_by: a version, as below; nil: unknown.
@@ -95,7 +95,7 @@ end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 local function all_in(folder_at, names)
@@ -135,7 +135,7 @@ function M.new(o)
 		--: returns()
 		if at:find("#", 1, true) then return told(object({ at = at }), "") end
 		reach.find_resource(at, function(found)
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			told(object({ at = found.value.address }), "")
 		end)
 	end
@@ -153,7 +153,7 @@ function M.new(o)
 			--: is(free, String); is(number, Number)
 			--: returns()
 			reach.call(folder_at, "find_one", free, function(found)
-				if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+				if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 				if values.is_nil(found.value.value) then return told(free, "") end
 				try(before .. " " .. number + 1 .. after, number + 1)
 			end)
@@ -165,7 +165,7 @@ function M.new(o)
 	local function why_not(folder_at, name, why, told)
 		--: is(folder_at, String); is(name, String); is(why, String); is(told, Told)
 		--: returns()
-		reach.find_resource(thing.in_folder(reach, folder_at, name), function(there) told(there.is == "done" and "“" .. name .. "” already exists." or why) end)
+		reach.find_resource(thing.in_folder(reach, folder_at, name), function(there) told(there.discriminator == "done" and "“" .. name .. "” already exists." or why) end)
 	end
 
 	-- The thing that is at an address now, and the address with its version.
@@ -174,7 +174,7 @@ function M.new(o)
 		--: is(told, Function({ Optional(Thing), String }, {}))
 		--: returns()
 		reach.find_resource(at, function(found)
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			local one = thing.read(types, found.value.type_name, found.value.value)
 			if not one then return told(nil, "This type of item isn't supported.") end
 			one.address, one.versioned_address = thing.strip_version(at), found.value.address
@@ -200,9 +200,9 @@ function M.new(o)
 			local at = thing.strip_version(seen)
 			reach.find_resource(at, function(found)
 				-- It can't be checked right now, for example without a connection.
-				if found.is ~= "done" and found.is ~= "failed" then return told(why) end
+				if found.discriminator ~= "done" and found.discriminator ~= "failed" then return told(why) end
 				o.another(at)
-				told(found.is == "done" and "“" .. name .. "” has changed on disk. Nothing was done."
+				told(found.discriminator == "done" and "“" .. name .. "” has changed on disk. Nothing was done."
 					or "“" .. name .. "” no longer exists.")
 			end)
 		end)
@@ -285,7 +285,7 @@ function M.new(o)
 				end)
 			end
 			reach.call(seen, "move_to", object({ folder = folder, name = to_name }), function(moved)
-				if moved.is == "done" then return moved_there(nil) end
+				if moved.discriminator == "done" then return moved_there(nil) end
 				local why = results.error_message_from_result(moved)
 				look(seen, function(one)
 					local running = one and files.carry(one, to_place, to_name, why, function(wrong, losses)
@@ -736,14 +736,14 @@ function M.new(o)
 		add_all({ { name = name, is_folder = false, write = function(free, written)
 			if type(content) ~= "string" then return content(folder_at, free, written) end
 			reach.call(folder_at, "add_file", object({ name = free, content = content }), function(result)
-				if result.is ~= "done" then return why_into(folder_at, results.error_message_from_result(result), written) end
+				if result.discriminator ~= "done" then return why_into(folder_at, results.error_message_from_result(result), written) end
 				local all = properties or {}
 				if #all == 0 then return written(nil) end
 				look(thing.in_folder(reach, thing.strip_version(folder_at), free), function(new)
 					in_turn(#all, function(i, done)
 						local one, file = all[i], new and thing.find_part_of_type(types, new, "files.file.File")
 						if not one or not file or not file.can.set_property then return done(nil) end
-						reach.call(file.address, "set_property", object({ is = "text", name = one.name, text = one.text }), function() done(nil) end)
+						reach.call(file.address, "set_property", object({ discriminator = "text", name = one.name, text = one.text }), function() done(nil) end)
 					end, written)
 				end)
 			end)
@@ -758,7 +758,7 @@ function M.new(o)
 		local file = thing.find_part_of_type(types, one, "files.file.File")
 		if not file then return told("Only files can be copied between these places.", nil) end
 		reach.call(file.address, "read", nil, function(read)
-			local content = read.is == "done" and read.value.value or nil
+			local content = read.discriminator == "done" and read.value.value or nil
 			if type(content) ~= "string" then return told("Can't read the file.", nil) end
 			add(one.name, content, folder_at, function(change, why, at)
 				if not change then return told(why, nil) end
@@ -887,16 +887,16 @@ function M.new(o)
 		local out = {} --: is(out, List(invoking.Param))
 		if not takes then return out end
 		-- A password is asked for as a text that isn't shown while it's typed.
-		if takes.is == "text" then return { { name = "", value_type = takes.sensitivity == "a password" and "password" or "text" } } end
-		if takes.is ~= "type" then return nil end
+		if takes.discriminator == "text" then return { { name = "", value_type = takes.sensitivity == "a password" and "password" or "text" } } end
+		if takes.discriminator ~= "type" then return nil end
 		local record = types[takes.name]
-		if not record or record.is ~= "record" then return nil end
+		if not record or record.discriminator ~= "record" then return nil end
 		if #record.functions > 0 then return { { name = "", value_type = takes.name } } end
 		for _, field in ipairs(record.fields) do
 			local kind = field.data_type
-			if kind.is == "text" then
+			if kind.discriminator == "text" then
 				if one.value[field.name] == nil then out[#out + 1] = { name = field.name, value_type = "text" } end
-			elseif kind.is == "type" then out[#out + 1] = { name = field.name, value_type = kind.name }
+			elseif kind.discriminator == "type" then out[#out + 1] = { name = field.name, value_type = kind.name }
 			else return nil end
 		end
 		return out
@@ -914,7 +914,7 @@ function M.new(o)
 			find_again(folder_at, from, told_by, false, from, function(seen, trouble)
 				if not seen then return told(trouble) end
 				reach.call(seen, "rename", to, function(result)
-					if result.is ~= "done" then return why_not(folder_at, to, results.error_message_from_result(result), function(why) why_with(seen, from, why or "", told) end) end
+					if result.discriminator ~= "done" then return why_not(folder_at, to, results.error_message_from_result(result), function(why) why_with(seen, from, why or "", told) end) end
 					o.on_resource_moved(at, to_at, to)
 					o.on_folder_content_changed(folder_at)
 					look(to_at, function(one)
@@ -937,7 +937,7 @@ function M.new(o)
 				if not seen then return told(trouble) end
 				reach.call(seen, "remove_if_empty", nil, function(result)
 					o.on_folder_content_changed(at)
-					if result.is == "done" then return told(nil) end
+					if result.discriminator == "done" then return told(nil) end
 					thing.list(reach, types, own, function(all)
 						if all and #all > 0 then return told("The folder isn't empty.") end
 						why_with(seen, name, results.error_message_from_result(result), function(why) told(why) end)
@@ -947,7 +947,7 @@ function M.new(o)
 		end, forth = function(told)
 			reach.call(at, "add_folder", name, function(result)
 				o.on_folder_content_changed(at)
-				if result.is ~= "done" then return told(results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return told(results.error_message_from_result(result)) end
 				look(thing.in_folder(reach, at, name), function(one)
 					told_by = one and thing.find_entity_tag(one)
 					told(nil)
@@ -961,7 +961,7 @@ function M.new(o)
 		--: is(told, Function({ Optional(NewLink), Optional(String) }, {}))
 		--: returns()
 		reach.call(folder_at, "add_link", object({ name = name, link_target = leads_to }), function(result)
-			if result.is ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
+			if result.discriminator ~= "done" then return why_not(folder_at, name, results.error_message_from_result(result), function(why) told(nil, why) end) end
 			look(thing.in_folder(reach, folder_at, name), function(there) told({ name = name, leads_to = leads_to, told_by = there and thing.find_entity_tag(there) or "" }, nil) end)
 		end)
 	end
@@ -992,7 +992,7 @@ function M.new(o)
 					local seen, one = all[i], links[i]
 					if not seen or not one then return done(nil) end
 					reach.call(seen, "remove", nil, function(result)
-						if result.is == "done" then return done(nil) end
+						if result.discriminator == "done" then return done(nil) end
 						why_with(seen, one.name, results.error_message_from_result(result), done)
 					end)
 				end, function(trouble)
@@ -1056,7 +1056,7 @@ function M.new(o)
 			for i, one in ipairs(values.items(f.steps)) do
 				local s = values.fields(one)
 				local n, noted = s.noted, nil --: is(noted, Optional(Noted))
-				local of = type(n) == "table" and n.is == "object" and n.fields or nil
+				local of = type(n) == "table" and n.discriminator == "object" and n.fields or nil
 				if of then
 					local at, time = of.trashed_at_unix_seconds, nil --: is(time, Optional(Number))
 					if type(at) == "number" then time = at end
@@ -1159,14 +1159,14 @@ function M.new(o)
 							local fields = {} --: is(fields, Map(String, Json))
 							for _, need in ipairs(asked) do fields[need.name] = args[need.name] end
 							local takes = can.parameter_type
-							local type_ = takes and takes.is == "type" and types[takes.name] or nil
-							if type_ and type_.is == "record" then
+							local type_ = takes and takes.discriminator == "type" and types[takes.name] or nil
+							if type_ and type_.discriminator == "record" then
 								for _, field in ipairs(type_.fields) do if fields[field.name] == nil then fields[field.name] = one.value[field.name] end end
 							else fields = {} end
 							given = object(fields)
 						end
 						version_of(one, function(seen) reach.call(seen, name, given, function(result)
-							if result.is ~= "done" then return why_with(seen, one.name, results.error_message_from_result(result), told) end
+							if result.discriminator ~= "done" then return why_with(seen, one.name, results.error_message_from_result(result), told) end
 							done(one, name, given or "", tell, function() told(nil) end)
 						end) end)
 					end, function(why) finish(nil, why or "") end)

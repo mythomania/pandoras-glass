@@ -165,21 +165,21 @@ function M.new(o)
 	local function value_of(doc, one)
 		--: is(doc, Doc); is(one, Entry)
 		--: returns(tables.Value, Optional(tables.CellStyle))
-		if one.node_type == "record" or one.node_type == "list" then return { is = "nested", text = one.count == 0 and (one.node_type == "list" and "[ ]" or "{ }") or short(spoken.glimpse(doc, one)) }, nil end
-		if one.node_type == "nothing" then return { is = "null" }, nil end
+		if one.node_type == "record" or one.node_type == "list" then return { discriminator = "nested", text = one.count == 0 and (one.node_type == "list" and "[ ]" or "{ }") or short(spoken.glimpse(doc, one)) }, nil end
+		if one.node_type == "nothing" then return { discriminator = "null" }, nil end
 		local said, is_source, lines = spoken.typed_of(doc, one)
 		if one.node_type == "text" then return is_source and lines or said, nil end
 		if one.node_type == "yes or no" then return said:lower() == "true", nil end
 		if one.node_type == "number" and said:find("^%-?%d+%.?%d*[eE]?[+-]?%d*$") then
 			local number = tonumber(said)
-			if said:find("^%-?%d+$") and #said > 15 then return { is = "integer", digits = said }, nil end
+			if said:find("^%-?%d+$") and #said > 15 then return { discriminator = "integer", digits = said }, nil end
 			if number and math.abs(number) < math.huge then
 				if tables.text(number) == said then return number, nil end
 				return number, { text = said, typing = said }
 			end
 		end
 		-- Such as a date, or what stands for another value.
-		return { is = "nested", text = short(said) }, nil
+		return { discriminator = "nested", text = short(said) }, nil
 	end
 	local function row_of(doc, one)
 		--: is(doc, Doc); is(one, Entry)
@@ -187,7 +187,7 @@ function M.new(o)
 		local row = { key = one.key, sort_position = one.index, number = one.index, values = {} } --: is(row, tables.Row)
 		for i = 1, #columns do row.values[i] = tables.NOTHING end
 		if one.node_type ~= "record" then
-			row.values[1] = { is = "nested", text = short(doc.get_text_range(one.value_from, math.min(one.value_to, one.value_from + 4 * LONG))) }
+			row.values[1] = { discriminator = "nested", text = short(doc.get_text_range(one.value_from, math.min(one.value_to, one.value_from + 4 * LONG))) }
 			return row
 		end
 		local inside, looks, has_look = doc.get_container_content(one.value_from, one.key), {}, false

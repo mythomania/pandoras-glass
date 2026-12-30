@@ -353,8 +353,8 @@ return function(tools, memory, hb)
 	local function why_not(step)
 		--: is(step, painting.Step)
 		--: returns(Optional(String))
-		if step.is == "SVG" then return "it can't draw SVG" end
-		if step.is == "text" and not hb then return "it has nothing that knows fonts" end
+		if step.discriminator == "SVG" then return "it can't draw SVG" end
+		if step.discriminator == "text" and not hb then return "it has nothing that knows fonts" end
 		return nil
 	end
 
@@ -362,14 +362,14 @@ return function(tools, memory, hb)
 		--: is(step, painting.Step)
 		--: is(pause, Function({}, {}))
 		--: returns(Image)
-		if step.is == "blurred" then return blurred(step, pause)
-		elseif step.is == "resized" then return resized(step, pause)
-		elseif step.is == "moved" then return moved(step, pause)
-		elseif step.is == "calculated" then return calculated(step, pause)
-		elseif step.is == "mixed" then return mixed(step, pause)
-		elseif step.is == "laid" then return laid(step, pause)
-		elseif step.is == "noise" then return noise(step, pause)
-		elseif step.is == "text" then
+		if step.discriminator == "blurred" then return blurred(step, pause)
+		elseif step.discriminator == "resized" then return resized(step, pause)
+		elseif step.discriminator == "moved" then return moved(step, pause)
+		elseif step.discriminator == "calculated" then return calculated(step, pause)
+		elseif step.discriminator == "mixed" then return mixed(step, pause)
+		elseif step.discriminator == "laid" then return laid(step, pause)
+		elseif step.discriminator == "noise" then return noise(step, pause)
+		elseif step.discriminator == "text" then
 			local letters = hb
 			if letters then return written(step, letters, pause) end
 			error("it has nothing that knows fonts", 0)

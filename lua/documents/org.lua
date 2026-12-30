@@ -86,7 +86,7 @@ local heading = { read = function(lines, number, inside)
 	local look = look_at(own.text)
 	local text = after(own, look.from_byte + 1)
 	text.text = own.text:sub(look.from_byte + 1, look.to_byte)
-	local block = { is = "heading", text = "", marks = {}, level = #stars, name = nil } --: is(block, TextBlock)
+	local block = { discriminator = "heading", text = "", marks = {}, level = #stars, name = nil } --: is(block, TextBlock)
 	inside.fill(block, { text }, "heading")
 	-- What is hidden below it belongs to it.
 	local last = number
@@ -138,7 +138,7 @@ local function code_of(lines, first, last, cut, language, inside)
 			if i < last and following then own.add("\n", line.to, cut(following).text_start_byte, cut(following).text_start_byte == line.to + 1, "code") end
 		end
 	end
-	local block = { is = "code", text = own.text(), marks = own.marks, language = language } --: is(block, TextBlock)
+	local block = { discriminator = "code", text = own.text(), marks = own.marks, language = language } --: is(block, TextBlock)
 	inside.reading.texts[block] = own.place("fenced", first > last and start and start.to or nil, inside.before)
 	return block
 end
@@ -170,7 +170,7 @@ local surrounded = { read = function(lines, number, inside)
 		--: is(inner, List(Line))
 		for i = number + 1, last - 1 do inner[#inner + 1] = lines[i] end
 		local blocks = inside.blocks(inner, inside.before)
-		if name == "quote" then inside.put({ is = "quote", blocks = blocks }, number, last) elseif name == "comment" then return last + 1 else inside.put({ is = "group", group_role = name, blocks = blocks }, number, last) end
+		if name == "quote" then inside.put({ discriminator = "quote", blocks = blocks }, number, last) elseif name == "comment" then return last + 1 else inside.put({ discriminator = "group", group_role = name, blocks = blocks }, number, last) end
 	end
 	return last + 1
 end, ends_paragraph = never } --: is(surrounded, BlockRule)
@@ -186,7 +186,7 @@ end, ends_paragraph = function(line) return line.text:find("^[ \t]*:%f[ \t%z]") 
 local line_across = { read = function(lines, number, inside)
 	local line = lines[number]
 	if not line or not line.text:find("^[ \t]*%-%-%-%-%-+[ \t]*$") then return nil end
-	inside.put({ is = "line" }, number, number)
+	inside.put({ discriminator = "line" }, number, number)
 	return number + 1
 end, ends_paragraph = function(line) return line.text:find("^[ \t]*%-%-%-%-%-+[ \t]*$") ~= nil end } --: is(line_across, BlockRule)
 
@@ -210,7 +210,7 @@ local rows = { read = function(lines, number, inside)
 				local cell = after(own, from)
 				cell.text = cell.text:sub(1, stop - from)
 				cell = trimmed(cell)
-				local block = { is = "paragraph", text = "", marks = {} } --: is(block, TextBlock)
+				local block = { discriminator = "paragraph", text = "", marks = {} } --: is(block, TextBlock)
 				inside.fill(block, { cell }, "cell")
 				row[#row + 1] = { blocks = cell.text ~= "" and { block } or {}, is_heading = false, columns = 1, rows = 1 }
 				from = stop + 1
@@ -220,7 +220,7 @@ local rows = { read = function(lines, number, inside)
 		at = at + 1
 	end
 	if at == number then return nil end
-	inside.put({ is = "table", rows = all }, number, at - 1)
+	inside.put({ discriminator = "table", rows = all }, number, at - 1)
 	return at
 end, ends_paragraph = function(line) return line.text:find("^[ \t]*|") ~= nil end } --: is(rows, BlockRule)
 
@@ -252,7 +252,7 @@ local paragraph = { read = function(lines, number, inside)
 	end
 	local last = own[#own]
 	if last then last.text = last.text:match("^(.-)[ \t]*$") or "" end
-	local block = { is = "paragraph", text = "", marks = {} } --: is(block, TextBlock)
+	local block = { discriminator = "paragraph", text = "", marks = {} } --: is(block, TextBlock)
 	inside.fill(block, own, "paragraph")
 	inside.put(block, number, at - 1)
 	return at
@@ -290,13 +290,13 @@ local emphasis = { trigger_characters = "*/_+", read = function(text, at, run)
 	local sign = text:sub(at, at)
 	local look, ends = LOOKS[sign], can_begin(text, at, run) and ends_at(text, at, sign, run) or nil
 	if not look or not ends then return nil end
-	run.add_mark(function(from_byte, to_byte) return { is = "look", from_byte = from_byte, to_byte = to_byte, text_style = look } end, at, at + 1, ends, ends + 1)
+	run.add_mark(function(from_byte, to_byte) return { discriminator = "look", from_byte = from_byte, to_byte = to_byte, text_style = look } end, at, at + 1, ends, ends + 1)
 	return ends + 1
 end } --: is(emphasis, SpanRule)
 local verbatim = { trigger_characters = "=~", read = function(text, at, run)
 	local ends = can_begin(text, at, run) and ends_at(text, at, text:sub(at, at), run) or nil
 	if not ends then return nil end
-	run.add_mark(function(from_byte, to_byte) return { is = "code", from_byte = from_byte, to_byte = to_byte } end, at, at + 1, ends, ends + 1)
+	run.add_mark(function(from_byte, to_byte) return { discriminator = "code", from_byte = from_byte, to_byte = to_byte } end, at, at + 1, ends, ends + 1)
 	run.add_text(text:sub(at + 1, ends - 1), at + 1, ends, true, "code")
 	return ends + 1
 end } --: is(verbatim, SpanRule)
@@ -310,8 +310,8 @@ local link = { trigger_characters = "[", read = function(text, at, run)
 		local ending = (target:find("^file:") or target:find("^https?:") or target:find("^%.*/") or target:find("^~/")) and target:match("%.(%w+)$")
 		local is_picture = ending ~= nil and PICTURES[ending:lower()] == true
 		run.add_mark(function(from_byte, to_byte)
-			if is_picture then return { is = "picture", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
-			return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
+			if is_picture then return { discriminator = "picture", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end
+			return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil }
 		end, at, at + 2, behind, behind + 2)
 		run.add_text(target, at + 2, behind, true, "address")
 		return behind + 2
@@ -319,7 +319,7 @@ local link = { trigger_characters = "[", read = function(text, at, run)
 	if text:sub(behind, behind + 1) ~= "][" then return nil end
 	local ends = text:find("]]", behind + 2, true)
 	if not ends or ends == behind + 2 then return nil end
-	run.add_mark(function(from_byte, to_byte) return { is = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end, at, behind + 2, ends, ends + 2)
+	run.add_mark(function(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = address, title = nil } end, at, behind + 2, ends, ends + 2)
 	return ends + 2
 end } --: is(link, SpanRule)
 
@@ -341,7 +341,7 @@ local address_there = { trigger_characters = "<hm", read = function(text, at, ru
 	if not found then return nil end
 	if not is_in then found = found:gsub("[.,;:!?'\")]+$", "") elseif text:sub(from + #found, from + #found) ~= ">" then return nil end
 	local own, ends = found, from + #found
-	run.add_mark(function(from_byte, to_byte) return { is = "link", from_byte = from_byte, to_byte = to_byte, address = own, title = nil } end, at, from, ends, is_in and ends + 1 or ends)
+	run.add_mark(function(from_byte, to_byte) return { discriminator = "link", from_byte = from_byte, to_byte = to_byte, address = own, title = nil } end, at, from, ends, is_in and ends + 1 or ends)
 	run.add_text(own, from, ends, true, "address")
 	return is_in and ends + 1 or ends
 end } --: is(address_there, SpanRule)
@@ -362,7 +362,7 @@ local formula = { trigger_characters = "\\$", read = function(text, at, run)
 	end
 	if not inner or not ends then return nil end
 	local own = inner
-	run.add_mark(function(from_byte, to_byte) return { is = "formula", from_byte = from_byte, to_byte = to_byte, notation = "TeX", source = own, is_display = is_alone } end, at, ends, ends, ends)
+	run.add_mark(function(from_byte, to_byte) return { discriminator = "formula", from_byte = from_byte, to_byte = to_byte, notation = "TeX", source = own, is_display = is_alone } end, at, ends, ends, ends)
 	run.add_text(own, at, ends, false, "formula")
 	return ends
 end } --: is(formula, SpanRule)
@@ -424,7 +424,7 @@ local function around(mark, under, before, behind, lose)
 	-- A sign is one only between spaces and the like.
 	local first = (before == "" or before:find("^[%s%-({'\"]")) and "" or NOTHING
 	local last = (behind == "" or behind:find("^[%s%-.,;:!?'\")}%[]")) and "" or NOTHING
-	if mark.is == "look" then
+	if mark.discriminator == "look" then
 		local sign = SIGNS[mark.text_style]
 		if not sign then
 			lose("that a text is " .. mark.text_style, "Org has nothing for that", under)
@@ -435,7 +435,7 @@ local function around(mark, under, before, behind, lose)
 			return nil
 		end
 		return { opening = first .. sign, closing = sign .. last, instead = nil }
-	elseif mark.is == "code" then
+	elseif mark.discriminator == "code" then
 		if under == "" or under:find("^%s") or under:find("%s$") or under:find("\n", 1, true) then
 			lose("that a text is code", "in Org it can't begin or end with a space", under)
 			return nil
@@ -446,7 +446,7 @@ local function around(mark, under, before, behind, lose)
 			return nil
 		end
 		return { opening = first .. sign, closing = sign .. last, instead = under }
-	elseif mark.is == "link" then
+	elseif mark.discriminator == "link" then
 		local address = mark.address:gsub("[%[%]]", function(sign) return ("%%%02X"):format(sign:byte() or 0) end)
 		if under == address then return { opening = "[[" .. address .. "]]", closing = "", instead = "" } end
 		if under == "" or under:find("%]%]") then
@@ -454,20 +454,20 @@ local function around(mark, under, before, behind, lose)
 			return nil
 		end
 		return { opening = "[[" .. address .. "][", closing = "]]", instead = nil }
-	elseif mark.is == "picture" then
+	elseif mark.discriminator == "picture" then
 		if under ~= "" and under ~= mark.address then lose("what a picture is called", "Org has nothing for that", under) end
 		return { opening = "[[" .. ((mark.address:find("^[%w+]+:") or mark.address:find("^%.*/")) and "" or "file:") .. mark.address .. "]]", closing = "", instead = "" }
-	elseif mark.is == "formula" then
+	elseif mark.discriminator == "formula" then
 		if mark.notation ~= "TeX" then lose("a formula", "Org has only those of TeX", mark.source) end
 		return { opening = mark.is_display and "\\[" or "\\(", closing = mark.is_display and "\\]" or "\\)", instead = mark.source }
-	elseif mark.is == "tag" then return { opening = "", closing = "", instead = nil }
-	elseif mark.is == "note" then lose("a note", "it isn't written here in Org yet", documents.plain(mark.blocks))
-	elseif mark.is == "citation" then lose("that something is cited", "it isn't written here in Org yet", under)
-	elseif mark.is == "insertion" then lose("that something is only suggested", "Org has nothing for that", under)
-	elseif mark.is == "deletion" then lose("that something is suggested to go", "Org has nothing for that", under)
-	elseif mark.is == "comment" then lose("a comment", "Org has none in a text", mark.text)
-	elseif mark.is == "embedded" then lose("embedded content", "Org shows nothing from elsewhere", mark.address)
-	elseif mark.is == "substituted" then lose("that a placeholder was written", "Org has nothing for that", mark.placeholder)
+	elseif mark.discriminator == "tag" then return { opening = "", closing = "", instead = nil }
+	elseif mark.discriminator == "note" then lose("a note", "it isn't written here in Org yet", documents.plain(mark.blocks))
+	elseif mark.discriminator == "citation" then lose("that something is cited", "it isn't written here in Org yet", under)
+	elseif mark.discriminator == "insertion" then lose("that something is only suggested", "Org has nothing for that", under)
+	elseif mark.discriminator == "deletion" then lose("that something is suggested to go", "Org has nothing for that", under)
+	elseif mark.discriminator == "comment" then lose("a comment", "Org has none in a text", mark.text)
+	elseif mark.discriminator == "embedded" then lose("embedded content", "Org shows nothing from elsewhere", mark.address)
+	elseif mark.discriminator == "substituted" then lose("that a placeholder was written", "Org has nothing for that", mark.placeholder)
 	else lose("something", "it wasn't understood when it was read", mark.description) end
 	return nil
 end
@@ -493,11 +493,11 @@ function M.serialize(blocks, lose)
 	for _, block in ipairs(blocks) do
 		local own, text = documents.text_block(block), nil
 		--: is(text, Optional(String))
-		if own and own.is == "code" then
+		if own and own.discriminator == "code" then
 			local inner = own.text:gsub("^([ \t]*)(,*%*)", "%1,%2"):gsub("(\n[ \t]*)(,*%*)", "%1,%2"):gsub("^([ \t]*)(,*#%+)", "%1,%2"):gsub("(\n[ \t]*)(,*#%+)", "%1,%2")
 			local name = own.language and "src" or "example"
 			text = "#+begin_" .. name .. (own.language and " " .. own.language or "") .. "\n" .. inner .. (inner ~= "" and "\n" or "") .. "#+end_" .. name
-		elseif own and own.is == "heading" then
+		elseif own and own.discriminator == "heading" then
 			local said = inline(own, lose):gsub("\\\\\n", " ")
 			local look = M.look_at(said)
 			if look.word or look.priority then said = NOTHING .. said end
@@ -508,14 +508,14 @@ function M.serialize(blocks, lose)
 				--: is(line, String)
 				return "\n" .. (guarded(line))
 			end):sub(2)) end
-		elseif block.is == "list" then
+		elseif block.discriminator == "list" then
 			local items = {}
 			--: is(items, List(String))
 			for i, item in ipairs(block.items) do
 				local sign = block.is_numbered and block.first_number + i - 1 .. ". " or "- "
 				local box = item.is_checked == true and "[X] " or item.is_checked == false and "[ ] " or ""
 				local go, inner, is_tight = M.serialize, "", true
-				for k, one in ipairs(item.blocks) do if one.is == "list" then continue else is_tight = is_tight and k == 1 end end
+				for k, one in ipairs(item.blocks) do if one.discriminator == "list" then continue else is_tight = is_tight and k == 1 end end
 				if is_tight then
 					local parts = {}
 					--: is(parts, List(String))
@@ -525,10 +525,10 @@ function M.serialize(blocks, lose)
 				items[i] = indented(box .. inner, sign, (" "):rep(#sign))
 			end
 			text = table.concat(items, "\n")
-		elseif block.is == "quote" then text = "#+begin_quote\n" .. M.serialize(block.blocks, lose) .. "\n#+end_quote"
-		elseif block.is == "group" then text = M.serialize(block.blocks, lose)
-		elseif block.is == "line" then text = "-----"
-		elseif block.is == "table" then
+		elseif block.discriminator == "quote" then text = "#+begin_quote\n" .. M.serialize(block.blocks, lose) .. "\n#+end_quote"
+		elseif block.discriminator == "group" then text = M.serialize(block.blocks, lose)
+		elseif block.discriminator == "line" then text = "-----"
+		elseif block.discriminator == "table" then
 			local lines = {}
 			--: is(lines, List(String))
 			for i, row in ipairs(block.rows) do
@@ -545,7 +545,7 @@ function M.serialize(blocks, lose)
 				if i == 1 and is_head then lines[#lines + 1] = "|" .. ("---+"):rep(#row):sub(1, -2) .. "|" end
 			end
 			text = table.concat(lines, "\n")
-		elseif block.is == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
+		elseif block.discriminator == "unknown" then lose("something", "it wasn't understood when it was read", block.description)
 		else text = nil end
 		if text then out[#out + 1] = text end
 	end

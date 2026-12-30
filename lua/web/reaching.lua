@@ -144,7 +144,7 @@ local function go(self, at, steps, told)
 	local parts, asked = {}, {}
 	--: is(parts, Map(String, Number)); is(asked, Set(String))
 	local function on()
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		local given = look(self, way)
 		if given then
 			if mark ~= "" and given.hash ~= mark then return told(results.failed("It was changed in the meantime.")) end
@@ -186,7 +186,7 @@ local function go(self, at, steps, told)
 			if asked[its] then return told(results.failed(GONE)) end
 			asked[its] = true
 			return steps.set_current_operation(one.call(percent.decoded(key), its, function(result)
-				if result.is == "done" or result.is == "bytes" then return on() end
+				if result.discriminator == "done" or result.discriminator == "bytes" then return on() end
 				told(result)
 			end))
 		end
@@ -195,7 +195,7 @@ local function go(self, at, steps, told)
 		--: is(value, Optional(Json))
 		if with ~= "" then value = json.read_any(with) end
 		steps.set_current_operation(call.call(value, step .. ("+"):rep(count), function(result)
-			if result.is == "done" or result.is == "bytes" then return on() end
+			if result.discriminator == "done" or result.discriminator == "bytes" then return on() end
 			told(result)
 		end))
 	end
@@ -208,8 +208,8 @@ local function addresses(value, found)
 	--: is(found, List(String))
 	--: returns()
 	if type(value) ~= "table" then return end
-	if value.is == "list" then for _, one in ipairs(value.items) do addresses(one, found) end
-	elseif value.is == "object" then
+	if value.discriminator == "list" then for _, one in ipairs(value.items) do addresses(one, found) end
+	elseif value.discriminator == "object" then
 		local at = value.fields.at
 		if type(at) == "string" then found[#found + 1] = at end
 		for _, one in pairs(value.fields) do addresses(one, found) end
@@ -223,20 +223,20 @@ local function answer(told, lasts)
 	--: is(told, carried.Told)
 	--: is(lasts, Boolean)
 	--: returns(Answer)
-	if told.is == "bytes" then return { status = 200, type = "application/octet-stream", body = told.bytes, holds = told.sensitivity, lasts = lasts } end
-	if told.is == "done" then return { status = 200, type = "application/json", body = '{"is":"done","value":' .. told.value .. "}", holds = told.sensitivity, lasts = lasts } end
+	if told.discriminator == "bytes" then return { status = 200, type = "application/octet-stream", body = told.bytes, holds = told.sensitivity, lasts = lasts } end
+	if told.discriminator == "done" then return { status = 200, type = "application/json", body = '{"discriminator":"done","value":' .. told.value .. "}", holds = told.sensitivity, lasts = lasts } end
 	local why, again = "", ""
 	local seconds, ms = nil, nil
 	--: is(seconds, Optional(Number))
 	--: is(ms, Optional(Number))
-	if told.is == "stopped" then why = ""
-	elseif told.is == "not now" then why, ms = ',"why":' .. json.any_text(told.error_message), told.again_in_ms
+	if told.discriminator == "stopped" then why = ""
+	elseif told.discriminator == "not now" then why, ms = ',"why":' .. json.any_text(told.error_message), told.again_in_ms
 	else why = ',"why":' .. json.any_text(told.error_message) end
 	if ms then
 		again = ',"again_in_ms":' .. json.number(ms)
 		seconds = math.ceil(ms / 1000)
 	end
-	return { status = STATUS[told.is] or 500, type = "application/json", body = '{"is":' .. json.text(told.is) .. why .. again .. "}", holds = "content", lasts = false, again_in_seconds = seconds }
+	return { status = STATUS[told.discriminator] or 500, type = "application/json", body = '{"discriminator":' .. json.text(told.discriminator) .. why .. again .. "}", holds = "content", lasts = false, again_in_seconds = seconds }
 end
 
 -- Goes to an address and to those of all things in what is given there, and then: act(entry, is_dated). is_dated: each of them has a hash that says which one it is. What a
@@ -256,7 +256,7 @@ local function go_to_all(self, at, given, steps, fail, act)
 		--: is(i, Number)
 		--: returns()
 		go(self, needed[i] or at, steps, function(found)
-			if found.is ~= "done" then return fail(found) end
+			if found.discriminator ~= "done" then return fail(found) end
 			local way, mark = (needed[i] or at):match("^([^#]*)#?(.*)$")
 			local given = way and look(self, way)
 			is_dated = is_dated and (given ~= nil and given.is_dated and mark ~= "" or not needed[i] and way ~= nil and self.root_writers[way] ~= nil and #needed > 0)
@@ -288,7 +288,7 @@ local function ask(self, at, name, given, change_way, hear)
 		--: is(entry, carried.Entry)
 		--: is(is_dated, Boolean)
 		--: returns()
-		if name == "" then return hear({ is = "done", value = entry.text, sensitivity = entry.sensitivity }, false) end
+		if name == "" then return hear({ discriminator = "done", value = entry.text, sensitivity = entry.sensitivity }, false) end
 		local call = entry.calls[name]
 		if not call then
 			-- An address without a hash is of whatever is there now, and what is kept of it can be from before: a program that has been paused since can go on.
@@ -304,7 +304,7 @@ local function ask(self, at, name, given, change_way, hear)
 		local ok, why = pcall(function()
 			local thing = entry.address:match("^[^#]*") or ""
 			local running = call.call(given, own_way, function(told)
-				local is_over = told.is == "done" and (name == "finish" or name == "cancel")
+				local is_over = told.discriminator == "done" and (name == "finish" or name == "cancel")
 				if is_over then self.writing[thing] = nil end
 				hear(told, call.is_immutable == true and is_dated)
 			end)
@@ -345,9 +345,9 @@ function Reached:get(at, name, query, hear)
 	if name == "" then
 		-- What is there by now, and of which type, as nothing else says that to a page.
 		return self:reload_entry(at, function(found)
-			if found.is ~= "done" then return tell(found, false) end
+			if found.discriminator ~= "done" then return tell(found, false) end
 			local entry = found.value
-			hear({ status = 200, type = "application/json", body = '{"is":"done","type":' .. json.text(entry.type_name) .. ',"value":' .. entry.text .. "}", holds = entry.sensitivity, lasts = false })
+			hear({ status = 200, type = "application/json", body = '{"discriminator":"done","type":' .. json.text(entry.type_name) .. ',"value":' .. entry.text .. "}", holds = entry.sensitivity, lasts = false })
 		end)
 	end
 	return ask(self, at, name, with, nil, tell)
@@ -358,17 +358,17 @@ function Reached:content(at, told)
 	--: returns(results.Operation)
 	local steps = results.create_operation_sequence()
 	go(self, at, steps, function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local entry = found.value
 		local call = entry.calls.read_part
 		if not call or call.side_effects ~= "reads" then return told(results.failed("This isn't supported.")) end
 		local value, given = json.read_any(entry.text), look(self, at:match("^[^#]*") or "")
-		local size = type(value) == "table" and value.is == "object" and value.fields.size_bytes or nil
+		local size = type(value) == "table" and value.discriminator == "object" and value.fields.size_bytes or nil
 		local stream = { size_bytes = type(size) == "number" and size or nil, tag = given and given.is_dated and given.hash ~= "" and given.hash or nil, read = function(from, count, hear)
 			-- Bytes have no things in them, which would need an address.
-			return call.call({ is = "object", fields = { from_byte = from, count_bytes = count } }, "", function(part)
-				if part.is == "bytes" then return hear(results.success(part.bytes)) end
-				if part.is == "done" then return hear(results.failed("The response has no content.")) end
+			return call.call({ discriminator = "object", fields = { from_byte = from, count_bytes = count } }, "", function(part)
+				if part.discriminator == "bytes" then return hear(results.success(part.bytes)) end
+				if part.discriminator == "done" then return hear(results.failed("The response has no content.")) end
 				hear(part)
 			end)
 		end } --: is(stream, Stream)
@@ -446,11 +446,11 @@ function Reached:follow(at, name, hear)
 	--: returns(results.Operation)
 	local steps = results.create_operation_sequence()
 	go(self, at, steps, function(found)
-		if found.is == "stopped" then return end
-		if found.is ~= "done" then return hear({ is = "interrupted", error_message = found.error_message }) end
+		if found.discriminator == "stopped" then return end
+		if found.discriminator ~= "done" then return hear({ discriminator = "interrupted", error_message = found.error_message }) end
 		local call = found.value.calls[name]
 		local follow = call and call.follow
-		if not follow then return hear({ is = "interrupted", error_message = "Live updates aren't supported for this." }) end
+		if not follow then return hear({ discriminator = "interrupted", error_message = "Live updates aren't supported for this." }) end
 		steps.set_current_operation(follow(ways.create_call_address(found.value.address, name, nil), hear))
 	end)
 	return steps.operation

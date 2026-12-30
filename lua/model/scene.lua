@@ -82,8 +82,8 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 -- A camera looks along its node's negative Z axis, with Y up.
 -- vertical_field_of_view: the angle from the bottom to the top of the frame. aspect: width by height, nil for that of
 -- the frame. far: nil for no limit. half_width, half_height: of what an orthographic camera sees.
---: Perspective = { kind = "perspective", name = String, vertical_field_of_view = Number, aspect = Optional(Number), near = Number, far = Optional(Number) }
---: Orthographic = { kind = "orthographic", name = String, half_width = Number, half_height = Number, near = Number, far = Number }
+--: Perspective = { discriminator = "perspective", name = String, vertical_field_of_view = Number, aspect = Optional(Number), near = Number, far = Optional(Number) }
+--: Orthographic = { discriminator = "orthographic", name = String, half_width = Number, half_height = Number, near = Number, far = Number }
 --: Camera = OneOf(Perspective, Orthographic)
 
 -- joints: nodes. inverse_bind: one matrix (16 parts, float32) for each joint, from the mesh's coordinates to the joint's;
@@ -112,9 +112,9 @@ local floor, huge, ldexp = math.floor, math.huge, math.ldexp
 --:     images = List(Image), cameras = List(Camera), skins = List(Skin), animations = List(Animation), buffers = List(Buffer),
 --:     lacks = List(SceneWarning), front = Number }
 
---: More = { is = "more" }
---: Sound = { is = "sound", least = List(Number), most = List(Number), boxes = List(Number), sizes = List(Number) }
---: Damaged = { is = "damaged", why = String }
+--: More = { discriminator = "more" }
+--: Sound = { discriminator = "sound", least = List(Number), most = List(Number), boxes = List(Number), sizes = List(Number) }
+--: Damaged = { discriminator = "damaged", why = String }
 --: Checked = OneOf(More, Sound, Damaged)
 --: Checking = { check_more = Function({ Number }, { Checked }) }
 
@@ -284,7 +284,7 @@ local READ = {
 local LARGEST = { int8 = 127, uint8 = 255, int16 = 32767, uint16 = 65535 }
 --: is(LARGEST, Map(String, Number))
 
-local MORE = { is = "more" }
+local MORE = { discriminator = "more" }
 -- How many triangles a box of a primitive is around.
 M.BOX = 128
 
@@ -304,11 +304,11 @@ end
 --
 -- bytes: for each buffer that the primitive's Views name, by its index, the memory with the whole buffer.
 -- checking.check_more(elements) -> goes on for at most so many indices and vertices, and says where it is:
---   { is = "more" }: call again
---   { is = "sound", least, most }: every View lies within its buffer, every index is below the number of vertices, and every
+--   { discriminator = "more" }: call again
+--   { discriminator = "sound", least, most }: every View lies within its buffer, every index is below the number of vertices, and every
 --     position is a finite number. least, most: the corners of the box around all positions, as the numbers the attribute
 --     stands for (so after `is_normalized`). boxes, sizes: as a Primitive has them. The same answer from then on.
---   { is = "damaged", why }: not so, and the primitive mustn't be drawn. The same answer from then on.
+--   { discriminator = "damaged", why }: not so, and the primitive mustn't be drawn. The same answer from then on.
 -- What the first call costs besides depends on the number of attributes, not of vertices.
 function M.check_primitive(primitive, bytes)
 	--: is(primitive, Primitive)
@@ -318,8 +318,8 @@ function M.check_primitive(primitive, bytes)
 	local function damage(why)
 		--: is(why, String)
 		--: returns()
-		if result.is ~= "more" then return end
-		result = { is = "damaged", why = why }
+		if result.discriminator ~= "more" then return end
+		result = { discriminator = "damaged", why = why }
 	end
 	local count = primitive.count
 
@@ -368,7 +368,7 @@ function M.check_primitive(primitive, bytes)
 	local function check_more(elements)
 		--: is(elements, Number)
 		--: returns(Checked)
-		if result.is ~= "more" then return result end
+		if result.discriminator ~= "more" then return result end
 		local left = elements
 		if indices and index_memory and read_index then
 			local at, stride, last = indices.at, indices.stride, indices.count
@@ -453,7 +453,7 @@ function M.check_primitive(primitive, bytes)
 			sizes[box / 3 + 1], sizes[box / 3 + 2] = area, around
 		end
 		if next_triangle >= triangles then
-			result = { is = "sound", least = least, most = most, boxes = boxes, sizes = sizes }
+			result = { discriminator = "sound", least = least, most = most, boxes = boxes, sizes = sizes }
 		end
 		return result
 	end

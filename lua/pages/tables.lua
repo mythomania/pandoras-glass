@@ -329,7 +329,7 @@ function M.new(within)
 		--: is(box, Box)
 		--: returns(Number, Number)
 		local made = box.what
-		if made.is ~= "table" then return 0, 0 end
+		if made.discriminator ~= "table" then return 0, 0 end
 		local grid, style = grid_of(box, made), box.style
 		local least, most = max(grid.least, caption_least(made)), grid.most
 		local width = style.width
@@ -431,7 +431,7 @@ function M.new(within)
 		--: is(box, Box); is(avail, Number)
 		--: returns(Number)
 		local made, style = box.what, box.style
-		if made.is ~= "table" then return 0 end
+		if made.discriminator ~= "table" then return 0 end
 		local grid, width = grid_of(box, made), style.width
 		local is_fixed = style.is_fixed_table and width ~= nil
 		local wide = width and outer(style, grid, width, avail) or min(max(grid.least, avail), grid.most)
@@ -446,7 +446,7 @@ function M.new(within)
 		--: is(box, Box); is(avail, Number)
 		--: returns(Placed)
 		local made, style = box.what, box.style
-		if made.is ~= "table" then error("not a table", 0) end
+		if made.discriminator ~= "table" then error("not a table", 0) end
 		local grid = grid_of(box, made)
 		local is_fixed = style.is_fixed_table and style.width ~= nil
 		local wide = width_in(box, avail)
@@ -685,7 +685,7 @@ function M.new(within)
 				end
 			end
 			local rules = placed.new(0, 0, wide, total)
-			local content = { is = "rules", lines = lines }
+			local content = { discriminator = "rules", lines = lines }
 			--: is(content, placed.Rules)
 			rules.content = content
 			body.children[#body.children + 1] = rules

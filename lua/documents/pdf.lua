@@ -62,10 +62,10 @@ function M.reader(options)
 								end
 							end
 							has_text = has_text or #text > 0
-							inner[#inner + 1] = { is = "paragraph", text = table.concat(text), marks = {} }
+							inner[#inner + 1] = { discriminator = "paragraph", text = table.concat(text), marks = {} }
 						end
 					end
-					blocks[#blocks + 1] = { is = "group", group_role = "page", blocks = inner }
+					blocks[#blocks + 1] = { discriminator = "group", group_role = "page", blocks = inner }
 				end
 				local function look(element)
 					--: is(element, tags.Element)

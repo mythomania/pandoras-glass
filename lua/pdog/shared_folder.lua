@@ -64,7 +64,7 @@ function M.new(o)
 		local function written(result, told)
 			--: is(result, results.Result(files.File)); is(told, results.ResultCallback(files.File))
 			--: returns()
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			history.written[path] = result.value.version
 			told(results.success(file_of(result.value, path)))
 		end
@@ -77,10 +77,10 @@ function M.new(o)
 				if not keep or is_ours or file.size_bytes == 0 then return replace(content, function(result) written(result, told) end) end
 				local steps = results.create_operation_sequence()
 				steps.set_current_operation(file.read(function(before)
-					if before.is ~= "done" then return told(results.failed("Not saved. Can't keep the previous version: " .. results.error_message_from_result(before))) end
+					if before.discriminator ~= "done" then return told(results.failed("Not saved. Can't keep the previous version: " .. results.error_message_from_result(before))) end
 					keep(path, before.value, function(why)
 						if why then return told(results.failed("Not saved. Can't keep the previous version: " .. why)) end
-						if steps.is_stopped() then return told({ is = "stopped" }) end
+						if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 						steps.set_current_operation(replace(content, function(result) written(result, told) end))
 					end)
 				end))
@@ -102,7 +102,7 @@ function M.new(o)
 		local function given_part(result, told)
 			--: is(result, results.Result(results.ListPage(folders.Entry))); is(told, results.ResultCallback(results.ListPage(folders.Entry)))
 			--: returns()
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local part, all = result.value, {} --: is(all, List(folders.Entry))
 			for i, one in ipairs(part.items) do all[i] = entry_of and entry_of(one, path) or one end
 			local list_more = part.list_more
@@ -110,7 +110,7 @@ function M.new(o)
 		end
 		local given = { list = function(told) return folder.list(function(result) given_part(result, told) end) end, find_one = function(name, told)
 			return folder.find_one(name, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local one = result.value
 				told(results.success(one and entry_of and entry_of(one, path) or nil))
 			end)
@@ -119,7 +119,7 @@ function M.new(o)
 		local function added(result, told)
 			--: is(result, results.Result(folders.PlacedFile)); is(told, results.ResultCallback(folders.PlacedFile))
 			--: returns()
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local one = result.value
 			history.written[below(path, one.name)] = one.file.version
 			told(results.success(placed_of and placed_of(one, path) or one))
@@ -128,7 +128,7 @@ function M.new(o)
 		if arranges and add_folder then
 			given.add_folder = function(name, told)
 				return add_folder(name, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					told(results.success(subfolder_of and subfolder_of(result.value, path) or result.value))
 				end)
 			end
@@ -136,7 +136,7 @@ function M.new(o)
 		if arranges and add_in_pieces then
 			given.add_file_in_pieces = function(new, told)
 				return add_in_pieces(new, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					local writing = result.value
 					local own = { write = writing.write, cancel = writing.cancel, finish = function(finished) return writing.finish(function(one) added(one, finished) end) end } --: is(own, folders.NewFileWriting)
 					told(results.success(own))
@@ -149,13 +149,13 @@ function M.new(o)
 
 	placed_of = function(one, path)
 		local rename, move_to = one.rename, one.move_to
-		local given = { is = "file", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, file = file_of(one.file, below(path, one.name)), is_same_place = function(other) return one.is_same_place(placed[other] or other) end, count_places = one.count_places }
+		local given = { discriminator = "file", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, file = file_of(one.file, below(path, one.name)), is_same_place = function(other) return one.is_same_place(placed[other] or other) end, count_places = one.count_places }
 		--: is(given, folders.PlacedFile)
 		local function now_at(there, told)
 			--: is(there, String); is(told, results.ResultCallback(folders.PlacedFile))
 			--: returns(results.ResultCallback(folders.PlacedFile))
 			return function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local new = result.value
 				if history.written[below(path, one.name)] == one.file.version then history.written[below(there, new.name)] = new.file.version end
 				told(results.success(placed_of and placed_of(new, there) or new))
@@ -178,7 +178,7 @@ function M.new(o)
 			--: is(there, String); is(told, results.ResultCallback(folders.Subfolder))
 			--: returns(results.ResultCallback(folders.Subfolder))
 			return function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				told(results.success(subfolder_of and subfolder_of(result.value, there) or result.value))
 			end
 		end
@@ -195,18 +195,18 @@ function M.new(o)
 		return given
 	end
 	entry_of = function(one, path)
-		if one.is == "file" then return placed_of and placed_of(one, path) or one end
-		if one.is == "folder" then return subfolder_of and subfolder_of(one, path) or one end
-		if one.is == "link" then
+		if one.discriminator == "file" then return placed_of and placed_of(one, path) or one end
+		if one.discriminator == "folder" then return subfolder_of and subfolder_of(one, path) or one end
+		if one.discriminator == "link" then
 			local inside, leads_to = path:sub(#o.path + 1), one.link_target
 			local outer = o.path == "/" and "/" or o.path .. "/"
 			if leads_to:sub(1, #outer) == outer then
 				local _, depth = inside:gsub("[^/]+", "")
 				leads_to = ("../"):rep(depth) .. leads_to:sub(#outer + 1)
 			end
-			return { is = "link", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, link_target = folders.leads_out(inside, leads_to) and "" or leads_to }
+			return { discriminator = "link", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name, link_target = folders.leads_out(inside, leads_to) and "" or leads_to }
 		end
-		return { is = "other", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name }
+		return { discriminator = "other", is_hidden = one.is_hidden, entity_tag = one.entity_tag, name = one.name }
 	end
 	local folder = folder_of(o.folder, o.path)
 	local function path_of(file)
@@ -223,14 +223,14 @@ function M.new(o)
 		if not own or not path or not replace then return results.deliver_later(o.tools, told, results.failed("This file can't be changed.")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(own.read(function(before)
-			if before.is ~= "done" then return told(before) end
+			if before.discriminator ~= "done" then return told(before) end
 			if text_files.digest(before.value) ~= what.expects then return told(CHANGED) end
 			local function write(in_trash)
 				--: is(in_trash, Optional(String))
 				--: returns()
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				steps.set_current_operation(replace(content, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					history.written[path] = result.value.version
 					told(results.success(in_trash))
 				end))
@@ -249,9 +249,9 @@ function M.new(o)
 		local place, name = path:match("^(.*)/([^/]+)$")
 		if not place or not name then return results.deliver_later(o.tools, told, gone) end
 		steps.set_current_operation(change.at(place).find_one(name, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local there = found.value
-			if not there or there.is ~= "file" then return told(gone) end
+			if not there or there.discriminator ~= "file" then return told(gone) end
 			steps.set_current_operation(there.file.read(told))
 		end))
 		return steps.operation
@@ -266,7 +266,7 @@ function M.new(o)
 		local place, name = (one and one.path or ""):match("^(.*)/([^/]+)$")
 		if not one or not place or not name then return results.deliver_later(o.tools, told, results.success(nil)) end
 		return change.at(place).find_one(name, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local there = result.value
 			if not there or there.entity_tag ~= one.told_by then return told(results.success(nil)) end
 			local function back(to, hear)
@@ -283,28 +283,28 @@ function M.new(o)
 				end)
 				return { cancel = function() end }
 			end
-			if there.is == "file" then
-				local given = { is = "file", entity_tag = there.entity_tag, name = id, file = file_of(there.file, one.path), is_same_place = function(_) return false end } --: is(given, folders.PlacedFile)
+			if there.discriminator == "file" then
+				local given = { discriminator = "file", entity_tag = there.entity_tag, name = id, file = file_of(there.file, one.path), is_same_place = function(_) return false end } --: is(given, folders.PlacedFile)
 				given.file.replace = nil
 				given.move_to = function(to, hear)
 					return back(to, function(result)
-						if result.is ~= "done" then return hear(result) end
+						if result.discriminator ~= "done" then return hear(result) end
 						change.at(result.value.path).find_one(result.value.name, function(found)
-							local now = found.is == "done" and found.value
-							if not now or now.is ~= "file" or not placed_of then return hear({ is = "unclear", error_message = "It was put back, but isn't there anymore." }) end
+							local now = found.discriminator == "done" and found.value
+							if not now or now.discriminator ~= "file" or not placed_of then return hear({ discriminator = "unclear", error_message = "It was put back, but isn't there anymore." }) end
 							hear(results.success(placed_of(now, result.value.path)))
 						end)
 					end)
 				end
 				return told(results.success(given))
-			elseif there.is == "folder" then
+			elseif there.discriminator == "folder" then
 				local inside = { list = there.list, find_one = there.find_one } --: is(inside, folders.Folder)
 				local given = folders.subfolder(id, inside, { entity_tag = there.entity_tag, is_same_as = function(_) return false end, is_same_place = function(_) return false end, move_to = function(to, hear)
 					return back(to, function(result)
-						if result.is ~= "done" then return hear(result) end
+						if result.discriminator ~= "done" then return hear(result) end
 						change.at(result.value.path).find_one(result.value.name, function(found)
-							local now = found.is == "done" and found.value
-							if not now or now.is ~= "folder" or not subfolder_of then return hear({ is = "unclear", error_message = "It was put back, but isn't there anymore." }) end
+							local now = found.discriminator == "done" and found.value
+							if not now or now.discriminator ~= "folder" or not subfolder_of then return hear({ discriminator = "unclear", error_message = "It was put back, but isn't there anymore." }) end
 							hear(results.success(subfolder_of(now, result.value.path)))
 						end)
 					end)
@@ -322,18 +322,18 @@ function M.new(o)
 		if folders.problem_of_name(what.to_name) then return results.deliver_later(o.tools, told, results.failed("“" .. what.to_name .. "” isn't a valid name.")) end
 		local steps = results.steps_with_progress()
 		steps.set_current_operation(folders.find_seen(from.folder, what.name, what.told_by ~= "" and what.told_by or nil, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local one, place = found.value, { folder = to.folder, name = what.to_name } --: is(place, folders.EntryDestination)
-			if one.is ~= "folder" and one.is ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
-			if one.is == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
+			if one.discriminator ~= "folder" and one.discriminator ~= "file" then return told(results.failed("Only files and folders can be copied.")) end
+			if one.discriminator == "folder" and (to.path .. "/"):sub(1, #below(from.path, what.name) + 1) == below(from.path, what.name) .. "/" then return told(results.failed("A folder can't be copied into itself.")) end
 			local running = change.copy(one, place, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local copied = { losses = result.value.losses } --: is(copied, remote_files.Copied)
-				if one.is == "folder" then return told(results.success(copied)) end
+				if one.discriminator == "folder" then return told(results.success(copied)) end
 				-- Its content is from this device, so nothing has to be kept if that saves over it.
 				to.folder.find_one(what.to_name, function(there)
-					local new = there.is == "done" and there.value
-					if not new or new.is ~= "file" then return told(results.success(copied)) end
+					local new = there.discriminator == "done" and there.value
+					if not new or new.discriminator ~= "file" then return told(results.success(copied)) end
 					history.written[below(to.path, new.name)] = new.file.version
 					told(results.success(copied))
 				end)

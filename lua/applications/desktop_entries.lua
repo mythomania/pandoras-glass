@@ -71,19 +71,19 @@ local function desktop_entries(options)
 			if not place or not folder then return told(results.with_losses(all, losses)) end
 			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then
+				if listed.discriminator ~= "done" then
 					losses[#losses + 1] = { lost_item_description = "an applications folder", reason = results.error_message_from_result(listed) }
 					return next_folder()
 				end
 				local files = {} --: is(files, List(folders.PlacedFile))
-				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
+				for _, one in ipairs(listed.value) do if one.discriminator == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
 					--: returns()
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
 					steps.set_current_operation(file.file.read(function(got)
-						if got.is == "done" then
+						if got.discriminator == "done" then
 							local one, why = application_of(file.name, got.value, place.path .. "/" .. file.name)
 							if one then all[#all + 1] = one elseif why then losses[#losses + 1] = { lost_item_description = file.name, reason = why } end
 						else losses[#losses + 1] = { lost_item_description = file.name, reason = results.error_message_from_result(got) } end

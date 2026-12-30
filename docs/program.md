@@ -388,7 +388,7 @@ A window holds one or more tabs, and a tab is what a window is otherwise: one th
 
 **Undo is a function that a change returns:**
 
-    Done(T) = { is = "done", value = T, take_back = Optional(Function({ Told(Nothing) }, { Running })) }
+    Done(T) = { discriminator = "done", value = T, take_back = Optional(Function({ Told(Nothing) }, { Running })) }
 
 - Only the implementation knows how to undo: `rename` renames back, the store has its own undo, a mailbox moves the mail back. Without `take_back`, a change can't be undone, and the log says so.
 - It fails if the object has changed since, as `replace` does. If its result has a `take_back` too, that is redo.

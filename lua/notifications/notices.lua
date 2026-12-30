@@ -11,10 +11,10 @@ local results = require("results")
 --: local Nothing = results.NoValue
 --: Urgency = OneOf("low", "normal", "critical")
 --: Notice = { sender_name = Optional(String), title = results.Content(String), text = results.Content(String), urgency = Urgency, answers = List(String), sent_at_unix_seconds = Number, choose = Optional(Function({ Number, results.ResultCallback(Nothing) }, { Running })), dismiss = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), is_same_as = Function({ Notice }, { Boolean }) }
---: Came = { is = "came", notice = Notice }
---: ChangedNotice = { is = "changed", notice = Notice }
---: TakenBack = { is = "taken back", notice = Notice }
---: SeenElsewhere = { is = "seen elsewhere", notice = Notice }
+--: Came = { discriminator = "came", notice = Notice }
+--: ChangedNotice = { discriminator = "changed", notice = Notice }
+--: TakenBack = { discriminator = "taken back", notice = Notice }
+--: SeenElsewhere = { discriminator = "seen elsewhere", notice = Notice }
 --: Happening = OneOf(Came, ChangedNotice, TakenBack, SeenElsewhere)
 --: Notices = { follow = results.ReadOnly(Function({ results.Follower(Happening) }, { Running })) }
 

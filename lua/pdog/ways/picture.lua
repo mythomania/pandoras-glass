@@ -65,7 +65,7 @@ local NEAR = 4
 local function part_json(part)
 	--: is(part, pictures.ImageRectangle)
 	--: returns(Json)
-	return { is = "object", fields = { x = part.x, y = part.y, width = part.width, height = part.height } }
+	return { discriminator = "object", fields = { x = part.x, y = part.y, width = part.width, height = part.height } }
 end
 
 return function(o)
@@ -189,8 +189,8 @@ return function(o)
 					end
 					return { text = text, kept = function()
 						local fields = { text = text, before = part_json(before), after = part_json(new) } --: is(fields, Map(String, Json))
-						if edit then fields.edits = { is = "object", fields = { forth = drawings.edits_json(edit.redo_edits), back = drawings.edits_json(edit.undo_edits) } } end
-						return { is = "object", fields = fields }
+						if edit then fields.edits = { discriminator = "object", fields = { forth = drawings.edits_json(edit.redo_edits), back = drawings.edits_json(edit.undo_edits) } } end
+						return { discriminator = "object", fields = fields }
 					end, back = function(done) go(before, edit and edit.undo_edits, done) end, forth = function(done) go(new, edit and edit.redo_edits, done) end }
 				end
 				local function crop(new)
@@ -206,7 +206,7 @@ return function(o)
 				local is_taken = false
 				local function discard()
 					local before, gone = part, {} --: is(gone, List(boards.Edit))
-					for _, one in ipairs(shapes) do gone[#gone + 1] = { is = "remove", id = one.id } end
+					for _, one in ipairs(shapes) do gone[#gone + 1] = { discriminator = "remove", id = one.id } end
 					local edit = nil --: is(edit, Optional(drawings.Change))
 					if #gone > 0 then edit = { redo_edits = gone, undo_edits = put(gone) } end
 					if is_cropped() then show(whole) end
@@ -280,7 +280,7 @@ return function(o)
 					--: is(done, Function({ Optional(String) }, {}))
 					--: returns()
 					around.replace(to, function(result)
-						if result.is ~= "done" then return done(results.error_message_from_result(result)) end
+						if result.discriminator ~= "done" then return done(results.error_message_from_result(result)) end
 						o.opener.of_content(to, function(new)
 							if not new then return done("Can't read the image.") end
 							local before = picture
@@ -528,10 +528,10 @@ return function(o)
 						local kept_part, steps = part, {}
 						--: is(steps, List(Json))
 						if not is_taken and (kept_part.width ~= whole.width or kept_part.height ~= whole.height) then steps[1] = part_json(kept_part) end
-						local fields = { steps = { is = "list", items = steps }, of_width = whole.width, of_height = whole.height } --: is(fields, Map(String, Json))
+						local fields = { steps = { discriminator = "list", items = steps }, of_width = whole.width, of_height = whole.height } --: is(fields, Map(String, Json))
 						if #shapes > 0 and not is_taken then fields.items = drawings.items_json(shapes) end
 						if drawing then fields.drawing = drawing.serialize_state() end
-						return { is = "object", fields = fields }
+						return { discriminator = "object", fields = fields }
 					end, find_large_image = function()
 						noted:read("")
 						return showing and showing.large_image

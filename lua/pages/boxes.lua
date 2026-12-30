@@ -19,18 +19,18 @@ local floor = math.floor
 -- What stands before a list item. symbol: "disc", "circle", "square", "open" or "closed", or "" for text.
 --: Marker = { text = String, symbol = String, style = Style }
 -- Something that isn't made of text. label: what to say if it can't be shown.
---: Replaced = { is = "replaced", kind = OneOf("picture", "formula", "check", "nothing"), element = Element, label = String }
---: Blocks = { is = "blocks", all = List(Box) }
+--: Replaced = { discriminator = "replaced", kind = OneOf("picture", "formula", "check", "nothing"), element = Element, label = String }
+--: Blocks = { discriminator = "blocks", all = List(Box) }
 -- number: in tree.texts. pieces: atoms are boxes yet.
---: Lines = { is = "lines", pieces = List(Piece), number = Number }
+--: Lines = { discriminator = "lines", pieces = List(Piece), number = Number }
 --: Cell = { box = Box, columns = Number, rows = Number }
 --: Row = { style = Style, element = Optional(Element), cells = List(Cell) }
 --: Group = { style = Style, element = Optional(Element), rows = List(Row), what = OneOf("table-header-group", "table-row-group", "table-footer-group") }
 --: Column = { style = Style, span = Number, group = Optional(Style) }
---: Table = { is = "table", captions = List(Box), columns = List(Column), groups = List(Group) }
+--: Table = { discriminator = "table", captions = List(Box), columns = List(Column), groups = List(Group) }
 -- element: whose box it is, nil if it's made only to hold others. style: with is_own false that of what is around it, of which only what is passed on counts.
 --: Box = { style = Style, element = Optional(Element), is_own = Boolean, what = OneOf(Blocks, Lines, Table, Replaced), marker = Optional(Marker) }
---: AtomPiece = { is = "atom", style = Style, element = Optional(Element), box = Box }
+--: AtomPiece = { discriminator = "atom", style = Style, element = Optional(Element), box = Box }
 --: Piece = OneOf(inline.TextPiece, inline.OpenPiece, inline.ClosePiece, inline.BreakPiece, AtomPiece)
 --: Text = { box = Box, lines = Lines }
 --: Tree = { root = Box, texts = List(Text) }
@@ -211,7 +211,7 @@ function M.create(page, styling, options)
 	local function lines_box(style, pieces)
 		--: is(style, Style); is(pieces, List(Piece))
 		--: returns(Box, Lines)
-		local lines = { is = "lines", pieces = pieces, number = 0 }
+		local lines = { discriminator = "lines", pieces = pieces, number = 0 }
 		--: is(lines, Lines)
 		local box = { style = style, element = nil, is_own = false, what = lines, marker = nil }
 		--: is(box, Box)
@@ -223,7 +223,7 @@ function M.create(page, styling, options)
 		--: is(into, Gathered)
 		--: returns()
 		local pieces = into.pieces
-		for _ = 1, #into.open do pieces[#pieces + 1] = { is = "close", is_end = false } end
+		for _ = 1, #into.open do pieces[#pieces + 1] = { discriminator = "close", is_end = false } end
 		if not into.is_blank then
 			local style = plain(into.style, "block")
 			-- CSS 2.2, 16.1: of the lines that stand between blocks, only those at the very beginning are indented.
@@ -235,7 +235,7 @@ function M.create(page, styling, options)
 		end
 		into.pieces, into.is_blank = {}, true
 		for i, one in ipairs(into.open) do
-			local again = { is = "open", style = one.style, element = one.element, is_start = false }
+			local again = { discriminator = "open", style = one.style, element = one.element, is_start = false }
 			--: is(again, inline.OpenPiece)
 			into.open[i], into.pieces[i] = again, again
 		end
@@ -270,7 +270,7 @@ function M.create(page, styling, options)
 			end_parts(into)
 		end
 		if not is_blank then into.is_blank = false end
-		into.pieces[#into.pieces + 1] = { is = "text", text = text, style = style, element = element, is_opaque = is_opaque or false }
+		into.pieces[#into.pieces + 1] = { discriminator = "text", text = text, style = style, element = element, is_opaque = is_opaque or false }
 	end
 	local function add_piece(into, piece)
 		--: is(into, Gathered); is(piece, Piece)
@@ -287,16 +287,16 @@ function M.create(page, styling, options)
 		if not into.has_blocks then
 			local pieces = into.pieces
 			if into.is_blank then
-				local none = { is = "blocks", all = {} }
+				local none = { discriminator = "blocks", all = {} }
 				--: is(none, Blocks)
 				return { style = style, element = element, is_own = true, what = none, marker = nil }
 			end
-			local lines = { is = "lines", pieces = pieces, number = 0 }
+			local lines = { discriminator = "lines", pieces = pieces, number = 0 }
 			--: is(lines, Lines)
 			return { style = style, element = element, is_own = true, what = lines, marker = nil }
 		end
 		end_lines(into)
-		local blocks = { is = "blocks", all = into.all }
+		local blocks = { discriminator = "blocks", all = into.all }
 		--: is(blocks, Blocks)
 		return { style = style, element = element, is_own = true, what = blocks, marker = nil }
 	end
@@ -311,29 +311,29 @@ function M.create(page, styling, options)
 		local style = own.style
 		local text = ""
 		for _, piece in ipairs(style.pieces or {}) do
-			if piece.is == "text" then text = text .. piece.text
+			if piece.discriminator == "text" then text = text .. piece.text
 			else
 				local all = style.quotes or quotes_of(M.language(element))
-				if piece.is == "close" and quote_depth > 0 then quote_depth = quote_depth - 1 end
+				if piece.discriminator == "close" and quote_depth > 0 then quote_depth = quote_depth - 1 end
 				local at = math.min(quote_depth, #all / 2 - 1)
-				if at >= 0 then text = text .. (all[at * 2 + (piece.is == "open" and 1 or 2)] or "") end
-				if piece.is == "open" then quote_depth = quote_depth + 1 end
+				if at >= 0 then text = text .. (all[at * 2 + (piece.discriminator == "open" and 1 or 2)] or "") end
+				if piece.discriminator == "open" then quote_depth = quote_depth + 1 end
 			end
 		end
 		if style.display == "inline" or style.display == "contents" then
 			if style.display == "inline" then
 				end_parts(into)
 				if has_edges(style) then into.is_blank = false end
-				into.pieces[#into.pieces + 1] = { is = "open", style = style, element = nil, is_start = true }
+				into.pieces[#into.pieces + 1] = { discriminator = "open", style = style, element = nil, is_start = true }
 			end
 			add_text(into, text, style, nil)
-			if style.display == "inline" then into.pieces[#into.pieces + 1] = { is = "close", is_end = true } end
+			if style.display == "inline" then into.pieces[#into.pieces + 1] = { discriminator = "close", is_end = true } end
 			return
 		end
 		local inner = gathering(style)
 		add_text(inner, text, style, nil)
 		local box = finished(inner, style, nil)
-		if INLINE[style.display] then add_piece(into, { is = "atom", style = style, element = nil, box = box }) else add_block(into, box) end
+		if INLINE[style.display] then add_piece(into, { discriminator = "atom", style = style, element = nil, box = box }) else add_block(into, box) end
 	end
 
 	-- All that is in an element, with what comes before and after it.
@@ -353,15 +353,15 @@ function M.create(page, styling, options)
 		local marker = style.display == "list-item" and marker_of(element, style) or nil
 		if marker and style.is_bullet_inside then
 			if marker.symbol == "" then
-				into.pieces[1] = { is = "open", style = marker.style, element = nil, is_start = true }
+				into.pieces[1] = { discriminator = "open", style = marker.style, element = nil, is_start = true }
 				add_text(into, marker.text, marker.style, nil)
-				into.pieces[#into.pieces + 1] = { is = "close", is_end = true }
+				into.pieces[#into.pieces + 1] = { discriminator = "close", is_end = true }
 			else
-				local nothing = { is = "replaced", kind = "nothing", element = element, label = "" }
+				local nothing = { discriminator = "replaced", kind = "nothing", element = element, label = "" }
 				--: is(nothing, Replaced)
 				local box = { style = marker.style, element = nil, is_own = false, what = nothing, marker = marker }
 				--: is(box, Box)
-				add_piece(into, { is = "atom", style = marker.style, element = nil, box = box })
+				add_piece(into, { discriminator = "atom", style = marker.style, element = nil, box = box })
 			end
 			marker = nil
 		end
@@ -384,7 +384,7 @@ function M.create(page, styling, options)
 		elseif name == "input" and (own.type or ""):lower() == "image" then kind, label = "picture", own.alt or ""
 		elseif name == "video" or name == "iframe" or name == "embed" or name == "audio" then kind, label = "nothing", own.title or own["aria-label"] or "" end
 		if not kind then return nil end
-		local what = { is = "replaced", kind = kind, element = element, label = label }
+		local what = { discriminator = "replaced", kind = kind, element = element, label = label }
 		--: is(what, Replaced)
 		return { style = style, element = element, is_own = true, what = what, marker = nil }
 	end
@@ -398,7 +398,7 @@ function M.create(page, styling, options)
 		if element.kind == "html" then
 			if element.name == "br" then
 				end_parts(into)
-				into.pieces[#into.pieces + 1], into.is_blank = { is = "break", element = element }, false
+				into.pieces[#into.pieces + 1], into.is_blank = { discriminator = "break", element = element }, false
 				return
 			elseif element.name == "wbr" then
 				add_text(into, "\226\128\139", style, element, true)
@@ -408,13 +408,13 @@ function M.create(page, styling, options)
 		local as_one = replaced(element, style)
 		if as_one then
 			local is_block = display == "block" or display == "list-item" or display == "flow-root" or display == "table" or element.name == "math" and element.attributes.display == "block"
-			if is_block then add_block(into, as_one) else add_piece(into, { is = "atom", style = style, element = element, box = as_one }) end
+			if is_block then add_block(into, as_one) else add_piece(into, { discriminator = "atom", style = style, element = element, box = as_one }) end
 			return
 		end
 		if display == "contents" then add_inside(into, element, style)
 		elseif display == "inline" then
 			end_parts(into)
-			local open = { is = "open", style = style, element = element, is_start = true }
+			local open = { discriminator = "open", style = style, element = element, is_start = true }
 			--: is(open, inline.OpenPiece)
 			if has_edges(style) then into.is_blank = false end
 			into.pieces[#into.pieces + 1], into.open[#into.open + 1] = open, open
@@ -422,13 +422,13 @@ function M.create(page, styling, options)
 			add_inside(into, element, style)
 			end_parts(into)
 			into.open[#into.open] = nil
-			into.pieces[#into.pieces + 1] = { is = "close", is_end = true }
+			into.pieces[#into.pieces + 1] = { discriminator = "close", is_end = true }
 		elseif INLINE[display] then
 			if element.name == "input" then
 				local inner = gathering(style)
 				add_text(inner, element.attributes.value or element.attributes.placeholder or "", style, element)
-				add_piece(into, { is = "atom", style = style, element = element, box = finished(inner, style, element) })
-			else add_piece(into, { is = "atom", style = style, element = element, box = box_of(element, style) }) end
+				add_piece(into, { discriminator = "atom", style = style, element = element, box = finished(inner, style, element) })
+			else add_piece(into, { discriminator = "atom", style = style, element = element, box = box_of(element, style) }) end
 		elseif GROUPS[display] or display == "table-row" or display == "table-cell" or display == "table-caption" or display == "table-column" or display == "table-column-group" then
 			local parts = into.parts or {}
 			--: is(parts, List(Part))
@@ -446,13 +446,13 @@ function M.create(page, styling, options)
 			local is_open = options.is_open
 			if is_open then closed = not is_open(element) else closed = element.attributes.open == nil end
 			for _, node in ipairs(element.nodes) do
-				if node.is == "element" and node.name == "summary" then summary = summary or node else end
+				if node.discriminator == "element" and node.name == "summary" then summary = summary or node else end
 			end
 			if summary then add_element(into, summary) end
 			if closed then return end
 		end
 		for _, node in ipairs(element.nodes) do
-			if node.is == "text" then add_text(into, node.text, style, element) else if node ~= summary then add_element(into, node) end end
+			if node.discriminator == "text" then add_text(into, node.text, style, element) else if node ~= summary then add_element(into, node) end end
 		end
 	end
 
@@ -474,7 +474,7 @@ function M.create(page, styling, options)
 			--: is(around, Element); is(own, Style)
 			--: returns()
 			for _, node in ipairs(around.nodes) do
-				if node.is == "text" then add_text(loose, node.text, own, around)
+				if node.discriminator == "text" then add_text(loose, node.text, own, around)
 				else
 					local child = styling.of(node).style
 					local display = child.display
@@ -515,7 +515,7 @@ function M.create(page, styling, options)
 			else
 				-- Another part of a table stands in the row: it gets a cell and a table of its own.
 				local box = make_table_around(plain(style, "table"), nil, { part })
-				local blocks = { is = "blocks", all = { box } }
+				local blocks = { discriminator = "blocks", all = { box } }
 				--: is(blocks, Blocks)
 				row.cells[#row.cells + 1] = { box = { style = plain(style, "table-cell"), element = nil, is_own = true, what = blocks, marker = nil }, columns = 1, rows = 1 }
 			end
@@ -548,7 +548,7 @@ function M.create(page, styling, options)
 	function make_table_around(style, element, parts)
 		--: is(style, Style); is(element, Optional(Element)); is(parts, List(Part))
 		--: returns(Box)
-		local made = { is = "table", captions = {}, columns = {}, groups = {} }
+		local made = { discriminator = "table", captions = {}, columns = {}, groups = {} }
 		--: is(made, Table)
 		local rows, has_header, has_footer = {}, false, false
 		--: is(rows, List(Part))
@@ -564,8 +564,8 @@ function M.create(page, styling, options)
 			elseif own and what == "table-column-group" then
 				local has_any = false
 				for _, node in ipairs(own.nodes) do
-					local column = node.is == "element" and styling.of(node).style
-					if node.is == "element" then
+					local column = node.discriminator == "element" and styling.of(node).style
+					if node.discriminator == "element" then
 						if column and column.display == "table-column" then
 							made.columns[#made.columns + 1], has_any = { style = column, span = count_of(node.attributes.span, 1000), group = part.style }, true
 						end
@@ -604,14 +604,14 @@ function M.create(page, styling, options)
 		--: is(box, Box)
 		--: returns()
 		local what = box.what
-		if what.is == "lines" then
+		if what.discriminator == "lines" then
 			texts[#texts + 1] = { box = box, lines = what }
 			what.number = #texts
 			for _, piece in ipairs(what.pieces) do
-				if piece.is == "atom" then number_all(piece.box) else end
+				if piece.discriminator == "atom" then number_all(piece.box) else end
 			end
-		elseif what.is == "blocks" then for _, one in ipairs(what.all) do number_all(one) end
-		elseif what.is == "table" then
+		elseif what.discriminator == "blocks" then for _, one in ipairs(what.all) do number_all(one) end
+		elseif what.discriminator == "table" then
 			for _, one in ipairs(what.captions) do number_all(one) end
 			for _, group in ipairs(what.groups) do for _, row in ipairs(group.rows) do for _, cell in ipairs(row.cells) do number_all(cell.box) end end end
 		else return end

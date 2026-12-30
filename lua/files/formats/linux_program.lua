@@ -12,16 +12,16 @@ local MAGIC, NOTHING_IN_FILE, MOST_BYTES = "\127ELF", 8, 2 ^ 24
 local function text_property(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(property.Text)
-	return { is = "text", name = name, text = text }
+	return { discriminator = "text", name = name, text = text }
 end
 
 return function(tools)
 	--: is(tools, results.EventLoop)
 	return parts({ tools = tools, name = "Linux program", recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = 4 }, function(got) if got.is == "done" then told(results.success(got.value == MAGIC)) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = 4 }, function(got) if got.discriminator == "done" then told(results.success(got.value == MAGIC)) else told(got) end end)
 	end, list = function(steps, file, size, fail, next_)
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 64 }, function(got)
-			if got.is ~= "done" then return fail(got) end
+			if got.discriminator ~= "done" then return fail(got) end
 			local head = got.value
 			local is_64, is_big_endian = head:byte(5) == 2, head:byte(6) == 2
 			if head:sub(1, 4) ~= MAGIC or #head < 52 then return fail(results.failed("it isn't a Linux program")) end
@@ -52,7 +52,7 @@ return function(tools)
 				-- Programs needn't have any.
 				if sections == 0 or section_bytes < 24 + 2 * width then return finish() end
 				steps.set_current_operation(file.read_part({ from_byte = sections_at, count_bytes = section_bytes * sections }, function(table_)
-					if table_.is ~= "done" then return fail(table_) end
+					if table_.discriminator ~= "done" then return fail(table_) end
 					local text = table_.value
 					-- sh_offset and sh_size follow sh_name, sh_type, sh_flags and sh_addr
 					local function place(index)
@@ -63,7 +63,7 @@ return function(tools)
 					end
 					local names_at, names_bytes = place(names_index)
 					steps.set_current_operation(file.read_part({ from_byte = names_at, count_bytes = math.min(names_bytes, MOST_BYTES) }, function(names)
-						if names.is ~= "done" then return fail(names) end
+						if names.discriminator ~= "done" then return fail(names) end
 						for i = 1, sections - 1 do
 							local from, count, kind, name = place(i)
 							if kind ~= NOTHING_IN_FILE and kind ~= 0 then
@@ -77,7 +77,7 @@ return function(tools)
 			end
 			if segments == 0 then return find_sections() end
 			steps.set_current_operation(file.read_part({ from_byte = segments_at, count_bytes = segment_bytes * segments }, function(table_)
-				if table_.is ~= "done" then return fail(table_) end
+				if table_.discriminator ~= "done" then return fail(table_) end
 				for i = 0, segments - 1 do
 					-- p_offset and p_filesz
 					local at = segment_bytes * i

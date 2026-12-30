@@ -10,9 +10,9 @@ local json = require("web.json")
 
 local M = {}
 
-local NULL = { is = "null" }
-local function object(fields) return { is = "object", fields = fields } end
-local function list(items) return { is = "list", items = items } end
+local NULL = { discriminator = "null" }
+local function object(fields) return { discriminator = "object", fields = fields } end
+local function list(items) return { discriminator = "list", items = items } end
 local function plain(value) return value and (value.fields or value.items) or value end
 local function normal(text) return (text:gsub("[ \t]+\n", "\n"):gsub("\n\n\n+", "\n\n"):gsub("^\n+", ""):gsub("%s+$", "")) end
 
@@ -78,7 +78,7 @@ function M.new(tools, secret, columns, now)
 			if not kind then return name .. " is not a property that exists." end
 			local value = sent.fields[kind]
 			if value == nil then return name .. " is expected to be " .. kind .. "." end
-			if type(value) == "table" and value.is == "null" then values[name] = nil
+			if type(value) == "table" and value.discriminator == "null" then values[name] = nil
 			else
 				local kept = KEEP[kind](value)
 				if kept == nil then return name .. " is not a valid " .. kind .. "." end

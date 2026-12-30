@@ -21,13 +21,13 @@
 --       ended, as some go on. end_now(told)
 --     history: what has scrolled away, nil if nobody keeps it. list_lines(told): the newest first. forget(told): all of it, for good. nil if that can't be
 --     is_same_as(other)
---   Happening.is:
+--   Happening.discriminator:
 --     "seen": screen
 --     "rang": it wants to be noticed. "notified": it says why, with a title or ""
 --     "command ended": in a shell that marks its commands. exit_code: nil if it doesn't say
 --     "wants to copy": the program would have the text in the clipboard. Nobody else has done that yet: whoever hears it decides. What it can't do is read it
 
---   Ending.is: "returned": exit_code. "was ended": by a signal, with its number. "unclear": the way to it was lost, so it may still run, or nobody has said
+--   Ending.discriminator: "returned": exit_code. "was ended": by a signal, with its number. "unclear": the way to it was lost, so it may still run, or nobody has said
 --   Screen: columns, rows: a list as long as the terminal is high. A row that is the same table as in the one before is unchanged
 --     cursor: nil if it isn't shown. title, directory: what the program says of itself, "" if nothing. Anybody can write anything there
 --     takes_pointer, takes_wheel: whether the program wants to know. Without the first, the pointer is there to select text, and without the second, the wheel to look at
@@ -51,23 +51,23 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Numbered = { is = "numbered", number = Number }
---: Exact = { is = "exact", red = Number, green = Number, blue = Number }
+--: Numbered = { discriminator = "numbered", number = Number }
+--: Exact = { discriminator = "exact", red = Number, green = Number, blue = Number }
 --: Color = OneOf(Numbered, Exact)
 --: Underline = OneOf("none", "single", "double", "curly", "dotted", "dashed")
 --: Look = { is_bold = Boolean, is_faint = Boolean, is_italic = Boolean, underline = Underline, is_blinking = Boolean, is_inverse = Boolean, is_hidden = Boolean, is_struck = Boolean, is_overlined = Boolean, text_color = Optional(Color), back_color = Optional(Color), underline_color = Optional(Color), link = Optional(results.Content(String)) }
 --: MarkKind = OneOf("prompt", "typed", "output", "ended")
---: Mark = { is = MarkKind, column = Number, exit_code = Optional(Number) }
+--: Mark = { discriminator = MarkKind, column = Number, exit_code = Optional(Number) }
 --: Part = { x = Number, y = Number, width = Number, height = Number }
 --: Stretch = { text = results.Content(String), column = Number, cells_per_character = Number, is_one_character = Boolean, look = Look }
 --: KeyName = OneOf("enter", "tab", "escape", "backspace", "delete", "insert", "left", "right", "up", "down", "page_up", "page_down", "home", "end", "menu", "f1", "f2", "f3", "f4", "f5", "f6", "f7", "f8", "f9", "f10", "f11", "f12")
---: Character = { is = "character", text = results.Password(String) }
---: Named = { is = "named", name = KeyName }
+--: Character = { discriminator = "character", text = results.Password(String) }
+--: Named = { discriminator = "named", name = KeyName }
 --: Key = OneOf(Character, Named)
 --: Press = { key = Key, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean, has_super = Boolean }
 --: Button = OneOf("left", "middle", "right")
 --: PointKind = OneOf("press", "release", "move", "wheel_up", "wheel_down", "wheel_left", "wheel_right")
---: Point = { is = PointKind, button = Optional(Button), column = Number, row = Number, x = Number, y = Number, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean }
+--: Point = { discriminator = PointKind, button = Optional(Button), column = Number, row = Number, x = Number, y = Number, has_shift = Boolean, has_ctrl = Boolean, has_alt = Boolean }
 --: Size = { columns = Number, rows = Number, cell_width_pixels = Optional(Number), cell_height_pixels = Optional(Number) }
 --: PictureKind = OneOf("png", "rgb", "rgba")
 --: PictureData = { kind = PictureKind, width = Number, height = Number, bytes = results.Content(String) }
@@ -76,9 +76,9 @@ local results = require("results")
 --: Line = { stretches = List(Stretch), columns = Number, marks = List(Mark) }
 --: CursorShape = OneOf("block", "underline", "bar")
 --: Cursor = { column = Number, row = Number, shape = CursorShape, blinks = Boolean }
---: Returned = { is = "returned", exit_code = Number }
---: WasEnded = { is = "was ended", signal = Number }
---: EndUnclear = { is = "unclear", error_message = String }
+--: Returned = { discriminator = "returned", exit_code = Number }
+--: WasEnded = { discriminator = "was ended", signal = Number }
+--: EndUnclear = { discriminator = "unclear", error_message = String }
 --: ExitStatus = OneOf(Returned, WasEnded, EndUnclear)
 --: PaletteColor = { number = Number, red_green_blue = Number }
 --: ChangedColors = { text = Optional(Number), back = Optional(Number), cursor = Optional(Number), palette = List(PaletteColor) }
@@ -86,11 +86,11 @@ local results = require("results")
 --: WayState = OneOf("going", "failed", "paused")
 --: Progress = { state = WayState, percent = Optional(Number) }
 --: Screen = { columns = Number, rows = List(Row), cursor = Optional(Cursor), title = results.Content(String), directory = results.Content(String), is_whole_page = Boolean, takes_pointer = Boolean, takes_wheel = Boolean, knows_pasting = Boolean, colors = ChangedColors, waits_for = Optional(Awaited), progress = Optional(Progress), ending = Optional(ExitStatus) }
---: Seen = { is = "seen", screen = Screen }
---: Rang = { is = "rang" }
---: Notified = { is = "notified", title = results.Content(String), text = results.Content(String) }
---: CommandEnded = { is = "command ended", exit_code = Optional(Number) }
---: WantsToCopy = { is = "wants to copy", text = results.Content(String) }
+--: Seen = { discriminator = "seen", screen = Screen }
+--: Rang = { discriminator = "rang" }
+--: Notified = { discriminator = "notified", title = results.Content(String), text = results.Content(String) }
+--: CommandEnded = { discriminator = "command ended", exit_code = Optional(Number) }
+--: WantsToCopy = { discriminator = "wants to copy", text = results.Content(String) }
 --: Focus = { is_in_front = Boolean }
 --: Happening = OneOf(Seen, Rang, Notified, CommandEnded, WantsToCopy)
 --: Typed = { text = results.Password(String) }

@@ -141,7 +141,7 @@ local function put_color(out, color)
 	--: is(color, Optional(terminal.Color))
 	--: returns()
 	if not color then out:text("")
-	elseif color.is == "numbered" then out:text(("%d"):format(color.number))
+	elseif color.discriminator == "numbered" then out:text(("%d"):format(color.number))
 	else out:text(("#%02x%02x%02x"):format(color.red, color.green, color.blue)) end
 end
 local function take_color(from)
@@ -150,8 +150,8 @@ local function take_color(from)
 	local text = from:text()
 	if text == "" then return nil end
 	local red, green, blue = text:match("^#(%x%x)(%x%x)(%x%x)$")
-	if red then return { is = "exact", red = tonumber(red, 16) or 0, green = tonumber(green or "", 16) or 0, blue = tonumber(blue or "", 16) or 0 } end
-	return { is = "numbered", number = tonumber(text) or 0 }
+	if red then return { discriminator = "exact", red = tonumber(red, 16) or 0, green = tonumber(green or "", 16) or 0, blue = tonumber(blue or "", 16) or 0 } end
+	return { discriminator = "numbered", number = tonumber(text) or 0 }
 end
 
 local function put_look(out, look)
@@ -207,7 +207,7 @@ local function put_mark(out, mark)
 	--: is(out, Out)
 	--: is(mark, terminal.Mark)
 	--: returns()
-	out:text(mark.is)
+	out:text(mark.discriminator)
 	out:number(mark.column)
 	out:maybe(mark.exit_code)
 end
@@ -215,7 +215,7 @@ local function take_mark(from)
 	--: is(from, From)
 	--: returns(terminal.Mark)
 	local is, column, code = from:one_of(MARKS), from:number(), from:maybe()
-	return { is = is, column = column, exit_code = code }
+	return { discriminator = is, column = column, exit_code = code }
 end
 
 function M.put_line(out, line)
@@ -247,17 +247,17 @@ local function put_ending(out, ending)
 	--: is(ending, Optional(terminal.ExitStatus))
 	--: returns()
 	if not ending then return out:text("") end
-	out:text(ending.is)
-	if ending.is == "returned" then out:number(ending.exit_code) elseif ending.is == "was ended" then out:number(ending.signal) else out:text(ending.error_message) end
+	out:text(ending.discriminator)
+	if ending.discriminator == "returned" then out:number(ending.exit_code) elseif ending.discriminator == "was ended" then out:number(ending.signal) else out:text(ending.error_message) end
 end
 local function take_ending(from)
 	--: is(from, From)
 	--: returns(Optional(terminal.ExitStatus))
 	local is = from:text()
 	if is == "" then return nil end
-	if is == "returned" then return { is = "returned", exit_code = from:number() } end
-	if is == "was ended" then return { is = "was ended", signal = from:number() } end
-	return { is = "unclear", error_message = from:text() }
+	if is == "returned" then return { discriminator = "returned", exit_code = from:number() } end
+	if is == "was ended" then return { discriminator = "was ended", signal = from:number() } end
+	return { discriminator = "unclear", error_message = from:text() }
 end
 
 function M.put_screen(out, screen, sent)
@@ -390,13 +390,13 @@ function M.put_happening(out, one, sent)
 	--: is(one, terminal.Happening)
 	--: is(sent, Sent)
 	--: returns()
-	out:text(one.is)
-	if one.is == "seen" then M.put_screen(out, one.screen, sent)
-	elseif one.is == "notified" then
+	out:text(one.discriminator)
+	if one.discriminator == "seen" then M.put_screen(out, one.screen, sent)
+	elseif one.discriminator == "notified" then
 		out:text(one.title)
 		out:text(one.text)
-	elseif one.is == "command ended" then out:maybe(one.exit_code)
-	elseif one.is == "wants to copy" then out:text(one.text)
+	elseif one.discriminator == "command ended" then out:maybe(one.exit_code)
+	elseif one.discriminator == "wants to copy" then out:text(one.text)
 	else return end
 end
 function M.take_happening(from, got)
@@ -404,14 +404,14 @@ function M.take_happening(from, got)
 	--: is(got, Got)
 	--: returns(terminal.Happening)
 	local is = from:text()
-	if is == "seen" then return { is = "seen", screen = M.take_screen(from, got) } end
+	if is == "seen" then return { discriminator = "seen", screen = M.take_screen(from, got) } end
 	if is == "notified" then
 		local title, text = from:text(), from:text()
-		return { is = "notified", title = title, text = text }
+		return { discriminator = "notified", title = title, text = text }
 	end
-	if is == "command ended" then return { is = "command ended", exit_code = from:maybe() } end
-	if is == "wants to copy" then return { is = "wants to copy", text = from:text() } end
-	return { is = "rang" }
+	if is == "command ended" then return { discriminator = "command ended", exit_code = from:maybe() } end
+	if is == "wants to copy" then return { discriminator = "wants to copy", text = from:text() } end
+	return { discriminator = "rang" }
 end
 
 function M.put_press(out, press)
@@ -419,15 +419,15 @@ function M.put_press(out, press)
 	--: is(press, terminal.Press)
 	--: returns()
 	local key = press.key
-	out:text(key.is)
-	if key.is == "named" then out:text(key.name) else out:text(key.text) end
+	out:text(key.discriminator)
+	if key.discriminator == "named" then out:text(key.name) else out:text(key.text) end
 	out:flag(press.has_shift) out:flag(press.has_ctrl) out:flag(press.has_alt) out:flag(press.has_super)
 end
 function M.take_press(from)
 	--: is(from, From)
 	--: returns(terminal.Press)
 	local key = nil --: is(key, Optional(terminal.Key))
-	if from:text() == "named" then key = { is = "named", name = from:one_of(NAMES) } else key = { is = "character", text = from:text() } end
+	if from:text() == "named" then key = { discriminator = "named", name = from:one_of(NAMES) } else key = { discriminator = "character", text = from:text() } end
 	local has_shift, has_ctrl, has_alt, has_super = from:flag(), from:flag(), from:flag(), from:flag()
 	return { key = key, has_shift = has_shift, has_ctrl = has_ctrl, has_alt = has_alt, has_super = has_super }
 end
@@ -436,7 +436,7 @@ function M.put_point(out, point)
 	--: is(out, Out)
 	--: is(point, terminal.Point)
 	--: returns()
-	out:text(point.is)
+	out:text(point.discriminator)
 	out:text(point.button or "")
 	out:number(point.column) out:number(point.row) out:number(point.x) out:number(point.y)
 	out:flag(point.has_shift) out:flag(point.has_ctrl) out:flag(point.has_alt)
@@ -446,7 +446,7 @@ function M.take_point(from)
 	--: returns(terminal.Point)
 	local is, button, column, row, x, y = from:one_of(POINTS), BUTTONS[from:text()], from:number(), from:number(), from:number(), from:number()
 	local has_shift, has_ctrl, has_alt = from:flag(), from:flag(), from:flag()
-	return { is = is, button = button, column = column, row = row, x = x, y = y, has_shift = has_shift, has_ctrl = has_ctrl, has_alt = has_alt }
+	return { discriminator = is, button = button, column = column, row = row, x = x, y = y, has_shift = has_shift, has_ctrl = has_ctrl, has_alt = has_alt }
 end
 
 function M.put_size(out, size)
@@ -496,11 +496,11 @@ function M.put_trouble(out, trouble)
 	--: is(out, Out)
 	--: is(trouble, results.ErrorResult)
 	--: returns()
-	out:text(trouble.is)
-	if trouble.is == "not now" then
+	out:text(trouble.discriminator)
+	if trouble.discriminator == "not now" then
 		out:text(trouble.error_message)
 		out:maybe(trouble.again_in_ms)
-	elseif trouble.is == "stopped" then return
+	elseif trouble.discriminator == "stopped" then return
 	else out:text(trouble.error_message) end
 end
 -- nil: it's done.
@@ -509,11 +509,11 @@ function M.take_trouble(from)
 	--: returns(Optional(results.ErrorResult))
 	local is = from:text()
 	if is == "done" then return nil end
-	if is == "failed" then return { is = "failed", error_message = from:text() } end
-	if is == "unclear" then return { is = "unclear", error_message = from:text() } end
-	if is == "stopped" then return { is = "stopped" } end
+	if is == "failed" then return { discriminator = "failed", error_message = from:text() } end
+	if is == "unclear" then return { discriminator = "unclear", error_message = from:text() } end
+	if is == "stopped" then return { discriminator = "stopped" } end
 	local why, again = from:text(), from:maybe()
-	return { is = "not now", error_message = why, again_in_ms = again }
+	return { discriminator = "not now", error_message = why, again_in_ms = again }
 end
 
 return M

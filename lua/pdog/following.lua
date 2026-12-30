@@ -74,12 +74,12 @@ function M.new(o)
 		end
 		if is_new then
 			folder.running = o.resource_client.follow(path and at_path and at_path(path) or folder_at, "follow_changes", function(heard)
-				if heard.is == "started" then
+				if heard.discriminator == "started" then
 					local waiting = folder.waiting
 					folder.is_begun, folder.waiting = true, {}
 					for _, each in pairs(waiting) do each() end
 					if heard.can_have_missed_events then changed(ANY) end
-				elseif heard.is == "interrupted" then
+				elseif heard.discriminator == "interrupted" then
 					folder.is_begun = false
 					changed(ANY)
 				else

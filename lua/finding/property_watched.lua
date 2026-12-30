@@ -4,12 +4,12 @@ local results = require("results")
 local watching = require("watching")
 
 --: Place = OneOf("Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
---: Text = { is = "text", name = String, text = watching.Content }
+--: Text = { discriminator = "text", name = String, text = watching.Content }
 --: Property = OneOf(Text, property.NumberProperty, property.Time, property.YesOrNo)
---: TextContains = { is = "text has", name = Optional(String), text = watching.Content }
---: TextEquals = { is = "text is", name = Optional(String), text = watching.Content }
---: Not = { is = "not", condition = Condition }
---: AnyOf = { is = "any of", conditions = List(Condition) }
+--: TextContains = { discriminator = "text has", name = Optional(String), text = watching.Content }
+--: TextEquals = { discriminator = "text is", name = Optional(String), text = watching.Content }
+--: Not = { discriminator = "not", condition = Condition }
+--: AnyOf = { discriminator = "any of", conditions = List(Condition) }
 --: Condition = OneOf(property.Has, TextContains, TextEquals, property.NumberFromTo, property.TimeFromBefore, property.IsSo, Not, AnyOf)
 --: Call = { does = "property.UnreadText.read", on = property.UnreadText, result = Optional(results.Result(Optional(watching.Content))) }
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
@@ -33,7 +33,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.Text)
 		--: returns(Text)
-		local own = { is = "text", name = value.name, text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
+		local own = { discriminator = "text", name = value.name, text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text) } --: is(own, Text)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -123,9 +123,9 @@ function kinds.Property(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.Property)
 		--: returns(Property)
-		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
-		elseif value.is == "number" then return kinds.NumberProperty(watcher).create_observed_value(value)
-		elseif value.is == "time" then return kinds.Time(watcher).create_observed_value(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
+		elseif value.discriminator == "number" then return kinds.NumberProperty(watcher).create_observed_value(value)
+		elseif value.discriminator == "time" then return kinds.Time(watcher).create_observed_value(value)
 		else return kinds.YesOrNo(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -133,9 +133,9 @@ end
 function texts.Property(value)
 	--: is(value, Property)
 	--: returns(String)
-		if value.is == "text" then return texts.Text(value)
-		elseif value.is == "number" then return texts.NumberProperty(value)
-		elseif value.is == "time" then return texts.Time(value)
+		if value.discriminator == "text" then return texts.Text(value)
+		elseif value.discriminator == "number" then return texts.NumberProperty(value)
+		elseif value.discriminator == "time" then return texts.Time(value)
 		else return texts.YesOrNo(value) end
 end
 
@@ -156,7 +156,7 @@ function kinds.TextContains(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.TextContains)
 		--: returns(TextContains)
-		local own = { is = "text has", name = value.name, text = watching.content(keeps(watcher, "TextContains.text")).create_observed_value(value.text) } --: is(own, TextContains)
+		local own = { discriminator = "text has", name = value.name, text = watching.content(keeps(watcher, "TextContains.text")).create_observed_value(value.text) } --: is(own, TextContains)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -173,7 +173,7 @@ function kinds.TextEquals(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.TextEquals)
 		--: returns(TextEquals)
-		local own = { is = "text is", name = value.name, text = watching.content(keeps(watcher, "TextEquals.text")).create_observed_value(value.text) } --: is(own, TextEquals)
+		local own = { discriminator = "text is", name = value.name, text = watching.content(keeps(watcher, "TextEquals.text")).create_observed_value(value.text) } --: is(own, TextEquals)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -223,7 +223,7 @@ function kinds.Not(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.Not)
 		--: returns(Not)
-		local own = { is = "not", condition = kinds.Condition(watcher).create_observed_value(value.condition) } --: is(own, Not)
+		local own = { discriminator = "not", condition = kinds.Condition(watcher).create_observed_value(value.condition) } --: is(own, Not)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -240,7 +240,7 @@ function kinds.AnyOf(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.AnyOf)
 		--: returns(AnyOf)
-		local own = { is = "any of", conditions = watching.list(kinds.Condition(watcher)).create_observed_value(value.conditions) } --: is(own, AnyOf)
+		local own = { discriminator = "any of", conditions = watching.list(kinds.Condition(watcher)).create_observed_value(value.conditions) } --: is(own, AnyOf)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -257,13 +257,13 @@ function kinds.Condition(watcher)
 	local function create_observed_value(value)
 		--: is(value, property.Condition)
 		--: returns(Condition)
-		if value.is == "has" then return kinds.Has(watcher).create_observed_value(value)
-		elseif value.is == "text has" then return kinds.TextContains(watcher).create_observed_value(value)
-		elseif value.is == "text is" then return kinds.TextEquals(watcher).create_observed_value(value)
-		elseif value.is == "number from to" then return kinds.NumberFromTo(watcher).create_observed_value(value)
-		elseif value.is == "time from before" then return kinds.TimeFromBefore(watcher).create_observed_value(value)
-		elseif value.is == "is so" then return kinds.IsSo(watcher).create_observed_value(value)
-		elseif value.is == "not" then return kinds.Not(watcher).create_observed_value(value)
+		if value.discriminator == "has" then return kinds.Has(watcher).create_observed_value(value)
+		elseif value.discriminator == "text has" then return kinds.TextContains(watcher).create_observed_value(value)
+		elseif value.discriminator == "text is" then return kinds.TextEquals(watcher).create_observed_value(value)
+		elseif value.discriminator == "number from to" then return kinds.NumberFromTo(watcher).create_observed_value(value)
+		elseif value.discriminator == "time from before" then return kinds.TimeFromBefore(watcher).create_observed_value(value)
+		elseif value.discriminator == "is so" then return kinds.IsSo(watcher).create_observed_value(value)
+		elseif value.discriminator == "not" then return kinds.Not(watcher).create_observed_value(value)
 		else return kinds.AnyOf(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -271,13 +271,13 @@ end
 function texts.Condition(value)
 	--: is(value, Condition)
 	--: returns(String)
-		if value.is == "has" then return texts.Has(value)
-		elseif value.is == "text has" then return texts.TextContains(value)
-		elseif value.is == "text is" then return texts.TextEquals(value)
-		elseif value.is == "number from to" then return texts.NumberFromTo(value)
-		elseif value.is == "time from before" then return texts.TimeFromBefore(value)
-		elseif value.is == "is so" then return texts.IsSo(value)
-		elseif value.is == "not" then return texts.Not(value)
+		if value.discriminator == "has" then return texts.Has(value)
+		elseif value.discriminator == "text has" then return texts.TextContains(value)
+		elseif value.discriminator == "text is" then return texts.TextEquals(value)
+		elseif value.discriminator == "number from to" then return texts.NumberFromTo(value)
+		elseif value.discriminator == "time from before" then return texts.TimeFromBefore(value)
+		elseif value.discriminator == "is so" then return texts.IsSo(value)
+		elseif value.discriminator == "not" then return texts.Not(value)
 		else return texts.AnyOf(value) end
 end
 

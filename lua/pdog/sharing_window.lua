@@ -87,16 +87,16 @@ function M.open(o, path)
 		--: is(places, List(String)); is(names, Names)
 		if place == OTHER then places[3] = OTHER end
 		local children = {
-			{ kind = "heading", key = "title", style_rule = look.heading, text = "Share “" .. name .. "”" },
-			{ kind = "text", key = "who", text = "Who can connect:" },
-			{ kind = "one_of", key = "place", label = "Who can connect", style_rule = look.choice, source = source(places, names), value = place, set = function(to)
+			{ discriminator = "heading", key = "title", style_rule = look.heading, text = "Share “" .. name .. "”" },
+			{ discriminator = "text", key = "who", text = "Who can connect:" },
+			{ discriminator = "one_of", key = "place", label = "Who can connect", style_rule = look.choice, source = source(places, names), value = place, set = function(to)
 				if to ~= OTHER then change(function(own) return own.listen_addresses.create_change({ to }) end) end
 			end },
 		} --: is(children, List(things.PageElement))
 		local function say(key, text)
 			--: is(key, String); is(text, String)
 			--: returns()
-			children[#children + 1] = { kind = "text", key = key, style_rule = look.about, text = text }
+			children[#children + 1] = { discriminator = "text", key = key, style_rule = look.about, text = text }
 		end
 		if place == sharings.HERE then
 			say("about place", #settings.addresses > 0 and "A proxy on this computer can let in others: " .. table.concat(settings.addresses, ", ")
@@ -105,27 +105,27 @@ function M.open(o, path)
 			say("about place", "Only devices with a link can connect. The connection isn't encrypted: others on the network can read along. The firewall must allow port " .. ("%d"):format(settings.port) .. ".")
 		end
 		local problem = trouble or sharing.problem()
-		if problem then children[#children + 1] = { kind = "text", key = "problem", text = problem, live = "alert" } end
+		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live = "alert" } end
 		local handing = sharing.handing()
-		for i, one in ipairs(handing and handing.troubles or {}) do children[#children + 1] = { kind = "text", key = "trouble " .. i, text = one } end
-		children[#children + 1] = { kind = "group", key = "switch", style_rule = look.actions, children = {
-			{ kind = "button", key = "on", style_rule = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(own) return own.enabled.create_change(not own.enabled.value) end) end },
-			{ kind = "button", key = "settings", style_rule = look.button, text = "Settings file", press = o.open_settings },
+		for i, one in ipairs(handing and handing.troubles or {}) do children[#children + 1] = { discriminator = "text", key = "trouble " .. i, text = one } end
+		children[#children + 1] = { discriminator = "group", key = "switch", style_rule = look.actions, children = {
+			{ discriminator = "button", key = "on", style_rule = look.button, text = settings.is_on and "Turn off sharing" or "Turn on sharing", press = function() change(function(own) return own.enabled.create_change(not own.enabled.value) end) end },
+			{ discriminator = "button", key = "settings", style_rule = look.button, text = "Settings file", press = o.open_settings },
 		} }
 		say("about on", settings.is_on and "Sharing stays on until you turn it off, also without windows and after a restart." or "Sharing is off: nobody can connect.")
-		if sharing.is_preparing() then children[#children + 1] = { kind = "text", key = "preparing", text = "Preparing the web page… Up to a minute after an update.", live = "status" } end
+		if sharing.is_preparing() then children[#children + 1] = { discriminator = "text", key = "preparing", text = "Preparing the web page… Up to a minute after an update.", live = "status" } end
 		local own = view_now(bases)
 		if own then
-			children[#children + 1] = { kind = "text", key = "can", text = "What the next device can do:" }
-			children[#children + 1] = { kind = "one_of", key = "change", label = "What the next device can do", style_rule = look.choice, source = source({ VIEW, CHANGE }, { [VIEW] = "View", [CHANGE] = "View and change" }), value = can_change and CHANGE or VIEW, set = function(to)
+			children[#children + 1] = { discriminator = "text", key = "can", text = "What the next device can do:" }
+			children[#children + 1] = { discriminator = "one_of", key = "change", label = "What the next device can do", style_rule = look.choice, source = source({ VIEW, CHANGE }, { [VIEW] = "View", [CHANGE] = "View and change" }), value = can_change and CHANGE or VIEW, set = function(to)
 				can_change = to == CHANGE
 				noted:record_change("sharing")
 			end }
 			if #bases > 1 or can_change then
 				local kinds = {} --: is(kinds, Names)
 				for _, one in ipairs(bases) do kinds[one] = one .. (one:sub(1, 6) == "https:" and " (encrypted)" or sharings.is_private(one) and " (this computer only)" or " (not encrypted)") end
-				children[#children + 1] = { kind = "text", key = "which", text = "URL in the link:" }
-				children[#children + 1] = { kind = "one_of", key = "base", label = "URL in the link", style_rule = look.choice, source = source(bases, kinds), value = base, set = function(to)
+				children[#children + 1] = { discriminator = "text", key = "which", text = "URL in the link:" }
+				children[#children + 1] = { discriminator = "one_of", key = "base", label = "URL in the link", style_rule = look.choice, source = source(bases, kinds), value = base, set = function(to)
 					base = to
 					noted:record_change("sharing")
 				end }
@@ -134,7 +134,7 @@ function M.open(o, path)
 				local function warn(key, text)
 					--: is(key, String); is(text, String)
 					--: returns()
-					children[#children + 1] = { kind = "text", key = key, text = text, live = "alert" }
+					children[#children + 1] = { discriminator = "text", key = key, text = text, live = "alert" }
 				end
 				if o.has_home(path) then warn("home", "Warning: this contains your whole home folder. The device can change your scripts and settings files, so it can run anything on this computer and read everything in your account.")
 				elseif o.is_folder(path) then warn("scripts", "If it contains scripts or settings files, the device can change what this computer runs.") end
@@ -143,7 +143,7 @@ function M.open(o, path)
 					else warn("open", "This URL isn't encrypted: others on the network can read along. A device that uses this link can only view the files.") end
 				end
 				if not sharings.is_private(base or "") or settings.changes_without_encryption then
-					children[#children + 1] = { kind = "group", key = "open or not", style_rule = look.actions, children = { { kind = "button", key = "allow", style_rule = look.button, text = settings.changes_without_encryption and "Don't allow changes without encryption" or "Allow changes without encryption", press = function()
+					children[#children + 1] = { discriminator = "group", key = "open or not", style_rule = look.actions, children = { { discriminator = "button", key = "allow", style_rule = look.button, text = settings.changes_without_encryption and "Don't allow changes without encryption" or "Allow changes without encryption", press = function()
 						change(function(own) return own.allow_changes_without_encryption.create_change(not own.allow_changes_without_encryption.value) end)
 					end } } }
 				end
@@ -151,13 +151,13 @@ function M.open(o, path)
 				for _, one in ipairs(bases) do has_https = has_https or one:sub(1, 6) == "https:" end
 				if not has_https then say("about https", "For an encrypted URL, run an HTTPS proxy on this computer, such as “tailscale serve” or Caddy, and enter its URL in the settings file.") end
 				say("about versions", settings.keeps_versions and "When a device saves over a file, the previous version goes to the trash." or "When a device saves over a file, the previous version is lost.")
-				children[#children + 1] = { kind = "group", key = "versions", style_rule = look.actions, children = { { kind = "button", key = "keep", style_rule = look.button, text = settings.keeps_versions and "Don't keep previous versions" or "Keep previous versions", press = function()
+				children[#children + 1] = { discriminator = "group", key = "versions", style_rule = look.actions, children = { { discriminator = "button", key = "keep", style_rule = look.button, text = settings.keeps_versions and "Don't keep previous versions" or "Keep previous versions", press = function()
 					change(function(own) return own.keep_previous_versions.create_change(not own.keep_previous_versions.value) end)
 				end } } }
 			end
-			children[#children + 1] = { kind = "group", key = "connecting", style_rule = look.everything, children = own:create_elements(look) }
+			children[#children + 1] = { discriminator = "group", key = "connecting", style_rule = look.everything, children = own:create_elements(look) }
 		end
-		return { title = "Share “" .. name .. "”", style_sheet = look, top = {}, main = { kind = "group", key = "all", style_rule = look.everything, children = children } }
+		return { title = "Share “" .. name .. "”", style_sheet = look, top = {}, main = { discriminator = "group", key = "all", style_rule = look.everything, children = children } }
 	end
 	local function finish()
 		--: returns()
@@ -171,7 +171,7 @@ function M.open(o, path)
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page, pictures = function(which) return view and view:picture(which) end }),
 		create_extension = function()
 			return { event = function(e)
-				if e.type ~= "key" then return false end
+				if e.discriminator ~= "key" then return false end
 				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
 				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
 			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }

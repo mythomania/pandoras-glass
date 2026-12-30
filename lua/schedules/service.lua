@@ -16,8 +16,8 @@ local results = require("results")
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: Phase = OneOf("running", "starting", "ending", "stopped", "failed", "waits to try again")
---: Counted = { is = "counted", count = Number }
---: Uncounted = { is = "nobody counts" }
+--: Counted = { discriminator = "counted", count = Number }
+--: Uncounted = { discriminator = "nobody counts" }
 --: Failures = OneOf(Counted, Uncounted)
 --: ServiceState = { is_now = Phase, why = Optional(String), since_unix_seconds = Optional(Number), failures = Failures }
 --: AtStart = { find_whether = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }

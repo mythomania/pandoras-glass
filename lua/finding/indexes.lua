@@ -39,7 +39,7 @@ local function process(opts, how)
 		local own, question = connection, asked
 		connection, asked = nil, nil
 		if own then own:close() end
-		if question then tell(question, { is = "not now", error_message = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS }) end
+		if question then tell(question, { discriminator = "not now", error_message = "the indexing process ended unexpectedly", again_in_ms = AGAIN_MS }) end
 		local all = {} --: is(all, List(Function({ List(String) }, {})))
 		for _, hear in pairs(listening) do all[#all + 1] = hear end
 		for _, hear in ipairs(all) do hear({ filing.HEARD, "", "ended" }) end
@@ -85,7 +85,7 @@ local function process(opts, how)
 				if at and opts.now_ms() - at < AGAIN_MS then why = "the indexing process ended unexpectedly" else why = start() end
 			end
 			local own = connection
-			if why or not own then tell(one, { is = "not now", error_message = why or "", again_in_ms = AGAIN_MS })
+			if why or not own then tell(one, { discriminator = "not now", error_message = why or "", again_in_ms = AGAIN_MS })
 			else
 				asked = one
 				own:send(telling.packed({ one.text }))
@@ -98,7 +98,7 @@ local function process(opts, how)
 		local one = { text = telling.packed(question), told = told, is_over = false } --: is(one, Question)
 		if is_urgent then urgent[#urgent + 1] = one else waiting[#waiting + 1] = one end
 		opts.schedule(next_one, opts.now_ms())
-		return { cancel = function() if one ~= asked then tell(one, { is = "stopped" }) end end }
+		return { cancel = function() if one ~= asked then tell(one, { discriminator = "stopped" }) end end }
 	end
 	--: is(ask, filing.Ask)
 	return ask, function()

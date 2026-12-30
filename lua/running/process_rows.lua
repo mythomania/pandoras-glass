@@ -91,13 +91,13 @@ end
 local function number(name, value)
 	--: is(name, String); is(value, Number)
 	--: returns(property.NumberProperty)
-	local own = { is = "number", name = name, number = value } --: is(own, property.NumberProperty)
+	local own = { discriminator = "number", name = name, number = value } --: is(own, property.NumberProperty)
 	return own
 end
 local function text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Text)
-	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
 
@@ -150,7 +150,7 @@ return function(options)
 			if parent then all[#all + 1] = text(listing.PARENT, parent.key) end
 		end
 		if own.user then all[#all + 1] = text("user_name", own.user) end
-		if began_at then all[#all + 1] = { is = "time", name = "started_at", unix_seconds = began_at + own.began / TICKS } end
+		if began_at then all[#all + 1] = { discriminator = "time", name = "started_at", unix_seconds = began_at + own.began / TICKS } end
 		if own.share then all[#all + 1] = number("processor_share", own.share) end
 		if own.memory then all[#all + 1] = number("memory_bytes", own.memory) end
 		if own.read_rate then all[#all + 1] = number("read_bytes_per_second", own.read_rate) end
@@ -367,7 +367,7 @@ return function(options)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
@@ -382,7 +382,7 @@ return function(options)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))

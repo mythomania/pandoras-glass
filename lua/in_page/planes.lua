@@ -80,9 +80,9 @@ function M.new(o)
 		local node = one and one.closest("figure")
 		local origin = node and o.matcher.origin(node)
 		local from = origin and origin.from
-		if not node or not from or from.is ~= "thing" then return nil end
+		if not node or not from or from.discriminator ~= "thing" then return nil end
 		local thing = from.page_element
-		if thing.kind == "plane" then return { node = node, el = thing } end
+		if thing.discriminator == "plane" then return { node = node, el = thing } end
 		return nil
 	end
 	local function name_of(node)
@@ -221,7 +221,7 @@ function M.new(o)
 		stand(at)
 		local point, button = at.el.plane:is(at.el).on_pointer_input, nil --: is(button, Optional(String))
 		if is == "press" then button = "left" end
-		return point ~= nil and point({ is = is, button = button, x = x, y = y, w = node.clientWidth, h = node.clientHeight, dx = 0, dy = 0, count = last.count, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = e.pointerType })
+		return point ~= nil and point({ discriminator = is, button = button, x = x, y = y, w = node.clientWidth, h = node.clientHeight, dx = 0, dy = 0, count = last.count, shift = e.shiftKey, ctrl = e.ctrlKey or e.metaKey, device = e.pointerType })
 	end
 	local function drag(node, e, starts, ends)
 		--: is(node, Element); is(e, PointerEvent); is(starts, Boolean); is(ends, Boolean)

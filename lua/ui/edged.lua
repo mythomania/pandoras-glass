@@ -26,8 +26,8 @@ return function(of)
 		local color, round = of()
 		if not is_free then round = 0 end
 		local children = { root } --: is(children, List(elements.Element))
-		if color and has_none then children[2] = { kind = "drawing", w = 0, h = 0, draw = line, args = { color, round } } end
-		return { kind = "group", arrange = OVER, children = children, clip = round > 0 and { border = 0, corner_radius = round } or nil }
+		if color and has_none then children[2] = { discriminator = "drawing", w = 0, h = 0, draw = line, args = { color, round } } end
+		return { discriminator = "group", arrange = OVER, children = children, clip = round > 0 and { border = 0, corner_radius = round } or nil }
 	end
 	return frame
 end

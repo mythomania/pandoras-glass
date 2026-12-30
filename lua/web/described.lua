@@ -14,25 +14,25 @@ local carried = require("web.carried")
 
 local M = {}
 
---: Text = { is = "text", sensitivity = carried.Sensitivity }
---: Just = { is = "just", text = String }
---: Number_ = { is = "number" }
---: Boolean_ = { is = "yes or no" }
---: Nothing = { is = "nothing" }
---: Loss = { is = "loss" }
---: Login = { is = "login" }
---: Optional_ = { is = "optional", value_type = TypeExpression }
---: List_ = { is = "list", element_type = TypeExpression }
---: Part = { is = "part", element_type = TypeExpression }
---: WithLosses = { is = "with losses", value_type = TypeExpression }
---: Named = { is = "type", name = String }
+--: Text = { discriminator = "text", sensitivity = carried.Sensitivity }
+--: Just = { discriminator = "just", text = String }
+--: Number_ = { discriminator = "number" }
+--: Boolean_ = { discriminator = "yes or no" }
+--: Nothing = { discriminator = "nothing" }
+--: Loss = { discriminator = "loss" }
+--: Login = { discriminator = "login" }
+--: Optional_ = { discriminator = "optional", value_type = TypeExpression }
+--: List_ = { discriminator = "list", element_type = TypeExpression }
+--: Part = { discriminator = "part", element_type = TypeExpression }
+--: WithLosses = { discriminator = "with losses", value_type = TypeExpression }
+--: Named = { discriminator = "type", name = String }
 --: TypeExpression = OneOf(Text, Just, Number_, Boolean_, Nothing, Loss, Login, Optional_, List_, Part, WithLosses, Named)
 --: Field = { name = String, data_type = TypeExpression }
 --: Way = OneOf("called", "listed", "followed")
 --: Can = { name = String, side_effects = carried.Does, destroys = Boolean, response_type = Way, parameter_type = Optional(TypeExpression), result_type = TypeExpression, is_optional = Boolean }
---: Record = { is = "record", fields = List(Field), functions = List(Can), key = Optional(String), counts_as = List(String) }
---: Choice = { is = "choice", allowed_values = List(String) }
---: Cases = { is = "cases", field = String, case_names = List(String) }
+--: Record = { discriminator = "record", fields = List(Field), functions = List(Can), key = Optional(String), counts_as = List(String) }
+--: Choice = { discriminator = "choice", allowed_values = List(String) }
+--: Cases = { discriminator = "cases", field = String, case_names = List(String) }
 --: Type = OneOf(Record, Choice, Cases)
 --: Types = Map(String, Type)
 
@@ -53,10 +53,10 @@ function M.fits(types, name, wanted)
 	--: returns(Boolean)
 	if name == wanted then return true end
 	local wants, own = types[wanted], types[name]
-	if wants and wants.is == "cases" then
+	if wants and wants.discriminator == "cases" then
 		for _, one in ipairs(wants.case_names) do if M.fits(types, name, one) then return true end end
 		return false
-	elseif own and own.is == "record" then
+	elseif own and own.discriminator == "record" then
 		for _, one in ipairs(own.counts_as) do if M.fits(types, one, wanted) then return true end end
 		return false
 	else return false end

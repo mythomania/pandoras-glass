@@ -204,7 +204,7 @@ local function find_fixes(self, at, told)
 			running[#running + 1] = one.problem.list_fixes(function(listed)
 				--: is(listed, results.Result(List(helpers.Fix)))
 				local own = {} --: is(own, List(Item))
-				for _, fix in ipairs(listed.is == "done" and listed.value or {}) do
+				for _, fix in ipairs(listed.discriminator == "done" and listed.value or {}) do
 					local all = renamed(self, fix.changes, one.line)
 					if can_make(self, all) then own[#own + 1] = { label = fix.title, about = nil, changes = all } end
 				end

@@ -101,7 +101,7 @@ function M.new(o)
 			if ending.code == 0 then return finish(results.success(table.concat(output))) end
 			if is_late then
 				local text = called .. " didn't answer in time"
-				return finish(asked.changes_something and { is = "unclear", error_message = text } or results.failed(text))
+				return finish(asked.changes_something and { discriminator = "unclear", error_message = text } or results.failed(text))
 			end
 			finish(results.failed(reason(table.concat(said), called)))
 		end })
@@ -123,7 +123,7 @@ function M.new(o)
 			for i, one in ipairs(waiting) do
 				if one == asked then
 					table.remove(waiting, i)
-					return told({ is = "stopped" })
+					return told({ discriminator = "stopped" })
 				end
 			end
 		end }
@@ -146,7 +146,7 @@ function M.new(o)
 		--: is(arguments, List(String)); is(told, results.ResultCallback(Nothing))
 		--: returns(results.Operation)
 		return ask(arguments, true, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.success_without_value)
 		end)
 	end
@@ -154,7 +154,7 @@ function M.new(o)
 	local own = { program_id = o.relative.command_name, app_name = called, file_ending = "vsix", activation_notice = "Windows of " .. called .. " that are open now may need “Restart Extensions”.", file_notice = called .. " won't update it by itself.", list_extensions = function(told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(ask({ "--list-extensions", "--show-versions" }, false, function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all, by_id, arguments = {}, {}, {} --: is(all, List(extensible.InstalledExtension)); is(by_id, Map(String, extensible.InstalledExtension)); is(arguments, List(String))
 			for line in listed.value:gmatch("[^\r\n]+") do
 				local id, version = line:match("^(%w[%w-]*%.%w[%w._-]*)@(%S+)$")
@@ -167,7 +167,7 @@ function M.new(o)
 			local state = { extensions = all, program_fixed = nil } --: is(state, extensible.InstalledThere)
 			if #all == 0 then return told(results.with_losses(state, {})) end
 			steps.set_current_operation(ask(arguments, false, function(located)
-				if located.is ~= "done" then return told(located) end
+				if located.discriminator ~= "done" then return told(located) end
 				local losses, packs = {}, {} --: is(losses, List(results.DataLoss)); is(packs, Map(String, List(String)))
 				for path in located.value:gmatch("[^\r\n]+") do
 					local manifest = path:sub(1, 1) == "/" and manifests.read(disk.read_file(path .. "/package.json") or "", disk.read_file(path .. "/package.nls.json")) or nil

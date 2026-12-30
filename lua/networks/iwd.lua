@@ -73,7 +73,7 @@ return function(tools, bus)
 			local function need(is_first)
 				--: is(is_first, Boolean)
 				--: returns()
-				local needs = { is = "needs password", is_first = is_first, go_on = function(own, told_again) return try(own, told_again) end }
+				local needs = { discriminator = "needs password", is_first = is_first, go_on = function(own, told_again) return try(own, told_again) end }
 				--: is(needs, networks.NeedsPassword)
 				tell(results.success(needs))
 			end
@@ -84,7 +84,7 @@ return function(tools, bus)
 				is_over = true
 				logins[path] = nil
 				if answer then
-					local joined = { is = "joined" } --: is(joined, networks.InIt)
+					local joined = { discriminator = "joined" } --: is(joined, networks.InIt)
 					return tell(results.success(joined))
 				end
 				local name = problem and problem.name or ""
@@ -97,12 +97,12 @@ return function(tools, bus)
 				is_over = true
 				stop()
 				logins[path] = nil
-				tell({ is = "unclear", error_message = "it was stopped on the way" })
+				tell({ discriminator = "unclear", error_message = "it was stopped on the way" })
 			end })
 			return steps.operation
 		end
 		if protection == "password" and not is_known then
-			local needs = { is = "needs password", is_first = true, go_on = function(own, told_again) return try(own, told_again) end }
+			local needs = { discriminator = "needs password", is_first = true, go_on = function(own, told_again) return try(own, told_again) end }
 			--: is(needs, networks.NeedsPassword)
 			return results.deliver_later(tools, told, results.success(needs))
 		end
@@ -143,7 +143,7 @@ return function(tools, bus)
 					local name = bus_objects.text(one.interface_properties, "Name")
 					if name and not met[one.path] then
 						all[#all + 1] = { name = name, of_kind = "Wi-Fi", is_joined = false, is_known = true, is_in_reach = false, strength = nil, protection = PROTECTIONS[bus_objects.text(one.interface_properties, "Type") or ""] or "unknown",
-							join = function(tell) return results.deliver_later(tools, tell, { is = "not now", error_message = "it isn't in reach", again_in_ms = nil }) end, leave = nil, forget = forget(one.path) }
+							join = function(tell) return results.deliver_later(tools, tell, { discriminator = "not now", error_message = "it isn't in reach", again_in_ms = nil }) end, leave = nil, forget = forget(one.path) }
 					end
 				end
 				networks.order(all)

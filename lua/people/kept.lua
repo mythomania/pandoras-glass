@@ -44,7 +44,7 @@ local function structured(parts)
 	local items = {}
 	--: is(items, List(json.Json))
 	for i, one in ipairs(parts) do items[i] = fields.list({ one }) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 function M.address_book(options)
@@ -172,7 +172,7 @@ function M.address_book(options)
 			local list = {}
 			--: is(list, List(json.Json))
 			for i, one in ipairs(parts) do list[i] = one end
-			fields.set_property(own, "ORG", organization ~= "" and fields.property({ is = "list", items = list }, nil) or nil)
+			fields.set_property(own, "ORG", organization ~= "" and fields.property({ discriminator = "list", items = list }, nil) or nil)
 		end
 		if position then fields.put_text(own, "TITLE", position) end
 		if notes then fields.put_text(own, "NOTE", notes) end
@@ -222,7 +222,7 @@ function M.address_book(options)
 	local function text_of(own)
 		--: is(own, Component)
 		--: returns(String)
-		return content_lines.write(format, { is = "object", fields = own }, "VCARD")
+		return content_lines.write(format, { discriminator = "object", fields = own }, "VCARD")
 	end
 	local function no(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))
@@ -239,9 +239,9 @@ function M.address_book(options)
 		--: returns(results.ResultCallback(card.Card))
 		return function(result)
 			--: is(result, results.Result(card.Card))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local person = make(result.value)
-			if person then told(results.success(person)) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
+			if person then told(results.success(person)) else told({ discriminator = "unclear", error_message = "it was written, but can't be read back" }) end
 		end
 	end
 	make = function(kept)
@@ -291,7 +291,7 @@ function M.address_book(options)
 		--: is(told, results.ResultCallback(results.ListPage(Person)))
 		--: returns(Running)
 		return look(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all, losses = {}, {}
 			--: is(all, List(Person)); is(losses, List(results.DataLoss))
 			for _, one in ipairs(listed.value) do
@@ -307,7 +307,7 @@ function M.address_book(options)
 		--: is(key, String); is(told, results.ResultCallback(Optional(Person)))
 		--: returns(Running)
 		return cards.find_one(key, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local own = found.value
 			local person = own and make(own)
 			if own and not person then return told(results.failed("it isn't a contact")) end
@@ -327,7 +327,7 @@ function M.address_book(options)
 		return card.subscribe_by_polling(tools, options.poll_ms, cards, { started = follower.started, interrupted = follower.interrupted, on_event = function(changed)
 			local person = make(changed.card)
 			if not person then return end
-			if changed.is == "added" then follower.on_event({ is = "added", person = person }) elseif changed.is == "changed" then follower.on_event({ is = "changed", person = person }) else follower.on_event({ is = "removed", person = person }) end
+			if changed.discriminator == "added" then follower.on_event({ discriminator = "added", person = person }) elseif changed.discriminator == "changed" then follower.on_event({ discriminator = "changed", person = person }) else follower.on_event({ discriminator = "removed", person = person }) end
 		end })
 	end, remove_with_all_people = cards.remove_all } --: is(book, people.AddressBook)
 	people.sources[book] = card.source({ event_loop = tools, poll_ms = options.poll_ms, card_store = cards, item_from_card = make, find_one = find_one, properties_of = people.properties_of })

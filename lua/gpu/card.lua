@@ -27,10 +27,10 @@
 --   card:run(steps) -> a Ticket, or nil and why not. What they need stays
 --     there until they're finished, whether somebody still mentions it or not.
 --     Steps, one after the other:
---     { kind = "upload", from = a buffer, into = a picture, parts = { { at, x, y, w, h }, ... } }
+--     { discriminator = "upload", from = a buffer, into = a picture, parts = { { at, x, y, w, h }, ... } }
 --       at: in bytes, a multiple of 4. Rows lie next to each other
---     { kind = "copy", from, into, x, y, w, h, to_x, to_y }: pictures of one kind
---     { kind = "draw", into, x, y, w, h, clear, left, top, draws }
+--     { discriminator = "copy", from, into, x, y, w, h, to_x, to_y }: pictures of one kind
+--     { discriminator = "draw", into, x, y, w, h, clear, left, top, draws }
 --       only within the rectangle; clear: it's transparent before; left, top:
 --       which pixel of the target its first one is; draws: { { first, count,
 --       masks, picture, behind, replaces, is_plain, is_planes, by }, ... }: which items. replaces:
@@ -40,8 +40,8 @@
 --       by: { records, items, x0, y0, x1, y1, reals }: items: the word at which they
 --       begin in the records; only within x0 to y1, pixels of the picture;
 --       reals: as gpu.interface has them
---     { kind = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
---     { kind = "solid", into, clear, draws }: triangles into all of a "solid" picture, of which the nearer cover the
+--     { discriminator = "read", from, x, y, w, h, into = a room }: 0xAARRGGBB or bytes
+--     { discriminator = "solid", into, clear, draws }: triangles into all of a "solid" picture, of which the nearer cover the
 --       farther. clear: nothing is there before, and nothing is near; draws: { { records, count, picture, blends,
 --       x, y, w, h, pixels, constants }, ... }: only within x, y, w, h; pixels: whoever gives the triangles knows that no more fragments are calculated for them
 --       (gpu.solid.pixels_of), which counts if it's less than the rectangle allows; count: how many vertices, three for each triangle, which the shader finds in the records
@@ -50,7 +50,7 @@
 --       index of each vertex, so that it can use the result for a vertex again: whole numbers of so many bytes, one after the other
 --       from byte index_at of the records, a multiple of index_size, and each below 2^24 (Vulkan's least maxDrawIndexedIndexValue),
 --       which whoever draws has to see to
---     { kind = "shrink", from, into, by, x, y, w, h }: x, y, w, h of a "color" picture, each pixel the mean of `by` x `by` stored
+--     { discriminator = "shrink", from, into, by, x, y, w, h }: x, y, w, h of a "color" picture, each pixel the mean of `by` x `by` stored
 --       pixels of a "solid" one that is exactly `by` times as large, for smooth edges. by: 2 to gpu.solid.MOST_SHRINK
 --   card.no_solid: why it draws no "solid" and "shrink" steps, or nil
 --   card.costs: what "solid" and "shrink" steps cost here (gpu.solid's Costs). An order that could take longer than their `longest` is an error. nil until
@@ -84,22 +84,22 @@ local floor, min, max = math.floor, math.min, math.max
 --: Picture = { kind = String, w = Number, h = Number, image = vulkan.VkImage, view = Optional(vulkan.VkImageView), memory = vulkan.VkDeviceMemory,
 --:     frames = Map(Boolean, vulkan.VkFramebuffer), use = Optional(Use), is_whole = Boolean, is_exported = Boolean, depth = Optional(Picture),
 --:     solid_frames = Map(Boolean, vulkan.VkFramebuffer) }
---: Buffer = { kind = "buffer", size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
+--: Buffer = { discriminator = "buffer", size = Number, buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory }
 -- Memory that both see. ticket: of the last order that uses it
 --: Shared = { buffer = vulkan.VkBuffer, memory = vulkan.VkDeviceMemory, mapped = Bytes, size = Number, usage = Number, ticket = Optional(Ticket) }
---: Room = { kind = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
+--: Room = { discriminator = "room", size = Number, buffer = vulkan.VkBuffer, ticket = Optional(Ticket), bytes = Method({}, { Bytes }) }
 --: Ticket = { state = String, wait = Method({ Number }, { String }) }
 --: Part = { at = Number, x = Number, y = Number, w = Number, h = Number }
 --: By = { records = Buffer, items = Number, x0 = Number, y0 = Number, x1 = Number, y1 = Number, reals = List(Number) }
 --: Draw = { first = Number, count = Number, masks = Optional(Picture), picture = Optional(Picture), behind = Optional(Picture), replaces = Boolean, is_plain = Boolean, is_planes = Boolean, by = By }
---: Upload = { kind = "upload", from = Buffer, into = Picture, parts = List(Part) }
---: Copy = { kind = "copy", from = Picture, into = Picture, x = Number, y = Number, w = Number, h = Number, to_x = Number, to_y = Number }
---: Drawing = { kind = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
---: Reading = { kind = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
+--: Upload = { discriminator = "upload", from = Buffer, into = Picture, parts = List(Part) }
+--: Copy = { discriminator = "copy", from = Picture, into = Picture, x = Number, y = Number, w = Number, h = Number, to_x = Number, to_y = Number }
+--: Drawing = { discriminator = "draw", into = Picture, x = Number, y = Number, w = Number, h = Number, clear = Boolean, left = Number, top = Number, draws = List(Draw) }
+--: Reading = { discriminator = "read", from = Picture, x = Number, y = Number, w = Number, h = Number, into = Room }
 -- constants: gpu.solid.CONSTANTS numbers, the whole ones first; each is 32 bits as the shader reads them, so a float is given by its bits
 --: SolidDraw = { records = Buffer, count = Number, picture = Optional(Picture), blends = Boolean, x = Number, y = Number, w = Number, h = Number, pixels = Number, index_at = Number, index_size = Number, constants = List(Number) }
---: Solid = { kind = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
---: Shrinking = { kind = "shrink", from = Picture, into = Picture, by = Number, x = Number, y = Number, w = Number, h = Number }
+--: Solid = { discriminator = "solid", into = Picture, clear = Boolean, draws = List(SolidDraw) }
+--: Shrinking = { discriminator = "shrink", from = Picture, into = Picture, by = Number, x = Number, y = Number, w = Number, h = Number }
 --: Step = OneOf(Upload, Copy, Drawing, Reading, Solid, Shrinking)
 -- What an order makes of the pictures while it's written down. It only becomes true once the card has got it.
 --: Order = { commands = vulkan.VkCommandBuffer, family = Number, uses = Map(Picture, Use), whole = Map(Picture, Boolean), rooms = List(Room), shared = List(Shared) }
@@ -354,7 +354,7 @@ return function(vk, memory, shaders)
 		if not one then return nil, why end
 		-- Written before any order that reads it, and not again before it's given back: nobody else sees `mapped`.
 		fill(one.mapped)
-		local buffer = { kind = "buffer", size = size, buffer = one.buffer, memory = one.memory }
+		local buffer = { discriminator = "buffer", size = size, buffer = one.buffer, memory = one.memory }
 		--: is(buffer, Buffer)
 		inside[buffer] = one
 		return buffer
@@ -369,7 +369,7 @@ return function(vk, memory, shaders)
 		--: is(size, Number)
 		local one, why = self:shared(size, vk.VK_BUFFER_USAGE_TRANSFER_DST_BIT, { vk.VK_MEMORY_PROPERTY_HOST_CACHED_BIT })
 		if not one then return nil, why end
-		local room = setmetatable({ kind = "room", size = size, buffer = one.buffer, ticket = nil }, Room_)
+		local room = setmetatable({ discriminator = "room", size = size, buffer = one.buffer, ticket = nil }, Room_)
 		inside[room] = one
 		return room
 	end
@@ -520,7 +520,7 @@ return function(vk, memory, shaders)
 		if not mask or not color then return "no pictures" end
 		local part = { at = 0, x = 0, y = 0, w = 1, h = 1 }
 		--: is(part, Part)
-		local ticket, why_not = self:run({ { kind = "upload", from = clearing, into = mask, parts = { part } }, { kind = "upload", from = clearing, into = color,
+		local ticket, why_not = self:run({ { discriminator = "upload", from = clearing, into = mask, parts = { part } }, { discriminator = "upload", from = clearing, into = color,
 			parts = { part } } })
 		if not ticket then return why_not end
 		return nil
@@ -754,7 +754,7 @@ return function(vk, memory, shaders)
 		vk.vkCmdBeginRenderPass(order.commands, { renderPass = pass, framebuffer = frame, renderArea = area })
 		vk.vkCmdSetViewport(order.commands, { { width = into.w, height = into.h } })
 		if empty then
-			local whole = { kind = "draw", into = into, x = step.x, y = step.y, w = step.w, h = step.h, clear = true, left = 0, top = 0, draws = {} }
+			local whole = { discriminator = "draw", into = into, x = step.x, y = step.y, w = step.w, h = step.h, clear = true, left = 0, top = 0, draws = {} }
 			--: is(whole, Drawing)
 			local by = { records = clearing, items = 0, x0 = step.x, y0 = step.y, x1 = step.x + step.w, y1 = step.y + step.h, reals = AS_IT_IS }
 			--: is(by, By)
@@ -956,10 +956,10 @@ return function(vk, memory, shaders)
 		--: is(steps, List(Step))
 		local costs, most = self.costs, 0
 		for _, step in ipairs(steps) do
-			if step.kind == "solid" then
+			if step.discriminator == "solid" then
 				if not costs then error("nobody has measured what triangles cost here", 3) end
 				for _, one in ipairs(step.draws) do most = most + solid.cost(costs, one.count, math.min(one.pixels, solid.most_pixels(one.count, one.w, one.h))) end
-			elseif step.kind == "shrink" then
+			elseif step.discriminator == "shrink" then
 				if not costs then error("nobody has measured what triangles cost here", 3) end
 				most = most + solid.shrink_cost(costs, step.by, step.w, step.h)
 			else
@@ -979,15 +979,15 @@ return function(vk, memory, shaders)
 		for _, step in ipairs(steps) do
 			local why = nil
 			--: is(why, Optional(String))
-			if step.kind == "solid" then
+			if step.discriminator == "solid" then
 				why = run.solid(self, order, step)
-			elseif step.kind == "shrink" then
+			elseif step.discriminator == "shrink" then
 				why = run.shrink(self, order, step)
-			elseif step.kind == "upload" then
+			elseif step.discriminator == "upload" then
 				why = run.upload(self, order, step)
-			elseif step.kind == "copy" then
+			elseif step.discriminator == "copy" then
 				why = run.copy(self, order, step)
-			elseif step.kind == "read" then
+			elseif step.discriminator == "read" then
 				why = run.read(self, order, step)
 			else
 				why = run.draw(self, order, step)

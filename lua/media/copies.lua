@@ -37,8 +37,8 @@ function M.copy(copies, file, told)
 		copies.count, tries = copies.count + 1, tries + 1
 		local name = ("copy%d"):format(copies.count)
 		steps.set_current_operation(add(name, function(added)
-			if added.is == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
-			if added.is ~= "done" then return told(added) end
+			if added.discriminator == "failed" and tries < MOST_TRIES and not steps.is_stopped() then return make() end
+			if added.discriminator ~= "done" then return told(added) end
 			local own, place, is_removed = added.value, copies.place:create_restricted_child(name, "read"), false
 			local function remove(next_)
 				--: is(next_, Function({}, {}))
@@ -49,7 +49,7 @@ function M.copy(copies, file, told)
 			end
 			if not place then return remove(function() told(results.failed("this place can't be given to a program")) end) end
 			local copying = pieces.copy(file, pieces.in_folder({ folder = own, name = NAME }), function(result)
-				if result.is ~= "done" then return remove(function() told(result) end) end
+				if result.discriminator ~= "done" then return remove(function() told(result) end) end
 				local copy = { place = place, name = NAME, path = place.path .. "/" .. NAME, remove = function() remove(function() end) end } --: is(copy, Copy)
 				told(results.success(copy))
 			end)

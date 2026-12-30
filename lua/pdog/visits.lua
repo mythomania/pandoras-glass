@@ -45,9 +45,9 @@ local function written(list)
 		if one.w ~= nil then fields.w = one.w end
 		if one.h ~= nil then fields.h = one.h end
 		if one.place ~= nil then fields.place = one.place end
-		items[i] = { is = "object", fields = fields }
+		items[i] = { discriminator = "object", fields = fields }
 	end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 function M.new(saved)
@@ -87,7 +87,7 @@ function M.new(saved)
 		end
 	end, out = function()
 		if #back == 0 and #forth == 0 then return nil end
-		return { is = "object", fields = { back = written(back), forth = written(forth) } }
+		return { discriminator = "object", fields = { back = written(back), forth = written(forth) } }
 	end } --: is(own, Visits)
 	return own
 end

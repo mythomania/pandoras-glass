@@ -27,8 +27,8 @@ return function(outside)
 
 	local function fail(kind, text) error({ kind = kind, text = text }, 0) end
 	local function wrong(text) return fail("wrong", text) end
-	local function items(list) return { kind = "items", items = list } end
-	local function fields(map) return { kind = "fields", fields = map } end
+	local function items(list) return { discriminator = "items", items = list } end
+	local function fields(map) return { discriminator = "fields", fields = map } end
 	local function texts(value)
 		local list = {}
 		for index, one in ipairs(value and value.items or {}) do list[index] = one end
@@ -45,7 +45,7 @@ return function(outside)
 			things[last], by_handle[handle] = thing, thing
 		end
 		thing.sent = thing.sent + 1
-		return { kind = "thing", id = thing.id, type = thing.type }
+		return { discriminator = "thing", id = thing.id, type = thing.type }
 	end
 	function library.drop(id, count)
 		local thing = things[id]
@@ -99,7 +99,7 @@ return function(outside)
 		return fields(out)
 	end
 	local function write_struct(memory, layout, index, value, own)
-		if type(value) ~= "table" or value.kind ~= "fields" then wrong(layout.name .. ": Fields expected") end
+		if type(value) ~= "table" or value.discriminator ~= "fields" then wrong(layout.name .. ": Fields expected") end
 		for name, one in pairs(value.fields) do
 			local set, field = memory["set_" .. name:gsub("%.", "_")], nil
 			for _, candidate in ipairs(layout.fields) do if candidate.path == name then field = candidate end end
@@ -134,13 +134,13 @@ return function(outside)
 	-- plan: a Param or Field of plan.lua
 	function from_value(value, plan, own)
 		local how = plan.how
-		if type(value) == "table" and value.kind == "none" then return nil end
+		if type(value) == "table" and value.discriminator == "none" then return nil end
 		if how == "handle" or how == "owner" then
-			local thing = type(value) == "table" and value.kind == "thing" and things[value.id]
+			local thing = type(value) == "table" and value.discriminator == "thing" and things[value.id]
 			if not thing then wrong((plan.label or plan.path) .. ": an object of the library expected") end
 			return thing.handle
 		elseif how == "callback" then
-			if type(value) ~= "table" or value.kind ~= "hearer" then wrong(plan.label .. ": a function expected") end
+			if type(value) ~= "table" or value.discriminator ~= "hearer" then wrong(plan.label .. ": a function expected") end
 			local answers = plan.callback.result ~= nil
 			return function(...)
 				local given = {}
@@ -167,7 +167,7 @@ return function(outside)
 			local new, layout = own.new[name] or core.memory[name], own.layouts[name]
 			if not new then wrong(plan.label .. ": this can't be made here") end
 			if type(value) == "number" and how == "memory" then return new(value), writes end
-			local list = type(value) == "table" and value.kind == "items" and value.items or { value }
+			local list = type(value) == "table" and value.discriminator == "items" and value.items or { value }
 			local memory = new(math.max(#list, 1))
 			for index, one in ipairs(list) do
 				if layout then write_struct(memory, layout, index - 1, one, own) elseif type(one) == "number" then memory:set(index - 1, one) else wrong(plan.label .. ": numbers expected") end
@@ -175,8 +175,8 @@ return function(outside)
 			return memory, writes
 		elseif how == "strings" then
 			return type(value) == "table" and texts(value) or wrong(plan.label .. ": a list of texts expected")
-		elseif type(value) == "table" and value.kind == "whole" then
-			return value.high * 2 ^ 32 + value.low
+		elseif type(value) == "table" and value.discriminator == "whole" then
+			return value.high_32_bits * 2 ^ 32 + value.low_32_bits
 		end
 		return value
 	end
@@ -289,7 +289,7 @@ return function(outside)
 				taken = taken + 1
 				local value = given[taken]
 				if value == nil then value = NONE end
-				if (value == NONE or type(value) == "table" and value.kind == "none") and is_place(plan, own) then
+				if (value == NONE or type(value) == "table" and value.discriminator == "none") and is_place(plan, own) then
 					made, comes_back = own.new[plan.memory](1), true
 				else
 					made, comes_back = from_value(value, plan, own)

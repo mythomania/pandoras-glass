@@ -7,10 +7,10 @@
 --   telling:turn() -> after how many ms it has to be called again, or nil. telling:forget(device), telling:stop()
 --
 -- A page says, each as JSON:
---   { is = "follow", id, at, name }: from then on it hears { is = "started", id, can_have_missed_some }, { is = "heard", id, value }, { is = "interrupted", id, why }
---   { is = "leave", id }
---   { is = "wait", call }: how far a call is, { is = "progress", call, done, total, unit }, and once { is = "ready", call }: it can be asked for
---   { is = "here" }: what each side answers the other's with, so that both know that the connection isn't broken
+--   { discriminator = "follow", id, at, name }: from then on it hears { discriminator = "started", id, can_have_missed_some }, { discriminator = "heard", id, value }, { discriminator = "interrupted", id, why }
+--   { discriminator = "leave", id }
+--   { discriminator = "wait", call }: how far a call is, { discriminator = "progress", call, done, total, unit }, and once { discriminator = "ready", call }: it can be asked for
+--   { discriminator = "here" }: what each side answers the other's with, so that both know that the connection isn't broken
 local calls_module = require("web.calls")
 local carried = require("web.carried")
 local json = require("web.json")
@@ -95,9 +95,9 @@ local function follow(self, id, at, name)
 	local begun = self.calls:follow(at, name, function(heard)
 		--: is(heard, carried.EncodedSubscriptionEvent)
 		if self.is_over or not self.followed[id] then return end
-		if heard.is == "started" then say(self, '{"is":"started"' .. begins .. ',"can_have_missed_some":' .. (heard.can_have_missed_events and "true" or "false") .. "}")
-		elseif heard.is == "interrupted" then say(self, '{"is":"interrupted"' .. begins .. ',"why":' .. json.any_text(heard.error_message) .. "}")
-		else say(self, '{"is":"heard"' .. begins .. ',"value":' .. heard.value .. "}") end
+		if heard.discriminator == "started" then say(self, '{"discriminator":"started"' .. begins .. ',"can_have_missed_some":' .. (heard.can_have_missed_events and "true" or "false") .. "}")
+		elseif heard.discriminator == "interrupted" then say(self, '{"discriminator":"interrupted"' .. begins .. ',"why":' .. json.any_text(heard.error_message) .. "}")
+		else say(self, '{"discriminator":"heard"' .. begins .. ',"value":' .. heard.value .. "}") end
 	end)
 	if self.followed[id] == running then self.followed[id] = begun else begun.cancel() end
 end
@@ -111,13 +111,13 @@ local function wait(self, key)
 	local waiting = { ready = function()
 		is_ready = true
 		self.waited[key] = nil
-		say(self, '{"is":"ready"' .. begins .. "}")
+		say(self, '{"discriminator":"ready"' .. begins .. "}")
 	end, progress = function(progress)
 		--: is(progress, results.Progress)
 		local now, total = self.telling.now_ms(), progress.total
 		if now - said_at < PROGRESS_MS and progress.completed_count ~= total then return end
 		said_at = now
-		say(self, '{"is":"progress"' .. begins .. ',"done":' .. json.number(progress.completed_count) .. (total and ',"total":' .. json.number(total) or "") .. ',"unit":' .. json.text(progress.unit) .. "}")
+		say(self, '{"discriminator":"progress"' .. begins .. ',"done":' .. json.number(progress.completed_count) .. (total and ',"total":' .. json.number(total) or "") .. ',"unit":' .. json.text(progress.unit) .. "}")
 	end } --: is(waiting, calls_module.Waiting)
 	local leave = self.calls:wait(key, waiting)
 	if not is_ready then self.waited[key] = leave end
@@ -130,7 +130,7 @@ local function deal(self, message)
 	local said, why = json.read(message)
 	if why then error(why, 0) end
 	local f = values.fields(said)
-	local is = values.text(f.is)
+	local is = values.text(f.discriminator)
 	if is == "follow" then return follow(self, values.number(f.id), values.text(f.at), values.text(f.name)) end
 	if is == "wait" then return wait(self, values.text(f.call)) end
 	if is == "leave" then
@@ -182,7 +182,7 @@ function Telling:turn()
 			end
 		end
 		if now - one.heard_at >= SILENT_MS then finish(one, ENDS) end
-		if now - one.said_at >= HERE_MS then say(one, '{"is":"here"}') end
+		if now - one.said_at >= HERE_MS then say(one, '{"discriminator":"here"}') end
 		if not one.is_over then
 			local at = math.min(one.heard_at + SILENT_MS, one.said_at + HERE_MS)
 			next_time = next_time and math.min(next_time, at) or at

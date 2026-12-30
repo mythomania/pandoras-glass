@@ -19,8 +19,8 @@ local function near(got, wanted, most, what) assert(got and math.abs(got - wante
 local function live(world, seconds)
 	local parts = {}
 	-- It changes in the middle between two pictures, so that rounding doesn't matter.
-	for i = 0, seconds * PICTURES do parts[i + 1] = { seconds = (i == 0 and 0.5 or 1) / PICTURES, picture = { is = "framed", picture = { is = "color", color = { red = i % 10 / 10, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 40, height_px = 20 } } end
-	local film = { seconds = seconds, picture = { is = "sequence", parts = parts }, sounds = { { sound = { is = "louder", sound = { is = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {} }
+	for i = 0, seconds * PICTURES do parts[i + 1] = { seconds = (i == 0 and 0.5 or 1) / PICTURES, picture = { discriminator = "framed", picture = { discriminator = "color", color = { red = i % 10 / 10, green = 1, blue = 0, opacity = 1 } }, left_px = 0, top_px = 0, width_px = 40, height_px = 20 } } end
+	local film = { seconds = seconds, picture = { discriminator = "sequence", parts = parts }, sounds = { { sound = { discriminator = "louder", sound = { discriminator = "tone", hz = 500 }, times = 0.5 } } }, subtitles = {}, chapters = {}, about = {} }
 	return assert(require("media.film_live")({ tools = world.tools, memory = memory, painter = painter(world), mixer = mixer(world) }, film, { pictures_per_second = PICTURES, samples_per_second = RATE, channels = 2 }))
 end
 
@@ -31,7 +31,7 @@ function IMPLS.of_our_own(world)
 	return wav.recorder(world.tools, memory)
 end
 local function wanted(source, folder, more)
-	local all = { live = source, folder = folder, seconds_per_piece = 0.4, quality = { is = "exact" } }
+	local all = { live = source, folder = folder, seconds_per_piece = 0.4, quality = { discriminator = "exact" } }
 	for name, value in pairs(more or {}) do all[name] = value end
 	return all
 end
@@ -142,8 +142,8 @@ function CHECKS.what_breaks_in_the_middle(world, recorder)
 	eq(why, "the cable")
 	near((whole(world, folder)).seconds, 1.2, 0.06)
 	-- What is there already isn't replaced.
-	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder), told) end).is, "failed")
-	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.success_without_value), world.folder(world.directory().path)), told) end).is, "failed")
+	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.success_without_value), folder), told) end).discriminator, "failed")
+	eq(world.ask(function(told) return recorder.record(wanted(scripted(world, {}, results.success_without_value), world.folder(world.directory().path)), told) end).discriminator, "failed")
 	-- With one missing, only those before it belong together.
 	for _, one in ipairs(world.value(function(told) return results.list_all(folder.list, told) end)) do if one.name:find("^000002") then world.value(one.remove) end end
 	eq(#world.value(function(told) return recording.list_pieces(folder, told) end), 1)

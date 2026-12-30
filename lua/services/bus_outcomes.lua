@@ -21,8 +21,8 @@ function M.error_result_from_problem(problem, is_change)
 	--: returns(results.ErrorResult)
 	if not problem then return results.failed("nothing came back") end
 	local why = problem.text ~= "" and problem.text or problem.name or problem.discriminator
-	if is_change and problem.execution_status == "unknown" and problem.discriminator ~= "failed" then return { is = "unclear", error_message = why } end
-	if problem.discriminator == "not_now" or problem.discriminator == "absent" or problem.discriminator == "late" or problem.discriminator == "gone" or problem.discriminator == "lost" then return { is = "not now", error_message = why, again_in_ms = nil } end
+	if is_change and problem.execution_status == "unknown" and problem.discriminator ~= "failed" then return { discriminator = "unclear", error_message = why } end
+	if problem.discriminator == "not_now" or problem.discriminator == "absent" or problem.discriminator == "late" or problem.discriminator == "gone" or problem.discriminator == "lost" then return { discriminator = "not now", error_message = why, again_in_ms = nil } end
 	return results.failed(why)
 end
 
@@ -44,7 +44,7 @@ function M.ask(steps, is_change, start, fail, next_)
 		if is_over then return end
 		is_over = true
 		stop()
-		if is_change then fail({ is = "unclear", error_message = "it was stopped on the way" }) else fail({ is = "stopped" }) end
+		if is_change then fail({ discriminator = "unclear", error_message = "it was stopped on the way" }) else fail({ discriminator = "stopped" }) end
 	end })
 end
 

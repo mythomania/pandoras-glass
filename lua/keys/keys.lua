@@ -8,8 +8,8 @@
 
 --: Preferred = { key = String, shift = Boolean, ctrl = Boolean, alt = Boolean, super = Boolean }
 --: ShortcutRequest = { name = String, description = String, preferred = Optional(Preferred) }
---: Assigned = { is = "assigned", shortcut_request = ShortcutRequest, trigger_description = Optional(String) }
---: Pressed = { is = "pressed", shortcut_request = ShortcutRequest, time = Optional(Number) }
+--: Assigned = { discriminator = "assigned", shortcut_request = ShortcutRequest, trigger_description = Optional(String) }
+--: Pressed = { discriminator = "pressed", shortcut_request = ShortcutRequest, time = Optional(Number) }
 --: Heard = OneOf(Assigned, Pressed)
 local results = require("results")
 

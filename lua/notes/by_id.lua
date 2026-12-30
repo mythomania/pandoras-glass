@@ -50,19 +50,19 @@ local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
 	--: returns(Boolean)
 	if a.name ~= b.name then return false end
-	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
-	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_true == b.is_true else return false end
+	if a.discriminator == "text" and b.discriminator == "text" then return a.text == b.text elseif a.discriminator == "number" and b.discriminator == "number" then return a.number == b.number
+	elseif a.discriminator == "time" and b.discriminator == "time" then return a.unix_seconds == b.unix_seconds elseif a.discriminator == "yes or no" and b.discriminator == "yes or no" then return a.is_true == b.is_true else return false end
 end
 local function time_in(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
 	--: returns(Optional(Number))
-	for _, one in ipairs(properties) do if one.name == name and one.is == "time" then return one.unix_seconds end end
+	for _, one in ipairs(properties) do if one.name == name and one.discriminator == "time" then return one.unix_seconds end end
 	return nil
 end
 local function is_so(properties, name)
 	--: is(properties, List(property.Property)); is(name, String)
 	--: returns(Boolean)
-	for _, one in ipairs(properties) do if one.name == name and one.is == "yes or no" then return one.is_true end end
+	for _, one in ipairs(properties) do if one.name == name and one.discriminator == "yes or no" then return one.is_true end end
 	return false
 end
 
@@ -89,7 +89,7 @@ function M.notation(options)
 		for _, one in ipairs(said) do if one.name ~= header.name and not (day_text and one.name == M.names.day) then own.properties[#own.properties + 1] = one end end
 		if options.to_dos and is_so(said, M.names.is_to_do) then
 			local due, done = time_in(said, M.names.due), time_in(said, M.names.done_at)
-			own.tasks[1] = { block = nil, title = own.title, due = due and { is = "time", unix_seconds = due, zone_name = nil } or nil, priority = nil, labels = property.texts(said, property.names.tag), is_done = done ~= nil, done_at_unix_seconds = done, comes_back = false, can_finish = true, from_source = 0, to_source = body_from }
+			own.tasks[1] = { block = nil, title = own.title, due = due and { discriminator = "time", unix_seconds = due, zone_name = nil } or nil, priority = nil, labels = property.texts(said, property.names.tag), is_done = done ~= nil, done_at_unix_seconds = done, comes_back = false, can_finish = true, from_source = 0, to_source = body_from }
 		end
 		own.properties = noted.with_tags(own.properties, document)
 		for _, box in ipairs(noted.tasks(document, reading, content)) do own.tasks[#own.tasks + 1] = boxes.read(box, parts, take_tag) end
@@ -102,34 +102,34 @@ function M.notation(options)
 		local target, part = address:match("^([^#]*)#?(.*)$")
 		target = target or ""
 		local own_part = part and part ~= "" and noted.decoded(part) or nil
-		if target == "" and own_part then return { is = "note", key = key, part = own_part } end
+		if target == "" and own_part then return { discriminator = "note", key = key, part = own_part } end
 		local title_in = scheme.title_in
 		local title = title_in and title_in(address)
 		if title then
 			local head = (index.called[folded(title)] or {})[1]
-			if head then return { is = "note", key = head.key, part = nil } end
-			return { is = "nothing yet", title = title }
+			if head then return { discriminator = "note", key = head.key, part = nil } end
+			return { discriminator = "nothing yet", title = title }
 		end
 		local own = scheme.read(target)
 		if own then
-			if index.by_key[own] then return { is = "note", key = own, part = own_part } end
-			if index.files[own] then return { is = "file", key = own } end
-			return { is = "unknown", why = "nothing has this ID" }
+			if index.by_key[own] then return { discriminator = "note", key = own, part = own_part } end
+			if index.files[own] then return { discriminator = "file", key = own } end
+			return { discriminator = "unknown", why = "nothing has this ID" }
 		end
-		return { is = "address", address = address }
+		return { discriminator = "address", address = address }
 	end
 
 	local function target_of(key, meant)
 		--: is(key, String); is(meant, keepings.Meaning)
 		--: returns(Optional(String), Optional(String))
 		local nothing = scheme.nothing
-		if meant.is == "note" then
+		if meant.discriminator == "note" then
 			local part = meant.part and noted.encoded(meant.part):gsub("%%5E", "^")
 			if part and meant.key == key then return "", part end
 			return scheme.written(meant.key, false), part
-		elseif meant.is == "file" then return scheme.written(meant.key, true), nil
-		elseif meant.is == "address" then return noted.percent_encode_external_url(meant.address), nil
-		elseif meant.is == "nothing yet" and nothing then return nothing(meant.title), nil
+		elseif meant.discriminator == "file" then return scheme.written(meant.key, true), nil
+		elseif meant.discriminator == "address" then return noted.percent_encode_external_url(meant.address), nil
+		elseif meant.discriminator == "nothing yet" and nothing then return nothing(meant.title), nil
 		else return nil, nil end
 	end
 
@@ -140,7 +140,7 @@ function M.notation(options)
 		local all, known = {}, {}
 		--: is(all, List(Called)); is(known, Set(String))
 		for _, block in ipairs(documents.texts(read_.document.blocks)) do
-			if block.is ~= "heading" then continue end
+			if block.discriminator ~= "heading" then continue end
 			local first = name_of(block.text)
 			local name, number = first, 2
 			while known[name] do name, number = first .. "-" .. number, number + 1 end
@@ -161,7 +161,7 @@ function M.notation(options)
 		--: returns(Optional(String))
 		if one.name == header.name or one.name == M.names.day and options.has_days then return "this property is determined by the name of the note" end
 		if one.name == property.names.tag then
-			if one.is ~= "text" or one.text == "" then return "a tag has to be a non-empty text" end
+			if one.discriminator ~= "text" or one.text == "" then return "a tag has to be a non-empty text" end
 		end
 		if one.name == "" then return "a property needs a name" end
 		return options.can_have(one)
@@ -209,7 +209,7 @@ function M.notation(options)
 		if problem then return nil, problem end
 		local said = { property.title(title) }
 		--: is(said, List(property.Property))
-		if day then said[2] = { is = "text", name = M.names.day, text = title } end
+		if day then said[2] = { discriminator = "text", name = M.names.day, text = title } end
 		for _, one in ipairs(options.always) do
 			local has_one = false
 			for _, own in ipairs(new.properties) do has_one = has_one or own.name == one.name end
@@ -234,9 +234,9 @@ function M.notation(options)
 		return name and "^" .. name, said, why
 	end, link = function(_, key, meant, text, is_embedded)
 		if text:find("\n", 1, true) then return nil, "this text can't be in a link" end
-		if is_embedded and meant.is == "note" and not options.shows_notes then return nil, "notes can't be embedded in other notes there" end
+		if is_embedded and meant.discriminator == "note" and not options.shows_notes then return nil, "notes can't be embedded in other notes there" end
 		local target, part = target_of(key, meant)
-		if not target then return nil, meant.is == "nothing yet" and "a link can only point to an existing note" or "links can't point there" end
+		if not target then return nil, meant.discriminator == "nothing yet" and "a link can only point to an existing note" or "links can't point there" end
 		return noted.serialize_link({ is_embedded = is_embedded, is_wiki = false, target = target, part = part, text = text:gsub("[%[%]\\*_`]", "\\%0"), tail = "" }), nil
 	end, relink = function(_, key, written, meant)
 		local form = noted.parse(written)
@@ -277,12 +277,12 @@ function M.notation(options)
 	end, has_days = options.has_days, say = function() return nil, "parts of notes can't have properties there" end, do_task = function(content, task, doing)
 		if task.block then return boxes.apply_task_change(content, task, doing, own_signs, take_tag, clock) end
 		local said, body_from = header.read(content)
-		if doing.is == "finish" then
+		if doing.discriminator == "finish" then
 			said = without(said, M.names.done_at)
-			said[#said + 1] = { is = "time", name = M.names.done_at, unix_seconds = task.done_at_unix_seconds or clock.now_unix_seconds() }
-		elseif doing.is == "reopen" then said = without(said, M.names.done_at)
+			said[#said + 1] = { discriminator = "time", name = M.names.done_at, unix_seconds = task.done_at_unix_seconds or clock.now_unix_seconds() }
+		elseif doing.discriminator == "reopen" then said = without(said, M.names.done_at)
 		-- The note stays, and isn't a task any more.
-		elseif doing.is == "remove" then said = without(without(without(said, M.names.done_at), M.names.due), M.names.is_to_do)
+		elseif doing.discriminator == "remove" then said = without(without(without(said, M.names.done_at), M.names.due), M.names.is_to_do)
 		else
 			local changes = doing.changes
 			local title, due, labels = changes.title, changes.due, changes.labels
@@ -296,7 +296,7 @@ function M.notation(options)
 			end
 			if due or changes.is_without_due then said = without(said, M.names.due) end
 			-- A day is until its end.
-			if due then said[#said + 1] = { is = "time", name = M.names.due, unix_seconds = due.is == "time" and due.unix_seconds or due.is == "day" and clock.unix_seconds_from_local_time(due.day, 23, 59) or 0 } end
+			if due then said[#said + 1] = { discriminator = "time", name = M.names.due, unix_seconds = due.discriminator == "time" and due.unix_seconds or due.discriminator == "day" and clock.unix_seconds_from_local_time(due.day, 23, 59) or 0 } end
 			if labels then
 				said = without(said, property.names.tag)
 				for _, one in ipairs(labels) do

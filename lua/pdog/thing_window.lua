@@ -432,7 +432,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		return window, why
 	end
 	local reach, types, people = program.resource_client, program.types, program.people
-	local mine, own_fields = first, type(saved) == "table" and saved.is == "object" and saved.fields or {}
+	local mine, own_fields = first, type(saved) == "table" and saved.discriminator == "object" and saved.fields or {}
 	--: is(mine, Thing); is(own_fields, Map(String, Json))
 	-- Before a view is shown: where, by Wanted.apart.
 	local function settle(new)
@@ -441,14 +441,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local apart = wanted and wanted.fallback_target
 		if not apart or new.is_place then return end
 		local state = apart.saved_state
-		shows_in, own_fields = apart.target_presentation or place.windows, type(state) == "table" and state.is == "object" and state.fields or {}
+		shows_in, own_fields = apart.target_presentation or place.windows, type(state) == "table" and state.discriminator == "object" and state.fields or {}
 	end
 	-- Unsaved text is stored by address, so only the window of the thing itself restores it.
 	local typed_before, given = as and {} or program.texts(first.address), own_fields.kept --: is(typed_before, Map(String, fields.SavedFieldState))
 	-- The file that this one is compared with, by a window that only does that.
 	local against_at, against_name = nil, "" --: is(against_at, Optional(String))
 	local said_against = own_fields.against
-	if type(said_against) == "table" and said_against.is == "object" then
+	if type(said_against) == "table" and said_against.discriminator == "object" then
 		local at, name = said_against.fields.at, said_against.fields.name
 		if type(at) == "string" and type(name) == "string" then against_at, against_name = at, name end
 	else end
@@ -558,7 +558,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local ask = one and one.kept
 			if one and ask then out[#out + 1] = past and past.kept(one, ask()) or ask() end
 		end
-		return { is = "list", items = out }
+		return { discriminator = "list", items = out }
 	end
 	local offer_name = nil --: is(offer_name, Optional(Function({ String }, {})))
 	-- What somebody has just brought about here is chosen, so that it's found and the next thing can be done with it.
@@ -683,7 +683,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local person, what = people[asking.action.id], asking.arguments.what
 		local first_one = nil --: is(first_one, Optional(Json))
 		if type(what) == "table" then
-			if what.is == "list" then first_one = what.items[1] else first_one = nil end
+			if what.discriminator == "list" then first_one = what.items[1] else first_one = nil end
 		end
 		local _, old_name = thing.split_entry_address(type(first_one) == "string" and first_one or "")
 		local proposes = param.get_initial_text
@@ -1063,7 +1063,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					local all = {} --: is(all, List(Number))
 					local worked, given = pcall(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end)
 					if not worked then given = nil end --: is(given, Optional(Json))
-					local items = type(given) == "table" and given.is == "list" and given.items or nil
+					local items = type(given) == "table" and given.discriminator == "list" and given.items or nil
 					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
 					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter 1 or 4 whole numbers: top, right, bottom, left") end
 					local one = all[1]
@@ -1158,7 +1158,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	past = window_history.new({ record = program.history, name = function() return mine.name end, at = function() return mine.address end, lists = function() return done, undone end,
 		history = function() return view and view.history end, failed = function() return failed end, saved = function()
 			if not view then return nil, nil end
-			return own_fields.done or { is = "list", items = {} }, own_fields.undone
+			return own_fields.done or { discriminator = "list", items = {} }, own_fields.undone
 		end, step = function(is_forth)
 			local tool = editing
 			-- What is just being done with a tool isn't a step yet.
@@ -1621,7 +1621,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					for _, one_of in ipairs(counts and what or {}) do
 						local properties = one_of.value.properties
 						for _, own in ipairs(counts and properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do
-							local fields = type(own) == "table" and own.is == "object" and own.fields or nil
+							local fields = type(own) == "table" and own.discriminator == "object" and own.fields or nil
 							local number = fields and fields.name == counted and fields.number
 							if type(number) == "number" then more = more + number end
 						end
@@ -1737,7 +1737,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		--: is(all, List(Json)); is(given, invoking.Args)
 		for i, one in ipairs(what) do all[i] = one.address end
 		for name, value in pairs(more or {}) do given[name] = value end
-		given.what = { is = "list", items = all }
+		given.what = { discriminator = "list", items = all }
 		if is_view(id) and what[1] == mine then shown_as = id end
 		invoke(action, given, trigger)
 		return true
@@ -2295,7 +2295,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 	local function see_again()
 		local own_thing = mine
 		reach.find_resource(own_thing.address, function(found)
-			if found.is ~= "done" then return end
+			if found.discriminator ~= "done" then return end
 			local one = thing.read(types, found.value.type_name, found.value.value)
 			if one then own_thing.versioned_address, own_thing.value = found.value.address, one.value end
 		end)
@@ -2438,7 +2438,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				local w, h = now_open.size()
 				fields_out.w, fields_out.h = w, h
 			end
-			return { is = "object", fields = fields_out }
+			return { discriminator = "object", fields = fields_out }
 		end, close = function()
 			local tabbing = program.tabs
 			if tabbing and own then tabbing.closes(own) end
@@ -2450,12 +2450,12 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				return given.write(function(bytes)
 					if not bytes then return told("the window returned no content", false) end
 					reach.find_resource(mine.address, function(found)
-						if found.is ~= "done" then return told(results.error_message_from_result(found), false) end
+						if found.discriminator ~= "done" then return told(results.error_message_from_result(found), false) end
 						local one = thing.read(types, found.value.type_name, found.value.value)
 						local now = one and thing.find_part_of_type(types, one, by.supported_type_name)
 						local at = now and now.value.at
 						if type(at) ~= "string" then return told("its path no longer points to a file", false) end
-						reach.call(at, "replace", bytes, function(got) told(got.is ~= "done" and results.error_message_from_result(got) or nil, true) end)
+						reach.call(at, "replace", bytes, function(got) told(got.discriminator ~= "done" and results.error_message_from_result(got) or nil, true) end)
 					end)
 				end)
 			end
@@ -2644,15 +2644,15 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function read()
 			reach.find_resource(at, function(found)
 				if is_over then return end
-				local one = found.is == "done" and thing.read(types, found.value.type_name, found.value.value) or nil
+				local one = found.discriminator == "done" and thing.read(types, found.value.type_name, found.value.value) or nil
 				local file = one and thing.find_part_of_type(types, one, "files.file.File")
 				local file_at, size = file and file.value.at, file and file.value.size_bytes
-				if found.is ~= "done" then return hear(nil, results.error_message_from_result(found)) end
+				if found.discriminator ~= "done" then return hear(nil, results.error_message_from_result(found)) end
 				if type(file_at) ~= "string" then return hear(nil, "it isn't a file.") end
 				if type(size) == "number" and size > MOST_COMPARED then return hear(nil, "it's larger than 100 MB.") end
 				reach.call(file_at, "read", nil, function(got)
 					if is_over then return end
-					if got.is ~= "done" then return hear(nil, results.error_message_from_result(got)) end
+					if got.discriminator ~= "done" then return hear(nil, results.error_message_from_result(got)) end
 					local bytes = got.value.value
 					if type(bytes) == "string" then hear(bytes, "") else hear(nil, "it has no readable content.") end
 				end)
@@ -2730,7 +2730,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			--: is(hear, Function({ Optional(String), results.Result(reaching.Found), Optional(Thing) }, {}))
 			--: returns()
 			reach.find_resource(mine.address, function(found)
-				if found.is ~= "done" then return hear(nil, found, nil) end
+				if found.discriminator ~= "done" then return hear(nil, found, nil) end
 				local one = thing.read(types, found.value.type_name, found.value.value)
 				local now = one and thing.find_part_of_type(types, one, by.supported_type_name)
 				local at = now and now.value.at
@@ -2743,10 +2743,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			reads = true
 			local own_thing = mine
 			find_now(function(at, found, one)
-				if found.is ~= "done" then return hear(found) end
+				if found.discriminator ~= "done" then return hear(found) end
 				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				reach.call(at, "read", nil, function(got)
-					if got.is ~= "done" then return hear(got) end
+					if got.discriminator ~= "done" then return hear(got) end
 					local value = got.value.value
 					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 					exact_at = at
@@ -2762,14 +2762,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			reads = true
 			local own_thing = mine
 			find_now(function(at, found, one)
-				if found.is ~= "done" then return hear(found) end
+				if found.discriminator ~= "done" then return hear(found) end
 				if not at then return hear(results.failed("The path no longer points to a file.")) end
 				local now = one and thing.find_part_of_type(types, one, by.supported_type_name)
 				local size, from = now and now.value.size_bytes, 0
 				local function go_on()
 					--: returns()
-					reach.call(at, "read_part", { is = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
-						if got.is ~= "done" then return hear(got) end
+					reach.call(at, "read_part", { discriminator = "object", fields = { from_byte = from, count_bytes = text_files.PART } }, function(got)
+						if got.discriminator ~= "done" then return hear(got) end
 						local value = got.value.value
 						if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 						from = from + text_files.PART
@@ -2787,7 +2787,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		local function has_become(value)
 			--: is(value, Json)
 			--: returns()
-			local new_at = type(value) == "table" and value.is == "object" and value.fields.at or nil
+			local new_at = type(value) == "table" and value.discriminator == "object" and value.fields.at or nil
 			exact_at = type(new_at) == "string" and new_at or nil
 			see_again()
 		end
@@ -2798,10 +2798,10 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			local at = exact_at
 			if not at then return hear(results.failed("The file hasn't been loaded.")) end
 			hear = told_saving(hear)
-			reach.call(at, "replace_in_pieces", { is = "object", fields = {} }, function(begun)
-				if begun.is ~= "done" then return hear(begun) end
+			reach.call(at, "replace_in_pieces", { discriminator = "object", fields = {} }, function(begun)
+				if begun.discriminator ~= "done" then return hear(begun) end
 				local value = begun.value.value
-				local writing = type(value) == "table" and value.is == "object" and value.fields.at or nil
+				local writing = type(value) == "table" and value.discriminator == "object" and value.fields.at or nil
 				if type(writing) ~= "string" then return hear(results.failed("Large files can't be saved here.")) end
 				local function give_up(result)
 					--: is(result, results.Result(Boolean))
@@ -2813,11 +2813,11 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 					local bytes, why = next_bytes()
 					if why then return give_up(results.failed(why)) end
 					if bytes then
-						reach.call(writing, "write", bytes, function(got) if got.is == "done" then go_on() else give_up(got) end end)
+						reach.call(writing, "write", bytes, function(got) if got.discriminator == "done" then go_on() else give_up(got) end end)
 						return
 					end
 					reach.call(writing, "finish", nil, function(got)
-						if got.is ~= "done" then return give_up(got) end
+						if got.discriminator ~= "done" then return give_up(got) end
 						has_become(got.value.value)
 						hear(results.success(true))
 					end)
@@ -2936,7 +2936,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				find_now(function(at, found, one)
 					local so = at ~= nil and (at == version or mark_of(at) ~= nil and mark_of(at) == mark_of(version))
 					-- Another window can have written it.
-					if found.is ~= "done" then return hear(false) end
+					if found.discriminator ~= "done" then return hear(false) end
 					if so and one then own_thing.versioned_address, own_thing.value = found.value.address, one.value end
 					hear(so)
 				end)
@@ -2945,14 +2945,14 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 				if not at then return hear(results.failed("The file hasn't been loaded.")) end
 				local tell = told_saving(hear)
 				reach.call(at, "replace", bytes, function(got)
-					if got.is ~= "done" then return tell(got) end
+					if got.discriminator ~= "done" then return tell(got) end
 					has_become(got.value.value)
 					tell(results.success(true))
 				end)
 			end, read_parts = function(is_again, take, hear)
 				if is_again or is_long then return read_parts(take, hear) end
 				read_once(function(got)
-					if got.is ~= "done" then return hear(got) end
+					if got.discriminator ~= "done" then return hear(got) end
 					take(got.value, true)
 					hear(results.success(true))
 				end)
@@ -2964,8 +2964,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			add_to = program.save_location_prompt and function(name, bytes, folder_at, opens, told) if program.save_location_prompt then program.save_location_prompt.add(name, bytes, folder_at, own, opens, told) end end or nil, save_as = program.save_as and own_save_as or nil,
 			put_in_trash = function(bytes, hear) program.undoable_actions.put_in_trash(mine.address, bytes, function(why) hear(why) end) end,
 			small = program.find_thumbnail, small_again = program.refresh_thumbnails, run = function(id, what) run(id, what, { via = "key", position_px = nil }, nil) end, begins = function(hear)
-				reach.call(part.address, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
-					if got.is ~= "done" then return hear(got) end
+				reach.call(part.address, "read_part", { discriminator = "object", fields = { from_byte = 0, count_bytes = way.BEGINS } }, function(got)
+					if got.discriminator ~= "done" then return hear(got) end
 					local value = got.value.value
 					if type(value) ~= "string" then return hear(results.failed("The file has no readable content.")) end
 					hear(results.success(value))

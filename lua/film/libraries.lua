@@ -79,12 +79,12 @@ function M.fetch(o, told)
 	if not build then error("there is no build for " .. o.architecture) end
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(o.visitor.fetch(o.address, build.size, function(got)
-		if got.is ~= "done" then return told(got) end
+		if got.discriminator ~= "done" then return told(got) end
 		local content, path = got.value.content, path_in(o.folder, build)
 		local sum, at = hash.sha256_in_pieces(), 1
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			local until_ = o.tools.now_ms() + SLICE_MS
 			while at <= #content and o.tools.now_ms() < until_ do
 				sum.add(content:sub(at, at + PIECE - 1))

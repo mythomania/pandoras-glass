@@ -168,7 +168,7 @@ class Coloring {
 		this.#running?.cancel();
 		const text = this.#text.data;
 		this.#running = this.#colored.ask(text, (result) => {
-			if (result.is !== "done" || text !== this.#text.data) return;
+			if (result.discriminator !== "done" || text !== this.#text.data) return;
 			this.#colors = result.value;
 			this.#draw();
 		});

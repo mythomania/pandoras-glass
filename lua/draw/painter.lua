@@ -42,7 +42,7 @@ local paints = require("draw.paint")
 --: Snap = { ox = Number, oy = Number, scale = Number }
 --: Place = { by = Affine, snap = Optional(Snap) }
 -- An object that stays the same as long as the contents do.
---: What = { is = "what" }
+--: What = { discriminator = "what" }
 --: Contents = Function({ Painter, Place }, {})
 --: As = { source = Optional(covers.Source), solid = Number, blend = String, alone = Boolean, open = Boolean, depth = Number }
 --: Painter = { x0 = Number, y0 = Number, x1 = Number, y1 = Number, w = Number, cover = covers.Cover, is_slow = Boolean, is_going_on = Boolean, is_bending = Boolean,

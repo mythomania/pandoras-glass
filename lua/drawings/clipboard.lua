@@ -126,10 +126,10 @@ function M.new(o)
 				local seen = o.get_visible_box()
 				local w, h = one.width_px > 0 and one.width_px or UNKNOWN, one.height_px > 0 and one.height_px or UNKNOWN
 				local by = seen and seen.w > 0 and seen.h > 0 and math.min(1, MOST * seen.w / w, MOST * seen.h / h) or 1
-				add({ is = "picture", address = picture, crop = nil, is_mirrored_across = false, is_mirrored_down = false }, w * by, h * by, nil)
+				add({ discriminator = "picture", address = picture, crop = nil, is_mirrored_across = false, is_mirrored_down = false }, w * by, h * by, nil)
 			elseif path and can("file") and path_on then
 				return path_on(path, function(address, is_vault)
-					if address then add({ is = "file", address = address, subpath = nil }, LINK_WIDE, LINK_WIDE, nil) else
+					if address then add({ discriminator = "file", address = address, subpath = nil }, LINK_WIDE, LINK_WIDE, nil) else
 						left_out = left_out + 1
 						why = why or "Can't paste “" .. one.name .. "”: outside the " .. (is_vault and "vault" or "board's folder") .. "."
 					end
@@ -137,9 +137,9 @@ function M.new(o)
 				end)
 			elseif path and can("shape") and can("shape text") and can("links") then
 				local w, h = o.measure(one.name, LETTERS)
-				add({ is = "shape", shape = "rectangle", text = one.name }, w + 2 * EDGE, h + 2 * EDGE, link_to(path))
+				add({ discriminator = "shape", shape = "rectangle", text = one.name }, w + 2 * EDGE, h + 2 * EDGE, link_to(path))
 			elseif link and can("links") then add_text(text and text ~= "" and text or link, link)
-			elseif link and can("address") then add({ is = "address", address = link }, LINK_WIDE, LINK_HIGH, nil)
+			elseif link and can("address") then add({ discriminator = "address", address = link }, LINK_WIDE, LINK_HIGH, nil)
 			elseif text and text ~= "" then add_text(text, nil)
 			else left_out = left_out + 1 end
 			go(i + 1)

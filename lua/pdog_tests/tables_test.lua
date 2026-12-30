@@ -13,7 +13,7 @@ local ROWS = { { "Pear", 3, "ripe" }, { "Plum", 12, "" }, { "Äpfel, rot", 0.5, 
 local IMPLS = {}
 local function file_of(world, folder, name)
 	return function(told)
-		return require("folders.folder").get_entry(folder, name, function(found) told(found.is == "done" and { is = "done", value = found.value.file } or found) end)
+		return require("folders.folder").get_entry(folder, name, function(found) told(found.discriminator == "done" and { discriminator = "done", value = found.value.file } or found) end)
 	end
 end
 
@@ -157,18 +157,18 @@ function CHECKS.cells_change(world, own, eq)
 	eq(row_with(now, longer[1]).key, called.others[plum.key] or plum.key, "what it's called now")
 	-- One that isn't as it was, so nothing of it happens.
 	local result = world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, row_with(now, "Fig"), { "Fig", 8, "x" }), to(own, plum, { "x", 1, "" }) } }) }, told) end)
-	eq(result.is, "failed", "an old row")
+	eq(result.discriminator, "failed", "an old row")
 	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, fig)), "neither has changed")
 end
 function CHECKS.somebody_else_was_faster(world, own, eq)
 	local other = own.other()
 	local mine, theirs = row_with(rows_of(world, table_of(world, own)), "Pear"), row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Pear")
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Pear", 4, "ripe" }) } }) })
-	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).is, "failed", "it has changed since it was loaded")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to(own, mine, { "Pear", 5, "ripe" }) } }) }, told) end).discriminator, "failed", "it has changed since it was loaded")
 	if own.removes then
 		local all = { key = mine.key, cells = {} }
 		for i, value in ipairs(mine.values) do all.cells[i] = { column = i, was = value, value = NOTHING } end
-		eq(world.ask(function(told) return own.tables.change({ of(own.name, { removed = { all } }) }, told) end).is, "failed", "it can't be removed either")
+		eq(world.ask(function(told) return own.tables.change({ of(own.name, { removed = { all } }) }, told) end).discriminator, "failed", "it can't be removed either")
 	else eq(table_of(world, own).removes, false, "it can't remove rows") end
 	eq(shown(row_with(rows_of(world, table_of(world, own)), "Pear").values), shown(held(own, { "Pear", 4, "ripe" })), "theirs stays")
 end
@@ -195,10 +195,10 @@ function CHECKS.rows_come_and_go(world, own, eq)
 			for _, one in ipairs(called.moved) do if tonumber(kept.key) >= one.from then by = one.by end end
 			eq(tonumber(row_with(left, "n1000").key), tonumber(kept.key) + by, "what an old one is called")
 		end
-		eq(world.ask(function(told) return own.tables.change({ of(own.name, { removed = { { key = "99999", cells = {} } } }) }, told) end).is, "failed", "one that isn't there")
+		eq(world.ask(function(told) return own.tables.change({ of(own.name, { removed = { { key = "99999", cells = {} } } }) }, told) end).discriminator, "failed", "one that isn't there")
 	end
 	local count = #rows_of(world, table_of(world, own))
-	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = held(own, { "a", 1, "b" }) }, { values = { "a", 1, { is = "formula", source = "" }, true, 0 / 0 } } } }) }, told) end).is, "failed", "one of them can't be held")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = held(own, { "a", 1, "b" }) }, { values = { "a", 1, { discriminator = "formula", source = "" }, true, 0 / 0 } } } }) }, told) end).discriminator, "failed", "one of them can't be held")
 	eq(#rows_of(world, table_of(world, own)), count, "none of both was added")
 end
 function CHECKS.any_place_in_any_order(world, own, eq)
@@ -207,17 +207,17 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 	add(world, own.tables, own.name, many)
 	local table_ = table_of(world, own)
 	local note = table_.columns[3].id
-	for _, case in ipairs({ { conditions = {}, order = {} }, { conditions = { { is = "text has", text = "HIR" } }, order = {} }, { conditions = {}, order = { { column = "count", is_descending = false }, { column = "name", is_descending = true } } },
-		{ conditions = { { is = "not", condition = { is = "text is", name = "name", text = "n0003" } } }, order = { { column = note, is_descending = true } } } }) do
+	for _, case in ipairs({ { conditions = {}, order = {} }, { conditions = { { discriminator = "text has", text = "HIR" } }, order = {} }, { conditions = {}, order = { { column = "count", is_descending = false }, { column = "name", is_descending = true } } },
+		{ conditions = { { discriminator = "not", condition = { discriminator = "text is", name = "name", text = "n0003" } } }, order = { { column = note, is_descending = true } } } }) do
 		local function read(place, first, last)
 			return world.value(function(told) return table_.read_rows({ conditions = case.conditions, order = case.order, row_position = place, count = 7, from_column = first, to_column = last }, told) end)
 		end
-		local all, part = {}, read({ is = "first" })
+		local all, part = {}, read({ discriminator = "first" })
 		eq(tostring(part.is_first) .. part.start_fraction, "true0", "the beginning")
 		while true do
 			for _, row in ipairs(part.rows) do all[#all + 1] = row end
 			if part.is_last then break end
-			part = read({ is = "after", key = all[#all].key })
+			part = read({ discriminator = "after", key = all[#all].key })
 		end
 		local count = world.value(function(told) return table_.count_rows(case.conditions, told) end)
 		eq(#all, count, "how many")
@@ -227,30 +227,30 @@ function CHECKS.any_place_in_any_order(world, own, eq)
 			return table.concat(out, " ")
 		end
 		local function some(from, to_) return { unpack(all, from, to_) } end
-		eq(keys(read({ is = "last" }).rows), keys(some(count - 6, count)), "the end")
-		eq(read({ is = "last" }).is_last, true, "the end is it")
-		eq(keys(read({ is = "before", key = all[50].key }).rows), keys(some(43, 49)), "before")
-		eq(keys(read({ is = "before", key = all[4].key }).rows), keys(some(1, 3)), "fewer before")
-		eq(read({ is = "before", key = all[4].key }).is_first, true, "none before these")
-		eq(keys(read({ is = "from", key = all[50].key }).rows), keys(some(50, 56)), "from")
+		eq(keys(read({ discriminator = "last" }).rows), keys(some(count - 6, count)), "the end")
+		eq(read({ discriminator = "last" }).is_last, true, "the end is it")
+		eq(keys(read({ discriminator = "before", key = all[50].key }).rows), keys(some(43, 49)), "before")
+		eq(keys(read({ discriminator = "before", key = all[4].key }).rows), keys(some(1, 3)), "fewer before")
+		eq(read({ discriminator = "before", key = all[4].key }).is_first, true, "none before these")
+		eq(keys(read({ discriminator = "from", key = all[50].key }).rows), keys(some(50, 56)), "from")
 		for i = 2, #all do assert(all[i].sort_position > all[i - 1].sort_position, "each is further on than the one before it") end
 		-- One that doesn't meet them: next to where it would be.
 		if #case.conditions > 0 then
 			local every, at = {}, {}
-			local first = world.value(function(told) return table_.read_rows({ conditions = {}, order = case.order, row_position = { is = "first" }, count = 1000 }, told) end).rows
+			local first = world.value(function(told) return table_.read_rows({ conditions = {}, order = case.order, row_position = { discriminator = "first" }, count = 1000 }, told) end).rows
 			for i, row in ipairs(all) do at[row.key] = i end
 			for i, row in ipairs(first) do if not at[row.key] and #row.values > 0 then every[#every + 1] = i end end
 			for _, i in ipairs({ every[1], every[math.ceil(#every / 2)], every[#every] }) do
 				local wanted = i
 				while first[wanted] and not at[first[wanted].key] do wanted = wanted + 1 end
 				local behind = first[wanted] and at[first[wanted].key] or count + 1
-				eq(keys(read({ is = "after", key = first[i].key }).rows), keys(some(behind, math.min(count, behind + 6))), "after one that isn't among them")
-				eq(keys(read({ is = "before", key = first[i].key }).rows), keys(some(math.max(1, behind - 7), behind - 1)), "before it")
+				eq(keys(read({ discriminator = "after", key = first[i].key }).rows), keys(some(behind, math.min(count, behind + 6))), "after one that isn't among them")
+				eq(keys(read({ discriminator = "before", key = first[i].key }).rows), keys(some(math.max(1, behind - 7), behind - 1)), "before it")
 			end
 		end
-		local about = read({ is = "about", fraction = 0.5 })
+		local about = read({ discriminator = "about", fraction = 0.5 })
 		assert(about.start_fraction > 0.4 and about.end_fraction < 0.6 and #about.rows == 7, "the middle: " .. about.start_fraction)
-		eq(shown(read({ is = "from", key = all[50].key }, 2, 2).rows[1].values), shown({ all[50].values[2] }), "one column")
+		eq(shown(read({ discriminator = "from", key = all[50].key }, 2, 2).rows[1].values), shown({ all[50].values[2] }), "one column")
 		for i, one in ipairs(case.order) do
 			local number
 			for k, column in ipairs(table_.columns) do if column.id == one.column then number = k end end
@@ -277,33 +277,33 @@ function CHECKS.finding(world, own, eq)
 		eq(table.concat(names, " "), table.concat(others, " "), "the same as all rows say")
 		if wanted then eq(table.concat(names, " "), wanted, "what was found") end
 	end
-	check("Plum", { is = "text is", name = "name", text = "plum" })
-	check("Plum ÄPFEL  Straße Äpfel, rot", { is = "text has", name = "name", text = "L" })
-	check("ÄPFEL  Straße Äpfel, rot", { is = "text has", text = "äpfel" })
-	check("ÄPFEL  Straße", { is = "text has", text = "l strasse" })
-	check("1e3 Pear Plum", { is = "number from to", name = "count", min_number = 1 })
-	check("Pear ÄPFEL  Straße Äpfel, rot", { is = "number from to", name = "count", max_number = 3 })
-	check(not own.only_texts and "Fig" or nil, { is = "not", condition = { is = "has", name = "count" } })
-	check("Pear", { is = "text has", name = "name", text = "e" }, { is = "text is", text = "ripe" })
-	check("ÄPFEL  Straße", { is = "text has", text = "%" })
-	check("1e3", { is = "text has", text = "_" })
-	check(nil, { is = "any of", conditions = { { is = "text has", text = "fig" }, { is = "not", condition = { is = "text has", text = "p" } } } })
-	check("", { is = "has", name = "nowhere" })
+	check("Plum", { discriminator = "text is", name = "name", text = "plum" })
+	check("Plum ÄPFEL  Straße Äpfel, rot", { discriminator = "text has", name = "name", text = "L" })
+	check("ÄPFEL  Straße Äpfel, rot", { discriminator = "text has", text = "äpfel" })
+	check("ÄPFEL  Straße", { discriminator = "text has", text = "l strasse" })
+	check("1e3 Pear Plum", { discriminator = "number from to", name = "count", min_number = 1 })
+	check("Pear ÄPFEL  Straße Äpfel, rot", { discriminator = "number from to", name = "count", max_number = 3 })
+	check(not own.only_texts and "Fig" or nil, { discriminator = "not", condition = { discriminator = "has", name = "count" } })
+	check("Pear", { discriminator = "text has", name = "name", text = "e" }, { discriminator = "text is", text = "ripe" })
+	check("ÄPFEL  Straße", { discriminator = "text has", text = "%" })
+	check("1e3", { discriminator = "text has", text = "_" })
+	check(nil, { discriminator = "any of", conditions = { { discriminator = "text has", text = "fig" }, { discriminator = "not", condition = { discriminator = "text has", text = "p" } } } })
+	check("", { discriminator = "has", name = "nowhere" })
 	check("1e3 Fig Pear Plum ÄPFEL  Straße Äpfel, rot")
 	if not own.only_texts then
-		local group = world.value(function(told) return tables.group(table_, { { is = "number from to", name = "count", min_number = 0, max_number = 100 } }, nil, told) end)[1]
+		local group = world.value(function(told) return tables.group(table_, { { discriminator = "number from to", name = "count", min_number = 0, max_number = 100 } }, nil, told) end)[1]
 		eq(group.count_of_rows .. " " .. group.columns[2].sum .. " " .. group.columns[2].lowest .. " " .. group.columns[2].highest, "3 15.5 0.5 12", "all numbers of a column")
 	end
 end
 function CHECKS.kinds_of_values(world, own, eq)
 	local kinds = table_of(world, own).kinds
-	local values = { ["text"] = "007", number = 1e300, ["boolean"] = true, nothing = NOTHING, bytes = { is = "bytes", bytes = "\0\255'\n|" }, integer = { is = "integer", digits = "-9223372036854775808" }, moment = { is = "moment", text = "2024-02-29T13:30:15" }, formula = { is = "formula", source = "SUM(B2,B4)&\"<\"" } }
+	local values = { ["text"] = "007", number = 1e300, ["boolean"] = true, nothing = NOTHING, bytes = { discriminator = "bytes", bytes = "\0\255'\n|" }, integer = { discriminator = "integer", digits = "-9223372036854775808" }, moment = { discriminator = "moment", text = "2024-02-29T13:30:15" }, formula = { discriminator = "formula", source = "SUM(B2,B4)&\"<\"" } }
 	for kind, value in pairs(values) do
 		local can = false
 		for _, one in ipairs(kinds) do can = can or one == kind end
 		local result = world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "the " .. kind, value, "x_x0041_" } } } }) }, told) end)
-		eq(result.is, can and "done" or "failed", kind .. ": " .. (result.error_message or ""))
-		if result.is == "done" then
+		eq(result.discriminator, can and "done" or "failed", kind .. ": " .. (result.error_message or ""))
+		if result.discriminator == "done" then
 			local row = row_with(rows_of(world, table_of(world, own)), "the " .. kind)
 			local got = row.values[2]
 			eq(tables.get_value_type(got) .. row.values[3], (own.only_texts and "text" or kind) .. "x_x0041_", "kind")
@@ -323,25 +323,25 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	local function all()
 		local out = {}
 		local function read(place) return world.value(function(told) return changed.table.read_rows({ conditions = {}, order = {}, row_position = place, count = 3 }, told) end) end
-		local part = read({ is = "first" })
+		local part = read({ discriminator = "first" })
 		while true do
 			for _, row in ipairs(part.rows) do out[#out + 1] = row end
 			if part.is_last then break end
-			part = read({ is = "after", key = out[#out].key })
+			part = read({ discriminator = "after", key = out[#out].key })
 		end
 		local at = #out
-		part = read({ is = "last" })
+		part = read({ discriminator = "last" })
 		while true do
 			for i = #part.rows, 1, -1 do
 				eq(part.rows[i].key, out[at].key, "the same from the end")
 				at = at - 1
 			end
 			if part.is_first then break end
-			part = read({ is = "before", key = out[at + 1].key })
+			part = read({ discriminator = "before", key = out[at + 1].key })
 		end
 		eq(at, 0, "all of them")
 		for i, row in ipairs(out) do
-			eq(read({ is = "from", key = row.key }).rows[1].key, row.key, "from this one")
+			eq(read({ discriminator = "from", key = row.key }).rows[1].key, row.key, "from this one")
 			if i > 1 then assert(row.sort_position > out[i - 1].sort_position, "further on") end
 		end
 		local count = world.value(function(told) return changed.table.count_rows({}, told) end)
@@ -351,7 +351,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	end
 	local function said(rows)
 		local out = {}
-		for i, row in ipairs(rows) do out[i] = shown(row.values) .. (row.unsaved and row.unsaved.is or "") end
+		for i, row in ipairs(rows) do out[i] = shown(row.values) .. (row.unsaved and row.unsaved.discriminator or "") end
 		return table.concat(out, "\n")
 	end
 	local first = all()
@@ -388,8 +388,8 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	eq(said(all()), whole, "kept")
 	changed = again
 	local told_ = world.ask(function(told) return changed:save(told) end)
-	if told_.is == "failed" and #changed.data_losses > 0 then told_ = world.ask(function(told) return changed:save(told) end) end
-	eq(told_.is, "done", told_.why)
+	if told_.discriminator == "failed" and #changed.data_losses > 0 then told_ = world.ask(function(told) return changed:save(told) end) end
+	eq(told_.discriminator, "done", told_.why)
 	eq(changed:count(), 0, "all is saved")
 	local after = all()
 	eq(said(after), said(rows_of(world, table_of(world, own))), "it's what is in the file")
@@ -399,7 +399,7 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	local can_all = own.removes
 	while can_all and changed:can(false) do changed:undo_or_redo(false) end
 	if can_all then
-		eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved again")
+		eq(world.ask(function(told) return changed:save(told) end).discriminator, "done", "saved again")
 		local back = said(all())
 		if own.anywhere or own.is_sorted then eq(back, before, "as it was at first") else eq(#all(), #first, "as many as at first") end
 	end
@@ -410,12 +410,12 @@ function CHECKS.beside_it_until_saved(world, own, eq)
 	local theirs = row_with(rows_of(world, table_of(world, { tables = other, name = own.name })), "Fig")
 	change(world, other, { of(own.name, { changed = { to(own, theirs, { "Fig", NOTHING, "theirs" }) } }) })
 	local refused = world.ask(function(told) return changed:save(told) end)
-	if refused.is == "failed" and changed.conflict_count == 0 then refused = world.ask(function(told) return changed:save(told) end) end
-	eq(refused.is .. changed.conflict_count, "failed1", "nothing is written: " .. (refused.error_message or ""))
+	if refused.discriminator == "failed" and changed.conflict_count == 0 then refused = world.ask(function(told) return changed:save(told) end) end
+	eq(refused.discriminator .. changed.conflict_count, "failed1", "nothing is written: " .. (refused.error_message or ""))
 	eq(tables.text(row_with(all(), "Fig").unsaved.conflicting_values_by_column[3]), "theirs", "what is there now")
 	eq(row_with(rows_of(world, table_of(world, own)), "Fig").values[3], "theirs", "it stays")
 	changed:resolve_conflicts(nil, true)
-	eq(world.ask(function(told) return changed:save(told) end).is, "done", "with both")
+	eq(world.ask(function(told) return changed:save(told) end).discriminator, "done", "with both")
 	eq(shown(row_with(rows_of(world, table_of(world, own)), "Fig").values), shown(held(own, { "Fig", 5, "theirs" })), "what each has changed")
 end
 -- The same through the control, as somebody types.
@@ -477,7 +477,7 @@ function CHECKS.in_the_control(world, own, eq)
 	idle()
 	eq(now(), was, "taken back")
 	changed:undo_or_redo(true) idle()
-	eq(world.ask(function(told) return changed:save(told) end).is, "done", "saved")
+	eq(world.ask(function(told) return changed:save(told) end).discriminator, "done", "saved")
 	idle()
 	eq(now(), (function() local out = {} for i, row in ipairs(rows_of(world, table_of(world, own))) do out[i] = shown(row.values) end return table.concat(out, "\n") end)(), "it's in the file")
 	assert(grid.active, "one stays where one was")
@@ -511,20 +511,20 @@ CREATE TABLE evil(x); CREATE TRIGGER e AFTER UPDATE ON evil BEGIN SELECT writefi
 	eq(called.others["2"], "7", "its key changes, too")
 	local new = typed()[2]
 	eq(shown(new.values), "number:7|number:5|number:2.5|text:B", "changed")
-	eq(try("typed", { changed = { to({}, new, { 7, 5, 9, "B" }) } }).is, "failed", "what is calculated can't be changed")
-	eq(try("typed", { changed = { to({}, new, { 7, "8", 2.5, "B" }) } }).is, "failed", "the column would make a number of this text")
+	eq(try("typed", { changed = { to({}, new, { 7, 5, 9, "B" }) } }).discriminator, "failed", "what is calculated can't be changed")
+	eq(try("typed", { changed = { to({}, new, { 7, "8", 2.5, "B" }) } }).discriminator, "failed", "the column would make a number of this text")
 	eq(shown(typed()[2].values), "number:7|number:5|number:2.5|text:B", "so nothing has changed")
-	eq(try("typed", { added = { { values = { NOTHING, "9", NOTHING, "x" } } } }).is, "failed", "also in a new row")
+	eq(try("typed", { added = { { values = { NOTHING, "9", NOTHING, "x" } } } }).discriminator, "failed", "also in a new row")
 	eq(change(world, these, { of("typed", { added = { { values = { NOTHING, 9, NOTHING, "x" } } } }), of("evil", { added = { { values = { 2 } } } }) })[1].added[1], "8", "the next number, and two tables at once")
 	eq(#rows_of(world, all.evil), 2, "the other one")
-	eq(#rows_of(world, all.typed, { { is = "text is", name = "t", text = "b" } }), 1, "compared as everywhere, whatever the column says")
+	eq(#rows_of(world, all.typed, { { discriminator = "text is", name = "t", text = "b" } }), 1, "compared as everywhere, whatever the column says")
 	eq(shown(rows_of(world, all.seen)[3].values) .. tostring(all.seen.adds) .. tostring(all.seen.removes), "text:x|number:9nilfalse", "a view only shows")
-	eq(try("seen", { added = { { values = { "a", 1 } } } }).is, "failed", "nothing can be added to it")
-	eq(try("evil", { changed = { to({}, rows_of(world, all.evil)[1], { 3 }) } }).is, "failed", "what the database wants to do outside of itself")
+	eq(try("seen", { added = { { values = { "a", 1 } } } }).discriminator, "failed", "nothing can be added to it")
+	eq(try("evil", { changed = { to({}, rows_of(world, all.evil)[1], { 3 }) } }).discriminator, "failed", "what the database wants to do outside of itself")
 	-- While another program writes.
 	local other = by_another(path)
 	assert(support.sqlite.sqlite3_exec(other, "BEGIN EXCLUSIVE"))
-	eq(try("evil", { added = { { values = { 3 } } } }).is, "not now", "another program writes")
+	eq(try("evil", { added = { { values = { 3 } } } }).discriminator, "not now", "another program writes")
 	support.sqlite.sqlite3_close_v2(other)
 end)
 
@@ -553,7 +553,7 @@ tests.a_database_of_somebody_else = with_world(function(world, eq)
 	support.sqlite.sqlite3_close_v2(other)
 	these = require("tables.sqlite").tables(options)
 	eq(#values(), 11, "when nobody has it open any more")
-	eq(world.ask(function(told) return these.change({ of("t", { added = { { values = { { is = "bytes", bytes = "", size = 5 } } } } }) }, told) end).is, "failed", "bytes that nobody has read aren't written")
+	eq(world.ask(function(told) return these.change({ of("t", { added = { { values = { { discriminator = "bytes", bytes = "", size = 5 } } } } }) }, told) end).discriminator, "failed", "bytes that nobody has read aren't written")
 	-- Stopping what takes forever.
 	run_sql(path, "CREATE VIEW endless AS WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n) SELECT i FROM n")
 	local endless, told_ = world.value(function(told) return these.open("endless", told) end), nil
@@ -562,7 +562,7 @@ tests.a_database_of_somebody_else = with_world(function(world, eq)
 	eq(told_, nil, "which still runs")
 	counting.cancel()
 	world.run(function() return told_ end)
-	eq(told_.is, "stopped", "stopped")
+	eq(told_.discriminator, "stopped", "stopped")
 end)
 
 tests.formulas_and_moments_in_excel = with_world(function(world, eq)
@@ -574,7 +574,7 @@ tests.formulas_and_moments_in_excel = with_world(function(world, eq)
 	eq(shown(rows[2].values) .. rows[2].values[2].source, "text:sum|formula:6|formula:4B2*2", "a formula and its result")
 	eq(tables.text(rows[3].values[1]), "1900-01-01", "the first day of Excel")
 	eq(tables.text(rows[3].values[2]), "false", "a result that is false isn't none")
-	local new = { "Pear", 10, { is = "moment", text = "2025-12-31T18:00:00" }, "more" }
+	local new = { "Pear", 10, { discriminator = "moment", text = "2025-12-31T18:00:00" }, "more" }
 	local changes = { of(own.name, { changed = { to({}, rows[1], new) }, added = { { values = { NOTHING, "new" } } } }) }
 	local lost = world.value(function(told) return own.tables.preview_data_losses(changes, told) end)
 	eq(lost[1].lost_item_description, "the results of all 4 formulas", "what is lost")
@@ -583,7 +583,7 @@ tests.formulas_and_moments_in_excel = with_world(function(world, eq)
 	eq(shown(rows[1].values), "text:Pear|number:10|moment:2025-12-31 18:00:00|text:more", "changed")
 	local sum = rows[2]
 	eq(tostring(sum.values[2].result), "nil", "nobody has calculated it since")
-	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to({}, sum, { "sum", sum.values[2], 5 }) } }) }, told) end).is, "failed", "others have this formula, too")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { changed = { to({}, sum, { "sum", sum.values[2], 5 }) } }) }, told) end).discriminator, "failed", "others have this formula, too")
 	change(world, own.tables, { of(own.name, { changed = { to({}, sum, { "sum of it", sum.values[2], sum.values[3] }) } }) })
 end)
 
@@ -595,7 +595,7 @@ tests.a_sheet_written_otherwise = with_world(function(world, eq)
 	eq(shown(rows_of(world, table_)[1].values), "text:1 < 2|number:5", "read")
 	local shape, extras = world.value(table_.read_shape), world.value(table_.read_extras)
 	eq(("%s %s %s %s"):format(shape.column_widths_in_characters[3], shape.frozen_row_count, shape.columns_in_sight, extras.merged[1].to_column), "20.5 2 1 2", "its shape")
-	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "x" } } } }) }, told) end).is, "failed", "but not changed")
+	eq(world.ask(function(told) return own.tables.change({ of(own.name, { added = { { values = { "x" } } } }) }, told) end).discriminator, "failed", "but not changed")
 	local seen = world.value(function(told) return table_.first_row_as_names(false, told) end)
 	eq(seen.columns[1].id .. seen.columns[1].letter .. #rows_of(world, seen), "AA2", "the first row as one like the others")
 end)
@@ -624,11 +624,11 @@ end)
 tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	local results = require("results")
 	local KINDS = { "text", "number", "boolean", "nothing", "null" }
-	local rows, columns, last_put = { { key = "/1", values = { "Pear", 1, { is = "null" } }, looks = { {}, { text = "1.0", typing = "1.0" }, {} } }, { key = "/2", values = { "Fig", NOTHING, { is = "nested", text = "{…}" } } } }, tables.columns({ "name", "n", "more" }, false), nil
+	local rows, columns, last_put = { { key = "/1", values = { "Pear", 1, { discriminator = "null" } }, looks = { {}, { text = "1.0", typing = "1.0" }, {} } }, { key = "/2", values = { "Fig", NOTHING, { discriminator = "nested", text = "{…}" } } } }, tables.columns({ "name", "n", "more" }, false), nil
 	local names, opened, grid = {}, nil, nil
 	local function made()
 		return { name = "x", columns = columns, kinds = KINDS, removes = false, count_rows = function(_, told) return results.deliver_later(world.tools, told, results.success(#rows)) end, read_rows = function(asked, told)
-			local out, is_on = {}, asked.row_position.is ~= "from"
+			local out, is_on = {}, asked.row_position.discriminator ~= "from"
 			for i, row in ipairs(rows) do
 				is_on = is_on or row.key == asked.row_position.key
 				local values, looks = {}, {}
@@ -658,11 +658,11 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	grid:begin_cell_edit(nil) idle()
 	eq(grid.edited_cell.text, "null", "null isn't nothing")
 	grid:finish("", "away")
-	eq(last_put[1].value.is, "nothing", "emptied")
+	eq(last_put[1].value.discriminator, "nothing", "emptied")
 	grid:activate_cell("/2", 2) idle()
 	grid:begin_cell_edit("n") idle()
 	grid:finish("null", "away")
-	eq(last_put[1].value.is, "null", "typed")
+	eq(last_put[1].value.discriminator, "null", "typed")
 	last_put = nil
 	grid:activate_cell("/2", 3) idle()
 	grid:begin_cell_edit(nil) idle()
@@ -671,10 +671,10 @@ tests.null_nested_and_columns_that_move = with_world(function(world, eq)
 	eq(last_put, nil, "and isn't cleared")
 	assert(grid.hint:find("nested"), grid.hint)
 	local copied = require("tables.copied")
-	eq(copied.read(copied.write({ { { is = "null" }, NOTHING } }))[1][1].is, "null", "copied")
+	eq(copied.read(copied.write({ { { discriminator = "null" }, NOTHING } }))[1][1].discriminator, "null", "copied")
 	-- A row before it is gone, and there is a column before its own.
 	grid:set_column_width(3, 33)
-	names, rows, columns = { ["/2"] = "/1" }, { { key = "/1", values = { 7, "Fig", NOTHING, { is = "nested", text = "{…}" } } } }, tables.columns({ "id", "name", "n", "more" }, false)
+	names, rows, columns = { ["/2"] = "/1" }, { { key = "/1", values = { 7, "Fig", NOTHING, { discriminator = "nested", text = "{…}" } } } }, tables.columns({ "id", "name", "n", "more" }, false)
 	grid:handle_table_change("table") idle()
 	eq(grid.active.key .. grid.active.column .. " " .. grid.by_hand[4], "/14 33", "where one was")
 end)
@@ -731,7 +731,7 @@ tests.a_file_with_commas = with_world(function(world, eq)
 		local these = csv.file(world.tools, file_of(world, folder, name), options)
 		return function() return world.ask(function(told) return these.open("x", told) end) end, function() return world.value(function(told) return world.value(file_of(world, folder, name)).read(told) end) end, these
 	end
-	eq(open('a,"b\n', { separator = ",", has_names = false })().is, "failed", "a quotation mark without its end")
+	eq(open('a,"b\n', { separator = ",", has_names = false })().discriminator, "failed", "a quotation mark without its end")
 	-- As Excel writes it, with a mark at the beginning, and rows of different lengths.
 	local opened, content, these = open("\239\187\191a;b\r\n1;2;3\r\n\r\n4\r\n5;\"6\"", { separator = ";", has_names = false })
 	local table_ = opened().value
@@ -745,10 +745,10 @@ tests.a_file_with_commas = with_world(function(world, eq)
 	local large = open(table.concat(lines, "\n"), {})().value
 	eq(large.columns[1].interpreted_type .. large.columns[2].interpreted_type .. tostring(large.columns[3].interpreted_type) .. tostring(large.is_first_row_names), "numbermomentniltrue", "what the columns are read as")
 	local function read(order, place) return world.value(function(told) return large.read_rows({ conditions = {}, order = order, row_position = place, count = 2 }, told) end) end
-	eq(shown(read({}, { is = "last" }).rows[2].values), 'text:60000|text:2024-01-25|text:a\n"60000"', "the last one")
-	eq(read({ { column = "number", is_descending = true } }, { is = "first" }).rows[1].key, "60001", "by number")
+	eq(shown(read({}, { discriminator = "last" }).rows[2].values), 'text:60000|text:2024-01-25|text:a\n"60000"', "the last one")
+	eq(read({ { column = "number", is_descending = true } }, { discriminator = "first" }).rows[1].key, "60001", "by number")
 	local as_text = world.value(function(told) return large.read_column_as("number", nil, told) end)
-	eq(world.value(function(told) return as_text.read_rows({ conditions = {}, order = { { column = "number", is_descending = true } }, row_position = { is = "first" }, count = 2 }, told) end).rows[1].key, "10000", "by its text")
+	eq(world.value(function(told) return as_text.read_rows({ conditions = {}, order = { { column = "number", is_descending = true } }, row_position = { discriminator = "first" }, count = 2 }, told) end).rows[1].key, "10000", "by its text")
 	eq(#world.value(function(told) return large.first_row_as_names(false, told) end).columns[1].name, 0, "without names")
 end)
 

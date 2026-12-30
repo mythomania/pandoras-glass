@@ -28,20 +28,20 @@ function M.open(o, pending)
 		--: returns(things.Page)
 		noted:read("folders")
 		local look = o.seen().sharing
-		local children = { { kind = "heading", key = "title", style_rule = look.heading, text = "Indexed folders" },
-			{ kind = "text", key = "about", style_rule = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.PageElement))
+		local children = { { discriminator = "heading", key = "title", style_rule = look.heading, text = "Indexed folders" },
+			{ discriminator = "text", key = "about", style_rule = look.about, text = "An index makes searching a folder's text fast. It's a copy of the text that only you can read." } } --: is(children, List(things.PageElement))
 		local function button(key, text, press)
 			--: is(key, String); is(text, String); is(press, Function({}, {}))
 			--: returns(things.PageElement)
-			return { kind = "button", key = key, style_rule = look.button, text = text, press = press }
+			return { discriminator = "button", key = key, style_rule = look.button, text = text, press = press }
 		end
 		local asked = pending
 		local offer = asked and folders.offer(asked)
 		if asked and offer then
-			children[#children + 1] = { kind = "group", key = "pending", style_rule = look.device, children = {
-				{ kind = "text", key = "name", text = "Index “" .. o.shown(asked) .. "”?" },
-				{ kind = "text", key = "why", style_rule = look.about, text = offer.why or "" },
-				{ kind = "group", key = "actions", style_rule = look.actions, children = { button("add", "Index", function()
+			children[#children + 1] = { discriminator = "group", key = "pending", style_rule = look.device, children = {
+				{ discriminator = "text", key = "name", text = "Index “" .. o.shown(asked) .. "”?" },
+				{ discriminator = "text", key = "why", style_rule = look.about, text = offer.why or "" },
+				{ discriminator = "group", key = "actions", style_rule = look.actions, children = { button("add", "Index", function()
 					pending, trouble = nil, folders.add(asked, true)
 					noted:record_change("folders")
 				end), button("cancel", "Cancel", function()
@@ -51,31 +51,31 @@ function M.open(o, pending)
 			} }
 		end
 		local problem = trouble or folders.problem()
-		if problem then children[#children + 1] = { kind = "text", key = "problem", text = problem, live = "alert" } end
+		if problem then children[#children + 1] = { discriminator = "text", key = "problem", text = problem, live = "alert" } end
 		local all = folders.list()
 		for _, one in ipairs(all) do
 			local path = one.path
-			local own = { { kind = "text", key = "name", text = o.shown(path) }, { kind = "text", key = "state", style_rule = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live = "status" } } --: is(own, List(things.PageElement))
+			local own = { { discriminator = "text", key = "name", text = o.shown(path) }, { discriminator = "text", key = "state", style_rule = look.about, text = one.said .. (one.bytes > 0 and " · " .. o.bytes(one.bytes) or ""), live = "status" } } --: is(own, List(things.PageElement))
 			if one.private > 0 then
-				own[#own + 1] = { kind = "text", key = "private", style_rule = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't indexed. It's read on each search." or one.private .. " files that may contain passwords or keys aren't indexed. They're read on each search." }
+				own[#own + 1] = { discriminator = "text", key = "private", style_rule = look.about, text = one.private == 1 and "1 file that may contain a password or key isn't indexed. It's read on each search." or one.private .. " files that may contain passwords or keys aren't indexed. They're read on each search." }
 			end
 			if #one.replaced > 0 then
 				local names = {} --: is(names, List(String))
 				for i, inner in ipairs(one.replaced) do names[i] = "“" .. inner:sub(path == "/" and 2 or #path + 2) .. "”" end
-				own[#own + 1] = { kind = "text", key = "replaced", style_rule = look.about, text = "Includes " .. table.concat(names, ", ") .. ", which " .. (#names == 1 and "was" or "were") .. " indexed separately before. “Remove” also removes " .. (#names == 1 and "it" or "them") .. " from the index." }
+				own[#own + 1] = { discriminator = "text", key = "replaced", style_rule = look.about, text = "Includes " .. table.concat(names, ", ") .. ", which " .. (#names == 1 and "was" or "were") .. " indexed separately before. “Remove” also removes " .. (#names == 1 and "it" or "them") .. " from the index." }
 			end
 			local actions = {} --: is(actions, List(things.PageElement))
 			-- With the same key, so that the focus stays on it.
 			if one.is_paused then actions[1] = button("pause", "Resume", function() folders.pause(path, false) end)
 			elseif not one.is_done then actions[1] = button("pause", "Pause", function() folders.pause(path, true) end) end
 			actions[#actions + 1] = button("remove", "Remove", function() folders.remove(path) end)
-			own[#own + 1] = { kind = "group", key = "actions", style_rule = look.actions, children = actions }
-			children[#children + 1] = { kind = "group", key = "folder " .. path, style_rule = look.device, children = own }
+			own[#own + 1] = { discriminator = "group", key = "actions", style_rule = look.actions, children = actions }
+			children[#children + 1] = { discriminator = "group", key = "folder " .. path, style_rule = look.device, children = own }
 		end
-		if #all == 0 and not offer then children[#children + 1] = { kind = "text", key = "none", text = "No indexed folders. To add one, open it and choose “Index this folder”." } end
-		children[#children + 1] = { kind = "check", key = "automatic", text = "Index a folder after the first search in its files", checked_state = folders.is_automatic() and "true" or "false", set = folders.set_automatic }
-		children[#children + 1] = { kind = "group", key = "more", style_rule = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
-		return { title = "Indexed folders", style_sheet = look, top = {}, main = { kind = "group", key = "all", style_rule = look.everything, children = children } }
+		if #all == 0 and not offer then children[#children + 1] = { discriminator = "text", key = "none", text = "No indexed folders. To add one, open it and choose “Index this folder”." } end
+		children[#children + 1] = { discriminator = "check", key = "automatic", text = "Index a folder after the first search in its files", checked_state = folders.is_automatic() and "true" or "false", set = folders.set_automatic }
+		children[#children + 1] = { discriminator = "group", key = "more", style_rule = look.actions, children = { button("settings", "Settings file", o.open_settings) } }
+		return { title = "Indexed folders", style_sheet = look, top = {}, main = { discriminator = "group", key = "all", style_rule = look.everything, children = children } }
 	end
 	local function finish()
 		--: returns()
@@ -89,7 +89,7 @@ function M.open(o, pending)
 		end), frame = function(root) return root end, paused = function() end, log = o.log, root = shown.new({ person = o.person, ui_state = kept, page = page }),
 		create_extension = function()
 			return { event = function(e)
-				if e.type ~= "key" then return false end
+				if e.discriminator ~= "key" then return false end
 				local pressed = bindings.of_key({ key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time })
 				return pressed ~= nil and bindings.run(o.bindings, { ["palette close"] = bindings.command_from_function(finish) }, "palette", pressed, true, { x = nil, y = nil, is_button_pressed = false, control_id = nil })
 			end, on_unhandled_event = function() end, draw_if_changed = function() end, is_drawn = function() return true end, next_ms = function() return nil end, close = function() end, field = function() return nil, 0, 0, nil end }

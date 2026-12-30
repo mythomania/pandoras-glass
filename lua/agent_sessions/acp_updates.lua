@@ -46,7 +46,7 @@ local HOW = { pending = "running", in_progress = "running", completed = "done", 
 local function is_there(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 
 function M.new(live, known, session_id, uses)
@@ -71,7 +71,7 @@ function M.new(live, known, session_id, uses)
 		--: is(numbers, List(Number)); is(update, Fields)
 		--: returns()
 		if #numbers < 2 then return end
-		uses.drop_updates(numbers, rpc_talking.serialize_notification("session/update", { sessionId = session_id, update = { is = "object", fields = update } }))
+		uses.drop_updates(numbers, rpc_talking.serialize_notification("session/update", { sessionId = session_id, update = { discriminator = "object", fields = update } }))
 	end
 
 	-- What was written since the last time, in one message. Each has messages of its own, so nothing is there twice if one of them can't be.
@@ -79,7 +79,7 @@ function M.new(live, known, session_id, uses)
 		--: is(own, WrittenSoFar)
 		--: returns()
 		local first = own.joined_count + 1
-		if own.is_all_text then stand_in(own.chunk_numbers, { sessionUpdate = own.chunk_kind, messageId = own.chunk_message_id, content = { is = "object", fields = { type = "text", text = table.concat(own.chunk_texts, "", first) } } }) end
+		if own.is_all_text then stand_in(own.chunk_numbers, { sessionUpdate = own.chunk_kind, messageId = own.chunk_message_id, content = { discriminator = "object", fields = { type = "text", text = table.concat(own.chunk_texts, "", first) } } }) end
 		own.joined_count, own.chunk_numbers, own.is_all_text = #own.chunk_texts, {}, true
 	end
 	local function finish_writing()
@@ -226,7 +226,7 @@ function M.new(live, known, session_id, uses)
 			lose(message)
 			return true
 		end
-		live.add(known.unknown(id_of(message, "update"), kind, json.write({ is = "object", fields = update })))
+		live.add(known.unknown(id_of(message, "update"), kind, json.write({ discriminator = "object", fields = update })))
 		lose(message)
 		return true
 	end

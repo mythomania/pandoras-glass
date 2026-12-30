@@ -17,7 +17,7 @@ local function birthday_in(person, year)
 	if not birthday then return nil end
 	local born, day = birthday.year, { year = year, month = birthday.month, day = birthday.day } --: is(day, days.Day)
 	if born and year < born or not days.is_real(day) then return nil end
-	return { key = year .. " " .. person.key, icalendar = nil, title = person.name, when = { is = "days", first_day = day, last_day = day }, place = "", notes = born and tostring(year - born) or "", link = "", labels = {}, is_busy = false, is_canceled = false, guests = {},
+	return { key = year .. " " .. person.key, icalendar = nil, title = person.name, when = { discriminator = "days", first_day = day, last_day = day }, place = "", notes = born and tostring(year - born) or "", link = "", labels = {}, is_busy = false, is_canceled = false, guests = {},
 		organizer = nil, reminders = {}, series = nil, change = nil, remove = nil, answer = nil }
 end
 
@@ -30,7 +30,7 @@ return function(book, here)
 
 		return results.list_all_with_losses(book.list_people, function(listed)
 			--: is(listed, results.Result(results.WithDataLosses(List(people.Person))))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local first, last = days.date_and_time_from_clock(zones.clock(here, period.from_unix_seconds)), days.date_and_time_from_clock(zones.clock(here, period.before_unix_seconds - 1))
 			local all, starts = {}, {}
 			--: is(all, List(Event)); is(starts, Map(Event, Number))
@@ -53,7 +53,7 @@ return function(book, here)
 		--: is(key, String); is(told, results.ResultCallback(Optional(Event)))
 		local year, own = key:match("^(%d+) (.*)$")
 		return book.find_one(own or "", function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local person = found.value
 			told(results.success(person and birthday_in(person, tonumber(year or "") or 0)))
 		end)

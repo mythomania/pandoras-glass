@@ -35,7 +35,7 @@ end
 local function side(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Optional(String))
-	if value == nil or type(value) == "table" and value.is == "null" then return nil end
+	if value == nil or type(value) == "table" and value.discriminator == "null" then return nil end
 	if type(value) == "string" then return value ~= "" and value or nil end
 	return json.write(value)
 end
@@ -58,7 +58,7 @@ return function(options)
 		end
 		return ("{{ %s if ansible_connection | default(%s) == 'local' else %s }}"):format(quoted(folder .. "/" .. name), quoted(options.connection or "ssh"), quoted(elsewhere))
 	end
-	local own_places = { is = "object", fields = { ansible_remote_tmp = here_or("remote", "~/.ansible/tmp"), ansible_async_dir = here_or("async", "~/.ansible_async") } } --: is(own_places, json.Json)
+	local own_places = { discriminator = "object", fields = { ansible_remote_tmp = here_or("remote", "~/.ansible/tmp"), ansible_async_dir = here_or("async", "~/.ansible_async") } } --: is(own_places, json.Json)
 	local general = { ansible.extra_vars(json.write(own_places)), ansible.diff(), ansible.inventory_file(options.inventory) } --: is(general, List(ansible_made.OfAnsiblePlaybook))
 	if options.connection then general[#general + 1] = ansible.connection(options.connection) end
 
@@ -98,7 +98,7 @@ return function(options)
 			is_new = is_new or schema.text(fields_of(diff.before).state) == "absent" or diff.before == "" and diff.after ~= nil and diff.after ~= ""
 		end
 		local kind = is_gone and "removes" or is_new and "adds" or "changes" --: is(kind, plans.ChangeKind)
-		found.changes[#found.changes + 1] = { is = kind, label = what, previous_value = not is_new and #before > 0 and table.concat(before, "\n") or nil, new_value = not is_gone and #after > 0 and table.concat(after, "\n") or nil, waits_for_restart = false }
+		found.changes[#found.changes + 1] = { discriminator = kind, label = what, previous_value = not is_new and #before > 0 and table.concat(before, "\n") or nil, new_value = not is_gone and #after > 0 and table.concat(after, "\n") or nil, waits_for_restart = false }
 		if is_gone then found.losses[#found.losses + 1] = { lost_item_description = what, reason = "it's deleted" } end
 	end
 
@@ -139,7 +139,7 @@ return function(options)
 				end
 			end
 			local printed = {} --: is(printed, List(String))
-			for _, one in ipairs(found.changes) do printed[#printed + 1] = ("%s\1%s\1%s\1%s"):format(one.is, one.label, one.previous_value or "", one.new_value or "") end
+			for _, one in ipairs(found.changes) do printed[#printed + 1] = ("%s\1%s\1%s\1%s"):format(one.discriminator, one.label, one.previous_value or "", one.new_value or "") end
 			for _, one in ipairs(found.unknowns) do printed[#printed + 1] = one end
 			found.printed = table.concat(printed, "\2")
 			if whole.code ~= 0 then

@@ -44,27 +44,27 @@ end
 function M.is_nil(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value == nil or type(value) == "table" and value.is == "null"
+	return value == nil or type(value) == "table" and value.discriminator == "null"
 end
 
 function M.is_list(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return type(value) == "table" and value.is == "list"
+	return type(value) == "table" and value.discriminator == "list"
 end
 
 -- Of a list. A null in it is still there, as it would be the end of a list in Lua.
 function M.items(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return wrong("a list")
 end
 
 function M.fields(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Json))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return wrong("a record")
 end
 

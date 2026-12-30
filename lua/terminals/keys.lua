@@ -88,7 +88,7 @@ function M.encode_key_press(press, input)
 	--: is(input, Input)
 	--: returns(String)
 	local key = press.key
-	if key.is == "named" then return named(key.name, press, input) end
+	if key.discriminator == "named" then return named(key.name, press, input) end
 	local text, flags = key.text, input.kitty_flags
 	local code = utf8.decode(text)[1] or 0
 	-- Nobody types a control character by a key of its own: they have names.
@@ -120,28 +120,28 @@ function M.pointed(point, input, cell_width, cell_height)
 	--: is(cell_width, Number)
 	--: is(cell_height, Number)
 	--: returns(String)
-	local wish, wheel = input.pointer, WHEEL[point.is]
+	local wish, wheel = input.pointer, WHEEL[point.discriminator]
 	if wish == "none" then
 		-- Where nothing scrolls, as in a pager, the wheel is for the arrow keys.
-		if input.wheel_is_arrows and (point.is == "wheel_up" or point.is == "wheel_down") then
-			return (input.has_application_keys and "\27O" or "\27[") .. (point.is == "wheel_up" and "A" or "B")
+		if input.wheel_is_arrows and (point.discriminator == "wheel_up" or point.discriminator == "wheel_down") then
+			return (input.has_application_keys and "\27O" or "\27[") .. (point.discriminator == "wheel_up" and "A" or "B")
 		end
 		return ""
 	end
 	local button = point.button and BUTTONS[point.button]
-	if point.is == "release" and wish == "presses" or point.is == "move" and not (wish == "moves" or wish == "drags" and button) then return "" end
+	if point.discriminator == "release" and wish == "presses" or point.discriminator == "move" and not (wish == "moves" or wish == "drags" and button) then return "" end
 	local code = wheel or button or 3
-	if point.is == "move" then code = code + 32 end
+	if point.discriminator == "move" then code = code + 32 end
 	if wish ~= "presses" then code = code + (point.has_shift and 4 or 0) + (point.has_alt and 8 or 0) + (point.has_ctrl and 16 or 0) end
 	if input.pointer_form == "sgr" or input.pointer_form == "pixels" then
 		local x, y = point.column, point.row
 		if input.pointer_form == "pixels" then
 			x, y = floor((point.column - 1 + point.x) * cell_width) + 1, floor((point.row - 1 + point.y) * cell_height) + 1
 		end
-		return ("\27[<%d;%d;%d%s"):format(code, max(1, x), max(1, y), point.is == "release" and "m" or "M")
+		return ("\27[<%d;%d;%d%s"):format(code, max(1, x), max(1, y), point.discriminator == "release" and "m" or "M")
 	end
 	-- Which button was let go can't be said here.
-	if point.is == "release" then code = code - (button or 3) + 3 end
+	if point.discriminator == "release" then code = code - (button or 3) + 3 end
 	if input.pointer_form == "utf8" then
 		if point.column > 2015 or point.row > 2015 then return "" end
 		return "\27[M" .. char(32 + code) .. utf8.char(32 + point.column) .. utf8.char(32 + point.row)

@@ -57,7 +57,7 @@ local function run_in(folder, typed, stored, windows, records)
 	written.settle()
 	local all = {}
 	for i, at in ipairs(windows) do all[i] = '{"at":"' .. at .. '"}' end
-	journal:keep({ is = "object", fields = { written = written.out(), windows = json_of("[" .. table.concat(all, ",") .. "]"), closed = json_of("[]"), recent = json_of("[]") } }, function() end)
+	journal:keep({ discriminator = "object", fields = { written = written.out(), windows = json_of("[" .. table.concat(all, ",") .. "]"), closed = json_of("[]"), recent = json_of("[]") } }, function() end)
 	assert(disk.replace_file(folder .. "/kept.json", '{"version":1,"maker":"abcdef00000000000000000000000000","records":[' .. table.concat(records, ",") .. ']}'))
 	if stored then
 		assert(disk.make_private(folder .. "/stores"))

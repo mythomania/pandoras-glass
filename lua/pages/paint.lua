@@ -499,16 +499,16 @@ local function inside(list, one, x, y, options)
 	local content, style = one.content, one.style
 	if not content then return end
 	local cx, cy = x + one.content_x, y + one.content_y
-	if content.is == "lines" then text(list, content, cx, cy, options)
+	if content.discriminator == "lines" then text(list, content, cx, cy, options)
 	elseif not one.is_visible then return
-	elseif content.is == "symbol" then if style then symbol(list, content.name, style, cx, cy, options) end
-	elseif content.is == "rules" then rules(list, content, cx, cy)
+	elseif content.discriminator == "symbol" then if style then symbol(list, content.name, style, cx, cy, options) end
+	elseif content.discriminator == "rules" then rules(list, content, cx, cy)
 	else
 		if content.kind == "check" then check(list, content.element, cx, cy, one.content_w, one.content_h)
 		elseif content.kind == "picture" then
 			local image = options.picture(content.element)
 			if image and one.content_w > 0 and one.content_h > 0 then
-				local paint = { kind = "picture", image = image, x = cx, y = cy, w = one.content_w, h = one.content_h }
+				local paint = { discriminator = "picture", image = image, x = cx, y = cy, w = one.content_w, h = one.content_h }
 				--: is(paint, paints.Picture)
 				local edges = style and radii(style, one.w, one.h, true, true, true, true)
 				local shape = { x = cx, y = cy, w = one.content_w, h = one.content_h }
@@ -552,7 +552,7 @@ function draw(list, one, x, y, options)
 	local style = one.style
 	for _, color in ipairs(one.fills) do if alpha(color) > 0 then into:fill(x, y, one.w, one.h, color) end end
 	local content = one.content
-	local is_symbol = content ~= nil and content.is == "symbol"
+	local is_symbol = content ~= nil and content.discriminator == "symbol"
 	local element = one.element
 	if style and element and element.name == "hr" and style.border_top.style == "inset" and (style.border_top.color or style.color) == GRAY then style = lit(style) end
 	if style and one.is_visible and not is_symbol then decoration(into, style, x, y, one.w, one.h, true, true, one.has_top, one.has_bottom, one.element ~= nil and one.element == options.bare) end
@@ -577,7 +577,7 @@ function M.canvas(page, styling)
 	local own = styling.of(root).style
 	if alpha(own.background) > 0 then return own.background, root end
 	for _, node in ipairs(root.nodes) do
-		if node.is == "element" and node.name == "body" then
+		if node.discriminator == "element" and node.name == "body" then
 			local color = styling.of(node).style.background
 			if alpha(color) > 0 then return color, node end
 			return 0, nil

@@ -82,8 +82,8 @@ end
 local function said_of(ending)
 	--: is(ending, terminals.ExitStatus)
 	--: returns(String)
-	if ending.is == "returned" then return ("Exit status %d"):format(ending.exit_code) end
-	if ending.is == "was ended" then return ("Ended by signal %d"):format(ending.signal) end
+	if ending.discriminator == "returned" then return ("Exit status %d"):format(ending.exit_code) end
+	if ending.discriminator == "was ended" then return ("Ended by signal %d"):format(ending.signal) end
 	return "Ended: " .. ending.error_message
 end
 
@@ -103,7 +103,7 @@ function M.new(o)
 		local noted = changes.new()
 		local saved = around.saved_state
 		-- has_run: this window has started it before, also before a restart. trouble: why nothing runs.
-		local has_run = type(saved) == "table" and saved.is == "object" and saved.fields.ran == true
+		local has_run = type(saved) == "table" and saved.discriminator == "object" and saved.fields.ran == true
 		local terminal, part, ending, trouble = nil, nil, nil, nil --: is(terminal, Optional(terminals.Terminal)); is(part, Optional(parts.Part)); is(ending, Optional(terminals.ExitStatus)); is(trouble, Optional(String))
 		local is_starting, is_closed, is_told_to_end = false, false, false
 
@@ -126,7 +126,7 @@ function M.new(o)
 			changed()
 			o.terminals.start({ name = name, program_and_arguments = words, directory = folder, environment = {}, size = { columns = COLUMNS, rows = ROWS }, unclear_codes = {} }, function(result)
 				is_starting = false
-				if result.is ~= "done" then
+				if result.discriminator ~= "done" then
 					trouble = "Can't run “" .. name .. "”: " .. results.error_message_from_result(result) .. "."
 					return changed()
 				end
@@ -138,14 +138,14 @@ function M.new(o)
 					local lettered = person.lettered
 					return lettered and lettered(LETTERS, "fixed") or person.style(LETTERS, weight)
 				end, colors = drawing.colors(person.dark == true), ui_state = around.kept, picture = nil, on_event = function(what)
-					if what.is == "ended" and terminal == own then
+					if what.discriminator == "ended" and terminal == own then
 						ending = what.exit_result
 						changed()
-					elseif what.is == "wants to open" then
+					elseif what.discriminator == "wants to open" then
 						local follow = around.follow_link
 						if follow then follow(what.address) end
-					elseif what.is == "would run lines" then around.show_message("Not pasted: several lines, which the program would run one by one.")
-					elseif what.is == "did not arrive" then around.show_message("Not sent: " .. what.error_message .. ".")
+					elseif what.discriminator == "would run lines" then around.show_message("Not pasted: several lines, which the program would run one by one.")
+					elseif what.discriminator == "did not arrive" then around.show_message("Not sent: " .. what.error_message .. ".")
 					else
 						-- A bell, a notification, a wish to copy: a program can ask for these as often as it likes, so none is acted on.
 					end
@@ -212,8 +212,8 @@ function M.new(o)
 		local view = { page = function()
 			noted:read("state")
 			local sheet = around.get_theme("unknown", around.resource).unknown
-			if part then return { title = name, style_sheet = sheet, top = {}, main = { kind = "document", key = "terminal", document = "terminal", label = name } } end
-			return { title = name, style_sheet = sheet, top = {}, main = { kind = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
+			if part then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "terminal", document = "terminal", label = name } } end
+			return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "text", key = "state", text = trouble or is_starting and "Starting…" or has_run and "Not running." or "Not started." } }
 		end, documents = function()
 			local now = part
 			if not now then error("nothing runs", 0) end
@@ -236,7 +236,7 @@ function M.new(o)
 			done()
 		end, serialize_state = function()
 			if not has_run then return nil end
-			local out = { is = "object", fields = { ran = true } } --: is(out, json.Json)
+			local out = { discriminator = "object", fields = { ran = true } } --: is(out, json.Json)
 			return out
 		end, check_for_changes = ignore_look, actions = function()
 			noted:read("state")

@@ -30,8 +30,8 @@ end
 local DAY = 86400
 -- 2026-03-02 09:00 UTC, a Monday; the clocks in Berlin change on 2026-03-29.
 local MONDAY = 1772442000
-local function at(from, hours) return { is = "times", from_unix_seconds = from, to_unix_seconds = from + (hours or 1) * 3600, zone_name = "Europe/Berlin" } end
-local function days_from(day, last) return { is = "days", first_day = { year = 2026, month = 3, day = day }, last_day = { year = 2026, month = 3, day = last or day } } end
+local function at(from, hours) return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = from + (hours or 1) * 3600, zone_name = "Europe/Berlin" } end
+local function days_from(day, last) return { discriminator = "days", first_day = { year = 2026, month = 3, day = day }, last_day = { year = 2026, month = 3, day = last or day } } end
 local function weekly(times)
 	local rule = repeats.simple("week", 1)
 	rule.occurrence_count = times
@@ -79,31 +79,31 @@ function CHECKS.one_event(world, own)
 	eq(changed.when.from_unix_seconds, MONDAY + 9 * 3600)
 	eq(shown(list(world, own)), "Dinner 0.375")
 	-- What somebody has seen before that is no longer what it is.
-	eq(world.ask(function(told) return event.change({ title = "Lost" }, told) end).is, "failed")
-	eq(world.ask(event.remove).is, "failed")
+	eq(world.ask(function(told) return event.change({ title = "Lost" }, told) end).discriminator, "failed")
+	eq(world.ask(event.remove).discriminator, "failed")
 	eq(shown(list(world, own)), "Dinner 0.375")
 	world.value(changed.remove)
 	eq(#list(world, own), 0)
-	eq(world.ask(changed.remove).is, "failed")
+	eq(world.ask(changed.remove).discriminator, "failed")
 end
 
 function CHECKS.whole_days_and_clocks_on_the_wall(world, own)
 	add(world, own, calendars.new("Trip", days_from(3, 5)))
-	add(world, own, calendars.new("Breakfast", { is = "wall clock", from_clock = MONDAY, to_clock = MONDAY + 1800 }))
+	add(world, own, calendars.new("Breakfast", { discriminator = "wall clock", from_clock = MONDAY, to_clock = MONDAY + 1800 }))
 	local all = list(world, own)
 	eq(#all, 2)
 	eq(all[1].title, "Breakfast")
-	eq(all[1].when.is, "wall clock")
+	eq(all[1].when.discriminator, "wall clock")
 	eq(all[1].when.to_clock, MONDAY + 1800)
-	eq(all[2].when.is, "days")
+	eq(all[2].when.discriminator, "days")
 	eq(all[2].when.last_day.day, 5)
 	-- March 6 in Berlin begins at 23:00 UTC.
 	local function from(unix) return #list(world, own, { from_unix_seconds = unix, before_unix_seconds = unix + 60 }) end
 	eq(from(1772751600 - 60), 1)
 	eq(from(1772751600), 0)
-	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("Never", days_from(5, 3)), told) end).is, "failed")
-	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("Never", { is = "days", first_day = { year = 2026, month = 2, day = 30 }, last_day = { year = 2026, month = 2, day = 30 } }), told) end).is, "failed")
-	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("Nowhere", { is = "times", from_unix_seconds = 0, to_unix_seconds = 1, zone_name = "Nowhere/There" }), told) end).is, "failed")
+	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("Never", days_from(5, 3)), told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("Never", { discriminator = "days", first_day = { year = 2026, month = 2, day = 30 }, last_day = { year = 2026, month = 2, day = 30 } }), told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("Nowhere", { discriminator = "times", from_unix_seconds = 0, to_unix_seconds = 1, zone_name = "Nowhere/There" }), told) end).discriminator, "failed")
 	eq(#list(world, own), 2)
 end
 
@@ -160,10 +160,10 @@ function CHECKS.on_certain_days(world, own)
 	for i, one in ipairs(all) do shown_days[i] = one.when.first_day.month .. "-" .. one.when.first_day.day end
 	eq(table.concat(shown_days, " "), "3-31 4-30 5-31 6-30")
 	-- Which days it would be then, nobody can say.
-	eq(world.ask(function(told) return all[1].series.change_all({ when = days_from(30) }, told) end).is, "failed")
+	eq(world.ask(function(told) return all[1].series.change_all({ when = days_from(30) }, told) end).discriminator, "failed")
 	new.repeats = repeats.simple("month", 1)
 	new.repeats.months = { 13 }
-	eq(world.ask(function(told) return own.calendar.add_event(new, told) end).is, "failed")
+	eq(world.ask(function(told) return own.calendar.add_event(new, told) end).discriminator, "failed")
 end
 
 -- As others write it: a zone that they describe themselves, folded lines, properties that nobody knows.
@@ -198,7 +198,7 @@ end
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
 	local running = own.calendar.follow_changes({ started = function() is_started = true end, interrupted = function(why) heard[#heard + 1] = "interrupted" end,
-		on_event = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.event.title end })
+		on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.event.title end })
 	world.run(function() return is_started end)
 	local event = add(world, own, calendars.new("A", at(MONDAY)))
 	world.run(function() return heard[1] end)
@@ -219,7 +219,7 @@ function CHECKS.searching_and_free_times(world, own)
 	local findable = calendars.findable(own.calendar, MARCH, function(clock) return clock end)
 	local function found(conditions) return #world.value(function(told) return findable.find_items(conditions, told) end).items end
 	eq(found(property.conditions_from_search_text("LUN ch")), 1)
-	eq(found({ { is = "time from before", name = "starts_at", from_unix_seconds = MONDAY + 1 }, { is = "is so", name = "is_busy", is_true = true } }), 1)
+	eq(found({ { discriminator = "time from before", name = "starts_at", from_unix_seconds = MONDAY + 1 }, { discriminator = "is so", name = "is_busy", is_true = true } }), 1)
 	local free = world.value(function(told) return calendars.free_times({ own.calendar }, { from_unix_seconds = MONDAY - 1800, before_unix_seconds = MONDAY + 8 * 3600 }, 3600, function(clock) return clock end, told) end)
 	local all = {}
 	for i, one in ipairs(free) do all[i] = (one.from_unix_seconds - MONDAY) / 3600 .. "-" .. (one.to_unix_seconds - MONDAY) / 3600 end
@@ -246,8 +246,8 @@ function tests.what_cannot_be_read_is_told()
 	own = IMPLS.in_a_file(world)
 	add(world, own, calendars.new("Whole", at(MONDAY)))
 	own.own.write(own.file_name, own.own.read(own.file_name) .. "BEGIN:VCALENDAR\r\n")
-	eq(world.ask(function(told) return own.calendar.list_events(MARCH, told) end).is, "failed")
-	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("B", at(MONDAY)), told) end).is, "failed")
+	eq(world.ask(function(told) return own.calendar.list_events(MARCH, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.calendar.add_event(calendars.new("B", at(MONDAY)), told) end).discriminator, "failed")
 	world.close()
 end
 
@@ -262,7 +262,7 @@ function tests.what_a_page_announces()
 	eq(found[1].place, "Hall, Way 1, Smalltown")
 	eq(found[1].link, "https://hall.example/1")
 	eq(found[2].when.last_day.day, 7)
-	eq(found[3].when.is, "wall clock")
+	eq(found[3].when.discriminator, "wall clock")
 	local own = IMPLS.in_a_folder(world)
 	for _, one in ipairs(found) do add(world, own, one) end
 	local all = world.value(function(told) return own.calendar.list_events(MARCH, told) end).value
@@ -287,7 +287,7 @@ local function inviting_by_mail(watch)
 			local bytes = message.write(mail, { name = "", address = address }, { unix_time = MONDAY, message_id = "<x@example.org>", shows_hidden = false })
 			assert(bytes:find("Content%-Type: text/calendar; method=%u+; charset=utf%-8"))
 			last = { to = mail.recipients[1].address, content = message.read(world.tools, bytes) }
-			world.tools.schedule(function() told({ is = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
+			world.tools.schedule(function() told({ discriminator = "done", value = { not_sent_to = {} } }) end, world.tools.now_ms())
 			return { cancel = function() end }
 		end }), world)
 		own.sent = function(to)
@@ -308,7 +308,7 @@ local function inviting_by_mail(watch)
 		return all[1]
 	end
 	local asked = received(bob, ann.sent("bob@example.org"))
-	eq(asked.is, "invited")
+	eq(asked.discriminator, "invited")
 	eq(asked.event.organizer.address, "ann@example.org")
 	eq(#asked.event.reminders, 0)
 	eq(asked.event.change, nil)
@@ -317,7 +317,7 @@ local function inviting_by_mail(watch)
 	eq(shown(list(world, bob)), "Meeting 0, Meeting 7, Meeting 14")
 	eq(list(world, bob)[3].guests[1].answer, "comes")
 	local reply = received(ann, bob.sent("ann@example.org"))
-	eq(reply.is, "answered")
+	eq(reply.discriminator, "answered")
 	eq(reply.guest.answer, "comes")
 	event = world.value(reply.accept)
 	eq(event.guests[1].answer, "comes")
@@ -327,12 +327,12 @@ local function inviting_by_mail(watch)
 	world.value(function(told) return ann.invitations.invite(event, told) end)
 	world.value(function(told) return received(bob, ann.sent("bob@example.org")).answer("may come", told) end)
 	eq(shown(list(world, bob)), "Meeting 1, Meeting 8, Meeting 15")
-	eq(world.ask(function(told) return asked.answer("comes", told) end).is, "failed")
+	eq(world.ask(function(told) return asked.answer("comes", told) end).discriminator, "failed")
 	-- One time of it is off.
 	local second = world.value(function(told) return list(world, ann)[2].change({ is_canceled = true }, told) end)
 	world.value(function(told) return ann.invitations.invite(second, told) end)
 	local off = received(bob, ann.sent("bob@example.org"))
-	eq(off.is, "canceled")
+	eq(off.discriminator, "canceled")
 	world.value(off.accept)
 	local states = {}
 	for i, one in ipairs(list(world, bob)) do states[i] = tostring(one.is_canceled) end
@@ -387,7 +387,7 @@ function tests.zones_as_others_understand_them()
 	for _, name in ipairs({ "Europe/Berlin", "America/New_York", "Asia/Kolkata", "Australia/Lord_Howe" }) do
 		local zone = zones_of(name)
 		local component = assert(fields.zone(zone))
-		local read = fields.moments(function() end, { VTIMEZONE = { is = "list", items = { { is = "object", fields = component } } } })
+		local read = fields.moments(function() end, { VTIMEZONE = { discriminator = "list", items = { { discriminator = "object", fields = component } } } })
 		for day = 0, 700, 5 do
 			local clock = MONDAY + day * DAY
 			local moment = read(fields.property(fields.date_time_text_from_clock(clock, false), { TZID = name }))[1]

@@ -14,7 +14,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -56,7 +56,7 @@ function M.write_List_of_any(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
@@ -78,7 +78,7 @@ function M.write_List_of_number(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_number(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_number(value)
 	--: is(value, Optional(Json))
@@ -107,7 +107,7 @@ function M.write_Forecast_gives_hourly(value)
 	if v4 ~= nil then fields.weather_code = M.write_List_of_any(v4) end
 	local v5 = value.wind_speed_10m
 	if v5 ~= nil then fields.wind_speed_10m = M.write_List_of_any(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Forecast_gives_hourly(value)
 	--: is(value, Optional(Json))
@@ -133,7 +133,7 @@ function M.write_Forecast_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.hourly = M.write_Forecast_gives_hourly(value.hourly)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Forecast_gives(value)
 	--: is(value, Optional(Json))
@@ -163,7 +163,7 @@ function M.forecast(connection, arguments, done, hearing)
 	local v6 = arguments.forecast_days
 	if v6 ~= nil then own.forecast_days = M.write_number(v6) end
 	return connection.call("forecast", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Forecast_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Forecast_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

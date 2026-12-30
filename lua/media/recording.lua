@@ -30,7 +30,7 @@ local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
 local M = {}
 
---: PictureBits = { is = "bits per second", pictures = Number }
+--: PictureBits = { discriminator = "bits per second", pictures = Number }
 --: RecordingQuality = OneOf(saving.Exact, PictureBits)
 --: Recording = { live = live.Live, folder = folders.Folder, seconds_per_piece = Number, quality = RecordingQuality, pictures_per_second = Optional(Number) }
 --: Recorded = { seconds = Number, count_pieces = Number }
@@ -168,7 +168,7 @@ function M.record(tools, memory, wanted, impl, told)
 		own.writer.finish(function(result)
 			--: is(result, results.Result(files.File))
 			count_open = count_open - 1
-			if result.is == "done" then count_done = count_done + 1
+			if result.discriminator == "done" then count_done = count_done + 1
 			else
 				-- Those after it are there or not: without this one, they are no whole any more.
 				if not broken_at or number < broken_at then broken_at, trouble = number, results.error_message_from_result(result) end
@@ -265,7 +265,7 @@ function M.record(tools, memory, wanted, impl, told)
 		end
 	end
 	local running = source.follow(on, function(result)
-		if result.is == "failed" or result.is == "not now" or result.is == "unclear" then trouble = trouble or results.error_message_from_result(result) else return end_all() end
+		if result.discriminator == "failed" or result.discriminator == "not now" or result.discriminator == "unclear" then trouble = trouble or results.error_message_from_result(result) else return end_all() end
 		end_all()
 	end)
 	stop_source = running.cancel
@@ -282,12 +282,12 @@ function M.list_pieces(folder, told)
 	--: returns(results.Operation)
 	return results.list_all(folder.list, function(listed)
 		--: is(listed, results.Result(List(folders.Entry)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local all, pieces = {}, {}
 		--: is(all, List(folders.PlacedFile))
 		--: is(pieces, List(files.File))
 		for _, one in ipairs(listed.value) do
-			if one.is == "file" then
+			if one.discriminator == "file" then
 				if one.name:find("^%d%d%d%d%d%d%d*%.%w+$") then all[#all + 1] = one end
 			else continue end
 		end

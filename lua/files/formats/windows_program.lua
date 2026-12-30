@@ -28,7 +28,7 @@ end
 local function text_property(name, text)
 	--: is(name, String); is(text, String)
 	--: returns(property.Text)
-	return { is = "text", name = name, text = text }
+	return { discriminator = "text", name = name, text = text }
 end
 
 --: Section = { address = Number, from_byte = Number, count_bytes = Number }
@@ -56,7 +56,7 @@ return function(tools)
 		--: is(next_, Function({ Optional(results.ErrorResult), Optional(String) }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = table_at, count_bytes = table_bytes }, function(got)
-			if got.is ~= "done" then return next_(got, nil) end
+			if got.discriminator ~= "done" then return next_(got, nil) end
 			local text, count, problem = got.value, 0, nil
 			--: is(problem, Optional(String))
 			local function name_of(id)
@@ -89,7 +89,7 @@ return function(tools)
 					for k, one in ipairs(properties) do own[k] = one end
 					if level == 1 then own[#own + 1] = text_property("type", TYPES[id] or name_of(id))
 					elseif level == 2 then own[#own + 1] = text_property("name", name_of(id))
-					else own[#own + 1] = { is = "number", name = "language", number = id } end
+					else own[#own + 1] = { discriminator = "number", name = "language", number = id } end
 					count = count + 1
 					if count > MOST_RESOURCES or at + 24 + 8 * i > #text then
 						problem = "some of its resources can't be found"
@@ -115,10 +115,10 @@ return function(tools)
 	end
 
 	return parts({ tools = tools, name = "Windows program", recognize = function(file, told)
-		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.is == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
+		return file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got) if got.discriminator == "done" then told(results.success(pe_of(got.value) ~= "")) else told(got) end end)
 	end, list = function(steps, file, size, fail, next_)
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = HEAD }, function(got)
-			if got.is ~= "done" then return fail(got) end
+			if got.discriminator ~= "done" then return fail(got) end
 			local head = pe_of(got.value)
 			if head == "" then return fail(results.failed("it isn't a Windows program")) end
 			local listing = { parts = {}, problems = {}, loses_if_changed = {} } --: is(listing, parts.Listing)

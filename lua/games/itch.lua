@@ -36,9 +36,9 @@ return function(options)
 		local play = nil
 		--: is(play, Optional(games.Play))
 		local own = options.connect(function(name, arguments)
-			if name == "AcceptLicense" then return { is = "object", fields = { accept = options.accept_license(schema.text(arguments.text) or "") } } end
+			if name == "AcceptLicense" then return { discriminator = "object", fields = { accept = options.accept_license(schema.text(arguments.text) or "") } } end
 			-- The first way is the one that whoever made it put first.
-			if name == "PickManifestAction" then return { is = "object", fields = { index = 0 } } end
+			if name == "PickManifestAction" then return { discriminator = "object", fields = { index = 0 } } end
 			return nil
 		end, function(name)
 			local new = play
@@ -63,7 +63,7 @@ return function(options)
 		end } --: is(made, games.Play)
 		play = made
 		local call = butlerd.Launch(own, { caveId = cave_id }, function(_, outcome)
-			local result = (outcome.is == "answer" or is_asked) and results.success_without_value or outcomes.error_result_from_outcome(outcome, true)
+			local result = (outcome.discriminator == "answer" or is_asked) and results.success_without_value or outcomes.error_result_from_outcome(outcome, true)
 			ending = result
 			for i, one in ipairs(mine) do if one == made then
 				table.remove(mine, i)
@@ -73,7 +73,7 @@ return function(options)
 			tools.schedule(close, tools.now_ms())
 			if is_told then return end
 			is_told = true
-			if result.is == "done" then told(results.success(made)) else told(result) end
+			if result.discriminator == "done" then told(results.success(made)) else told(result) end
 		end)
 		return { cancel = function()
 			is_told = true
@@ -99,7 +99,7 @@ return function(options)
 			for i, one in ipairs(plays[id] or {}) do some[i] = one end
 			return results.deliver_later(tools, told, results.success(some))
 		end }, install = nil, uninstall = function(told)
-			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
+			return butlerd.Uninstall_Perform(connection, { caveId = id }, function(_, outcome) if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end end)
 		end, saves = nil, list_mods = nil, language = nil, ways = {} }
 	end
 
@@ -110,7 +110,7 @@ return function(options)
 			--: is(cursor, Optional(String))
 			--: returns()
 			steps.set_current_operation(butlerd.Fetch_Caves(connection, { limit = 100, cursor = cursor }, function(answer, outcome)
-				if outcome.is ~= "answer" or not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
+				if outcome.discriminator ~= "answer" or not answer then return told(outcomes.error_result_from_outcome(outcome, false)) end
 				for _, one in ipairs(answer.items or {}) do
 					local entry = entry_of(one)
 					if entry then all[#all + 1] = entry end

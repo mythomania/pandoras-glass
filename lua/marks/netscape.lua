@@ -57,7 +57,7 @@ function M.read(text)
 				local properties = { property.title(plain(title)) } --: is(properties, List(property.Property))
 				for one in (attribute(tag, "TAGS") or ""):gmatch("[^,]+") do properties[#properties + 1] = property.tag(one) end
 				local added = tonumber(attribute(tag, "ADD_DATE") or "")
-				if added then properties[#properties + 1] = { is = "time", name = "added_at", unix_seconds = added } end
+				if added then properties[#properties + 1] = { discriminator = "time", name = "added_at", unix_seconds = added } end
 				local note, after_note = text:match("^%s*<[Dd][Dd]>([^<]*)()", after)
 				if note and after_note then
 					properties[#properties + 1] = property.create_note_property((plain(note):gsub("%s+$", "")))
@@ -67,7 +67,7 @@ function M.read(text)
 				local path = {}
 				--: is(path, List(String))
 				for _, one in ipairs(folders) do if one ~= "" then path[#path + 1] = one end end
-				if #path > 0 then properties[#properties + 1] = { is = "text", name = "folder", text = table.concat(path, "/") } end
+				if #path > 0 then properties[#properties + 1] = { discriminator = "text", name = "folder", text = table.concat(path, "/") } end
 				-- With the <DT> before it, and its place in the line.
 				local begin = text:sub(1, from - 1):match("()[ \t]*<[Dd][Tt]>%s*$") or from
 				all[#all + 1] = { reference = address, properties = properties, from_byte = begin, to_byte = after - 1 }
@@ -86,10 +86,10 @@ function M.write(note, properties)
 	local title, about, added, tags = nil, nil, nil, {}
 	--: is(title, Optional(String)); is(about, Optional(String)); is(added, Optional(Number)); is(tags, List(String))
 	for _, one in ipairs(properties) do
-		if one.is == "text" and one.name == "tag" and not one.text:find(",") and one.text ~= "" then tags[#tags + 1] = one.text
-		elseif one.is == "text" and one.name == "title" and not title and not one.text:find("[\r\n]") then title = one.text
-		elseif one.is == "text" and one.name == "note" and not about then about = one.text
-		elseif one.is == "time" and one.name == "added_at" and not added then added = one.unix_seconds
+		if one.discriminator == "text" and one.name == "tag" and not one.text:find(",") and one.text ~= "" then tags[#tags + 1] = one.text
+		elseif one.discriminator == "text" and one.name == "title" and not title and not one.text:find("[\r\n]") then title = one.text
+		elseif one.discriminator == "text" and one.name == "note" and not about then about = one.text
+		elseif one.discriminator == "time" and one.name == "added_at" and not added then added = one.unix_seconds
 		elseif one.name ~= "folder" then return nil, ("a file of bookmarks can't keep this %s"):format(one.name) end
 	end
 	return "    <DT><A HREF=\"" .. escaped(note) .. '"' .. (added and (' ADD_DATE="%d"'):format(added) or "") .. (#tags > 0 and ' TAGS="' .. escaped(table.concat(tags, ",")) .. '"' or "") .. ">" .. escaped(title or note) .. "</A>\n"

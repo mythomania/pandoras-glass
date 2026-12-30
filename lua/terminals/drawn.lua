@@ -84,7 +84,7 @@ local function rgb_of(colors, changed, color)
 	--: is(changed, ChangedColors)
 	--: is(color, terminal.Color)
 	--: returns(Number)
-	if color.is == "exact" then return color.red * 65536 + color.green * 256 + color.blue end
+	if color.discriminator == "exact" then return color.red * 65536 + color.green * 256 + color.blue end
 	local n = color.number
 	for _, one in ipairs(changed.palette) do if one.number == n then return one.red_green_blue end end
 	if n < 16 then return colors.sixteen[n + 1] or colors.text end

@@ -74,8 +74,8 @@ function M.new()
 	local function option_of(one)
 		--: is(one, property.Condition)
 		--: returns(Optional(Option(T)))
-		if one.is == "not" then return nil end
-		if one.is == "any of" then
+		if one.discriminator == "not" then return nil end
+		if one.discriminator == "any of" then
 			local parts, cost = {}, 0
 			--: is(parts, List(Option(T)))
 			for i, inner in ipairs(one.conditions) do
@@ -91,12 +91,12 @@ function M.new()
 			end }
 		end
 		local name = one.name and "=" .. one.name or ""
-		if one.is == "has" then return option(by_has, name, COMMON) end
-		if one.is == "is so" then return option(by_yes, name .. (one.is_true and "\0yes" or "\0no"), COMMON) end
-		if one.is == "number from to" then return range("number " .. name, one.min_number or -math.huge, one.max_number or math.huge) end
-		if one.is == "time from before" then return range("time " .. name, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge) end
-		if one.is == "text is" then return option(by_value, name .. "\0" .. one.text:sub(1, VALUE), 0) end
-		if one.is ~= "text has" then return nil end
+		if one.discriminator == "has" then return option(by_has, name, COMMON) end
+		if one.discriminator == "is so" then return option(by_yes, name .. (one.is_true and "\0yes" or "\0no"), COMMON) end
+		if one.discriminator == "number from to" then return range("number " .. name, one.min_number or -math.huge, one.max_number or math.huge) end
+		if one.discriminator == "time from before" then return range("time " .. name, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge) end
+		if one.discriminator == "text is" then return option(by_value, name .. "\0" .. one.text:sub(1, VALUE), 0) end
+		if one.discriminator ~= "text has" then return nil end
 		local text, length = one.text, 0
 		for _, own in ipairs(LENGTHS) do if #text >= own then length = own break end end
 		if length == 0 then return nil end
@@ -217,7 +217,7 @@ function M.new()
 		for _, one in ipairs(known) do
 			local name = "=" .. one.name
 			look(by_has[name])
-			if one.is == "text" then
+			if one.discriminator == "text" then
 				local text = one.text
 				local value = "\0" .. text:sub(1, VALUE)
 				look(by_value[name .. value])
@@ -228,8 +228,8 @@ function M.new()
 						if place then look(place) end
 					end
 				end
-			elseif one.is == "number" then look_around("number ", one.name, one.number)
-			elseif one.is == "time" then look_around("time ", one.name, one.unix_seconds)
+			elseif one.discriminator == "number" then look_around("number ", one.name, one.number)
+			elseif one.discriminator == "time" then look_around("time ", one.name, one.unix_seconds)
 			else
 				local value = one.is_true and "\0yes" or "\0no"
 				look(by_yes[name .. value])

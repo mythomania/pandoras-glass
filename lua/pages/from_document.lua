@@ -106,7 +106,7 @@ function M.page(document, options)
 		local id = ids[block]
 		if id then return id end
 		local new_id = "place"
-		if block.is == "heading" then
+		if block.discriminator == "heading" then
 			local name = block.name
 			new_id = name and unique(name) or named(block.text)
 		else new_id = unique(new_id) end
@@ -118,18 +118,18 @@ function M.page(document, options)
 	local function around(mark, text)
 		--: is(mark, Mark); is(text, String)
 		--: returns(Element, Boolean)
-		if mark.is == "look" then return mark.text_style == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.text_style] or "span"), false
+		if mark.discriminator == "look" then return mark.text_style == "spoken" and new("span", { class = "spoken" }) or new(LOOKS[mark.text_style] or "span"), false
 		-- data-written: what copying gives instead of the text in it (pages.viewing, page/pdog/drawing_documents.js).
-		elseif mark.is == "substituted" then return new("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
-		elseif mark.is == "code" then return new("code"), false
-		elseif mark.is == "link" then
+		elseif mark.discriminator == "substituted" then return new("span", { class = "substituted", title = mark.placeholder, ["data-written"] = mark.placeholder }), false
+		elseif mark.discriminator == "code" then return new("code"), false
+		elseif mark.discriminator == "link" then
 			local title = mark.title
 			local target = leads[mark]
 			local own = { href = target and "#" .. id_of(target) or mark.address }
 			--: is(own, Map(String, String))
 			if title then own.title = title end
 			return new("a", own), false
-		elseif mark.is == "picture" then
+		elseif mark.discriminator == "picture" then
 			local title, instead = mark.title, options.instead
 			local other = instead and instead(mark.address)
 			if other then
@@ -142,7 +142,7 @@ function M.page(document, options)
 			--: is(own, Map(String, String))
 			if title then own.title = title end
 			return new("img", own), true
-		elseif mark.is == "formula" then
+		elseif mark.discriminator == "formula" then
 			local source = mark.source
 			local made = formulas.read(source, mark.notation, mark.is_display)
 			if made then return made, true end
@@ -150,14 +150,14 @@ function M.page(document, options)
 			local as_code = new("code")
 			tree.append_child(as_code, tree.text(source))
 			return as_code, true
-		elseif mark.is == "note" then
+		elseif mark.discriminator == "note" then
 			notes[#notes + 1] = mark
 			local number = ("%d"):format(#notes)
 			local above, link = new("sup"), new("a", { href = "#note-" .. number, id = "note-back-" .. number, role = "doc-noteref" })
 			tree.append_child(link, tree.text(number))
 			tree.append_child(above, link)
 			return above, true
-		elseif mark.is == "citation" then
+		elseif mark.discriminator == "citation" then
 			local parts = {}
 			--: is(parts, List(String))
 			for i, one in ipairs(mark.cited) do
@@ -167,11 +167,11 @@ function M.page(document, options)
 			local own = new("span", { class = "said" })
 			tree.append_child(own, tree.text("[" .. table.concat(parts, "; ") .. "]"))
 			return own, true
-		elseif mark.is == "insertion" then return new("ins"), false
-		elseif mark.is == "deletion" then return new("del"), false
-		elseif mark.is == "comment" then return new("span", { class = "comment-on", title = mark.text }), false
-		elseif mark.is == "tag" then return new("span", { class = "said", title = mark.name }), false
-		elseif mark.is == "embedded" then return new("span", { class = "said", title = mark.address }), false
+		elseif mark.discriminator == "insertion" then return new("ins"), false
+		elseif mark.discriminator == "deletion" then return new("del"), false
+		elseif mark.discriminator == "comment" then return new("span", { class = "comment-on", title = mark.text }), false
+		elseif mark.discriminator == "tag" then return new("span", { class = "said", title = mark.name }), false
+		elseif mark.discriminator == "embedded" then return new("span", { class = "said", title = mark.address }), false
 		else return new("span", { class = "said", title = mark.description }), false end
 	end
 
@@ -285,28 +285,28 @@ function M.page(document, options)
 		--: returns()
 		local own = nil
 		--: is(own, Optional(Element))
-		if block.is == "paragraph" then
+		if block.discriminator == "paragraph" then
 			own = new("p", { dir = "auto" })
 			add_text(own, block.text, block.marks)
-		elseif block.is == "heading" then
+		elseif block.discriminator == "heading" then
 			own = new("h" .. math.max(1, math.min(6, block.level)), { dir = "auto" })
 			own.attributes.id = id_of(block)
 			add_text(own, block.text, block.marks)
-		elseif block.is == "code" then
+		elseif block.discriminator == "code" then
 			own = new("pre")
 			local code, language = new("code"), block.language
 			if language then code.attributes.class = "language-" .. language end
 			tree.append_child(own, code)
 			local text, node = block.text, options.colored(block)
 			if node and #block.marks == 0 then add_colored(code, text, node) else add_text(code, text, block.marks) end
-		elseif block.is == "list" then
+		elseif block.discriminator == "list" then
 			own = new(block.is_numbered and "ol" or "ul")
 			if block.is_numbered and block.first_number ~= 1 then own.attributes.start = ("%d"):format(block.first_number) end
 			-- Without room between them if none of them has more than one text.
 			local is_tight = true
 			for _, item in ipairs(block.items) do
 				for i, one in ipairs(item.blocks) do
-					local is_plain = one.is == "list" or one.is == "paragraph" and i == 1
+					local is_plain = one.discriminator == "list" or one.discriminator == "paragraph" and i == 1
 					is_tight = is_tight and is_plain
 				end
 			end
@@ -321,20 +321,20 @@ function M.page(document, options)
 					tree.append_child(li, tree.text(" "))
 				end
 				for i, one in ipairs(item.blocks) do
-					if one.is == "paragraph" and i == 1 and (is_tight or item.is_checked ~= nil) then
+					if one.discriminator == "paragraph" and i == 1 and (is_tight or item.is_checked ~= nil) then
 						add_text(li, one.text, one.marks)
 						sources[li] = one
 					else add_block(li, one) end
 				end
 			end
-		elseif block.is == "quote" then
+		elseif block.discriminator == "quote" then
 			own = new("blockquote")
 			add_blocks(own, block.blocks)
-		elseif block.is == "group" then
+		elseif block.discriminator == "group" then
 			-- A browser folds <details> itself, and so does pages.boxes.
 			if block.group_role == "details" or block.group_role == "summary" then own = new(block.group_role) else own = new("div", { class = "group", title = block.group_role }) end
 			add_blocks(own, block.blocks)
-		elseif block.is == "table" then
+		elseif block.discriminator == "table" then
 			own = new("table")
 			for _, row in ipairs(block.rows) do
 				local tr = new("tr")
@@ -347,13 +347,13 @@ function M.page(document, options)
 					if cell.rows > 1 then td.attributes.rowspan = ("%d"):format(cell.rows) end
 					tree.append_child(tr, td)
 					local only = cell.blocks[1]
-					if only and #cell.blocks == 1 and only.is == "paragraph" then
+					if only and #cell.blocks == 1 and only.discriminator == "paragraph" then
 						add_text(td, only.text, only.marks)
 						sources[td] = only
 					else add_blocks(td, cell.blocks) end
 				end
 			end
-		elseif block.is == "line" then own = new("hr")
+		elseif block.discriminator == "line" then own = new("hr")
 		else
 			own = new("p", { class = "unknown" })
 			tree.append_child(own, tree.text(block.description))
@@ -388,7 +388,7 @@ function M.page(document, options)
 			tree.append_child(back, tree.text("↩"))
 			local last = li.nodes[#li.nodes]
 			local after = li
-			if last and last.is == "element" and last.name == "p" then after = last else end
+			if last and last.discriminator == "element" and last.name == "p" then after = last else end
 			tree.append_child(after, tree.text(" "))
 			tree.append_child(after, back)
 			i = i + 1

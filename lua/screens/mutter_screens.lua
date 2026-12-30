@@ -123,7 +123,7 @@ return function(tools, service)
 				local own = marks[one.screen]
 				if not own then return told(results.failed(one.screen.name .. " isn't a screen of this desktop")) end
 				if by_name[one.screen.name] then return told(results.failed(one.screen.name .. " is there twice")) end
-				if own ~= mark_of(state) then return told({ is = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil }) end
+				if own ~= mark_of(state) then return told({ discriminator = "not now", error_message = "the screens have changed since they were listed", again_in_ms = nil }) end
 				by_name[one.screen.name] = one
 			end
 			local main = nil
@@ -207,7 +207,7 @@ return function(tools, service)
 			steps = own
 			look_at_all(own, function(trouble)
 				if mine ~= asked or is_stopped then return end
-				steady.interrupted(trouble.is == "stopped" and "stopped" or trouble.error_message)
+				steady.interrupted(trouble.discriminator == "stopped" and "stopped" or trouble.error_message)
 			end, function(all)
 				if mine ~= asked or is_stopped then return end
 				steady.started({ can_have_missed_events = false })

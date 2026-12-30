@@ -49,7 +49,7 @@ function M.address_of(browser, side, file, kind)
 	--: returns(String)
 	-- What goes to the computer for one that came from it is where it is.
 	local said = json.read(file_carried.File(side).write(file, ""))
-	local at = type(said) == "table" and said.is == "object" and said.fields.at or nil
+	local at = type(said) == "table" and said.discriminator == "object" and said.fields.at or nil
 	if type(at) ~= "string" then error("this file isn't from the computer", 0) end
 	return address(browser, at, kind)
 end

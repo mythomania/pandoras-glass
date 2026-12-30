@@ -35,8 +35,8 @@ local M = {}
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: Space = { total_bytes = Number, free_bytes = Number }
---: IsOpen = { is = "open", folder = folders.Folder, place = Optional(String) }
---: NeedsPassword = { is = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.ResultCallback(Opened) }, { Running }) }
+--: IsOpen = { discriminator = "open", folder = folders.Folder, place = Optional(String) }
+--: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.ResultCallback(Opened) }, { Running }) }
 --: Opened = OneOf(IsOpen, NeedsPassword)
 --: Volume = {
 --:   id = String,

@@ -114,7 +114,7 @@ local function trash(o)
 			local free = number == 1 and name or (stem or name) .. " " .. number .. (ending or "")
 			if not files.is_free(there.things .. "/" .. free) then return try(number + 1) end
 			add({ name = free .. NOTE, content = note_of(as and as.origin or path, there.top, as and as.trashed_at_unix_seconds) }, function(added)
-				if added.is == "done" then return told(there, free) end
+				if added.discriminator == "done" then return told(there, free) end
 				if not files.is_free(there.notes .. "/" .. free .. NOTE) then return try(number + 1) end
 				told(nil, results.error_message_from_result(added))
 			end)
@@ -249,14 +249,14 @@ local function trash(o)
 			if not add then return told(nil, "can't write to " .. place.things) end
 			add({ name = name, content = content }, function(added)
 				local new_path = place.things .. "/" .. name
-				if added.is == "done" then return told(new_path, "") end
+				if added.discriminator == "done" then return told(new_path, "") end
 				forget(new_path)
 				told(nil, results.error_message_from_result(added))
 			end)
 		end)
 	end, delete = function(path, seen, told)
 		return folder.remove_at(o.at(paths.dirname(path)), name_of(path), seen, function(gone)
-			if gone.is ~= "done" then return told(results.error_message_from_result(gone)) end
+			if gone.discriminator ~= "done" then return told(results.error_message_from_result(gone)) end
 			forget(path)
 			told(nil)
 		end)

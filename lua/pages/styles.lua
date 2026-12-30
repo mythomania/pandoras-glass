@@ -27,9 +27,9 @@ local M = {}
 -- A declaration as the cascade has it. pending: it has var() in it, and is read once these are known. variable: it is one.
 --: Pending = { name = String, words = List(Word) }
 --: Prepared = { id = Number, said = List(properties.Said), pending = Optional(Pending), variable = Optional(Pending), is_important = Boolean, place = Place, text = String }
---: Unknown = { is = "unknown", text = String }
---: Asked = { is = "media", words = List(Word) }
---: Supported = { is = "supports", words = List(Word) }
+--: Unknown = { discriminator = "unknown", text = String }
+--: Asked = { discriminator = "media", words = List(Word) }
+--: Supported = { discriminator = "supports", words = List(Word) }
 --: Condition = OneOf(Unknown, Asked, Supported)
 -- tier: 0 for what everything starts from, 2 for the page.
 --: Flat = { id = Number, selector = Selector, declarations = List(Prepared), conditions = List(Condition), tier = Number }
@@ -121,7 +121,7 @@ function M.open(page, options)
 			--: returns()
 			local is_first = true
 			for _, rule in ipairs(all) do
-				if rule.is == "style" then
+				if rule.discriminator == "style" then
 					is_first = false
 					local prelude = around and M.nested(rule.prelude, around) or rule.prelude
 					local own = selectors.read(prelude)
@@ -159,20 +159,20 @@ function M.open(page, options)
 							--: is(more, List(Condition))
 							for k, one in ipairs(deeper) do more[k] = one end
 							rest = css.trimmed(rest)
-							if not is_plain then more[#more + 1] = { is = "unknown", text = "@import " .. css.serialize_tokens(rest) } elseif #rest > 0 then more[#more + 1] = { is = "media", words = rest } end
+							if not is_plain then more[#more + 1] = { discriminator = "unknown", text = "@import " .. css.serialize_tokens(rest) } elseif #rest > 0 then more[#more + 1] = { discriminator = "media", words = rest } end
 							M.ask(sheets, wanted, name, options, seen, function(found) read(found, wanted, tier, more) end)
 						end
 					end
 				elseif rule.name == "media" then
 					is_first = false
-					with({ is = "media", words = rule.prelude }, rule.rules, rule.declarations, around, deeper)
+					with({ discriminator = "media", words = rule.prelude }, rule.rules, rule.declarations, around, deeper)
 				elseif rule.name == "supports" then
 					is_first = false
-					with({ is = "supports", words = rule.prelude }, rule.rules, rule.declarations, around, deeper)
+					with({ discriminator = "supports", words = rule.prelude }, rule.rules, rule.declarations, around, deeper)
 				elseif rule.name == "layer" or rule.name == "container" or rule.name == "scope" then
 					if rule.has_block then
 						is_first = false
-						with({ is = "unknown", text = "@" .. rule.name .. " " .. css.serialize_tokens(css.trimmed(rule.prelude)) }, rule.rules, rule.declarations, around, deeper)
+						with({ discriminator = "unknown", text = "@" .. rule.name .. " " .. css.serialize_tokens(css.trimmed(rule.prelude)) }, rule.rules, rule.declarations, around, deeper)
 					end
 				elseif rule.name == "font-face" then
 					is_first = false
@@ -213,7 +213,7 @@ function M.open(page, options)
 		local asks = own.media and css.trimmed(css.tokenize(own.media, 0)) or {}
 		local conditions = {}
 		--: is(conditions, List(Condition))
-		if #asks > 0 then conditions[1] = { is = "media", words = asks } end
+		if #asks > 0 then conditions[1] = { discriminator = "media", words = asks } end
 		if element.name == "style" and element.kind ~= "math" then
 			local kind = (own.type or ""):lower()
 			styles = styles + 1
@@ -341,8 +341,8 @@ local function holds(conditions, setting)
 	for _, one in ipairs(conditions) do
 		local answer, text = "maybe", ""
 		--: is(answer, media.Answer)
-		if one.is == "media" then answer, text = media.matches(one.words, setting), "@media " .. css.serialize_tokens(css.trimmed(one.words))
-		elseif one.is == "supports" then answer, text = supports(one.words), "@supports " .. css.serialize_tokens(css.trimmed(one.words))
+		if one.discriminator == "media" then answer, text = media.matches(one.words, setting), "@media " .. css.serialize_tokens(css.trimmed(one.words))
+		elseif one.discriminator == "supports" then answer, text = supports(one.words), "@supports " .. css.serialize_tokens(css.trimmed(one.words))
 		else text = one.text end
 		if answer == "no" then return "no", "" end
 		if answer == "maybe" and why == "" then why = text end
@@ -360,7 +360,7 @@ function M.list_width_breakpoints(sheets, setting)
 	for _, rule in ipairs(sheets.rules) do
 		if not done[rule.conditions] then
 			done[rule.conditions] = true
-			for _, one in ipairs(rule.conditions) do if one.is == "media" then media.collect_width_breakpoints(one.words, setting, all) else end end
+			for _, one in ipairs(rule.conditions) do if one.discriminator == "media" then media.collect_width_breakpoints(one.words, setting, all) else end end
 		end
 	end
 	for _, one in ipairs(all) do

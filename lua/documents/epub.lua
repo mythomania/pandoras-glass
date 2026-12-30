@@ -47,7 +47,7 @@ function M.reader(tools)
 		--: is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(archives.open(tools, original.content, function(opened)
-			if opened.is ~= "done" then return told(opened) end
+			if opened.discriminator ~= "done" then return told(opened) end
 			local archive = opened.value
 			local paths, parts, title, author_names = {}, {}, nil, {}
 			--: is(paths, List(String)); is(parts, List(String)); is(title, Optional(String)); is(author_names, List(String))
@@ -93,20 +93,20 @@ function M.reader(tools)
 				local path = paths[number]
 				if not path then return finish() end
 				steps.set_current_operation(archive.read(path, function(text)
-					if text.is ~= "done" then return told(text) end
+					if text.discriminator ~= "done" then return told(text) end
 					parts[number] = text.value
 					read_next(number + 1)
 				end))
 			end
 			steps.set_current_operation(archive.read("META-INF/container.xml", function(container)
-				if container.is ~= "done" then return told(results.failed("it isn't an EPUB")) end
+				if container.discriminator ~= "done" then return told(results.failed("it isn't an EPUB")) end
 				local top = top_of(container.value)
 				local roots = top and child(top, "rootfiles")
 				local root = roots and child(roots, "rootfile")
 				local package_path = root and tags.attribute(root, "full-path")
 				if not package_path then return told(results.failed("it isn't an EPUB")) end
 				steps.set_current_operation(archive.read(package_path, function(package)
-					if package.is ~= "done" then return told(package) end
+					if package.discriminator ~= "done" then return told(package) end
 					local all = top_of(package.value)
 					local manifest, spine, about = all and child(all, "manifest"), all and child(all, "spine"), all and child(all, "metadata")
 					if not manifest or not spine then return told(results.failed("it isn't an EPUB")) end

@@ -36,14 +36,14 @@ function M.newest_first(folder, pattern, deepest, told)
 		end
 		steps.set_current_operation(results.list_all_with_losses(at.folder.list, function(result)
 			--: is(result, results.Result(results.WithDataLosses(List(folders.Entry))))
-			if result.is == "stopped" or result.is ~= "done" and at.depth == 0 then return told(result) end
-			if result.is ~= "done" then
+			if result.discriminator == "stopped" or result.discriminator ~= "done" and at.depth == 0 then return told(result) end
+			if result.discriminator ~= "done" then
 				losses[#losses + 1] = { lost_item_description = at.name, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
 			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
 			for _, one in ipairs(result.value.value) do
-				local inner, file = one.is == "folder" and one, one.is == "file" and one
+				local inner, file = one.discriminator == "folder" and one, one.discriminator == "file" and one
 				if inner and at.depth < deepest then left[#left + 1] = { folder = inner, depth = at.depth + 1, name = inner.name } end
 				if file and file.name:find(pattern) then all[#all + 1] = { source = { folder = at.folder, name = file.name }, changed_at_unix_seconds = file.file.changed_at_unix_seconds or 0 } end
 			end
@@ -67,17 +67,17 @@ function M.find_one(folder, name, deepest, told)
 		local at = table.remove(left)
 		if not at then return told(results.success(nil)) end
 		steps.set_current_operation(at.folder.find_one(name, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local one = found.value
-			if one and one.is == "file" then
+			if one and one.discriminator == "file" then
 				local own = { source = { folder = at.folder, name = name }, changed_at_unix_seconds = one.file.changed_at_unix_seconds or 0 } --: is(own, Found)
 				return told(results.success(own))
 			end
 			if at.depth == deepest then return next_one() end
 			steps.set_current_operation(results.list_all(at.folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return told(listed) end
-				for _, inner in ipairs(listed.value) do if inner.is == "folder" then left[#left + 1] = { folder = inner, depth = at.depth + 1 } else continue end end
+				if listed.discriminator ~= "done" then return told(listed) end
+				for _, inner in ipairs(listed.value) do if inner.discriminator == "folder" then left[#left + 1] = { folder = inner, depth = at.depth + 1 } else continue end end
 				next_one()
 			end))
 		end))
@@ -110,10 +110,10 @@ function M.load_pages(all, count, lost, make, told)
 				return tell(results.list_page_result(made, more, losses))
 			end
 			steps.set_current_operation(make(one, function(result)
-				if result.is == "done" then
+				if result.discriminator == "done" then
 					made[#made + 1] = result.value.item
 					go(i + 1)
-				elseif result.is == "failed" then
+				elseif result.discriminator == "failed" then
 					losses[#losses + 1] = { lost_item_description = one.source.name, reason = result.error_message }
 					go(i + 1)
 				else tell(result) end

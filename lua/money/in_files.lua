@@ -41,21 +41,21 @@ return function(options)
 		--: is(all, List(Known)); is(by_name, Map(String, Known)); is(losses, List(results.DataLoss))
 		steps.set_current_operation(results.list_all(options.folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local left = listed.value
 			table.sort(left, function(a, b) return a.name > b.name end)
 			local function go_on()
 				--: returns()
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				local entry = table.remove(left)
 				if not entry then return told(results.with_losses(all, losses)) end
-				if entry.is ~= "file" then return go_on() end
+				if entry.discriminator ~= "file" then return go_on() end
 				local name = entry.name
 				steps.set_current_operation(entry.file.read(function(content)
-					if content.is == "stopped" then return told(content) end
+					if content.discriminator == "stopped" then return told(content) end
 					local list, why = nil, nil
 					--: is(list, Optional(List(statements.Statement))); is(why, Optional(String))
-					if content.is == "done" then list, why = statements.read(content.value, options.tables) else why = results.error_message_from_result(content) end
+					if content.discriminator == "done" then list, why = statements.read(content.value, options.tables) else why = results.error_message_from_result(content) end
 					if not list then losses[#losses + 1] = { lost_item_description = name, reason = why or "" } end
 					for _, one in ipairs(list or {}) do
 						local known = by_name[one.account]
@@ -72,7 +72,7 @@ return function(options)
 	end
 	return { list_accounts = function(told)
 		return read(function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(accounts.Account))
 			for i, known in ipairs(result.value.value) do

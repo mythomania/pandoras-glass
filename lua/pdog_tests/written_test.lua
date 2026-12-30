@@ -59,7 +59,7 @@ function T.a_crash_leaves_the_one_before()
 	local written = started(on_disk, nil)
 	typed_in(written, LONG).edited_text:type_text("first")
 	written.settle()
-	written.closed("thing", { is = "null" }, true, true)
+	written.closed("thing", { discriminator = "null" }, true, true)
 	-- Another one begins, and the program ends in the middle of it.
 	typed_in(written, "second" .. LONG).edited_text:type_text("x")
 	eq(count(files), 2)

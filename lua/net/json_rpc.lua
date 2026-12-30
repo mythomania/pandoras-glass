@@ -25,7 +25,7 @@ return function(options)
 		local tools, name = options.tools, options.token_header
 		local steps, is_over = results.create_operation_sequence(), false
 		count = count + 1
-		local body = json.write({ is = "object", fields = { jsonrpc = "2.0", id = ("%d"):format(count), method = method, params = params } })
+		local body = json.write({ discriminator = "object", fields = { jsonrpc = "2.0", id = ("%d"):format(count), method = method, params = params } })
 		local function finish(result)
 			--: is(result, results.Result(Json))
 			if is_over then return end
@@ -45,8 +45,8 @@ return function(options)
 				status = head.status
 				fresh = name and head.headers[name:lower()] or nil
 			end, body = function(piece) parts[#parts + 1] = piece end, on_ended = function(ending)
-				if ending.is == "unreachable" then return finish({ is = "not now", error_message = ending.error_message }) end
-				if ending.is ~= "whole" then return finish(is_change and { is = "unclear", error_message = ending.error_message } or { is = "not now", error_message = ending.error_message }) end
+				if ending.discriminator == "unreachable" then return finish({ discriminator = "not now", error_message = ending.error_message }) end
+				if ending.discriminator ~= "whole" then return finish(is_change and { discriminator = "unclear", error_message = ending.error_message } or { discriminator = "not now", error_message = ending.error_message }) end
 				if status == 409 and fresh and not is_again then
 					token = fresh
 					return go(true)
@@ -66,7 +66,7 @@ return function(options)
 			end })
 			steps.set_current_operation({ cancel = function()
 				stop()
-				tools.schedule(function() finish(is_change and { is = "unclear", error_message = "it was stopped on the way" } or { is = "stopped" }) end, tools.now_ms())
+				tools.schedule(function() finish(is_change and { discriminator = "unclear", error_message = "it was stopped on the way" } or { discriminator = "stopped" }) end, tools.now_ms())
 			end })
 		end
 		go(false)

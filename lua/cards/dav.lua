@@ -62,15 +62,15 @@ function M.create_card_store(options)
 		--: returns(Running)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(dav.put(connection, { href = href(path), content = text, ["content-type"] = media, ["if-match"] = before, ["if-none-match"] = not before and "*" or nil }, function(answer, outcome)
-			if outcome.is == "refused" and outcome.code == "412" then return told(results.failed(before and "it has changed since it was loaded" or "it already exists")) end
-			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
+			if outcome.discriminator == "refused" and outcome.code == "412" then return told(results.failed(before and "it has changed since it was loaded" or "it already exists")) end
+			if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, true)) end
 			local tag = answer and answer.etag
 			if tag then return told(results.success(make(path, text, tag))) end
 			steps.set_current_operation(dav.get(connection, { href = href(path) }, function(got)
 				local now = got and got.content
 				local own = got and got.etag
 				if now and own then return told(results.success(make(path, now, own))) end
-				told({ is = "unclear", error_message = "it was written, but can't be read" })
+				told({ discriminator = "unclear", error_message = "it was written, but can't be read" })
 			end))
 		end))
 		return steps.operation
@@ -83,8 +83,8 @@ function M.create_card_store(options)
 		--: returns(Card)
 		return { key = path, text = text, replace = function(new, told) return put(path, new, tag, told) end, remove = function(told)
 			return dav.delete(connection, { href = href(path), ["if-match"] = tag }, function(_, outcome)
-				if outcome.is == "answer" then return told(results.success_without_value) end
-				if outcome.is == "refused" and (outcome.code == "412" or outcome.code == "404") then return told(results.failed("it has changed since it was loaded")) end
+				if outcome.discriminator == "answer" then return told(results.success_without_value) end
+				if outcome.discriminator == "refused" and (outcome.code == "412" or outcome.code == "404") then return told(results.failed("it has changed since it was loaded")) end
 				told(outcomes.error_result_from_outcome(outcome, true))
 			end)
 		end }
@@ -206,7 +206,7 @@ function M.create_card_store(options)
 			--: is(token, String); is(is_more, Boolean)
 			--: returns()
 			steps.set_current_operation(dav.sync_collection(connection, { href = href(options.path), ["sync-collection"] = { ["sync-token"] = token, ["sync-level"] = "1", prop = { "getetag" } } }, function(answer, outcome)
-				if outcome.is == "refused" then
+				if outcome.discriminator == "refused" then
 					-- A server may forget what it said long ago.
 					if token ~= "" then
 						new, listed = changes.none(true), {}
@@ -238,8 +238,8 @@ function M.create_card_store(options)
 		-- Another path would be none of these cards.
 		if key:sub(1, #options.path) ~= options.path or not key:find("^[^/]+$", #options.path + 1) then return results.deliver_later(options.tools, told, results.success(nil)) end
 		return dav.get(connection, { href = href(key) }, function(got, outcome)
-			if outcome.is == "refused" and (outcome.code == "404" or outcome.code == "410") then return told(results.success(nil)) end
-			if outcome.is ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
+			if outcome.discriminator == "refused" and (outcome.code == "404" or outcome.code == "410") then return told(results.success(nil)) end
+			if outcome.discriminator ~= "answer" then return told(outcomes.error_result_from_outcome(outcome, false)) end
 			local text, tag = got and got.content, got and got.etag
 			if text and tag then told(results.success(make(key, text, tag))) else told(results.failed("the server doesn't say which version it is")) end
 		end)
@@ -250,7 +250,7 @@ function M.create_card_store(options)
 		return put(options.path .. new.uid:gsub("[^%w@._-]", "-"):sub(1, 200) .. ending, new.text, nil, told)
 	end, remove_all = function(told)
 		return dav.delete(connection, { href = href(options.path) }, function(_, outcome)
-			if outcome.is == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
+			if outcome.discriminator == "answer" then told(results.success_without_value) else told(outcomes.error_result_from_outcome(outcome, true)) end
 		end)
 	end }
 end
@@ -332,7 +332,7 @@ function M.add_collection(new, told)
 	local function hear(_, outcome)
 		--: is(outcome, services.CallOutcome)
 		--: returns()
-		if outcome.is == "answer" then return told(results.success(path)) end
+		if outcome.discriminator == "answer" then return told(results.success(path)) end
 		told(outcomes.error_result_from_outcome(outcome, true))
 	end
 	if new.kind == "calendar" then

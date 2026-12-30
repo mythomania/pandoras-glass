@@ -9,8 +9,8 @@ local M = {}
 
 -- kind: which language it is of. attributes: names are small, but for those that SVG and MathML write otherwise. from_byte: where its tag begins in the source; -1 if it isn't written
 -- there. index: which child of its parent it is.
---: Element = { is = "element", name = String, kind = OneOf("html", "svg", "math"), attributes = Map(String, String), nodes = List(Node), parent = Optional(Element), index = Number, from_byte = Number }
---: Text = { is = "text", text = String, parent = Optional(Element), index = Number }
+--: Element = { discriminator = "element", name = String, kind = OneOf("html", "svg", "math"), attributes = Map(String, String), nodes = List(Node), parent = Optional(Element), index = Number, from_byte = Number }
+--: Text = { discriminator = "text", text = String, parent = Optional(Element), index = Number }
 --: Node = OneOf(Element, Text)
 -- quirks: how the page is to be laid out: "no", "limited" or "quirks", as the HTML standard has it.
 --: Page = { root = Element, quirks = OneOf("no", "limited", "quirks") }
@@ -18,13 +18,13 @@ local M = {}
 function M.element(name, attributes, from_byte, kind)
 	--: is(name, String); is(from_byte, Number); is(attributes, Map(String, String)); is(kind, Optional(OneOf("html", "svg", "math")))
 	--: returns(Element)
-	return { is = "element", name = name, kind = kind or "html", attributes = attributes, nodes = {}, parent = nil, index = 0, from_byte = from_byte }
+	return { discriminator = "element", name = name, kind = kind or "html", attributes = attributes, nodes = {}, parent = nil, index = 0, from_byte = from_byte }
 end
 
 function M.text(text)
 	--: is(text, String)
 	--: returns(Text)
-	return { is = "text", text = text, parent = nil, index = 0 }
+	return { discriminator = "text", text = text, parent = nil, index = 0 }
 end
 
 local function number_from(parent, first)
@@ -75,7 +75,7 @@ function M.list_elements_by_name(element, name)
 		--: is(one, Element)
 		--: returns()
 		for _, node in ipairs(one.nodes) do
-			if node.is == "element" then
+			if node.discriminator == "element" then
 				if not name or node.name == name then found[#found + 1] = node end
 				look(node)
 			else continue end
@@ -94,7 +94,7 @@ function M.get_text_content(element)
 		--: is(one, Element)
 		--: returns()
 		for _, node in ipairs(one.nodes) do
-			if node.is == "text" then out[#out + 1] = node.text else look(node) end
+			if node.discriminator == "text" then out[#out + 1] = node.text else look(node) end
 		end
 	end
 	look(element)

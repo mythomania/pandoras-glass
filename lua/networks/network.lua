@@ -23,8 +23,8 @@ local M = {}
 --: local Nothing = results.NoValue
 --: NetworkKind = OneOf("Wi-Fi", "cable", "VPN", "mobile", "other")
 --: Protection = OneOf("nothing", "password", "account", "unsafe", "unknown")
---: InIt = { is = "joined" }
---: NeedsPassword = { is = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.ResultCallback(Joined) }, { Running }) }
+--: InIt = { discriminator = "joined" }
+--: NeedsPassword = { discriminator = "needs password", is_first = Boolean, go_on = Function({ results.Login, results.ResultCallback(Joined) }, { Running }) }
 --: Joined = OneOf(InIt, NeedsPassword)
 --: Network = { name = String, of_kind = NetworkKind, is_joined = Boolean, is_known = Boolean, is_in_reach = Boolean, strength = Optional(Number), protection = Protection, join = results.Idempotent(Function({ results.ResultCallback(Joined) }, { Running })), leave = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), forget = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: Radio = { find_whether_on = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }

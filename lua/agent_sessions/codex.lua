@@ -45,7 +45,7 @@ local BEGINNINGS = { ["thread/start"] = true, ["thread/resume"] = true, ["thread
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 -- What a function of services.codex would send: call(connection) calls it.
@@ -156,8 +156,8 @@ return function(options)
 					end)
 					return name, given, ""
 				end, function(result)
-					if result.is == "done" then return end
-					if is_wanted then fail(result) else fail({ is = "stopped" }) end
+					if result.discriminator == "done" then return end
+					if is_wanted then fail(result) else fail({ discriminator = "stopped" }) end
 				end, function(_, failure)
 					-- It's told once the message is there.
 					if not failure then return end
@@ -263,7 +263,7 @@ return function(options)
 			--: returns()
 			local id, status = text_of(turn.id) or "", text_of(turn.status)
 			local last = thread.last
-			local text = last and last.is == "text" and last
+			local text = last and last.discriminator == "text" and last
 			local place = { session = thread.id, id = "end " .. id, at_unix_seconds = at } --: is(place, known_ones.Id)
 			if status == "failed" then
 				local why = fields_of(turn.error) or NONE
@@ -369,19 +369,19 @@ return function(options)
 					say(refuse, function(result)
 						hear_it(result)
 						-- It has no place for a reason, so that is said to it.
-						local was_said = result.is == "done"
+						local was_said = result.discriminator == "done"
 						if was_said and reason ~= "" then talk.send_text(reason, function() end) end
 					end)
 				end })
 			end
 			if name == "item/commandExecution/requestApproval" or name == "item/fileChange/requestApproval" then
 				local entry, command = asks.entries[text_of(given.itemId) or ""], text_of(given.command)
-				local does = { is = "other", name = "something that Codex doesn't describe", given = json.write(object(given)) } --: is(does, sessions.Doing)
+				local does = { discriminator = "other", name = "something that Codex doesn't describe", given = json.write(object(given)) } --: is(does, sessions.Doing)
 				if name == "item/fileChange/requestApproval" then
-					local action = entry and entry.is == "action" and entry
+					local action = entry and entry.discriminator == "action" and entry
 					if action then does = action.does end
-				elseif command and given.networkApprovalContext == nil and (given.kind == nil or given.kind == "command") then does = { is = "runs", command = command, directory = items.directory(text_of(given.cwd)) }
-				else does = { is = "other", name = given.networkApprovalContext ~= nil and "use the network" or "more for a command", given = json.write(object(given)) } end
+				elseif command and given.networkApprovalContext == nil and (given.kind == nil or given.kind == "command") then does = { discriminator = "runs", command = command, directory = items.directory(text_of(given.cwd)) }
+				else does = { discriminator = "other", name = given.networkApprovalContext ~= nil and "use the network" or "more for a command", given = json.write(object(given)) } end
 				local decisions, covers = items_of(given.availableDecisions), nil
 				--: is(covers, Optional(String))
 				for _, one in ipairs(decisions or {}) do if one == "acceptForSession" then covers = "the same command" end end
@@ -390,7 +390,7 @@ return function(options)
 			end
 			if name == "item/permissions/requestApproval" then
 				local wanted = given.permissions or object({})
-				return ask_permission({ is = "other", name = "more permissions", given = json.write(wanted) }, { permissions = wanted, scope = "turn" }, "the same permissions", { permissions = wanted, scope = "session" }, { permissions = object({}), scope = "turn" })
+				return ask_permission({ discriminator = "other", name = "more permissions", given = json.write(wanted) }, { permissions = wanted, scope = "turn" }, "the same permissions", { permissions = wanted, scope = "session" }, { permissions = object({}), scope = "turn" })
 			end
 			if name == "item/tool/requestUserInput" then
 				local asked, ids = {}, {}
@@ -413,7 +413,7 @@ return function(options)
 							if not json.is_utf8(chosen.text) then return hear_it(results.failed("the answer isn't valid UTF-8")) end
 							texts[k] = chosen.text
 						end
-						by_id[ids[i] or ""] = object({ answers = { is = "list", items = texts } })
+						by_id[ids[i] or ""] = object({ answers = { discriminator = "list", items = texts } })
 					end
 					say({ answers = object(by_id) }, hear_it)
 				end, nil)
@@ -513,7 +513,7 @@ return function(options)
 			for _, one in pairs(all) do
 				if not one.is_over then
 					one.is_over = true
-					one.told({ is = "unclear", error_message = "the program ended before it said whether it got that" })
+					one.told({ discriminator = "unclear", error_message = "the program ended before it said whether it got that" })
 				end
 			end
 			is_there = ending ~= nil
@@ -544,11 +544,11 @@ return function(options)
 		if not id then return results.deliver_later(tools, told, results.failed("this isn't a session of Codex")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(running_ones.end_or_find(id, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local there = found.value
 			if there then return told(results.success(there)) end
 			steps.set_current_operation(kept.until_now(tools, known, session, id, function(before, listed)
-				if before.is ~= "done" then return told(before) end
+				if before.discriminator ~= "done" then return told(before) end
 				steps.set_current_operation(start({ goes_on_with = before.value, before_it = listed, session_title = session.about.title }, told))
 			end))
 		end))

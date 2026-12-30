@@ -39,7 +39,7 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 		--: returns()
 		if not read_properties then return next_(own, unread) end
 		steps.set_current_operation(read_properties.read(file, name, function(read)
-			if read.is ~= "done" then return fail(read) end
+			if read.discriminator ~= "done" then return fail(read) end
 			local more = read.value
 			if not more then return next_(own, unread) end
 			local all = {}
@@ -51,7 +51,7 @@ function M.ask_for(steps, file, name, read_text, fail, next_, read_properties)
 	end
 	if not list_properties then return add_read({}) end
 	-- What a file keeps of itself is texts (extended attributes), and nobody here knows the kinds that are declared for their names.
-	steps.set_current_operation(list_properties(function(known) if known.is == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
+	steps.set_current_operation(list_properties(function(known) if known.discriminator == "done" then return add_read(property_kind.readings(known.value)) else return fail(known) end end))
 end
 
 function M.by_properties(list, read_text, read_properties)

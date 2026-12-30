@@ -4,7 +4,7 @@ local types = require("ui.lays.types")
 
 local max, min = math.max, math.min
 
---: Across = { kind = "across", gap_rem = Optional(Number) }
+--: Across = { discriminator = "across", gap_rem = Optional(Number) }
 -- The children on one line: from first to last.
 --: Line = { first = Number, last = Number, high = Number }
 

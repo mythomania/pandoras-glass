@@ -91,7 +91,7 @@ function M.new(font, now_ms)
 				list:group(inside, { clip_rect = { x = box.x, y = box.y, w = box.w, h = box.h } })
 			end, picture = function(image, box, part, is_across, is_down)
 				local own, w, h = display.new(), box.w / part.w, box.h / part.h
-				own:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { kind = "picture", image = image, x = box.x - part.x * w, y = box.y - part.y * h, w = w, h = h })
+				own:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { discriminator = "picture", image = image, x = box.x - part.x * w, y = box.y - part.y * h, w = w, h = h })
 				if not is_across and not is_down then return list:group(own, {}) end
 				list:group(own, { map = { is_across and -1 or 1, 0, 0, is_down and -1 or 1, is_across and 2 * box.x + box.w or 0, is_down and 2 * box.y + box.h or 0 } })
 			end }

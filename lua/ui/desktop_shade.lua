@@ -14,7 +14,7 @@ local OPTIONS = { timeout_ms = bus_outcomes.WITHIN_MS } --: is(OPTIONS, services
 local function number_in(value)
 	--: is(value, values.Value)
 	--: returns(Optional(Number))
-	if value.type == "variant" then return number_in(value.value) end
+	if value.discriminator == "variant" then return number_in(value.value) end
 	return values.as_number(value)
 end
 

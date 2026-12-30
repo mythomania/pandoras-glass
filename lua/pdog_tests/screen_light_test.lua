@@ -69,8 +69,8 @@ function CHECKS.listing_speaks_to_none(world, own, eq)
 	-- The one that doesn't listen.
 	local deaf = all[1]
 	eq(deaf.screen_name, "Deaf")
-	eq(world.ask(deaf.find_brightness).is, "failed")
-	eq(world.ask(function(told) return deaf.change_brightness(0.5, told) end).is, "failed")
+	eq(world.ask(deaf.find_brightness).discriminator, "failed")
+	eq(world.ask(function(told) return deaf.change_brightness(0.5, told) end).discriminator, "failed")
 	-- Nobody else was spoken to for that.
 	eq(support.files.read_file(own.own.path .. "/said"):find("7 ", 1, true), nil)
 end
@@ -85,7 +85,7 @@ function CHECKS.one_at_a_time(world, own, eq)
 	local light = own.find(world.value(own.lights.list))
 	local count = 0
 	for i = 1, 5 do light.change_brightness(i / 10, function(result)
-		eq(result.is, "done")
+		eq(result.discriminator, "done")
 		count = count + 1
 	end) end
 	world.run(function() return count == 5 end)

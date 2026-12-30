@@ -8,7 +8,7 @@
 --   part:state() -> State: trouble: why it isn't known at the moment what is shown. Whoever calls it inside changes.reading is told when it's another
 --   part.bar: a scroll bar's (ui.bar). part.searched: for ui.search, which ui.shown opens with Ctrl+F: all that scrolled away, too
 --   part:close(): it looks no more
---   Said.is, besides what terminals.terminal has:
+--   Said.discriminator, besides what terminals.terminal has:
 --     "ended": its program. "waits": waits_for
 --     "wants to open": a link that a person has followed. The text on it can say anything, so show them the address first
 --     "would run lines": the program couldn't tell what is pasted from typing, so each line would be run: paste_anyway() does it
@@ -43,11 +43,11 @@ local abs, ceil, floor, max, min = math.abs, math.ceil, math.floor, math.max, ma
 --: local Terminal = terminals.Terminal
 --: local Screen = terminals.Screen
 --: local Row = terminals.Row
---: Ended = { is = "ended", exit_result = terminals.ExitStatus }
---: Waits = { is = "waits", waits_for = terminals.Awaited }
---: WantsToOpen = { is = "wants to open", address = results.Content(String) }
---: WouldRunLines = { is = "would run lines", text = results.Content(String), paste_anyway = Function({}, {}) }
---: DidNotArrive = { is = "did not arrive", error_message = String }
+--: Ended = { discriminator = "ended", exit_result = terminals.ExitStatus }
+--: Waits = { discriminator = "waits", waits_for = terminals.Awaited }
+--: WantsToOpen = { discriminator = "wants to open", address = results.Content(String) }
+--: WouldRunLines = { discriminator = "would run lines", text = results.Content(String), paste_anyway = Function({}, {}) }
+--: DidNotArrive = { discriminator = "did not arrive", error_message = String }
 --: Said = OneOf(terminals.Rang, terminals.Notified, terminals.CommandEnded, terminals.WantsToCopy, Ended, Waits, WantsToOpen, WouldRunLines, DidNotArrive)
 --: Options = { style = drawing.Style, colors = drawing.Colors, ui_state = keeping.Kept, picture = Optional(Function({ terminals.PictureData }, { Optional(paints.Image) })), on_event = Function({ Said }, {}) }
 --: State = { title = String, directory = String, waits_for = Optional(terminals.Awaited), progress = Optional(terminals.Progress), ending = Optional(terminals.ExitStatus), trouble = Optional(String) }
@@ -99,8 +99,8 @@ local function sent(self)
 	--: returns(results.ResultCallback(results.NoValue))
 	return function(result)
 		--: is(result, results.Result(results.NoValue))
-		if result.is ~= "failed" and result.is ~= "unclear" then return end
-		local missing = { is = "did not arrive", error_message = results.error_message_from_result(result) }
+		if result.discriminator ~= "failed" and result.discriminator ~= "unclear" then return end
+		local missing = { discriminator = "did not arrive", error_message = results.error_message_from_result(result) }
 		--: is(missing, DidNotArrive)
 		say(self, missing)
 	end
@@ -202,7 +202,7 @@ function fetch(self)
 		--: is(result, results.Result(results.ListPage(terminals.Line)))
 		--: returns()
 		self.fetching = nil
-		if result.is ~= "done" then
+		if result.discriminator ~= "done" then
 			self.is_all = true
 			if self.finding then look_for_more(self) end
 			return
@@ -623,7 +623,7 @@ local function tell_point(self, what, p)
 		if self.last_row == row and self.last_column == column then return end
 	end
 	self.last_row, self.last_column = row, column
-	local own = { is = what, button = BUTTONS[p.button or ""], column = column, row = row, x = own_x, y = own_y, has_shift = p.shift, has_ctrl = p.ctrl, has_alt = false }
+	local own = { discriminator = what, button = BUTTONS[p.button or ""], column = column, row = row, x = own_x, y = own_y, has_shift = p.shift, has_ctrl = p.ctrl, has_alt = false }
 	--: is(own, terminals.Point)
 	point(own, nothing)
 end
@@ -657,18 +657,18 @@ end
 local function touch(self, p)
 	--: is(self, Part); is(p, controls.Pointing)
 	--: returns(Boolean)
-	if p.is == "press" then
+	if p.discriminator == "press" then
 		self.finger_y, self.has_moved, self.wheel_y = p.y, false, 0
 		return true
 	end
 	local from = self.finger_y
 	if not from then return false end
-	if p.is == "move" then
+	if p.discriminator == "move" then
 		if abs(p.y - from) < 10 and not self.has_moved then return true end
 		self.has_moved, self.finger_y = true, p.y
 		p.dy, p.dx = from - p.y, 0
 		wheel(self, p)
-	elseif p.is == "release" then
+	elseif p.discriminator == "release" then
 		self.finger_y = nil
 		local screen = self.shown
 		if not self.has_moved and screen and screen.takes_pointer and self.up == 0 then
@@ -684,16 +684,16 @@ local function point(self, p)
 	--: returns(Boolean)
 	local screen = self.shown
 	if not screen then return false end
-	if p.is == "wheel" then return wheel(self, p) end
+	if p.discriminator == "wheel" then return wheel(self, p) end
 	if p.device == "touch" then return touch(self, p) end
 	local is_theirs = screen.takes_pointer and self.up == 0 and not p.shift and self.terminal.point ~= nil and not screen.ending
-	if p.is == "press" then
+	if p.discriminator == "press" then
 		ask_size(self)
 		local place = place_at(self, p.x, p.y)
 		if p.ctrl and p.button == "left" then
 			local address = link_at(self, place)
 			if address then
-				local wanted = { is = "wants to open", address = address }
+				local wanted = { discriminator = "wants to open", address = address }
 				--: is(wanted, WantsToOpen)
 				say(self, wanted)
 				return true
@@ -714,7 +714,7 @@ local function point(self, p)
 		self.start = from
 		if to then select(self, from, to) else unselect(self) end
 		return true
-	elseif p.is == "release" then
+	elseif p.discriminator == "release" then
 		stop_drag(self)
 		self.start = nil
 		if self.is_theirs then tell_point(self, "release", p) end
@@ -742,12 +742,12 @@ local function key_of(e)
 	--: is(e, controls.Key)
 	--: returns(Optional(terminals.Key))
 	local name, text = NAMED[e.key or ""], e.text
-	if name then return { is = "named", name = name } end
-	if e.key == "space" then return { is = "character", text = " " } end
-	if text and text ~= "" and not e.ctrl and not text:find("%c") then return { is = "character", text = text } end
+	if name then return { discriminator = "named", name = name } end
+	if e.key == "space" then return { discriminator = "character", text = " " } end
+	if text and text ~= "" and not e.ctrl and not text:find("%c") then return { discriminator = "character", text = text } end
 	local key = e.key
 	if not key or not key:find("^[%z\1-\127\192-\255][\128-\191]*$") then return nil end
-	return { is = "character", text = e.shift and key:upper() or key }
+	return { discriminator = "character", text = e.shift and key:upper() or key }
 end
 
 local LOOKS = { page_up = 1, page_down = -1, home = math.huge, ["end"] = -math.huge }
@@ -771,7 +771,7 @@ local function key(self, e)
 	unselect(self)
 	scroll_to(self, 0)
 	-- What an input method or a key for several letters has made is no key that could be pressed.
-	if own.is == "character" and not own.text:find("^[%z\1-\127\192-\255][\128-\191]*$") then
+	if own.discriminator == "character" and not own.text:find("^[%z\1-\127\192-\255][\128-\191]*$") then
 		local typed = { text = own.text }
 		--: is(typed, terminals.Typed)
 		self.terminal.type_text(typed, sent(self))
@@ -799,7 +799,7 @@ local function paste(self, text)
 		self.terminal.paste(pasted, sent(self))
 	end
 	if screen.knows_pasting or not text:find("[\r\n]") then return hand_over(false) end
-	local lines = { is = "would run lines", text = text, paste_anyway = function() hand_over(true) end }
+	local lines = { discriminator = "would run lines", text = text, paste_anyway = function() hand_over(true) end }
 	--: is(lines, WouldRunLines)
 	say(self, lines)
 end
@@ -809,7 +809,7 @@ local function layer()
 	local made = { boxes = {}, draw = function() end }
 	--: is(made, Layer)
 	made.draw = function(list)
-		for _, box in ipairs(made.boxes) do list:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { kind = "picture", image = box.image, x = box.own_x, y = box.own_y, w = box.own_w, h = box.own_h }) end
+		for _, box in ipairs(made.boxes) do list:shape({ x = box.x, y = box.y, w = box.w, h = box.h }, { discriminator = "picture", image = box.image, x = box.own_x, y = box.own_y, w = box.own_w, h = box.own_h }) end
 	end
 	return made
 end
@@ -839,15 +839,15 @@ function M.new(terminal, options)
 			self.changes:record_change("state")
 		end,
 		on_event = function(happening)
-			if happening.is ~= "seen" then return options.on_event(happening) end
+			if happening.discriminator ~= "seen" then return options.on_event(happening) end
 			local before, screen = self.latest, happening.screen
 			self.latest = screen
 			-- What somebody looks at above stands still.
 			if not is_still(self) then show(self, screen) end
 			self.changes:record_change("state")
 			local ending, waits_for = screen.ending, screen.waits_for
-			if waits_for and (not before or before.waits_for ~= waits_for) then options.on_event({ is = "waits", waits_for = waits_for }) end
-			if ending and not (before and before.ending) then options.on_event({ is = "ended", exit_result = ending }) end
+			if waits_for and (not before or before.waits_for ~= waits_for) then options.on_event({ discriminator = "waits", waits_for = waits_for }) end
+			if ending and not (before and before.ending) then options.on_event({ discriminator = "ended", exit_result = ending }) end
 			if not before then ask_size(self) end
 		end,
 	})
@@ -929,7 +929,7 @@ local function add_pictures(self, children, is_below)
 			end
 		end
 	end
-	if #own.boxes > 0 then children[#children + 1] = { kind = "drawing", w = 0, h = 0, args = args, draw = own.draw } end
+	if #own.boxes > 0 then children[#children + 1] = { discriminator = "drawing", w = 0, h = 0, args = args, draw = own.draw } end
 end
 
 -- The first and the last child fill it, and so do pictures; rows stand below each other.
@@ -1007,7 +1007,7 @@ local function make(self)
 	local colors = screen and screen.colors or AS_THEY_ARE
 	local children = {}
 	--: is(children, List(elements.Element))
-	children[1] = { kind = "drawing", w = 0, h = 0, draw = draw_back, args = { drawing.get_background_color(self.options.colors, colors) } }
+	children[1] = { discriminator = "drawing", w = 0, h = 0, draw = draw_back, args = { drawing.get_background_color(self.options.colors, colors) } }
 	add_pictures(self, children, true)
 	self.under = #children
 	local spans, last_index = {}, self.first + self.room_rows - 1
@@ -1039,7 +1039,7 @@ local function make(self)
 			--: is(seen, Seen)
 			self.seen[number] = seen
 		end
-		children[#children + 1] = { kind = "drawing", w = 0, h = drawn.cell_height, draw = draw_of(self, number), args = { seen.stamp, self.left } }
+		children[#children + 1] = { discriminator = "drawing", w = 0, h = drawn.cell_height, draw = draw_of(self, number), args = { seen.stamp, self.left } }
 	end
 	add_pictures(self, children, false)
 	local is, arrange = self.is or is_of(self), self.arrange or arranged(self)
@@ -1048,7 +1048,7 @@ local function make(self)
 	local at = cursor and row_at(self, cursor.row)
 	is.value = at and rows.text_from_runs(at.stretches) or ""
 	-- What is drawn right in a group isn't cut off by it.
-	return { kind = "group", key = "screen", is = is, arrange = WHOLE, clip = { border = 0, corner_radius = 0 }, children = { { kind = "group", key = "rows", arrange = arrange, children = children } } }
+	return { discriminator = "group", key = "screen", is = is, arrange = WHOLE, clip = { border = 0, corner_radius = 0 }, children = { { discriminator = "group", key = "rows", arrange = arrange, children = children } } }
 end
 
 function Part:element(own_key, grows)

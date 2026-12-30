@@ -11,7 +11,7 @@ local huge, max, min = math.huge, math.max, math.min
 -- to_end: if there is more height than needed, it goes above the first line instead of being distributed among all lines.
 -- over: names that aren't in `lines`, each with the name in `lines` whose place it has too.
 --: Places = {
---:   kind = "places",
+--:   discriminator = "places",
 --:   to_end = Optional(Boolean),
 --:   gap_rem = Optional(Number),
 --:   columns = List(types.Size),
@@ -173,8 +173,8 @@ return function(o)
 	--: is(columns, List(Track))
 	--: is(rows, List(Track))
 	for c, column in ipairs(o.columns) do
-		local share = column.kind == "share" and column.flex_factor or 0
-		columns[c], shares = { fixed = column.kind == "fixed" and column.size or nil, share = share }, shares + share
+		local share = column.discriminator == "share" and column.flex_factor or 0
+		columns[c], shares = { fixed = column.discriminator == "fixed" and column.size or nil, share = share }, shares + share
 	end
 	for l, line in ipairs(lines) do
 		rows[l] = { share = 0 }
@@ -322,8 +322,8 @@ return function(o)
 			--: is(tracks, List(String))
 			for l, line in ipairs(lines) do names[l] = '"' .. table.concat(line, " ") .. '"' end
 			for _, column in ipairs(o.columns) do
-				if column.kind == "fixed" then tracks[#tracks + 1] = types.rem(column.size)
-				elseif column.kind == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
+				if column.discriminator == "fixed" then tracks[#tracks + 1] = types.rem(column.size)
+				elseif column.discriminator == "fit" then tracks[#tracks + 1] = "minmax(auto, max-content)"
 				else tracks[#tracks + 1] = types.number(column.flex_factor) .. "fr" end
 			end
 			local css = { "display: grid", "grid-template: " .. table.concat(names, " ") .. " / " .. table.concat(tracks, " "),

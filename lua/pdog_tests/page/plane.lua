@@ -13,8 +13,8 @@ local M = {}
 local ink, white, line, accent = looks.color("ink", 0xff20242b), looks.color("white", 0xffffffff), looks.color("line", 0xffc3c9d4), looks.color("accent", 0xff2f6fde)
 M.look = looks.sheet({
 	page = { fill = white, color = ink },
-	top = { layout = { kind = "down", gap_rem = 0.5 }, padding_inline_rem = 1, padding_block_rem = 0.5 },
-	actions = { layout = { kind = "across", gap_rem = 0.5 } },
+	top = { layout = { discriminator = "down", gap_rem = 0.5 }, padding_inline_rem = 1, padding_block_rem = 0.5 },
+	actions = { layout = { discriminator = "across", gap_rem = 0.5 } },
 	button = { fill = white, line = line, padding_inline_rem = 0.5, padding_block_rem = 0.25, conditional_styles = { { active = true, ring = accent } } },
 	plane = { conditional_styles = { { active = true, ring = accent } } },
 	marks = { max_height_rem = 7 },
@@ -88,11 +88,11 @@ function M.page(model)
 		--: is(press, Function({}, {}))
 		--: is(keys, Optional(List(String)))
 		--: returns(things.PageElement)
-		return { kind = "button", key = key, text = text, press = press, keys = keys }
+		return { discriminator = "button", key = key, text = text, press = press, keys = keys }
 	end
 	return { title = "A plane", style_sheet = look, top = {
-		{ kind = "text", key = "last", text = ("%d%%, turned %d"):format(math.floor(plane:get_scale() * 100 + 0.5), model.turned()) },
-		{ kind = "group", key = "actions", style_rule = look.actions, children = {
+		{ discriminator = "text", key = "last", text = ("%d%%, turned %d"):format(math.floor(plane:get_scale() * 100 + 0.5), model.turned()) },
+		{ discriminator = "group", key = "actions", style_rule = look.actions, children = {
 			button("back", "Back", function() model.turn(-1) end, { "left" }),
 			button("next", "Next", function() model.turn(1) end, { "right" }),
 			button("smaller", "Smaller", function() plane:zoom_by(0.8) end, nil),
@@ -104,8 +104,8 @@ function M.page(model)
 			button("keep", "Keep", function() plane:keep() end, nil),
 			button("leave", "Leave", function() plane:cancel_area_selection() end, nil),
 		} },
-		{ kind = "table", key = "marks", style_rule = look.marks, name = "Marks", columns = { { name = "Name" } }, source = model.list.list_options.source, row = row, list = model.list },
-	}, main = { kind = "plane", key = "map", label = "Map", w = model.w, h = model.h, picture = "map", plane = plane, marks = M.MARKS, list = model.list } }
+		{ discriminator = "table", key = "marks", style_rule = look.marks, name = "Marks", columns = { { name = "Name" } }, source = model.list.list_options.source, row = row, list = model.list },
+	}, main = { discriminator = "plane", key = "map", label = "Map", w = model.w, h = model.h, picture = "map", plane = plane, marks = M.MARKS, list = model.list } }
 end
 
 return M

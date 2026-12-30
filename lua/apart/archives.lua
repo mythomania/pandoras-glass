@@ -98,7 +98,7 @@ return function(outside)
 			is_encrypted = C.archive_entry_is_encrypted(entry) ~= 0 }
 		if C.archive_entry_size_is_set(entry) ~= 0 then fields.size = tonumber(C.archive_entry_size(entry)) end
 		if C.archive_entry_mtime_is_set(entry) ~= 0 then fields.seconds = tonumber(C.archive_entry_mtime(entry)) + tonumber(C.archive_entry_mtime_nsec(entry)) / 1e9 end
-		return { { kind = "fields", fields = fields } }
+		return { { discriminator = "fields", fields = fields } }
 	end
 
 	local room = ffi.new("char[?]", ROOM)

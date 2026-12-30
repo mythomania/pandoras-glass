@@ -51,7 +51,7 @@ local function fits_properties(row, folded)
 	--: returns(Boolean)
 	local said, numbers = { row.name }, {} --: is(said, List(String)); is(numbers, Set(String))
 	for _, one in ipairs(row.properties) do
-		if one.is == "text" then said[#said + 1] = one.text elseif one.is == "number" then numbers[tostring(one.number)] = true else continue end
+		if one.discriminator == "text" then said[#said + 1] = one.text elseif one.discriminator == "number" then numbers[tostring(one.number)] = true else continue end
 	end
 	local own = texts.fold(table.concat(said, "\n"))
 	for _, word in ipairs(folded) do if not own:find(word, 1, true) and not numbers[word] then return false end end
@@ -72,7 +72,7 @@ function M.new(o)
 			for _, one in ipairs(part and row.properties or {}) do
 				if not part or one.name ~= id then continue end
 				local value = nil --: is(value, Optional(OneOf(String, Number)))
-				if one.is == "text" then value = one.text elseif one.is == "number" then value = one.number else value = nil end
+				if one.discriminator == "text" then value = one.text elseif one.discriminator == "number" then value = one.number else value = nil end
 				if value ~= nil then parts[#parts + 1] = part.label .. " " .. (o.written(part.name, value) or tostring(value)) end
 			end
 		end
@@ -91,7 +91,7 @@ function M.new(o)
 			local function hear(part)
 				--: is(part, results.Result(results.ListPage(T)))
 				if is_stopped then return end
-				if part.is ~= "done" then return ended(results.error_message_from_result(part)) end
+				if part.discriminator ~= "done" then return ended(results.error_message_from_result(part)) end
 				for _, one in ipairs(part.value.items) do
 					local row = o.row_of(one)
 					local fit = sources.fit(row.name, folded) or fits_properties(row, folded) and BY_PROPERTIES or nil

@@ -163,15 +163,15 @@ function M.run(card, memory, source, there)
 			if not new then return nil, trouble end
 			kept[id] = new
 		elseif kind == UPLOAD then
-			steps[#steps + 1] = { kind = "upload", into = picture(), from = records, parts = { { at = 4 * number(), x = number(), y = number(), w = number(),
+			steps[#steps + 1] = { discriminator = "upload", into = picture(), from = records, parts = { { at = 4 * number(), x = number(), y = number(), w = number(),
 				h = number() } } }
 		elseif kind == COPY then
 			local copied, before = picture(), there.before[all:get(at)]
 			if before then before() end
-			steps[#steps + 1] = { kind = "copy", from = copied, into = picture(), x = number(), y = number(), w = number(), h = number(), to_x = number(),
+			steps[#steps + 1] = { discriminator = "copy", from = copied, into = picture(), x = number(), y = number(), w = number(), h = number(), to_x = number(),
 				to_y = number() }
 		elseif kind == DRAW then
-			local step = { kind = "draw", into = picture(), x = number(), y = number(), w = number(), h = number(), clear = number() == 1,
+			local step = { discriminator = "draw", into = picture(), x = number(), y = number(), w = number(), h = number(), clear = number() == 1,
 				left = signed(), top = signed(), draws = {} }
 			--: is(step, gpu.Drawing)
 			local count, maps = number(), {}
@@ -196,7 +196,7 @@ function M.run(card, memory, source, there)
 			end
 			steps[#steps + 1] = step
 		elseif kind == SOLID then
-			local step = { kind = "solid", into = picture(), clear = number() == 1, draws = {} }
+			local step = { discriminator = "solid", into = picture(), clear = number() == 1, draws = {} }
 			--: is(step, gpu.Solid)
 			for index = 1, number() do
 				local id, own = number(), number()
@@ -208,13 +208,13 @@ function M.run(card, memory, source, there)
 			end
 			steps[#steps + 1] = step
 		elseif kind == SHRINK then
-			steps[#steps + 1] = { kind = "shrink", from = picture(), into = picture(), by = number(), x = number(), y = number(), w = number(), h = number() }
+			steps[#steps + 1] = { discriminator = "shrink", from = picture(), into = picture(), by = number(), x = number(), y = number(), w = number(), h = number() }
 		elseif kind == READ then
 			local step_from, x, y, w, h, place = picture(), number(), number(), number(), number(), number()
 			local room, trouble = card:room(w * h * 4)
 			if not room then return nil, trouble end
 			rooms[#rooms + 1] = { room = room, at = place, size = w * h * 4 }
-			steps[#steps + 1] = { kind = "read", from = step_from, x = x, y = y, w = w, h = h, into = room }
+			steps[#steps + 1] = { discriminator = "read", from = step_from, x = x, y = y, w = w, h = h, into = room }
 		else
 			error("there is no step " .. kind, 0)
 		end

@@ -31,8 +31,8 @@ M.programs = { id = "programs", label = "Running programs", has_folders = false,
 	sort = { by = "processor_share", direction = "descending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "processor_share memory_bytes", list = "processor_share memory_bytes read_bytes_per_second written_bytes_per_second user_name", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("running", "Running", nil, nil), choice("waiting", "Waiting", nil, nil), choice("paused", "Paused", nil, nil) } },
-		{ id = "memory", label = "Memory", name = "memory_bytes", is = "number", choices = { choice("small", "Under 100 MB", nil, 1e8 - 1), choice("medium", "100 MB to 1 GB", 1e8, 1e9), choice("large", "Over 1 GB", 1e9 + 1, nil) } },
+		{ id = "state", label = "State", name = "state", discriminator = "text", choices = { choice("running", "Running", nil, nil), choice("waiting", "Waiting", nil, nil), choice("paused", "Paused", nil, nil) } },
+		{ id = "memory", label = "Memory", name = "memory_bytes", discriminator = "number", choices = { choice("small", "Under 100 MB", nil, 1e8 - 1), choice("medium", "100 MB to 1 GB", 1e8, 1e9), choice("large", "Over 1 GB", 1e9 + 1, nil) } },
 	} }
 --: is(M.programs, arranging.Kind)
 
@@ -47,8 +47,8 @@ M.services = { id = "services", label = "Services", has_folders = false, words_i
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "state scope", list = "state starts_with_computer scope running_since note", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("running", "Running", nil, nil), choice("stopped", "Stopped", nil, nil), choice("failed", "Failed", nil, nil), choice("starting", "Starting", nil, nil), choice("stopping", "Stopping", nil, nil), choice("restarting", "Restarting", nil, nil) } },
-		{ id = "scope", label = "Scope", name = "scope", is = "text", choices = { choice("system", "System", nil, nil), choice("user", "User", nil, nil) } },
+		{ id = "state", label = "State", name = "state", discriminator = "text", choices = { choice("running", "Running", nil, nil), choice("stopped", "Stopped", nil, nil), choice("failed", "Failed", nil, nil), choice("starting", "Starting", nil, nil), choice("stopping", "Stopping", nil, nil), choice("restarting", "Restarting", nil, nil) } },
+		{ id = "scope", label = "Scope", name = "scope", discriminator = "text", choices = { choice("system", "System", nil, nil), choice("user", "User", nil, nil) } },
 	} }
 --: is(M.services, arranging.Kind)
 
@@ -63,8 +63,8 @@ M.sounds = { id = "sounds", label = "Audio apps and devices", has_folders = fals
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "direction connected_to", list = "app direction connected_to is_active", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "direction", label = "Direction", name = "direction", is = "text", choices = { choice("plays", "Plays", nil, nil), choice("records", "Records", nil, nil), choice("both", "Plays and records", nil, nil) } },
-		{ id = "kind", label = "Type", name = "kind", is = "text", choices = { choice("app", "App", nil, nil), choice("device", "Device", nil, nil), choice("monitor", "Monitor", nil, nil) } },
+		{ id = "direction", label = "Direction", name = "direction", discriminator = "text", choices = { choice("plays", "Plays", nil, nil), choice("records", "Records", nil, nil), choice("both", "Plays and records", nil, nil) } },
+		{ id = "kind", label = "Type", name = "kind", discriminator = "text", choices = { choice("app", "App", nil, nil), choice("device", "Device", nil, nil), choice("monitor", "Monitor", nil, nil) } },
 	} }
 --: is(M.sounds, arranging.Kind)
 
@@ -80,9 +80,9 @@ M.trash = { id = "trash", label = "Trash", has_folders = true, words_in = "title
 	sort = { by = "trashed", direction = "descending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "trashed", list = "origin trashed size", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "kinds", label = "Type", name = "kind", is = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
-		{ id = "trashed", label = "Date trashed", name = "trashed_at", is = "time", choices = arranging.TIMES },
-		{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = arranging.SIZES },
+		{ id = "kinds", label = "Type", name = "kind", discriminator = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
+		{ id = "trashed", label = "Date trashed", name = "trashed_at", discriminator = "time", choices = arranging.TIMES },
+		{ id = "size", label = "Size", name = "size_bytes", discriminator = "number", choices = arranging.SIZES },
 	} }
 --: is(M.trash, arranging.Kind)
 
@@ -97,8 +97,8 @@ M.saved_search = { id = "saved_search", label = "Saved searches", has_folders = 
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "folder", list = "folder size date", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "kinds", label = "Type", name = "kind", is = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
-		{ id = "size", label = "Size", name = "size_bytes", is = "number", choices = arranging.SIZES },
+		{ id = "kinds", label = "Type", name = "kind", discriminator = "text", choices = (arranging.FOLDER.groups[1] or { choices = {} }).choices },
+		{ id = "size", label = "Size", name = "size_bytes", discriminator = "number", choices = arranging.SIZES },
 	} }
 --: is(M.saved_search, arranging.Kind)
 
@@ -114,7 +114,7 @@ M.history = { id = "history", label = "History", has_folders = false, words_in =
 	sort = { by = "order", direction = "descending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "thing state", list = "thing state done_at note", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("done", "Done", nil, nil), choice("undone", "Undone", nil, nil), choice("failed", "Can't undo or redo", nil, nil) } },
+		{ id = "state", label = "State", name = "state", discriminator = "text", choices = { choice("done", "Done", nil, nil), choice("undone", "Undone", nil, nil), choice("failed", "Can't undo or redo", nil, nil) } },
 	} }
 --: is(M.history, arranging.Kind)
 
@@ -135,10 +135,10 @@ M.software = { id = "software", label = "Installed software", has_folders = fals
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "version source", list = "version source size_bytes installed installed_as installed_as_guessed", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "source", label = "Source", name = "source", is = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
+		{ id = "source", label = "Source", name = "source", discriminator = "text", choices = { choice("NixOS", "NixOS system", nil, nil), choice("NixOS-user", "NixOS user packages", nil, nil), choice("Nix-profile", "Nix profile", nil, nil),
 			choice("Flatpak-system", "Flatpak (system)", nil, nil), choice("Flatpak-user", "Flatpak (user)", nil, nil), choice("dpkg", "dpkg", nil, nil), choice("pacman", "pacman", nil, nil), choice("apk", "apk", nil, nil),
 			choice("Files", "Files only", nil, nil) } },
-		{ id = "reason", label = "Installed as", name = "installed_as", is = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
+		{ id = "reason", label = "Installed as", name = "installed_as", discriminator = "text", choices = { choice("requested", "Requested", nil, nil), choice("dependency", "Dependency", nil, nil) } },
 	} }
 --: is(M.software, arranging.Kind)
 
@@ -155,7 +155,7 @@ M.extensions = { id = "extensions", label = "Extensions", has_folders = false, w
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "app version", list = "app version note identifier fixed", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "app", label = "App", name = "program", is = "text", choices = { choice("code", "VS Code", nil, nil), choice("codium", "VSCodium", nil, nil), choice("openvscode-server", "OpenVSCode Server", nil, nil), choice("code-server", "code-server", nil, nil) } },
+		{ id = "app", label = "App", name = "program", discriminator = "text", choices = { choice("code", "VS Code", nil, nil), choice("codium", "VSCodium", nil, nil), choice("openvscode-server", "OpenVSCode Server", nil, nil), choice("code-server", "code-server", nil, nil) } },
 	} }
 --: is(M.extensions, arranging.Kind)
 
@@ -174,8 +174,8 @@ M.drives = { id = "drives", label = "Drives", has_folders = false, words_in = ni
 	sort = { by = "name", direction = "ascending", names = "natural", folders = "mixed" },
 	layout = { as = "list", tiles = "free_bytes size_bytes", list = "free_bytes used_share size_bytes mounted_at state kind", preview = "false", preview_wide = "320" },
 	groups = {
-		{ id = "kind", label = "Type", name = "kind", is = "text", choices = { choice("internal", "Internal", nil, nil), choice("removable", "Removable", nil, nil), choice("optical", "Optical", nil, nil), choice("disk image", "Disk image", nil, nil) } },
-		{ id = "state", label = "State", name = "state", is = "text", choices = { choice("mounted", "Mounted", nil, nil), choice("not mounted", "Not mounted", nil, nil), choice("locked", "Locked", nil, nil) } },
+		{ id = "kind", label = "Type", name = "kind", discriminator = "text", choices = { choice("internal", "Internal", nil, nil), choice("removable", "Removable", nil, nil), choice("optical", "Optical", nil, nil), choice("disk image", "Disk image", nil, nil) } },
+		{ id = "state", label = "State", name = "state", discriminator = "text", choices = { choice("mounted", "Mounted", nil, nil), choice("not mounted", "Not mounted", nil, nil), choice("locked", "Locked", nil, nil) } },
 	} }
 --: is(M.drives, arranging.Kind)
 

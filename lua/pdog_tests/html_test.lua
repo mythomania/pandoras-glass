@@ -131,9 +131,9 @@ function T.tokens_are_those_of_the_standard()
 			return utf8.char(0x10000 + ((tonumber(first:sub(3), 16) or 0) - 0xD800) * 1024 + (tonumber(second:sub(3), 16) or 0) - 0xDC00)
 		end)
 		local file = assert(json.read((text:gsub("\\u[dD][89a-fA-F]%x%x", "\\uFFFD"))))
-		assert(type(file) == "table" and file.is == "object")
+		assert(type(file) == "table" and file.discriminator == "object")
 		for _, test in ipairs(list_in(file.fields.tests)) do
-			assert(type(test) == "table" and test.is == "object")
+			assert(type(test) == "table" and test.discriminator == "object")
 			local fields = test.fields
 			local function said(value)
 				--: is(value, Optional(json.Json))
@@ -153,7 +153,7 @@ function T.tokens_are_those_of_the_standard()
 				elseif kind == "StartTag" then
 					local attributes, given = {}, assert(parts[3])
 					--: is(attributes, Map(String, String))
-					if type(given) ~= "table" then error("attributes that aren't an object") elseif given.is == "object" then
+					if type(given) ~= "table" then error("attributes that aren't an object") elseif given.discriminator == "object" then
 						for attribute, value in pairs(given.fields) do attributes[unescaped(attribute)] = said(value) end
 					else error("attributes that aren't an object") end
 					wanted[#wanted + 1] = "start " .. said(parts[2]) .. " " .. pairs_of(attributes) .. (parts[4] == true and "/" or "")
@@ -268,7 +268,7 @@ function T.hostile_pages_are_read()
 			local element, depth = table.remove(todo), table.remove(depths) or 0
 			deepest = math.max(deepest, depth)
 			for _, node in ipairs(element and element.nodes or {}) do
-				if node.is == "element" then todo[#todo + 1], depths[#depths + 1] = node, depth + 1 else continue end
+				if node.discriminator == "element" then todo[#todo + 1], depths[#depths + 1] = node, depth + 1 else continue end
 			end
 		end
 		assert(deepest <= 513, part .. " is " .. deepest .. " deep")

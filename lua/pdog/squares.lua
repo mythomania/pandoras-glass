@@ -310,7 +310,7 @@ function M.new(o)
 		for i, one in ipairs(shown) do
 			marks[i] = { key = one.key, style_rule = o.rule(one.look), states = lit ~= nil and one.key == lit and lit ~= root and TARGET or nil, x = one.x, y = one.y, w = one.w, h = one.h, text = one.text }
 		end
-		local thing = { kind = "plane", key = "squares", style_rule = o.rule("squares"), label = o.label, w = w, h = h, plane = plane, marks = marks, list = o.list } --: is(thing, things.PageElement)
+		local thing = { discriminator = "plane", key = "squares", style_rule = o.rule("squares"), label = o.label, w = w, h = h, plane = plane, marks = marks, list = o.list } --: is(thing, things.PageElement)
 		return thing
 	end, go_into = function()
 		local to = target()

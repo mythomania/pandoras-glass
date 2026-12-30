@@ -44,7 +44,7 @@ return function(tools, reach, name)
 			--: returns()
 			if is_over then return end
 			finish()
-			if is_change and was_said then fail({ is = "unclear", error_message = why }) else fail({ is = "not now", error_message = why, again_in_ms = nil }) end
+			if is_change and was_said then fail({ discriminator = "unclear", error_message = why }) else fail({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 		end
 		expire = function() lost("MPD doesn't answer") end
 		if not began then tools.schedule(expire, tools.now_ms() + PATIENCE_MS) end
@@ -83,7 +83,7 @@ return function(tools, reach, name)
 			if is_over then return end
 			finish()
 			cancel()
-			if is_change and was_said then fail({ is = "unclear", error_message = "it was stopped on the way" }) else fail({ is = "stopped" }) end
+			if is_change and was_said then fail({ discriminator = "unclear", error_message = "it was stopped on the way" }) else fail({ discriminator = "stopped" }) end
 		end })
 	end
 

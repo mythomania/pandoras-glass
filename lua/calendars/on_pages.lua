@@ -26,7 +26,7 @@ local function when_of(from_text, to_text)
 	if not first or not last then return nil end
 	if not from_text:find("T") then
 		if days.number(last) < days.number(first) then last = first end
-		return { is = "days", first_day = first, last_day = last }
+		return { discriminator = "days", first_day = first, last_day = last }
 	end
 	local function clock_of(text, day)
 		--: is(text, String); is(day, days.Day)
@@ -44,9 +44,9 @@ local function when_of(from_text, to_text)
 		return times.seconds(head .. zone:gsub("^([+-]%d%d):?(%d%d)$", "%1:%2"))
 	end
 	local from, to = seconds_of(from_text), seconds_of(to_text)
-	if from then return { is = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, to or from), zone_name = nil } end
+	if from then return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, to or from), zone_name = nil } end
 	local clock = clock_of(from_text, first)
-	return { is = "wall clock", from_clock = clock, to_clock = to_text:find("T") and math.max(clock, clock_of(to_text, last)) or clock }
+	return { discriminator = "wall clock", from_clock = clock, to_clock = to_text:find("T") and math.max(clock, clock_of(to_text, last)) or clock }
 end
 
 local function on_pages(page)
@@ -74,7 +74,7 @@ local function on_pages(page)
 			event.place, event.notes, event.link = table.concat(names, ", "), facts.text(fact, "description") or "", facts.text(fact, "url") or page.address
 			all[#all + 1] = event
 		end
-		for _, one in ipairs(fact.properties) do if one.is == "thing" then look(one.nested_item) else continue end end
+		for _, one in ipairs(fact.properties) do if one.discriminator == "thing" then look(one.nested_item) else continue end end
 	end
 	for _, one in ipairs(page.facts) do look(one) end
 	return all

@@ -39,20 +39,20 @@ local function allowed_of(text)
 		local choices = {} --: is(choices, List(String))
 		for line in (rest or ""):gmatch("[^\n]+") do
 			local value = gvariant.read(line)
-			choices[#choices + 1] = value.is == "text" and value.text or nil
+			choices[#choices + 1] = value.discriminator == "text" and value.text or nil
 		end
-		if kind == "enum" then return { is = "choice", choices = choices } end
-		return { is = "texts", choices = choices }
+		if kind == "enum" then return { discriminator = "choice", choices = choices } end
+		return { discriminator = "texts", choices = choices }
 	elseif kind == "range" and rest then
 		local type_, least, most = rest:match("^(%S+) (%S+) (%S+)$")
-		if type_ and least and most then return { is = "number", least = tonumber(least), most = tonumber(most), is_whole = WHOLE[type_] ~= nil } end
-	elseif rest == "b" then return { is = "yes or no" }
-	elseif rest == "s" then return { is = "text" }
-	elseif rest == "as" then return { is = "texts", choices = nil }
-	elseif rest == "d" then return { is = "number", least = nil, most = nil, is_whole = false } end
+		if type_ and least and most then return { discriminator = "number", least = tonumber(least), most = tonumber(most), is_whole = WHOLE[type_] ~= nil } end
+	elseif rest == "b" then return { discriminator = "yes or no" }
+	elseif rest == "s" then return { discriminator = "text" }
+	elseif rest == "as" then return { discriminator = "texts", choices = nil }
+	elseif rest == "d" then return { discriminator = "number", least = nil, most = nil, is_whole = false } end
 	local whole = WHOLE[rest or ""]
-	if whole then return { is = "number", least = whole[1], most = whole[2], is_whole = true } end
-	return { is = "anything" }
+	if whole then return { discriminator = "number", least = whole[1], most = whole[2], is_whole = true } end
+	return { discriminator = "anything" }
 end
 
 return function(options)
@@ -183,7 +183,7 @@ return function(options)
 				looking = find_state(function(result)
 					--: is(result, results.Result(settings.State))
 					if is_stopped then return end
-					if result.is ~= "done" then return steady.interrupted(results.error_message_from_result(result)) end
+					if result.discriminator ~= "done" then return steady.interrupted(results.error_message_from_result(result)) end
 					steady.started({ can_have_missed_events = not is_first })
 					is_first = false
 					steady.on_event(result.value)

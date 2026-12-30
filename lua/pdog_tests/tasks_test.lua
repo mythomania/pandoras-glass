@@ -30,7 +30,7 @@ local function list(world, own)
 	return all.value
 end
 local function add(world, own, task) return world.value(function(told) return own.tasks.add_task(task, told) end) end
-local DAY = { is = "day", day = { year = 2026, month = 3, day = 5 } }
+local DAY = { discriminator = "day", day = { year = 2026, month = 3, day = 5 } }
 
 function CHECKS.one_task(world, own)
 	eq(#list(world, own), 0)
@@ -41,7 +41,7 @@ function CHECKS.one_task(world, own)
 	local all, task = list(world, own), nil
 	eq(#all, 2)
 	for _, one in ipairs(all) do if one.title == new.title then task = one end end
-	eq(task.due.is, "day")
+	eq(task.due.discriminator, "day")
 	eq(task.due.day.day, 5)
 	eq(task.priority, "high")
 	eq(table.concat(task.labels, "|"), "home|shop")
@@ -52,7 +52,7 @@ function CHECKS.one_task(world, own)
 	eq(changed.priority, "low")
 	eq(changed.due, nil)
 	eq(table.concat(changed.labels), "shop")
-	eq(world.ask(function(told) return task.change({ title = "Lost" }, told) end).is, "failed")
+	eq(world.ask(function(told) return task.change({ title = "Lost" }, told) end).discriminator, "failed")
 	local done = world.value(changed.finish)
 	eq(done.is_done, true)
 	assert(math.abs(done.done_at_unix_seconds - world.tools.unix_time()) < 86400 + 60, done.done_at_unix_seconds)
@@ -61,7 +61,7 @@ function CHECKS.one_task(world, own)
 	eq(again.done_at_unix_seconds, nil)
 	eq(again.priority, "low")
 	world.value(again.remove)
-	eq(world.ask(again.remove).is, "failed")
+	eq(world.ask(again.remove).discriminator, "failed")
 	all = list(world, own)
 	eq(#all, 1)
 	eq(all[1].title, "Another")
@@ -71,10 +71,10 @@ end
 function CHECKS.all_that_a_task_can_have(world, own)
 	local notes, at, back = tasks.new("With notes"), tasks.new("At a time"), tasks.new("Water the plants")
 	notes.notes = "one\ntwo"
-	at.due = { is = "time", unix_seconds = 1772442000, zone_name = "Europe/Berlin" }
+	at.due = { discriminator = "time", unix_seconds = 1772442000, zone_name = "Europe/Berlin" }
 	back.due, back.comes_back_after = DAY, { every = 3, unit = "day" }
 	if own.is_plain then
-		for _, one in ipairs({ notes, at, back, tasks.new("two\nlines"), tasks.new("mail @bob"), tasks.new("") }) do eq(world.ask(function(told) return own.tasks.add_task(one, told) end).is, "failed") end
+		for _, one in ipairs({ notes, at, back, tasks.new("two\nlines"), tasks.new("mail @bob"), tasks.new("") }) do eq(world.ask(function(told) return own.tasks.add_task(one, told) end).discriminator, "failed") end
 		eq(#list(world, own), 0)
 		eq(add(world, own, tasks.new("Plain")).add_part, nil)
 		return
@@ -88,9 +88,9 @@ function CHECKS.all_that_a_task_can_have(world, own)
 	local later = world.value(plants.finish)
 	eq(later.is_done, false)
 	eq(later.due.day.day, 8)
-	eq(world.ask(function(told) return later.change({ is_without_due = true }, told) end).is, "failed")
+	eq(world.ask(function(told) return later.change({ is_without_due = true }, told) end).discriminator, "failed")
 	back.due = nil
-	eq(world.ask(function(told) return own.tasks.add_task(back, told) end).is, "failed")
+	eq(world.ask(function(told) return own.tasks.add_task(back, told) end).discriminator, "failed")
 	-- Parts of parts, which go with it.
 	local part = world.value(function(told) return time.add_part(tasks.new("First"), told) end)
 	world.value(function(told) return part.add_part(tasks.new("Inside"), told) end)
@@ -106,7 +106,7 @@ end
 function CHECKS.following(world, own)
 	if not own.tasks.follow_changes then return end
 	local heard, is_started = {}, false
-	local running = own.tasks.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.task.title end })
+	local running = own.tasks.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.task.title end })
 	world.run(function() return is_started end)
 	local task = add(world, own, tasks.new("A"))
 	world.run(function() return heard[1] end)
@@ -143,8 +143,8 @@ function tests.what_cannot_be_read_is_told()
 	own = IMPLS.in_a_file(world)
 	add(world, own, tasks.new("Whole"))
 	own.own.write(own.file_name, own.own.read(own.file_name) .. "BEGIN:VCALENDAR\r\n")
-	eq(world.ask(own.tasks.list_tasks).is, "failed")
-	eq(world.ask(function(told) return own.tasks.add_task(tasks.new("B"), told) end).is, "failed")
+	eq(world.ask(own.tasks.list_tasks).discriminator, "failed")
+	eq(world.ask(function(told) return own.tasks.add_task(tasks.new("B"), told) end).discriminator, "failed")
 	world.close()
 end
 

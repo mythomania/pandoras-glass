@@ -94,7 +94,7 @@ function M.list_sessions(options, told)
 	end)
 	return { cancel = function()
 		cancel()
-		options.tools.schedule(function() tell({ is = "stopped" }) end, options.tools.now_ms())
+		options.tools.schedule(function() tell({ discriminator = "stopped" }) end, options.tools.now_ms())
 	end }
 end
 
@@ -263,8 +263,8 @@ function M.new(options)
 						pane.is_dead = true
 						local returned, killed = tonumber(code or ""), tonumber(signal or "")
 						local function tell()
-							if killed then pane.held.ended({ is = "was ended", signal = killed }) elseif returned then pane.held.ended({ is = "returned", exit_code = returned })
-							else pane.held.ended({ is = "unclear", error_message = "tmux doesn't say how it ended" }) end
+							if killed then pane.held.ended({ discriminator = "was ended", signal = killed }) elseif returned then pane.held.ended({ discriminator = "returned", exit_code = returned })
+							else pane.held.ended({ discriminator = "unclear", error_message = "tmux doesn't say how it ended" }) end
 						end
 						if pane.is_loaded then tell() else load(pane, tell) end
 					elseif width ~= pane.columns or height ~= pane.rows then load(pane) end
@@ -273,7 +273,7 @@ function M.new(options)
 			for id, pane in pairs(panes) do
 				if not still[id] and not pane.is_dead then
 					pane.is_dead = true
-					pane.held.ended({ is = "unclear", error_message = "tmux has closed it and doesn't say how it ended" })
+					pane.held.ended({ discriminator = "unclear", error_message = "tmux has closed it and doesn't say how it ended" })
 				end
 			end
 			panes = still
@@ -307,7 +307,7 @@ function M.new(options)
 			for _, pane in pairs(panes) do pane.held.interrupted(why) end
 			for _, one in ipairs(listening) do one.follower.interrupted(why) end
 		else
-			for _, pane in pairs(panes) do if not pane.is_dead then pane.held.ended({ is = "unclear", error_message = "the session of tmux has ended" }) end end
+			for _, pane in pairs(panes) do if not pane.is_dead then pane.held.ended({ discriminator = "unclear", error_message = "the session of tmux has ended" }) end end
 			panes = {}
 			local is_same = tell_list()
 			for _, one in ipairs(listening) do
@@ -440,7 +440,7 @@ function M.new(options)
 			relist(function()
 				local pane = panes[id]
 				for _, one in pairs(panes) do if one.name == PLACEHOLDER then ask({ "kill-pane -t " .. one.id }, none) end end
-				if pane then told(results.success(pane.held.terminal)) else told({ is = "unclear", error_message = "it was started, but isn't there" }) end
+				if pane then told(results.success(pane.held.terminal)) else told({ discriminator = "unclear", error_message = "it was started, but isn't there" }) end
 			end)
 		end)
 	end
@@ -456,15 +456,15 @@ function M.new(options)
 			end
 			tools.schedule(function()
 				if is_absent then return tell(results.success({})) end
-				when_ready(function(why) tell(why and { is = "not now", error_message = why, again_in_ms = nil } or results.success(list or {})) end)
+				when_ready(function(why) tell(why and { discriminator = "not now", error_message = why, again_in_ms = nil } or results.success(list or {})) end)
 			end, tools.now_ms())
-			return { cancel = function() tools.schedule(function() tell({ is = "stopped" }) end, tools.now_ms()) end }
+			return { cancel = function() tools.schedule(function() tell({ discriminator = "stopped" }) end, tools.now_ms()) end }
 		end,
 		start = function(new, told)
 			tools.schedule(function()
 				local function go()
 					when_ready(function(why)
-						if why then return told({ is = "not now", error_message = why, again_in_ms = nil }) end
+						if why then return told({ discriminator = "not now", error_message = why, again_in_ms = nil }) end
 						if not is_absent then return start_now(new, told) end
 						connect({ "-C", "new-session", "-f", "ignore-size", "-s", session, "-n", PLACEHOLDER, "-x", ("%d"):format(new.size.columns), "-y", ("%d"):format(new.size.rows), "cat" },
 							function() start_now(new, told) end)

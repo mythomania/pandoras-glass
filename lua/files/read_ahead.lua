@@ -60,7 +60,7 @@ function M.create_reader(list)
 		return { cancel = function()
 			if own.told ~= told then return end
 			own.told = nil
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end
 end

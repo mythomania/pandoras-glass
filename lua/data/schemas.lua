@@ -101,7 +101,7 @@ function M.new(o)
 		if not json.is_utf8(text) then return nil, "it isn't UTF-8" end
 		local value, why = json.read_in_order(text, DEEPEST)
 		if value == nil then return nil, "it isn't valid JSON: " .. (why or "") end
-		if type(value) ~= "table" or value.is ~= "object" then return nil, "it isn't a schema" end
+		if type(value) ~= "table" or value.discriminator ~= "object" then return nil, "it isn't a schema" end
 		return value, nil
 	end
 
@@ -152,7 +152,7 @@ function M.new(o)
 		end
 		for word in pairs(unchecked) do out.unchecked[#out.unchecked + 1] = word end
 		table.sort(out.unchecked)
-		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { is = "all", types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
+		if #parts > 0 then out.description = { data_type = #parts == 1 and parts[1] or { discriminator = "all", types = parts }, names = names, find_default_text = function() return nil end, initially_expanded_paths = {}, has_all = false, unchecked = out.unchecked } end
 		return out
 	end
 

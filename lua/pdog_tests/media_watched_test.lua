@@ -11,14 +11,14 @@ local T = {}
 
 function T.pixels_are_left_out_but_for_their_size(world)
 	local painter = require("media.own_painter")(world.tools, memory, nil)
-	local step = { is = "blurred", frame = { left_px = 0, top_px = 0, width_px = 10, height_px = 10 }, image = image_of(10), standard_deviation_px = 1, mixing = "light" }
+	local step = { discriminator = "blurred", frame = { left_px = 0, top_px = 0, width_px = 10, height_px = 10 }, image = image_of(10), standard_deviation_px = 1, mixing = "light" }
 	local own = painting_watched.Painter(painter, world.watcher)
 	world.value(function(told) return own.paint(step, told) end)
 	eq(#world.log, 2)
 	local call = world.log[2].call
 	eq(call.does, "painting.Painter.paint")
 	eq(call.given.standard_deviation_px, 1)
-	eq(call.given.image.values.is, "left out")
+	eq(call.given.image.values.discriminator, "left out")
 	eq(call.given.image.values.size_bytes, 800)
 	eq(call.result.value.values.size_bytes, 800)
 	local text = painting_watched.to_text(call)
@@ -32,14 +32,14 @@ function T.pixels_are_left_out_but_for_their_size(world)
 end
 
 function T.what_answers_at_once(world)
-	local painter = painting_watched.Painter({ name = "no", most_off = 0, why_not = function(step) return step.is == "SVG" and "no SVG" or nil end, paint = function() end }, world.watcher)
-	eq(painter.why_not({ is = "SVG", frame = { left_px = 0, top_px = 0, width_px = 1, height_px = 1 }, content = "<svg/>" }), "no SVG")
+	local painter = painting_watched.Painter({ name = "no", most_off = 0, why_not = function(step) return step.discriminator == "SVG" and "no SVG" or nil end, paint = function() end }, world.watcher)
+	eq(painter.why_not({ discriminator = "SVG", frame = { left_px = 0, top_px = 0, width_px = 1, height_px = 1 }, content = "<svg/>" }), "no SVG")
 	eq(#world.log, 2)
 	eq(world.log[1].call.answer, nil)
 	eq(world.log[2].call.answer.value, "no SVG")
 	assert(painting_watched.to_text(world.log[2].call):find('-> "no SVG"', 1, true))
 	assert(not world.texts_in_log():find("<svg", 1, true), "content is in the log")
-	eq(painter.why_not({ is = "noise", frame = { left_px = 0, top_px = 0, width_px = 1, height_px = 1 }, seed = 1, mean = 0, standard_deviation = 1 }), nil)
+	eq(painter.why_not({ discriminator = "noise", frame = { left_px = 0, top_px = 0, width_px = 1, height_px = 1 }, seed = 1, mean = 0, standard_deviation = 1 }), nil)
 	eq(world.log[4].call.answer.value, nil)
 	-- What a Player does: some of it returns nothing.
 	local went_to
@@ -72,7 +72,7 @@ end
 -- A film is handed over as it was, and what it has from elsewhere isn't wrapped twice.
 function T.a_film_goes_in_and_out(world)
 	local source = { width_px = 4, height_px = 4, read = function(_, told) return results.deliver_later(world.tools, told, results.success(image_of(4))) end }
-	local film = { seconds = 1, picture = { is = "blurred", picture = { is = "given", source = source }, standard_deviation_px = 1 }, sounds = { { sound = { is = "tone", hz = 100 }, title = "T" } }, subtitles = {}, chapters = {}, about = { title = "a secret" } }
+	local film = { seconds = 1, picture = { discriminator = "blurred", picture = { discriminator = "given", source = source }, standard_deviation_px = 1 }, sounds = { { sound = { discriminator = "tone", hz = 100 }, title = "T" } }, subtitles = {}, chapters = {}, about = { title = "a secret" } }
 	local given
 	local saver = saving_watched.FilmSaver({ name = "no", formats = {}, save = function(wanted, told)
 		given = wanted.film
@@ -80,7 +80,7 @@ function T.a_film_goes_in_and_out(world)
 	end }, world.watcher)
 	local own = require("media.pictures_watched").PictureSource(source, world.watcher)
 	film.picture.picture.source = own
-	world.ask(function(told) return saver.save({ film = film, to = { begin_writing = function() end }, format = { name = "F" }, quality = { is = "exact" } }, told) end)
+	world.ask(function(told) return saver.save({ film = film, to = { begin_writing = function() end }, format = { name = "F" }, quality = { discriminator = "exact" } }, told) end)
 	eq(given.picture.picture.source, source)
 	eq(given.sounds[1].title, "T")
 	eq(given.about.title, "a secret")

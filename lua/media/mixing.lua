@@ -28,14 +28,14 @@ local M = {}
 
 --: local Samples = sounds.Samples
 --: local Sound = sounds.Sound
---: ToneStep = { is = "tone", samples_per_second = Number, first = Number, count = Number, hz = Number }
---: NoiseStep = { is = "noise", samples_per_second = Number, count = Number, seed = Number, standard_deviation = Number }
---: LouderStep = { is = "louder", samples = Samples, first = Number, times = values.Value }
---: MixedStep = { is = "mixed", all = List(Samples) }
---: FilteredStep = { is = "filtered", samples = Samples, kept = sounds.Kept, hz = Number }
---: RearrangedStep = { is = "rearranged", samples = Samples, channels = List(List(Number)) }
---: ResampledStep = { is = "resampled", samples = Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
---: StretchedStep = { is = "stretched", samples = Samples, speed = Number, count = Number }
+--: ToneStep = { discriminator = "tone", samples_per_second = Number, first = Number, count = Number, hz = Number }
+--: NoiseStep = { discriminator = "noise", samples_per_second = Number, count = Number, seed = Number, standard_deviation = Number }
+--: LouderStep = { discriminator = "louder", samples = Samples, first = Number, times = values.Value }
+--: MixedStep = { discriminator = "mixed", all = List(Samples) }
+--: FilteredStep = { discriminator = "filtered", samples = Samples, kept = sounds.Kept, hz = Number }
+--: RearrangedStep = { discriminator = "rearranged", samples = Samples, channels = List(List(Number)) }
+--: ResampledStep = { discriminator = "resampled", samples = Samples, samples_per_second = Number, count = Number, from = Number, step = Number }
+--: StretchedStep = { discriminator = "stretched", samples = Samples, speed = Number, count = Number }
 --: Step = OneOf(ToneStep, NoiseStep, LouderStep, MixedStep, FilteredStep, RearrangedStep, ResampledStep, StretchedStep)
 --: Mixer = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), mix = results.ReadOnly(Function({ Step, results.ResultCallback(Samples) }, { results.Operation })) }
 --: local Wanted = { sound = Sound, samples_per_second = Number, channels = Number, first = Number, count = Number }
@@ -101,7 +101,7 @@ local function carry_out(job, step, next_)
 	local why = job.options.mixer.why_not(step)
 	if why then return job.fail(results.failed(why)) end
 	job.steps.set_current_operation(job.options.mixer.mix(step, function(result)
-		if result.is ~= "done" then return job.fail(result) end
+		if result.discriminator ~= "done" then return job.fail(result) end
 		next_(result.value)
 	end))
 end
@@ -121,7 +121,7 @@ local function mixed(job, all, samples_per_second, channels, first, count, next_
 	local function next_one()
 		--: returns()
 		local sound = all[#list + 1]
-		if not sound then return carry_out(job, { is = "mixed", all = list }, next_) end
+		if not sound then return carry_out(job, { discriminator = "mixed", all = list }, next_) end
 		mix(job, sound, samples_per_second, channels, first, count, function(samples)
 			list[#list + 1] = samples
 			next_one()
@@ -155,7 +155,7 @@ local function read(job, source, samples_per_second, first, count, next_)
 		local lead = min(many, max(0, -from))
 		if lead == many then return go_on(M.new(memory, own, source.channels, many)) end
 		job.steps.set_current_operation(source.read({ first = from + lead, count = many - lead }, function(result)
-			if result.is ~= "done" then return job.fail(result) end
+			if result.discriminator ~= "done" then return job.fail(result) end
 			go_on(lead == 0 and result.value.count == many and result.value or M.slice_samples(memory, result.value, -lead, many))
 		end))
 	end
@@ -173,7 +173,7 @@ local function read(job, source, samples_per_second, first, count, next_)
 	local old = floor(begin * step + NEARLY)
 	get(old - around, ceil(all * step) + 2 * around + 1, function(samples)
 		local from = begin * step - old + around
-		carry_out(job, { is = "resampled", samples = samples, samples_per_second = samples_per_second, count = all, from = math.abs(from - floor(from + 0.5)) < NEARLY and floor(from + 0.5) or from, step = step }, function(new)
+		carry_out(job, { discriminator = "resampled", samples = samples, samples_per_second = samples_per_second, count = all, from = math.abs(from - floor(from + 0.5)) < NEARLY and floor(from + 0.5) or from, step = step }, function(new)
 			next_(all == count and new or M.slice_samples(memory, new, all - count, count))
 		end)
 	end)
@@ -194,7 +194,7 @@ local function noise(job, sound, samples_per_second, first, count, next_)
 		if at >= count then return next_(out) end
 		local number = floor((begin + at) / PIECE)
 		local from = begin + at - number * PIECE
-		carry_out(job, { is = "noise", samples_per_second = samples_per_second, count = PIECE, seed = (sound.seed * 7919 + number) % 2147483647, standard_deviation = sound.standard_deviation }, function(piece)
+		carry_out(job, { discriminator = "noise", samples_per_second = samples_per_second, count = PIECE, seed = (sound.seed * 7919 + number) % 2147483647, standard_deviation = sound.standard_deviation }, function(piece)
 			local many = min(count - at, PIECE - from)
 			out.values:copy(at, piece.values, from, many)
 			at = at + many
@@ -223,7 +223,7 @@ local function stretched(job, sound, samples_per_second, channels, first, count,
 		if start >= begin + count then return next_(out) end
 		local many = long + overlap
 		mix(job, sound.sound, samples_per_second, channels, (start + rest) * speed, ceil((many + MORE * samples_per_second) * speed + MORE * samples_per_second), function(samples)
-			carry_out(job, { is = "stretched", samples = samples, speed = speed, count = many }, function(piece)
+			carry_out(job, { discriminator = "stretched", samples = samples, speed = speed, count = many }, function(piece)
 				for n = max(0, begin - start), min(many, begin + count - start) - 1 do
 					-- One fades out while the next fades in.
 					local share = n >= long and 1 - (n - long) / overlap or n < overlap and number > 0 and n / overlap or 1
@@ -289,18 +289,18 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 		--: returns()
 		next_(M.with_channels(memory, samples, channels))
 	end
-	if sound.is == "given" then return read(job, sound.source, samples_per_second, first, count, finish)
-	elseif sound.is == "silence" then return next_(M.new(memory, samples_per_second, channels, count))
-	elseif sound.is == "tone" then return carry_out(job, { is = "tone", samples_per_second = samples_per_second, first = first, count = count, hz = sound.hz }, finish)
-	elseif sound.is == "noise" then return noise(job, sound, samples_per_second, first, count, finish)
-	elseif sound.is == "louder" then
+	if sound.discriminator == "given" then return read(job, sound.source, samples_per_second, first, count, finish)
+	elseif sound.discriminator == "silence" then return next_(M.new(memory, samples_per_second, channels, count))
+	elseif sound.discriminator == "tone" then return carry_out(job, { discriminator = "tone", samples_per_second = samples_per_second, first = first, count = count, hz = sound.hz }, finish)
+	elseif sound.discriminator == "noise" then return noise(job, sound, samples_per_second, first, count, finish)
+	elseif sound.discriminator == "louder" then
 		local times = sound.times
 		if times == 1 then return mix(job, sound.sound, samples_per_second, channels, first, count, next_) end
-		return mix(job, sound.sound, samples_per_second, own, first, count, function(samples) carry_out(job, { is = "louder", samples = samples, first = first, times = times }, finish) end)
-	elseif sound.is == "mixed" then
+		return mix(job, sound.sound, samples_per_second, own, first, count, function(samples) carry_out(job, { discriminator = "louder", samples = samples, first = first, times = times }, finish) end)
+	elseif sound.discriminator == "mixed" then
 		if #sound.sounds == 0 then return next_(M.new(memory, samples_per_second, channels, count)) end
 		return mixed(job, sound.sounds, samples_per_second, own, first, count, finish)
-	elseif sound.is == "filtered" then
+	elseif sound.discriminator == "filtered" then
 		-- Nothing is above half of the rate anyway.
 		if sound.hz >= samples_per_second / 2 then
 			if sound.kept == "higher" then return next_(M.new(memory, samples_per_second, channels, count)) end
@@ -308,11 +308,11 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 		end
 		local before = ceil(RINGING / sound.hz * samples_per_second)
 		return mix(job, sound.sound, samples_per_second, own, first - before, count + before, function(samples)
-			carry_out(job, { is = "filtered", samples = samples, kept = sound.kept, hz = sound.hz }, function(new) finish(M.slice_samples(memory, new, before, count)) end)
+			carry_out(job, { discriminator = "filtered", samples = samples, kept = sound.kept, hz = sound.hz }, function(new) finish(M.slice_samples(memory, new, before, count)) end)
 		end)
-	elseif sound.is == "rearranged" then
-		return mix(job, sound.sound, samples_per_second, sounds.channels_of(sound.sound), first, count, function(samples) carry_out(job, { is = "rearranged", samples = samples, channels = sound.channels }, finish) end)
-	elseif sound.is == "in time" then
+	elseif sound.discriminator == "rearranged" then
+		return mix(job, sound.sound, samples_per_second, sounds.channels_of(sound.sound), first, count, function(samples) carry_out(job, { discriminator = "rearranged", samples = samples, channels = sound.channels }, finish) end)
+	elseif sound.discriminator == "in time" then
 		-- Faster is the same samples with more time between them.
 		local speed = sound.speed or 1
 		local rate = samples_per_second / math.abs(speed)
@@ -324,7 +324,7 @@ function mix(job, sound, samples_per_second, channels, first, count, next_)
 			for n = 0, count - 1 do out.values:copy(n * own, samples.values, (count - 1 - n) * own, own) end
 			finish(out)
 		end)
-	elseif sound.is == "stretched" then
+	elseif sound.discriminator == "stretched" then
 		if sound.speed == 1 then return mix(job, sound.sound, samples_per_second, channels, first, count, next_) end
 		return stretched(job, sound, samples_per_second, own, first, count, finish)
 	else return sequence(job, sound, samples_per_second, channels, first, count, next_) end

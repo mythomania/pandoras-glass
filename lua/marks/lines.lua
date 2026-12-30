@@ -12,10 +12,10 @@ local function read_property(value)
 	if not own then return nil end
 	local name, text, number, time, is_so = own.name, own.text, own.number, own.unix_seconds, own.is_so
 	if type(name) ~= "string" then return nil end
-	if type(text) == "string" then return { is = "text", name = name, text = text } end
-	if type(number) == "number" then return { is = "number", name = name, number = number } end
-	if type(time) == "number" then return { is = "time", name = name, unix_seconds = time } end
-	if type(is_so) == "boolean" then return { is = "yes or no", name = name, is_true = is_so } end
+	if type(text) == "string" then return { discriminator = "text", name = name, text = text } end
+	if type(number) == "number" then return { discriminator = "number", name = name, number = number } end
+	if type(time) == "number" then return { discriminator = "time", name = name, unix_seconds = time } end
+	if type(is_so) == "boolean" then return { discriminator = "yes or no", name = name, is_true = is_so } end
 	return nil
 end
 
@@ -53,10 +53,10 @@ function M.write(note, properties)
 	--: is(items, List(json.Json))
 	for i, one in ipairs(properties) do
 		local fields = { name = one.name } --: is(fields, schema.Fields)
-		if one.is == "text" then fields.text = one.text elseif one.is == "number" then fields.number = one.number elseif one.is == "time" then fields.unix_seconds = one.unix_seconds else fields.is_so = one.is_true end
-		items[i] = { is = "object", fields = fields }
+		if one.discriminator == "text" then fields.text = one.text elseif one.discriminator == "number" then fields.number = one.number elseif one.discriminator == "time" then fields.unix_seconds = one.unix_seconds else fields.is_so = one.is_true end
+		items[i] = { discriminator = "object", fields = fields }
 	end
-	return json.write({ is = "object", fields = { note = note, properties = { is = "list", items = items } } }) .. "\n", nil
+	return json.write({ discriminator = "object", fields = { note = note, properties = { discriminator = "list", items = items } } }) .. "\n", nil
 end
 
 function M.add(text, new)

@@ -170,8 +170,8 @@ function M.new(browser, put_there, from)
 				if is_closed then return end
 				call(function(result)
 					if is_closed then return end
-					if result.is == "done" then return told(result.value) end
-					if result.is == "not now" then
+					if result.discriminator == "done" then return told(result.value) end
+					if result.discriminator == "not now" then
 						browser.setTimeout(go, result.again_in_ms or AGAIN_MS)
 					else
 						-- A file without sound, or one the computer can't read: no spectrogram.
@@ -204,7 +204,7 @@ function M.new(browser, put_there, from)
 		end
 		told({ page = function()
 			local name = around.resource.name
-			return { title = name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { kind = "document", key = "film", document = "film", label = name } }
+			return { title = name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { discriminator = "document", key = "film", document = "film", label = name } }
 		end, documents = function() return document end, size = function(w, h)
 			local wide, high = size()
 			local by = math.min(1, (w or wide) / wide, (h or high) / high)
@@ -221,7 +221,7 @@ function M.new(browser, put_there, from)
 			return id == "mute" and video.muted and "Unmute" or nil
 		end, serialize_state = function()
 			local now = video.ended and 0 or video.currentTime --: is(now, Number)
-			return { is = "object", fields = { at = now } }
+			return { discriminator = "object", fields = { at = now } }
 		end, check_for_changes = way.do_nothing, close = function(done)
 			is_closed = true
 			local made = address

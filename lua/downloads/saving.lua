@@ -36,7 +36,7 @@ return function(tools, visitor, address, place, told)
 				is_writing = true
 				in_pieces({ name = place.name, size_bytes = total }, function(begun)
 					is_writing = false
-					if begun.is ~= "done" then return fail(begun) end
+					if begun.discriminator ~= "done" then return fail(begun) end
 					writing = begun.value
 					if is_over then return begun.value.cancel(function() end) end
 					go_on()
@@ -55,14 +55,14 @@ return function(tools, visitor, address, place, told)
 		if piece == "" then
 			is_over = true
 			own.finish(function(result)
-				if result.is ~= "done" then return own.cancel(function() told(result) end) end
+				if result.discriminator ~= "done" then return own.cancel(function() told(result) end) end
 				told(result)
 			end)
 			return
 		end
 		own.write(piece, function(result)
 			is_writing = false
-			if result.is ~= "done" then return fail(result) end
+			if result.discriminator ~= "done" then return fail(result) end
 			go_on()
 		end)
 	end
@@ -81,6 +81,6 @@ return function(tools, visitor, address, place, told)
 		ended = true
 		go_on()
 	end })
-	local own = { cancel = function() fail({ is = "stopped" }) end, follow_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Operation)
+	local own = { cancel = function() fail({ discriminator = "stopped" }) end, follow_progress = function(hear) hearing[#hearing + 1] = hear end } --: is(own, results.Operation)
 	return own
 end

@@ -91,7 +91,7 @@ local function field_of(value, name)
 	--: is(value, Optional(Json))
 	--: is(name, String)
 	--: returns(Optional(Json))
-	if type(value) == "table" and value.is == "object" then return value.fields[name] end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields[name] end
 	return nil
 end
 local function text_in(value, name)
@@ -104,7 +104,7 @@ local function texts_in(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(List(String))
 	local all, out = field_of(value, name), {} --: is(out, List(String))
-	if type(all) ~= "table" or all.is ~= "list" then return out end
+	if type(all) ~= "table" or all.discriminator ~= "list" then return out end
 	for _, one in ipairs(all.items) do if type(one) == "string" then out[#out + 1] = one end end
 	return out
 end
@@ -199,14 +199,14 @@ return function(browser, parts)
 	local function file_of(part)
 		--: is(part, Thing)
 		--: returns(files.File)
-		return file_kind.read({ is = "object", fields = part.value })
+		return file_kind.read({ discriminator = "object", fields = part.value })
 	end
 
 	-- Look ---------------------------------------------------------------------------------------------------------------
 
 	-- On a desktop, whether anything is blurred is also up to the desktop, which a page doesn't know. So it only blurs if the settings say so.
 	local no_effects = {} --: is(no_effects, List(json.Json))
-	local look = looking.new(declared.apply_changes(shipped.default_appearance, { { names = { "default", "backdrop_effects", "default" }, value = { is = "list", items = no_effects } } }))
+	local look = looking.new(declared.apply_changes(shipped.default_appearance, { { names = { "default", "backdrop_effects", "default" }, value = { discriminator = "list", items = no_effects } } }))
 	local own_look = first.look
 	local worked, read = pcall(function() return own_look and values.fields(json.read(own_look)) or {} end)
 	if not worked then log("Can't read the settings, so the usual appearance is shown. " .. read) end
@@ -336,7 +336,7 @@ return function(browser, parts)
 			if not one.own.requested_viewer_id then open_now[#open_now + 1] = one.own.resource.address end
 		end
 		for _, at in ipairs(order) do all[#all + 1] = at end
-		local value = { is = "object", fields = { open = { is = "list", items = open_now }, order = { is = "list", items = all }, kept = { is = "object", fields = kept }, closed = closed.list.serialize_state() } } --: is(value, Json)
+		local value = { discriminator = "object", fields = { open = { discriminator = "list", items = open_now }, order = { discriminator = "list", items = all }, kept = { discriminator = "object", fields = kept }, closed = closed.list.serialize_state() } } --: is(value, Json)
 		storage.setItem(stored, json.write(value))
 	end
 	browser.listen.pagehide(save)
@@ -350,12 +350,12 @@ return function(browser, parts)
 		if moves then moves.left(own) end
 		-- Where somebody was before goes on with the window, or is of no use any more: only what the person closes is opened again with it.
 		local left = closed.is_passing[own] and not own.requested_viewer_id and field_of(kept[own.resource.address], "visits") ~= nil and kept[own.resource.address]
-		if type(left) == "table" and left.is == "object" then
+		if type(left) == "table" and left.discriminator == "object" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for name, one in pairs(left.fields) do if name ~= "visits" then fields[name] = one end end
-			kept[own.resource.address] = { is = "object", fields = fields }
+			kept[own.resource.address] = { discriminator = "object", fields = fields }
 		else end
-		if not closed.is_passing[own] then closed.list.add_closed_window({ address = own.resource.address, name = own.resource.name, requested_viewer_id = own.requested_viewer_id, state = { is = "object", fields = {} } }) end
+		if not closed.is_passing[own] then closed.list.add_closed_window({ address = own.resource.address, name = own.resource.name, requested_viewer_id = own.requested_viewer_id, state = { discriminator = "object", fields = {} } }) end
 		closed.is_passing[own] = nil
 		typed_in[own], had_unsaved[own] = nil, nil
 		for i, one in ipairs(windows) do
@@ -602,16 +602,16 @@ return function(browser, parts)
 	local function only_read(value)
 		--: is(value, Json)
 		--: returns(Json)
-		if type(value) ~= "table" or value.is ~= "object" then return value end
+		if type(value) ~= "table" or value.discriminator ~= "object" then return value end
 		local out = {} --: is(out, Map(String, Json))
 		for name, one in pairs(value.fields) do
-			if name == "can" and type(one) == "table" and one.is == "list" then
+			if name == "can" and type(one) == "table" and one.discriminator == "list" then
 				local items = {} --: is(items, List(Json))
 				for _, each in ipairs(one.items) do if type(each) == "string" and texts.starts(each, "read") then items[#items + 1] = each end end
-				out[name] = { is = "list", items = items }
+				out[name] = { discriminator = "list", items = items }
 			else out[name] = only_read(one) end
 		end
-		return { is = "object", fields = out }
+		return { discriminator = "object", fields = out }
 	end
 	local for_inside = nil --: is(for_inside, Optional(thing_windows.Program))
 	local function open_inside(one, place, told)
@@ -619,7 +619,7 @@ return function(browser, parts)
 		--: returns()
 		reach.find_resource(one.address, function(found)
 			local now = for_inside
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			local new = thing.read(types, found.value.type_name, only_read(found.value.value))
 			if not new or not now then return told(nil, "unsupported type.") end
 			if new.type_name == thing.LINK then return told(nil, "Open the link to see its target.") end
@@ -770,7 +770,7 @@ return function(browser, parts)
 			if told then told(nil, why) end
 		end
 		reach.find_resource(at, function(found)
-			if found.is ~= "done" then return fail(results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return fail(results.error_message_from_result(found)) end
 			local one = thing.read(types, found.value.type_name, found.value.value)
 			if not one then return fail("unsupported type.") end
 			if one.type_name == thing.LINK then
@@ -847,7 +847,7 @@ return function(browser, parts)
 
 	-- What the computer does for the views -------------------------------------------------------------------------------
 
-	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.is == "done" then searching.set_there(found.value) else log(results.error_message_from_result(found)) end end)
+	carried.ask(side, "search", "", "reads", nil, search_carried.Search(side), function(found) if found.discriminator == "done" then searching.set_there(found.value) else log(results.error_message_from_result(found)) end end)
 	views.new({ browser = browser, parts = parts, side = side, buffers = asker.buffers, reach = reach, file_of = file_of, seen = seen, blank = blank, can_change = first.can_change, has_models = first.has_models, linked = linked, sound = { first_volume = function() return settings.sound.default_volume_percent.value / 100 end, after = function() return settings.sound.after_playing.value end,
 		master = function() return settings.sound.master_volume_percent.value / 100 end, display = function()
 			local now = settings.sound

@@ -107,7 +107,7 @@ return function(o)
 				--: is(draw, elements.Draw)
 				local document = setmetatable({ bar = bars.new(), has_fixed_size = true, searched = nil, make = function(key)
 					noted:read("frame")
-					local one = { kind = "drawing", key = key, draw = draw, args = { frame }, w = 0, h = 0, is = is() }
+					local one = { discriminator = "drawing", key = key, draw = draw, args = { frame }, w = 0, h = 0, is = is() }
 					--: is(one, elements.Element)
 					return one
 				end }, Document)

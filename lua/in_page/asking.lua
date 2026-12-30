@@ -37,7 +37,7 @@ local LONGEST_MS, CLOCKS_MS = 60000, 5000
 local function not_now(why)
 	--: is(why, String)
 	--: returns(results.Unavailable)
-	return { is = "not now", error_message = why, again_in_ms = nil }
+	return { discriminator = "not now", error_message = why, again_in_ms = nil }
 end
 
 local DIGITS = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f" }
@@ -47,17 +47,17 @@ local function nothing() end
 local function heard_of(answer)
 	--: is(answer, Optional(json.Json))
 	--: returns(Heard)
-	if type(answer) == "table" and answer.is == "object" then
+	if type(answer) == "table" and answer.discriminator == "object" then
 		local f = answer.fields
-		local is, said, kind, again = f.is, f.why, f.type, f.again_in_ms
+		local is, said, kind, again = f.discriminator, f.why, f.type, f.again_in_ms
 		local why = type(said) == "string" and said or ""
-		if is == "done" then return { is = "done", value = f.value, type_name = type(kind) == "string" and kind or nil } end
-		if is == "failed" then return { is = "failed", error_message = why } end
-		if is == "unclear" then return { is = "unclear", error_message = why } end
-		if is == "stopped" then return { is = "stopped" } end
-		if is == "not now" then return { is = "not now", error_message = why, again_in_ms = type(again) == "number" and again or nil } end
+		if is == "done" then return { discriminator = "done", value = f.value, type_name = type(kind) == "string" and kind or nil } end
+		if is == "failed" then return { discriminator = "failed", error_message = why } end
+		if is == "unclear" then return { discriminator = "unclear", error_message = why } end
+		if is == "stopped" then return { discriminator = "stopped" } end
+		if is == "not now" then return { discriminator = "not now", error_message = why, again_in_ms = type(again) == "number" and again or nil } end
 	else end
-	return { is = "failed", error_message = UNKNOWN }
+	return { discriminator = "failed", error_message = UNKNOWN }
 end
 
 function M.new(browser, told, bytes, is_old_wanted)
@@ -80,12 +80,12 @@ function M.new(browser, told, bytes, is_old_wanted)
 		if answer.status == 202 or kind == "application/json" then
 			answer.text()["then"](function(text)
 				local said = json.read(text)
-				local call = answer.status == 202 and type(said) == "table" and said.is == "object" and said.fields.call or nil
+				local call = answer.status == 202 and type(said) == "table" and said.discriminator == "object" and said.fields.call or nil
 				if type(call) == "string" then hear(nil, call) else hear(heard_of(said), nil) end
 			end, failed)
 		elseif kind == "application/octet-stream" then
-			answer.arrayBuffer()["then"](function(buffer) hear({ is = "done", value = content(buffer), type_name = nil }, nil) end, failed)
-		elseif answer.status == 403 then hear({ is = "failed", error_message = NOT_CONNECTED }, nil)
+			answer.arrayBuffer()["then"](function(buffer) hear({ discriminator = "done", value = content(buffer), type_name = nil }, nil) end, failed)
+		elseif answer.status == 403 then hear({ discriminator = "failed", error_message = NOT_CONNECTED }, nil)
 		else hear(not_now(NO_CONNECTION), nil) end
 	end
 
@@ -108,7 +108,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		local clock, wait = browser.performance, AGAIN_MS
 		local ends = clock.now() + LONGEST_MS
 		local go = function() end --: is(go, Function({}, {}))
-		local function unknown() hear({ is = "unclear", error_message = "Connection lost. This may not have been done." }) end
+		local function unknown() hear({ discriminator = "unclear", error_message = "Connection lost. This may not have been done." }) end
 		local function failed()
 			browser.setTimeout(function() go() end, wait)
 			wait = math.min(2 * wait, 10 * AGAIN_MS)
@@ -127,7 +127,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 				end
 				answer.text()["then"](function(text)
 					local said = json.read(text)
-					local knows = type(said) == "table" and said.is == "object" and said.fields.knows_ms or 0
+					local knows = type(said) == "table" and said.discriminator == "object" and said.fields.knows_ms or 0
 					if type(knows) == "number" and now_ms() - sent + CLOCKS_MS < knows then hear(not_now("The request didn't reach the computer.")) else unknown() end
 				end, failed)
 			end, failed)
@@ -142,7 +142,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		-- A text that is all of it goes as its bytes, like one that comes.
 		local is_text = type(value) == "string"
 		local body = bytes.bytes_of(type(value) == "string" and value or given or "")
-		if body.length > MOST_SENT then return hear({ is = "failed", error_message = "Too large to send at once." }) end
+		if body.length > MOST_SENT then return hear({ discriminator = "failed", error_message = "Too large to send at once." }) end
 		if not browser.navigator.onLine and not HERE[browser.location.hostname] then return hear(not_now(NO_CONNECTION)) end
 		local sent, all = now_ms(), headers()
 		all.set("Idempotency-Key", key)
@@ -203,7 +203,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		local has_failed, go = false, function() end --: is(go, Function({}, {}))
 		-- Reading can be asked for again. Whether the browser has to ask at all if it has it is in the answer's Cache-Control.
 		local function failed()
-			if signal.aborted then return hear({ is = "stopped" }) end
+			if signal.aborted then return hear({ discriminator = "stopped" }) end
 			if has_failed then return hear(none) end
 			has_failed = true
 			browser.setTimeout(function() go() end, AGAIN_MS)
@@ -211,7 +211,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		go = function()
 			browser.fetch(address, { signal = signal, headers = headers() })["then"](function(answer)
 				heard_in(answer, content, function(heard, call)
-					if signal.aborted then return hear({ is = "stopped" }) end
+					if signal.aborted then return hear({ discriminator = "stopped" }) end
 					if heard then return hear(heard) end
 					if not call then return end
 					local function leave() stop(call) end
@@ -238,7 +238,7 @@ function M.new(browser, told, bytes, is_old_wanted)
 		return { side = side_with(function(asked, hear)
 			return ask(asked, function(heard)
 				hear(heard)
-				if heard.is == "done" then
+				if heard.discriminator == "done" then
 					local name = heard.value
 					if type(name) == "string" then all[name] = nil end
 				else end

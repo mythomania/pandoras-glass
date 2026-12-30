@@ -166,18 +166,18 @@ local function sign_of(conditions, order)
 	local function about(one)
 		--: is(one, property.Condition)
 		--: returns()
-		add(one.is)
-		if one.is == "not" then return about(one.condition) end
-		if one.is == "any of" then
+		add(one.discriminator)
+		if one.discriminator == "not" then return about(one.condition) end
+		if one.discriminator == "any of" then
 			add(#one.conditions)
 			for _, each in ipairs(one.conditions) do about(each) end
 			return
 		end
 		add(one.name ~= nil, one.name or "")
-		if one.is == "text has" or one.is == "text is" then add(one.text)
-		elseif one.is == "number from to" then add(one.min_number or "", one.max_number or "")
-		elseif one.is == "time from before" then add(one.from_unix_seconds or "", one.before_unix_seconds or "")
-		elseif one.is == "is so" then add(one.is_true)
+		if one.discriminator == "text has" or one.discriminator == "text is" then add(one.text)
+		elseif one.discriminator == "number from to" then add(one.min_number or "", one.max_number or "")
+		elseif one.discriminator == "time from before" then add(one.from_unix_seconds or "", one.before_unix_seconds or "")
+		elseif one.discriminator == "is so" then add(one.is_true)
 		else add("") end
 	end
 	for _, one in ipairs(conditions) do about(one) end
@@ -209,7 +209,7 @@ function M.new(o)
 		local known = kept[i]
 		if known then return next_(known) end
 		steps.set_current_operation(blocks.read(i, function(read)
-			if read.is ~= "done" then return fail(read) end
+			if read.discriminator ~= "done" then return fail(read) end
 			local rows = read.value
 			if rows then
 				kept[i] = rows
@@ -250,7 +250,7 @@ function M.new(o)
 		end
 		local function finish()
 			--: returns()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			local place_of = {}
 			--: is(place_of, Map(Number, Number))
 			M.in_slices(tools, steps, function(from)
@@ -261,7 +261,7 @@ function M.new(o)
 				end
 				return from + RUN
 			end, function()
-				if steps.is_stopped() then return fail({ is = "stopped" }) end
+				if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 				local found = { sign = sign, at = at, place_of = place_of }
 				--: is(found, Found)
 				questions[#questions + 1] = found
@@ -273,7 +273,7 @@ function M.new(o)
 		local function go(i)
 			--: is(i, Number)
 			--: returns()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			-- Not by way of what is kept, as this would drive out all that is in sight.
 			local function look(rows)
 				--: is(rows, Optional(List(Row)))
@@ -317,7 +317,7 @@ function M.new(o)
 			local known = kept[i]
 			if known then return look(known) end
 			steps.set_current_operation(blocks.read(i, function(read)
-				if read.is ~= "done" then return fail(read) end
+				if read.discriminator ~= "done" then return fail(read) end
 				look(read.value)
 			end))
 		end
@@ -380,9 +380,9 @@ function M.new(o)
 		local function by_place(all, is_whole, row_at, index_of)
 			--: is(all, Number); is(is_whole, Boolean); is(row_at, Function({ Number }, { Optional(Number) })); is(index_of, Function({ Number }, { Optional(Number) }))
 			--: returns()
-			if place.is == "first" then return tell(1, count, all, is_whole, row_at)
-			elseif place.is == "last" then return tell(all - count + 1, all, all, is_whole, row_at)
-			elseif place.is == "about" then
+			if place.discriminator == "first" then return tell(1, count, all, is_whole, row_at)
+			elseif place.discriminator == "last" then return tell(all - count + 1, all, all, is_whole, row_at)
+			elseif place.discriminator == "about" then
 				local first = math.floor((place.fraction or 0) * all) + 1
 				return tell(math.min(first, all - count + 1), math.max(first, 1) + count - 1, all, is_whole, row_at)
 			end
@@ -391,8 +391,8 @@ function M.new(o)
 			local function beside(index, is_it)
 				--: is(index, Number); is(is_it, Boolean)
 				--: returns()
-				if place.is == "before" then return tell(index - count, index - 1, all, is_whole, row_at) end
-				local first = place.is == "after" and is_it and index + 1 or index
+				if place.discriminator == "before" then return tell(index - count, index - 1, all, is_whole, row_at) end
+				local first = place.discriminator == "after" and is_it and index + 1 or index
 				tell(first, first + count - 1, all, is_whole, row_at)
 			end
 			local index = own and index_of(own)
@@ -420,9 +420,9 @@ function M.new(o)
 		end
 		if #asked.conditions == 0 and #asked.order == 0 then
 			-- Where the end is has to be known only for these.
-			if place.is == "last" or place.is == "about" then
+			if place.discriminator == "last" or place.discriminator == "about" then
 				steps.set_current_operation(blocks.count(function(counted)
-					if counted.is ~= "done" then return told(counted) end
+					if counted.discriminator ~= "done" then return told(counted) end
 					by_place(counted.value, true, as_it_is, as_it_is)
 				end))
 			else soon(tools, steps, function()

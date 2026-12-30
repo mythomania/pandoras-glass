@@ -273,9 +273,9 @@ return function(o)
 		local file = o.file_of(around.viewed_part)
 		o.models(function(own)
 			own.limits(function(limited)
-				local limits = limited.is == "done" and limited.value or USUAL
+				local limits = limited.discriminator == "done" and limited.value or USUAL
 				own.describe(file, function(read)
-					if read.is ~= "done" then return told(nil, results.error_message_from_result(read)) end
+					if read.discriminator ~= "done" then return told(nil, results.error_message_from_result(read)) end
 					local d = read.value
 					local fold = { scale = d.scale, center = d.center } --: is(fold, folds.Fold)
 					local lacks = {} --: is(lacks, List(model_way.ModelWarning))
@@ -353,7 +353,7 @@ return function(o)
 							local at, one = found, all[found]
 							if not one or mine ~= round or is_closed then return end
 							own.texture({ file = file, image = one.image, size = floor(one.sharp) }, function(there)
-								local buffer = there.is == "done" and o.buffers.take(there.value) or nil
+								local buffer = there.discriminator == "done" and o.buffers.take(there.value) or nil
 								if not buffer then return next_one(at + 1) end
 								decode(mine, one.image, browser.Uint8Array.new(buffer), function(is_there)
 									if is_there then tell() end
@@ -368,7 +368,7 @@ return function(o)
 						--: returns()
 						if #d.images == 0 then return end
 						own.small_textures(file, function(there)
-							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
+							local buffer = there.discriminator == "done" and o.buffers.take(there.value) or nil
 							if not buffer or mine ~= round or is_closed then return end
 							local count = browser.Uint32Array.new(buffer.slice(0, 4)).at(0) or 0
 							if 4 + 16 * count > buffer.byteLength then return end
@@ -420,9 +420,9 @@ return function(o)
 						own.geometry({ file = file, is_indices = run == 2, start_byte = at }, function(there)
 							local now = card
 							if mine ~= round or is_closed or not now then return end
-							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
+							local buffer = there.discriminator == "done" and o.buffers.take(there.value) or nil
 							if not buffer then
-								trouble = there.is == "stopped" and "loading was canceled" or "its geometry couldn't be downloaded"
+								trouble = there.discriminator == "stopped" and "loading was canceled" or "its geometry couldn't be downloaded"
 								return tell()
 							end
 							local gl = now.gl
@@ -445,7 +445,7 @@ return function(o)
 						--: is(mine, Number)
 						--: returns()
 						own.render_thumbnail({ file = file, max_size_px = STILL }, function(there)
-							local buffer = there.is == "done" and o.buffers.take(there.value) or nil
+							local buffer = there.discriminator == "done" and o.buffers.take(there.value) or nil
 							if not buffer or mine ~= round or is_closed then return end
 							browser.createImageBitmap(browser.Blob.new({ browser.Uint8Array.new(buffer) }, { type = "image/png" }))["then"](function(bitmap)
 								local now = card
@@ -711,7 +711,7 @@ return function(o)
 		--: returns()
 		o.models(function(own)
 			own.render_thumbnail({ file = o.file_of(of.viewed_part), max_size_px = max(1, floor(side)) }, function(there)
-				local buffer = there.is == "done" and o.buffers.take(there.value) or nil
+				local buffer = there.discriminator == "done" and o.buffers.take(there.value) or nil
 				if not buffer then return told(nil) end
 				local blob = browser.Blob.new({ browser.Uint8Array.new(buffer) }, { type = "image/png" })
 				browser.createImageBitmap(blob)["then"](function(bitmap)

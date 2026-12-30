@@ -42,7 +42,7 @@ end
 
 local function types(events)
 	local out = {}
-	for i, e in ipairs(events) do out[i] = e.type end
+	for i, e in ipairs(events) do out[i] = e.discriminator end
 	return table.concat(out, " ")
 end
 

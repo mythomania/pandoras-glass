@@ -40,7 +40,7 @@ return function(options)
 		local output, said, is_stopped = {}, "", false
 		--: is(output, List(String))
 		local started, why = options.program:run(call, { directory = options.place, environment = options.environment }, { output = function(bytes) output[#output + 1] = bytes end, on_stderr = function(bytes) said = (said .. bytes):sub(-2000) end, on_exit = function(ending)
-			if is_stopped then return told({ is = "stopped" }) end
+			if is_stopped then return told({ discriminator = "stopped" }) end
 			local worked, value = pcall(function() return json.read(table.concat(output)) end)
 			if ending.code ~= 0 or not worked or value == nil or value == false then return told(results.failed(said ~= "" and said or "hledger said nothing that can be understood")) end
 			told(results.success(value))
@@ -88,7 +88,7 @@ return function(options)
 
 	return { list_accounts = function(told)
 		return run(hledger.print.call({ hledger.print.raw("--no-conf"), hledger.print.file(options.file_name), hledger.print.output_format("json") }), function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local worked, known_or_why = pcall(function() return read(result.value) end)
 			if not worked then return told(results.failed(known_or_why)) end
 			local known = known_or_why
@@ -98,7 +98,7 @@ return function(options)
 				all[i] = accounts.account(options.tools, one.name, one.bookings, function(told_it)
 					local query = "acct:^" .. one.name:gsub("[%^%$%(%)%[%]%.%*%+%?%{%}|\\]", "\\%0") .. "$"
 					return run(hledger.balance.call({ hledger.balance.raw("--no-conf"), hledger.balance.file(options.file_name), hledger.balance.output_format("json"), hledger.balance.flat(), hledger.balance.no_total(), hledger.balance.text(query) }), function(found)
-						if found.is ~= "done" then return told_it(found) end
+						if found.discriminator ~= "done" then return told_it(found) end
 						local balances = {}
 						--: is(balances, List(accounts.Balance))
 						local row = schema.items((schema.items((schema.items(found.value) or {})[1]) or {})[1]) or {}

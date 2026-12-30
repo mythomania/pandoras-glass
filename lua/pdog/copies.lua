@@ -78,7 +78,7 @@ M.special = {
 		local at, names = {}, names_of(seen) --: is(at, List(Json))
 		for i, one in ipairs(seen) do at[i] = thing.strip_version(one) end
 		local title = #names == 1 and names[1] or #names .. " files: " .. table.concat(names, ", ")
-		return { bytes = json.write_any({ is = "object", fields = { verb = "copy", at = { is = "list", items = at } } }), title = formats.line(title or "", 200) or "Files", name = formats.file_name(title or "", ".txt") }
+		return { bytes = json.write_any({ discriminator = "object", fields = { verb = "copy", at = { discriminator = "list", items = at } } }), title = formats.line(title or "", 200) or "Files", name = formats.file_name(title or "", ".txt") }
 	end,
 	[cells.OWN] = function(bytes, text)
 		local rows = cells.read(bytes)

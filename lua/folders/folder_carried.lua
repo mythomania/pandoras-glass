@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "49615dd1"
+local VERSION = "87003366"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local NewFileWriting_of = weak.create() --: is(NewFileWriting_of, weak.WeakTable(carried.Entry, folder.NewFileWriting))
@@ -194,7 +194,7 @@ function M.PlacedFile(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = PlacedFile_at.get(value)
-		if at then return carried.reference(at, { carried.field("is", "\"file\"") }) end
+		if at then return carried.reference(at, { carried.field("discriminator", "\"file\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove = value.remove
 		if own_remove then
@@ -222,7 +222,7 @@ function M.PlacedFile(side)
 				return carried.give(own_make_separate, M.PlacedFile(side), own_way, hear)
 			end }
 		end
-		local entry = side.register_object(way, "folders.folder.PlacedFile", carried.join({ carried.field("is", "\"file\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("count_places", carried.optional(carried.number).write(value.count_places, way .. "/count_places")) }), calls)
+		local entry = side.register_object(way, "folders.folder.PlacedFile", carried.join({ carried.field("discriminator", "\"file\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("file", file_carried.File(side).write(value.file, way .. "/file")), carried.field("count_places", carried.optional(carried.number).write(value.count_places, way .. "/count_places")) }), calls)
 		PlacedFile_of.set(entry, value)
 		return entry.text
 	end
@@ -237,7 +237,7 @@ function M.PlacedFile(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
-			is = "file",
+			discriminator = "file",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
 			entity_tag = carried.text.read(f.entity_tag),
 			name = carried.text.read(f.name),
@@ -404,7 +404,7 @@ function M.Subfolder(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = Subfolder_at.get(value)
-		if at then return carried.reference(at, { carried.field("is", "\"folder\"") }) end
+		if at then return carried.reference(at, { carried.field("discriminator", "\"folder\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove_if_empty = value.remove_if_empty
 		if own_remove_if_empty then
@@ -474,7 +474,7 @@ function M.Subfolder(side)
 		if own_follow_changes then
 			calls["follow_changes"] = { side_effects = "reads", call = carried.only_followed, follow = function(own_way, hear) return carried.give_followed(own_follow_changes, carried.text, own_way, hear) end }
 		end
-		local entry = side.register_object(way, "folders.folder.Subfolder", carried.join({ carried.field("is", "\"folder\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.register_object(way, "folders.folder.Subfolder", carried.join({ carried.field("discriminator", "\"folder\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("changed_at_unix_seconds", carried.optional(carried.number).write(value.changed_at_unix_seconds, way .. "/changed_at_unix_seconds")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		Subfolder_of.set(entry, value)
 		Folder_of.set(entry, value)
 		return entry.text
@@ -490,7 +490,7 @@ function M.Subfolder(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
-			is = "folder",
+			discriminator = "folder",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
 			changed_at_unix_seconds = carried.optional(carried.number).read(f.changed_at_unix_seconds),
 			entity_tag = carried.text.read(f.entity_tag),
@@ -529,7 +529,7 @@ function M.Link(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = Link_at.get(value)
-		if at then return carried.reference(at, { carried.field("is", "\"link\"") }) end
+		if at then return carried.reference(at, { carried.field("discriminator", "\"link\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove = value.remove
 		if own_remove then
@@ -537,7 +537,7 @@ function M.Link(side)
 				return carried.give(own_remove, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.register_object(way, "folders.folder.Link", carried.join({ carried.field("is", "\"link\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("link_target", carried.text.write(value.link_target, way .. "/link_target")) }), calls)
+		local entry = side.register_object(way, "folders.folder.Link", carried.join({ carried.field("discriminator", "\"link\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")), carried.field("link_target", carried.text.write(value.link_target, way .. "/link_target")) }), calls)
 		Link_of.set(entry, value)
 		return entry.text
 	end
@@ -552,7 +552,7 @@ function M.Link(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
-			is = "link",
+			discriminator = "link",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
 			entity_tag = carried.text.read(f.entity_tag),
 			name = carried.text.read(f.name),
@@ -578,7 +578,7 @@ function M.OtherEntry(side)
 		--: is(way, String)
 		--: returns(String)
 		local at = OtherEntry_at.get(value)
-		if at then return carried.reference(at, { carried.field("is", "\"other\"") }) end
+		if at then return carried.reference(at, { carried.field("discriminator", "\"other\"") }) end
 		local calls = {} --: is(calls, Map(String, carried.RemoteMethod))
 		local own_remove = value.remove
 		if own_remove then
@@ -586,7 +586,7 @@ function M.OtherEntry(side)
 				return carried.give(own_remove, carried.no_value, own_way, hear)
 			end }
 		end
-		local entry = side.register_object(way, "folders.folder.OtherEntry", carried.join({ carried.field("is", "\"other\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
+		local entry = side.register_object(way, "folders.folder.OtherEntry", carried.join({ carried.field("discriminator", "\"other\""), carried.field("is_hidden", carried.optional(carried.boolean).write(value.is_hidden, way .. "/is_hidden")), carried.field("entity_tag", carried.text.write(value.entity_tag, way .. "/entity_tag")), carried.field("name", carried.text.write(value.name, way .. "/name")) }), calls)
 		OtherEntry_of.set(entry, value)
 		return entry.text
 	end
@@ -601,7 +601,7 @@ function M.OtherEntry(side)
 		end
 		local can = carried.names(f.can)
 		local own = {
-			is = "other",
+			discriminator = "other",
 			is_hidden = carried.optional(carried.boolean).read(f.is_hidden),
 			entity_tag = carried.text.read(f.entity_tag),
 			name = carried.text.read(f.name),
@@ -625,15 +625,15 @@ function M.Entry(side)
 		--: is(value, folder.Entry)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "file" then return M.PlacedFile(side).write(value, way) end
-		if value.is == "folder" then return M.Subfolder(side).write(value, way) end
-		if value.is == "link" then return M.Link(side).write(value, way) end
+		if value.discriminator == "file" then return M.PlacedFile(side).write(value, way) end
+		if value.discriminator == "folder" then return M.Subfolder(side).write(value, way) end
+		if value.discriminator == "link" then return M.Link(side).write(value, way) end
 		return M.OtherEntry(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(folder.Entry)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "file" then return M.PlacedFile(side).read(value) end
 		if which == "folder" then return M.Subfolder(side).read(value) end
 		if which == "link" then return M.Link(side).read(value) end
@@ -643,9 +643,9 @@ function M.Entry(side)
 	local function key(value)
 		--: is(value, folder.Entry)
 		--: returns(Optional(String))
-		if value.is == "file" then return M.PlacedFile(side).key(value) end
-		if value.is == "folder" then return M.Subfolder(side).key(value) end
-		if value.is == "link" then return M.Link(side).key(value) end
+		if value.discriminator == "file" then return M.PlacedFile(side).key(value) end
+		if value.discriminator == "folder" then return M.Subfolder(side).key(value) end
+		if value.discriminator == "link" then return M.Link(side).key(value) end
 		return M.OtherEntry(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }

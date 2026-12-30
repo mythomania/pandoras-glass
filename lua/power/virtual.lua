@@ -33,7 +33,7 @@ return function(tools, conversation)
 			function() if was_pressed then finish(next_) end end)
 		was_pressed = true
 		conversation.ask(steps, "system_powerdown", {}, true, function(trouble) finish(function() told(trouble) end) end, function()
-			steps.set_current_operation({ cancel = function() finish(function() told({ is = "unclear", error_message = "the button was pressed, and it may still turn off" }) end) end })
+			steps.set_current_operation({ cancel = function() finish(function() told({ discriminator = "unclear", error_message = "the button was pressed, and it may still turn off" }) end) end })
 		end)
 	end
 

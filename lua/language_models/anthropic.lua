@@ -27,7 +27,7 @@ local STATUS = { rate_limit_error = 429, api_error = 500, timeout_error = 504, o
 local function object(fields)
 	--: is(fields, schema.Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 return function(options)
@@ -45,12 +45,12 @@ return function(options)
 				local parts = {}
 				--: is(parts, List(Json))
 				for k, part in ipairs(one.parts) do
-					if part.is == "text" then parts[k] = object({ type = "text", text = part.text })
+					if part.discriminator == "text" then parts[k] = object({ type = "text", text = part.text })
 					else parts[k] = object({ type = "image", source = object({ type = "base64", media_type = part.content_type, data = hash.base64(part.content) }) }) end
 				end
-				messages[i] = object({ role = one.by == "person" and "user" or "assistant", content = { is = "list", items = parts } })
+				messages[i] = object({ role = one.by == "person" and "user" or "assistant", content = { discriminator = "list", items = parts } })
 			end
-			return events.ask(how, { model = id, max_tokens = question.most_tokens or math.min(most, MOST_TOKENS), stream = true, system = question.instructions ~= "" and question.instructions or nil, messages = { is = "list", items = messages },
+			return events.ask(how, { model = id, max_tokens = question.most_tokens or math.min(most, MOST_TOKENS), stream = true, system = question.instructions ~= "" and question.instructions or nil, messages = { discriminator = "list", items = messages },
 				output_config = options.effort and object({ effort = options.effort }) or nil }, function(fields)
 				if fields.type == "error" then
 					local problem = schema.fields(fields.error)
@@ -70,7 +70,7 @@ return function(options)
 			--: is(after, String)
 			--: returns()
 			steps.set_current_operation(events.get_json(how, "/v1/models?limit=100" .. after, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				for _, one in ipairs(schema.items(result.value.data) or {}) do
 					local own = schema.fields(one)
 					local id = own and schema.text(own.id)

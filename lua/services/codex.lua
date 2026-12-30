@@ -33,7 +33,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -75,7 +75,7 @@ function M.write_Map_of_any(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
@@ -97,7 +97,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -124,7 +124,7 @@ function M.write_GitInfo(value)
 	if v2 ~= nil then fields.originUrl = M.write_text(v2) end
 	local v3 = value.sha
 	if v3 ~= nil then fields.sha = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_GitInfo(value)
 	--: is(value, Optional(Json))
@@ -149,7 +149,7 @@ function M.write_ThreadSectionAppearance(value)
 	if v1 ~= nil then fields.color = M.write_text(v1) end
 	local v2 = value.icon
 	if v2 ~= nil then fields.icon = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_ThreadSectionAppearance(value)
 	--: is(value, Optional(Json))
@@ -172,7 +172,7 @@ function M.write_ThreadSection(value)
 	if v1 ~= nil then fields.appearance = M.write_ThreadSectionAppearance(v1) end
 	fields.id = M.write_text(value.id)
 	fields.name = M.write_text(value.name)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_ThreadSection(value)
 	--: is(value, Optional(Json))
@@ -194,7 +194,7 @@ function M.write_MisalignmentSteer(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.message = M.write_text(value.message)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_MisalignmentSteer(value)
 	--: is(value, Optional(Json))
@@ -219,7 +219,7 @@ function M.write_MisalignmentErrorDetails(value)
 	if v3 ~= nil then fields.reviewTarget = M.write_text(v3) end
 	local v4 = value.steer
 	if v4 ~= nil then fields.steer = M.write_MisalignmentSteer(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_MisalignmentErrorDetails(value)
 	--: is(value, Optional(Json))
@@ -249,7 +249,7 @@ function M.write_TurnError(value)
 	fields.message = M.write_text(value.message)
 	local v4 = value.misalignment
 	if v4 ~= nil then fields.misalignment = M.write_MisalignmentErrorDetails(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_TurnError(value)
 	--: is(value, Optional(Json))
@@ -273,7 +273,7 @@ function M.write_List_of_any(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
@@ -309,7 +309,7 @@ function M.write_Turn(value)
 	local v8 = value.startedAt
 	if v8 ~= nil then fields.startedAt = M.write_number(v8) end
 	fields.status = M.write_text(value.status)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Turn(value)
 	--: is(value, Optional(Json))
@@ -343,7 +343,7 @@ function M.write_List_of_Turn(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Turn(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Turn(value)
 	--: is(value, Optional(Json))
@@ -408,7 +408,7 @@ function M.write_Thread(value)
 	if v26 ~= nil then fields.threadSource = M.write_text(v26) end
 	fields.turns = M.write_List_of_Turn(value.turns)
 	fields.updatedAt = M.write_number(value.updatedAt)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Thread(value)
 	--: is(value, Optional(Json))
@@ -494,7 +494,7 @@ function M.write_Thread_start_gives(value)
 	local v10 = value.serviceTier
 	if v10 ~= nil then fields.serviceTier = M.write_text(v10) end
 	fields.thread = M.write_Thread(value.thread)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Thread_start_gives(value)
 	--: is(value, Optional(Json))
@@ -536,7 +536,7 @@ function M.write_Settings(value)
 	fields.model = M.write_text(value.model)
 	local v3 = value.reasoning_effort
 	if v3 ~= nil then fields.reasoning_effort = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Settings(value)
 	--: is(value, Optional(Json))
@@ -559,7 +559,7 @@ function M.write_CollaborationMode(value)
 	--: is(fields, schema.Fields)
 	fields.mode = M.write_text(value.mode)
 	fields.settings = M.write_Settings(value.settings)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_CollaborationMode(value)
 	--: is(value, Optional(Json))
@@ -599,7 +599,7 @@ function M.write_Thread_resume_gives(value)
 	fields.thread = M.write_Thread(value.thread)
 	local v14 = value.turnsBackwardsCursor
 	if v14 ~= nil then fields.turnsBackwardsCursor = M.write_text(v14) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Thread_resume_gives(value)
 	--: is(value, Optional(Json))
@@ -657,7 +657,7 @@ function M.write_Thread_fork_gives(value)
 	local v10 = value.serviceTier
 	if v10 ~= nil then fields.serviceTier = M.write_text(v10) end
 	fields.thread = M.write_Thread(value.thread)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Thread_fork_gives(value)
 	--: is(value, Optional(Json))
@@ -700,7 +700,7 @@ function M.write_TurnToolOutput(value)
 	fields.output = M.write_any(value.output)
 	local v4 = value.retain
 	if v4 ~= nil then fields.retain = M.write_boolean(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_TurnToolOutput(value)
 	--: is(value, Optional(Json))
@@ -724,7 +724,7 @@ function M.write_Turn_start_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.turn = M.write_Turn(value.turn)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Turn_start_gives(value)
 	--: is(value, Optional(Json))
@@ -742,7 +742,7 @@ function M.write_Turn_steer_gives(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.turnId = M.write_text(value.turnId)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Turn_steer_gives(value)
 	--: is(value, Optional(Json))
@@ -793,7 +793,7 @@ function M.thread_start(connection, arguments, done, hearing)
 	local v15 = arguments.threadSource
 	if v15 ~= nil then own.threadSource = M.write_text(v15) end
 	return connection.call("thread/start", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Thread_start_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Thread_start_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -831,7 +831,7 @@ function M.thread_resume(connection, arguments, done, hearing)
 	if v12 ~= nil then own.serviceTier = M.write_text(v12) end
 	own.threadId = M.write_text(arguments.threadId)
 	return connection.call("thread/resume", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Thread_resume_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Thread_resume_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -873,7 +873,7 @@ function M.thread_fork(connection, arguments, done, hearing)
 	local v15 = arguments.threadSource
 	if v15 ~= nil then own.threadSource = M.write_text(v15) end
 	return connection.call("thread/fork", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Thread_fork_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Thread_fork_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -922,7 +922,7 @@ function M.turn_start(connection, arguments, done, hearing)
 	local v19 = arguments.turnTrigger
 	if v19 ~= nil then own.turnTrigger = M.write_text(v19) end
 	return connection.call("turn/start", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Turn_start_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Turn_start_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -940,7 +940,7 @@ function M.turn_steer(connection, arguments, done, hearing)
 	own.input = M.write_List_of_any(arguments.input)
 	own.threadId = M.write_text(arguments.threadId)
 	return connection.call("turn/steer", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Turn_steer_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Turn_steer_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -955,7 +955,7 @@ function M.turn_interrupt(connection, arguments, done, hearing)
 	own.threadId = M.write_text(arguments.threadId)
 	own.turnId = M.write_text(arguments.turnId)
 	return connection.call("turn/interrupt", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Map_of_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

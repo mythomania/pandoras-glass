@@ -43,7 +43,7 @@ function M.up_to(list, is_it)
 		local steps = results.create_operation_sequence()
 		local function look(result)
 			--: is(result, results.Result(results.ListPage(sessions.Entry)))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local left, is_there = {}, false
 			--: is(left, List(sessions.Entry))
 			for _, one in ipairs(result.value.items) do
@@ -89,20 +89,20 @@ function M.new(options)
 	local function state()
 		--: returns(sessions.State)
 		local why = ended
-		if why then return { is = "ended", why = why } end
+		if why then return { discriminator = "ended", why = why } end
 		if #open > 0 then
 			local all = {}
 			--: is(all, List(sessions.Wait))
 			for i, one in ipairs(open) do all[i] = one.wait end
-			return { is = "waiting", waits_for = all }
+			return { discriminator = "waiting", waits_for = all }
 		end
-		if is_working then return { is = "working" } end
-		return { is = "idle" }
+		if is_working then return { discriminator = "working" } end
+		return { discriminator = "idle" }
 	end
 	local function tell_state()
 		local now = state()
-		tell({ is = "state", state = now })
-		if now.is ~= "idle" and now.is ~= "ended" then return end
+		tell({ discriminator = "state", state = now })
+		if now.discriminator ~= "idle" and now.discriminator ~= "ended" then return end
 		local all = idle
 		idle = {}
 		for _, one in ipairs(all) do one(results.success_without_value) end
@@ -147,7 +147,7 @@ function M.new(options)
 			if one.key == key then
 				table.remove(open, i)
 				local request = one.request
-				if request then tell_watchers({ is = "settled", request = request }) end
+				if request then tell_watchers({ discriminator = "settled", request = request }) end
 				return tell_state()
 			end
 		end
@@ -169,7 +169,7 @@ function M.new(options)
 		return { cancel = function() end }
 	end
 
-	local session = { key = options.id, about = options.about, list_entries = function(told) return list(#entries, told) end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.on_event({ is = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
+	local session = { key = options.id, about = options.about, list_entries = function(told) return list(#entries, told) end, find_usage = options.find_usage, follow = function(follower) return follow(followers, follower, function(own) own.on_event({ discriminator = "state", state = state() }) end) end, talk = options.talk } --: is(session, sessions.Session)
 	known.session(options.id, session)
 
 	local requests = weak_map() --: is(requests, Map(sessions.Request, String))
@@ -177,7 +177,7 @@ function M.new(options)
 		return follow(watchers, follower, function(own)
 			for _, one in ipairs({ unpack(open) }) do
 				local request = one.request
-				if request then own.on_event({ is = "asked", request = request }) end
+				if request then own.on_event({ discriminator = "asked", request = request }) end
 			end
 		end)
 	end }, add = function(entry)
@@ -185,14 +185,14 @@ function M.new(options)
 		entries[#entries + 1] = entry
 		local id = known.entry_id(entry)
 		if id then places[id.id] = #entries end
-		tell({ is = "added", entry = entry })
+		tell({ discriminator = "added", entry = entry })
 	end, change = function(entry)
 		--: is(entry, sessions.Entry)
 		local id = known.entry_id(entry)
 		local place = id and places[id.id]
 		if place then entries[place] = entry end
-		tell({ is = "changed", entry = entry })
-	end, writing = function(is_thought, piece) tell({ is = "writing", is_thought = is_thought, piece = piece }) end, set_working = function(whether)
+		tell({ discriminator = "changed", entry = entry })
+	end, writing = function(is_thought, piece) tell({ discriminator = "writing", is_thought = is_thought, piece = piece }) end, set_working = function(whether)
 		if whether == is_working then return end
 		is_working = whether
 		if #open == 0 and not ended then tell_state() end
@@ -204,11 +204,11 @@ function M.new(options)
 		local request = { does = asking.asks_to, why = asking.asks_because, who_asks = asking.asked_by, is_same_as = function(other) return requests[other] == key end, hears_reason = asking.reason_is_heard,
 			ways_to_allow = ways, refuse = function(reason, told) return answered(key, told, function(said) asking.say_refusal(reason, said) end) end } --: is(request, sessions.Request)
 		requests[request] = key
-		open[#open + 1] = { key = key, wait = { is = "permission", does = asking.asks_to }, request = request }
-		tell_watchers({ is = "asked", request = request })
+		open[#open + 1] = { key = key, wait = { discriminator = "permission", does = asking.asks_to }, request = request }
+		tell_watchers({ discriminator = "asked", request = request })
 		tell_state()
 	end, ask_question = function(key, questions, answer, decline)
-		open[#open + 1] = { key = key, wait = { is = "question", questions = questions, answer = function(answers, told)
+		open[#open + 1] = { key = key, wait = { discriminator = "question", questions = questions, answer = function(answers, told)
 			if #answers ~= #questions then return results.deliver_later(tools, told, results.failed("there are " .. #questions .. " questions, and " .. #answers .. " answers")) end
 			return answered(key, told, function(said) answer(answers, said) end)
 		end, decline_to_answer = decline and function(told) return answered(key, told, decline) end } }
@@ -220,11 +220,11 @@ function M.new(options)
 		open = {}
 		for _, one in ipairs(all) do
 			local request = one.request
-			if request then tell_watchers({ is = "settled", request = request }) end
+			if request then tell_watchers({ discriminator = "settled", request = request }) end
 		end
 		tell_state()
 	end, is_ended = function() return ended ~= nil end, wait_until_idle = function(told)
-		local now = state().is
+		local now = state().discriminator
 		if now == "idle" or now == "ended" then return results.deliver_later(tools, told, results.success_without_value) end
 		idle[#idle + 1] = told
 		return { cancel = function() end }

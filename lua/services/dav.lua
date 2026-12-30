@@ -74,7 +74,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -116,7 +116,7 @@ function M.write_Map_of_any(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	for name, one in pairs(value) do fields[name] = M.write_any(one) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Map_of_any(value)
 	--: is(value, Optional(Json))
@@ -138,7 +138,7 @@ function M.write_List_of_any(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
@@ -167,7 +167,7 @@ function M.write_Propfind_propfind(value)
 	if v3 ~= nil then fields.include = M.write_Map_of_any(v3) end
 	local v4 = value.prop
 	if v4 ~= nil then fields.prop = M.write_List_of_any(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Propfind_propfind(value)
 	--: is(value, Optional(Json))
@@ -191,7 +191,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -216,7 +216,7 @@ function M.write_DAV_lockscope(value)
 	if v1 ~= nil then fields.exclusive = M.write_Map_of_any(v1) end
 	local v2 = value.shared
 	if v2 ~= nil then fields.shared = M.write_Map_of_any(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_lockscope(value)
 	--: is(value, Optional(Json))
@@ -236,7 +236,7 @@ function M.write_DAV_locktype(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.write = M.write_Map_of_any(value.write)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_locktype(value)
 	--: is(value, Optional(Json))
@@ -254,7 +254,7 @@ function M.write_DAV_locktoken(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_locktoken(value)
 	--: is(value, Optional(Json))
@@ -272,7 +272,7 @@ function M.write_DAV_lockroot(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_lockroot(value)
 	--: is(value, Optional(Json))
@@ -299,7 +299,7 @@ function M.write_DAV_activelock(value)
 	local v6 = value.locktoken
 	if v6 ~= nil then fields.locktoken = M.write_DAV_locktoken(v6) end
 	fields.lockroot = M.write_DAV_lockroot(value.lockroot)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_activelock(value)
 	--: is(value, Optional(Json))
@@ -329,7 +329,7 @@ function M.write_List_of_DAV_activelock(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_activelock(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_DAV_activelock(value)
 	--: is(value, Optional(Json))
@@ -352,7 +352,7 @@ function M.write_DAV_lockdiscovery(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.activelock
 	if v1 ~= nil then fields.activelock = M.write_List_of_DAV_activelock(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_lockdiscovery(value)
 	--: is(value, Optional(Json))
@@ -371,7 +371,7 @@ function M.write_DAV_lockentry(value)
 	--: is(fields, schema.Fields)
 	fields.lockscope = M.write_DAV_lockscope(value.lockscope)
 	fields.locktype = M.write_DAV_locktype(value.locktype)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_lockentry(value)
 	--: is(value, Optional(Json))
@@ -391,7 +391,7 @@ function M.write_List_of_DAV_lockentry(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_lockentry(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_DAV_lockentry(value)
 	--: is(value, Optional(Json))
@@ -414,7 +414,7 @@ function M.write_DAV_supportedlock(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.lockentry
 	if v1 ~= nil then fields.lockentry = M.write_List_of_DAV_lockentry(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_supportedlock(value)
 	--: is(value, Optional(Json))
@@ -434,7 +434,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_prop(value)
 	fields.name = M.write_text(value.name)
 	local v2 = value.novalue
 	if v2 ~= nil then fields.novalue = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_prop(value)
 	--: is(value, Optional(Json))
@@ -454,7 +454,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_caldav_prop(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_prop(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop(value)
 	--: is(value, Optional(Json))
@@ -476,7 +476,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_comp(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp(value)
 	--: is(value, Optional(Json))
@@ -506,7 +506,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_comp(value)
 	local v4 = value.comp
 	if v4 ~= nil then fields.comp = M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp(v4) end
 	fields.name = M.write_text(value.name)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_comp(value)
 	--: is(value, Optional(Json))
@@ -533,7 +533,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set(
 	--: is(fields, schema.Fields)
 	local v1 = value.comp
 	if v1 ~= nil then fields.comp = M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_supported_calendar_component_set(value)
 	--: is(value, Optional(Json))
@@ -556,7 +556,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	if v2 ~= nil then fields.version = M.write_text(v2) end
 	local v3 = value[""]
 	if v3 ~= nil then fields[""] = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	--: is(value, Optional(Json))
@@ -578,7 +578,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_calendar_data(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value)
 	--: is(value, Optional(Json))
@@ -600,7 +600,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_supported_calendar_data(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["calendar-data"] = M.write_List_of_Urn_ietf_params_xml_ns_caldav_calendar_data(value["calendar-data"])
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_supported_calendar_data(value)
 	--: is(value, Optional(Json))
@@ -619,7 +619,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_calendar_home_set(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.href
 	if v1 ~= nil then fields.href = M.write_List_of_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_calendar_home_set(value)
 	--: is(value, Optional(Json))
@@ -638,7 +638,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_supported_collation_set(value)
 	--: is(fields, schema.Fields)
 	local v1 = value["supported-collation"]
 	if v1 ~= nil then fields["supported-collation"] = M.write_List_of_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_supported_collation_set(value)
 	--: is(value, Optional(Json))
@@ -659,7 +659,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	if v1 ~= nil then fields["content-type"] = M.write_text(v1) end
 	local v2 = value.version
 	if v2 ~= nil then fields.version = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	--: is(value, Optional(Json))
@@ -679,7 +679,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_address_data_type(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value)
 	--: is(value, Optional(Json))
@@ -701,7 +701,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_supported_address_data(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["address-data-type"] = M.write_List_of_Urn_ietf_params_xml_ns_carddav_address_data_type(value["address-data-type"])
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_supported_address_data(value)
 	--: is(value, Optional(Json))
@@ -720,7 +720,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_addressbook_home_set(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.href
 	if v1 ~= nil then fields.href = M.write_List_of_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_addressbook_home_set(value)
 	--: is(value, Optional(Json))
@@ -738,7 +738,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_principal_address(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_principal_address(value)
 	--: is(value, Optional(Json))
@@ -761,7 +761,7 @@ function M.write_DAV_resourcetype(value)
 	if v2 ~= nil then fields.calendar = M.write_Map_of_any(v2) end
 	local v3 = value.addressbook
 	if v3 ~= nil then fields.addressbook = M.write_Map_of_any(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_resourcetype(value)
 	--: is(value, Optional(Json))
@@ -784,7 +784,7 @@ function M.write_DAV_current_user_principal(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.href
 	if v1 ~= nil then fields.href = M.write_text(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_current_user_principal(value)
 	--: is(value, Optional(Json))
@@ -807,7 +807,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_address_data(value)
 	if v2 ~= nil then fields.version = M.write_text(v2) end
 	local v3 = value[""]
 	if v3 ~= nil then fields[""] = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_address_data(value)
 	--: is(value, Optional(Json))
@@ -886,7 +886,7 @@ function M.write_DAV_prop(value)
 	if v28 ~= nil then fields["calendar-data"] = M.write_Urn_ietf_params_xml_ns_caldav_calendar_data(v28) end
 	local v29 = value["address-data"]
 	if v29 ~= nil then fields["address-data"] = M.write_Urn_ietf_params_xml_ns_carddav_address_data(v29) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_prop(value)
 	--: is(value, Optional(Json))
@@ -965,7 +965,7 @@ function M.write_DAV_propstat(value)
 	if v3 ~= nil then fields.error = M.write_Map_of_any(v3) end
 	local v4 = value.responsedescription
 	if v4 ~= nil then fields.responsedescription = M.write_text(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_propstat(value)
 	--: is(value, Optional(Json))
@@ -989,7 +989,7 @@ function M.write_List_of_DAV_propstat(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_propstat(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_DAV_propstat(value)
 	--: is(value, Optional(Json))
@@ -1011,7 +1011,7 @@ function M.write_DAV_location(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.href = M.write_text(value.href)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_location(value)
 	--: is(value, Optional(Json))
@@ -1040,7 +1040,7 @@ function M.write_DAV_response(value)
 	if v5 ~= nil then fields.responsedescription = M.write_text(v5) end
 	local v6 = value.location
 	if v6 ~= nil then fields.location = M.write_DAV_location(v6) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_response(value)
 	--: is(value, Optional(Json))
@@ -1068,7 +1068,7 @@ function M.write_List_of_DAV_response(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_response(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_DAV_response(value)
 	--: is(value, Optional(Json))
@@ -1095,7 +1095,7 @@ function M.write_DAV_multistatus(value)
 	if v2 ~= nil then fields.responsedescription = M.write_text(v2) end
 	local v3 = value["sync-token"]
 	if v3 ~= nil then fields["sync-token"] = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_multistatus(value)
 	--: is(value, Optional(Json))
@@ -1120,7 +1120,7 @@ function M.write_Get_gives(value)
 	if v1 ~= nil then fields.etag = M.write_text(v1) end
 	local v2 = value.content
 	if v2 ~= nil then fields.content = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Get_gives(value)
 	--: is(value, Optional(Json))
@@ -1149,7 +1149,7 @@ function M.write_Put_gives(value)
 	if v4 ~= nil then fields.length = M.write_text(v4) end
 	local v5 = value["content-type"]
 	if v5 ~= nil then fields["content-type"] = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Put_gives(value)
 	--: is(value, Optional(Json))
@@ -1175,7 +1175,7 @@ function M.write_DAV_set(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.prop = M.write_DAV_prop(value.prop)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_set(value)
 	--: is(value, Optional(Json))
@@ -1193,7 +1193,7 @@ function M.write_List_of_DAV_set(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_DAV_set(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_DAV_set(value)
 	--: is(value, Optional(Json))
@@ -1215,7 +1215,7 @@ function M.write_DAV_mkcol(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.set = M.write_List_of_DAV_set(value.set)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_DAV_mkcol(value)
 	--: is(value, Optional(Json))
@@ -1242,7 +1242,7 @@ function M.write_Mkcol_gives(value)
 	if v4 ~= nil then fields.length = M.write_text(v4) end
 	local v5 = value["content-type"]
 	if v5 ~= nil then fields["content-type"] = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Mkcol_gives(value)
 	--: is(value, Optional(Json))
@@ -1272,7 +1272,7 @@ function M.write_Sync_collection_sync_collection(value)
 	local v3 = value.limit
 	if v3 ~= nil then fields.limit = M.write_any(v3) end
 	fields.prop = M.write_List_of_any(value.prop)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Sync_collection_sync_collection(value)
 	--: is(value, Optional(Json))
@@ -1296,7 +1296,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_mkcalendar(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.set = M.write_DAV_set(value.set)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_mkcalendar(value)
 	--: is(value, Optional(Json))
@@ -1323,7 +1323,7 @@ function M.write_Mkcalendar_gives(value)
 	if v4 ~= nil then fields.length = M.write_text(v4) end
 	local v5 = value["content-type"]
 	if v5 ~= nil then fields["content-type"] = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Mkcalendar_gives(value)
 	--: is(value, Optional(Json))
@@ -1352,7 +1352,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_time_range(value)
 	if v1 ~= nil then fields.start = M.write_text(v1) end
 	local v2 = value["end"]
 	if v2 ~= nil then fields["end"] = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_time_range(value)
 	--: is(value, Optional(Json))
@@ -1377,7 +1377,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_text_match(value)
 	if v2 ~= nil then fields["negate-condition"] = M.write_text(v2) end
 	local v3 = value[""]
 	if v3 ~= nil then fields[""] = M.write_text(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_text_match(value)
 	--: is(value, Optional(Json))
@@ -1403,7 +1403,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	local v2 = value["text-match"]
 	if v2 ~= nil then fields["text-match"] = M.write_Urn_ietf_params_xml_ns_caldav_text_match(v2) end
 	fields.name = M.write_text(value.name)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	--: is(value, Optional(Json))
@@ -1425,7 +1425,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_param_filter(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_param_filter(value)
 	--: is(value, Optional(Json))
@@ -1455,7 +1455,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	local v4 = value["param-filter"]
 	if v4 ~= nil then fields["param-filter"] = M.write_List_of_Urn_ietf_params_xml_ns_caldav_param_filter(v4) end
 	fields.name = M.write_text(value.name)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	--: is(value, Optional(Json))
@@ -1481,7 +1481,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_prop_filter(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_prop_filter(value)
 	--: is(value, Optional(Json))
@@ -1503,7 +1503,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	--: is(value, Optional(Json))
@@ -1533,7 +1533,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	local v4 = value["comp-filter"]
 	if v4 ~= nil then fields["comp-filter"] = M.write_List_of_Urn_ietf_params_xml_ns_caldav_comp_filter(v4) end
 	fields.name = M.write_text(value.name)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_comp_filter(value)
 	--: is(value, Optional(Json))
@@ -1559,7 +1559,7 @@ function M.write_Urn_ietf_params_xml_ns_caldav_filter(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields["comp-filter"] = M.write_Urn_ietf_params_xml_ns_caldav_comp_filter(value["comp-filter"])
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_caldav_filter(value)
 	--: is(value, Optional(Json))
@@ -1585,7 +1585,7 @@ function M.write_Calendar_query_calendar_query(value)
 	fields.filter = M.write_Urn_ietf_params_xml_ns_caldav_filter(value.filter)
 	local v5 = value.timezone
 	if v5 ~= nil then fields.timezone = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Calendar_query_calendar_query(value)
 	--: is(value, Optional(Json))
@@ -1617,7 +1617,7 @@ function M.write_Calendar_multiget_calendar_multiget(value)
 	local v3 = value.prop
 	if v3 ~= nil then fields.prop = M.write_List_of_any(v3) end
 	fields.href = M.write_List_of_text(value.href)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Calendar_multiget_calendar_multiget(value)
 	--: is(value, Optional(Json))
@@ -1648,7 +1648,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	if v3 ~= nil then fields["match-type"] = M.write_text(v3) end
 	local v4 = value[""]
 	if v4 ~= nil then fields[""] = M.write_text(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, Optional(Json))
@@ -1672,7 +1672,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_text_match(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_text_match(value)
 	--: is(value, Optional(Json))
@@ -1698,7 +1698,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	local v2 = value["text-match"]
 	if v2 ~= nil then fields["text-match"] = M.write_Urn_ietf_params_xml_ns_carddav_text_match(v2) end
 	fields.name = M.write_text(value.name)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	--: is(value, Optional(Json))
@@ -1720,7 +1720,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_param_filter(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_param_filter(value)
 	--: is(value, Optional(Json))
@@ -1750,7 +1750,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	fields.name = M.write_text(value.name)
 	local v5 = value.test
 	if v5 ~= nil then fields.test = M.write_text(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	--: is(value, Optional(Json))
@@ -1776,7 +1776,7 @@ function M.write_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Urn_ietf_params_xml_ns_carddav_prop_filter(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(value)
 	--: is(value, Optional(Json))
@@ -1801,7 +1801,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_filter(value)
 	if v1 ~= nil then fields["prop-filter"] = M.write_List_of_Urn_ietf_params_xml_ns_carddav_prop_filter(v1) end
 	local v2 = value.test
 	if v2 ~= nil then fields.test = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_filter(value)
 	--: is(value, Optional(Json))
@@ -1821,7 +1821,7 @@ function M.write_Urn_ietf_params_xml_ns_carddav_limit(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.nresults = M.write_text(value.nresults)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Urn_ietf_params_xml_ns_carddav_limit(value)
 	--: is(value, Optional(Json))
@@ -1847,7 +1847,7 @@ function M.write_Addressbook_query_addressbook_query(value)
 	fields.filter = M.write_Urn_ietf_params_xml_ns_carddav_filter(value.filter)
 	local v5 = value.limit
 	if v5 ~= nil then fields.limit = M.write_Urn_ietf_params_xml_ns_carddav_limit(v5) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Addressbook_query_addressbook_query(value)
 	--: is(value, Optional(Json))
@@ -1879,7 +1879,7 @@ function M.write_Addressbook_multiget_addressbook_multiget(value)
 	local v3 = value.prop
 	if v3 ~= nil then fields.prop = M.write_List_of_any(v3) end
 	fields.href = M.write_List_of_text(value.href)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Addressbook_multiget_addressbook_multiget(value)
 	--: is(value, Optional(Json))
@@ -1911,7 +1911,7 @@ function M.propfind(connection, arguments, done, hearing)
 	if v2 ~= nil then own.depth = M.write_text(v2) end
 	own.propfind = M.write_Propfind_propfind(arguments.propfind)
 	return connection.call("propfind", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -1930,7 +1930,7 @@ function M.get(connection, arguments, done, hearing)
 	local v3 = arguments["if-none-match"]
 	if v3 ~= nil then own["if-none-match"] = M.write_text(v3) end
 	return connection.call("get", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Get_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Get_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -1954,7 +1954,7 @@ function M.put(connection, arguments, done, hearing)
 	if v5 ~= nil then own["if"] = M.write_text(v5) end
 	own.content = M.write_text(arguments.content)
 	return connection.call("put", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Put_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Put_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -1973,7 +1973,7 @@ function M.mkcol(connection, arguments, done, hearing)
 	local v3 = arguments.mkcol
 	if v3 ~= nil then own.mkcol = M.write_DAV_mkcol(v3) end
 	return connection.call("mkcol", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Mkcol_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Mkcol_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -1992,7 +1992,7 @@ function M.delete(connection, arguments, done, hearing)
 	local v3 = arguments["if"]
 	if v3 ~= nil then own["if"] = M.write_text(v3) end
 	return connection.call("delete", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2013,7 +2013,7 @@ function M.move(connection, arguments, done, hearing)
 	local v5 = arguments["if"]
 	if v5 ~= nil then own["if"] = M.write_text(v5) end
 	return connection.call("move", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2029,7 +2029,7 @@ function M.sync_collection(connection, arguments, done, hearing)
 	own.href = M.write_text(arguments.href)
 	own["sync-collection"] = M.write_Sync_collection_sync_collection(arguments["sync-collection"])
 	return connection.call("sync-collection", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2045,7 +2045,7 @@ function M.mkcalendar(connection, arguments, done, hearing)
 	own.href = M.write_text(arguments.href)
 	own.mkcalendar = M.write_Urn_ietf_params_xml_ns_caldav_mkcalendar(arguments.mkcalendar)
 	return connection.call("mkcalendar", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Mkcalendar_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Mkcalendar_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2063,7 +2063,7 @@ function M.calendar_query(connection, arguments, done, hearing)
 	if v2 ~= nil then own.depth = M.write_text(v2) end
 	own["calendar-query"] = M.write_Calendar_query_calendar_query(arguments["calendar-query"])
 	return connection.call("calendar-query", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2079,7 +2079,7 @@ function M.calendar_multiget(connection, arguments, done, hearing)
 	own.href = M.write_text(arguments.href)
 	own["calendar-multiget"] = M.write_Calendar_multiget_calendar_multiget(arguments["calendar-multiget"])
 	return connection.call("calendar-multiget", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2097,7 +2097,7 @@ function M.addressbook_query(connection, arguments, done, hearing)
 	if v2 ~= nil then own.depth = M.write_text(v2) end
 	own["addressbook-query"] = M.write_Addressbook_query_addressbook_query(arguments["addressbook-query"])
 	return connection.call("addressbook-query", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -2113,7 +2113,7 @@ function M.addressbook_multiget(connection, arguments, done, hearing)
 	own.href = M.write_text(arguments.href)
 	own["addressbook-multiget"] = M.write_Addressbook_multiget_addressbook_multiget(arguments["addressbook-multiget"])
 	return connection.call("addressbook-multiget", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_DAV_multistatus(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

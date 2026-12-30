@@ -39,7 +39,7 @@ end
 local function entry_in(steps, folder, name, fail, next_)
 	--: is(steps, results.OperationSequence); is(folder, folders.Folder); is(name, String); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Optional(folders.Entry) }, {}))
 	--: returns()
-	steps.set_current_operation(folder.find_one(name, function(found) if found.is == "done" then next_(found.value) else fail(found) end end))
+	steps.set_current_operation(folder.find_one(name, function(found) if found.discriminator == "done" then next_(found.value) else fail(found) end end))
 end
 
 -- The folder with this path. next_(nil): there is none, and it wasn't to be made.
@@ -54,13 +54,13 @@ local function folder_at(steps, outer, path, is_made, fail, next_)
 		if not name then return next_(at) end
 		entry_in(steps, at, name, fail, function(entry)
 			if entry then
-				if entry.is == "folder" then return go(entry, i + 1) end
+				if entry.discriminator == "folder" then return go(entry, i + 1) end
 				return fail(results.failed(name .. " isn't a folder"))
 			end
 			if not is_made then return next_(nil) end
 			local add = at.add_folder
 			if not add then return fail(results.failed("folders can't be created there")) end
-			steps.set_current_operation(add(name, function(added) if added.is == "done" then go(added.value, i + 1) else fail(added) end end))
+			steps.set_current_operation(add(name, function(added) if added.discriminator == "done" then go(added.value, i + 1) else fail(added) end end))
 		end)
 	end
 	go(outer, 1)
@@ -71,7 +71,7 @@ local function file_at(steps, outer, path, fail, next_)
 	--: returns()
 	folder_at(steps, outer, paths.folder(path), false, fail, function(folder)
 		if not folder then return next_(nil) end
-		entry_in(steps, folder, paths.name(path), fail, function(entry) if entry and entry.is == "file" then next_(entry) else next_(nil) end end)
+		entry_in(steps, folder, paths.name(path), fail, function(entry) if entry and entry.discriminator == "file" then next_(entry) else next_(nil) end end)
 	end)
 end
 
@@ -89,7 +89,7 @@ function M.read(tools, folder, wanted, told)
 		file_at(steps, folder, path, told, function(placed)
 			if not placed then return go_on() end
 			steps.set_current_operation(placed.file.read(function(content)
-				if content.is ~= "done" then return told(content) end
+				if content.discriminator ~= "done" then return told(content) end
 				all[path] = content.value
 				go_on()
 			end))
@@ -103,18 +103,18 @@ function M.unfinished(tools, folder, name)
 	--: is(tools, results.EventLoop); is(folder, folders.Folder); is(name, String)
 	--: returns(kepts.Unfinished)
 	return { read = function(told)
-		return M.read(tools, folder, { name }, function(result) if result.is == "done" then told(results.success(result.value[name] or "")) else told(result) end end)
+		return M.read(tools, folder, { name }, function(result) if result.discriminator == "done" then told(results.success(result.value[name] or "")) else told(result) end end)
 	end, write = function(text, told)
 		local steps = results.create_operation_sequence()
 		file_at(steps, folder, name, told, function(placed)
 			if not placed then
 				local add, new = folder.add_file, { name = name, content = text } --: is(new, folders.NewFile)
 				if not add then return told(results.failed("nothing can be added there")) end
-				return steps.set_current_operation(add(new, function(added) if added.is == "done" then told(results.success_without_value) else told(added) end end))
+				return steps.set_current_operation(add(new, function(added) if added.discriminator == "done" then told(results.success_without_value) else told(added) end end))
 			end
 			local replace = placed.file.replace
 			if not replace then return told(results.failed(name .. " can't be replaced")) end
-			steps.set_current_operation(replace(text, function(done) if done.is == "done" then told(results.success_without_value) else told(done) end end))
+			steps.set_current_operation(replace(text, function(done) if done.discriminator == "done" then told(results.success_without_value) else told(done) end end))
 		end)
 		return steps.operation
 	end }
@@ -135,12 +135,12 @@ function M.create_notebook_backend(options)
 			--: returns()
 			local path = table.remove(left)
 			if not path then return next_(all, files) end
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			local folder = all[path]
 			steps.set_current_operation(results.list_all(folder and folder.list or outer.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then
-					if path ~= "" and listed.is == "failed" then
+				if listed.discriminator ~= "done" then
+					if path ~= "" and listed.discriminator == "failed" then
 						-- It has gone since, or it can't be read; saying that there is nothing would be wrong.
 						return fail(results.failed(path .. ": " .. listed.error_message))
 					end
@@ -149,8 +149,8 @@ function M.create_notebook_backend(options)
 				for _, entry in ipairs(listed.value) do
 					local own = paths.join(path, entry.name)
 					if options.is_hidden(own) then continue
-					elseif entry.is == "folder" then all[own], left[#left + 1] = entry, own
-					elseif entry.is == "file" then files[own] = entry
+					elseif entry.discriminator == "folder" then all[own], left[#left + 1] = entry, own
+					elseif entry.discriminator == "file" then files[own] = entry
 					else continue end
 				end
 				go_on()
@@ -167,7 +167,7 @@ function M.create_notebook_backend(options)
 			if not folder then return fail(results.failed("there is no such folder")) end
 			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local taken = {}
 				--: is(taken, Set(String))
 				for _, entry in ipairs(listed.value) do taken[keepings.folded(entry.name)] = true end
@@ -184,7 +184,7 @@ function M.create_notebook_backend(options)
 		--: returns()
 		local add_file, new = folder.add_file, { name = name, content = content } --: is(new, folders.NewFile)
 		if not add_file then return fail(results.failed("files can't be added there")) end
-		steps.set_current_operation(add_file(new, function(added) if added.is == "done" then next_() else fail(added) end end))
+		steps.set_current_operation(add_file(new, function(added) if added.discriminator == "done" then next_() else fail(added) end end))
 	end
 
 	local function move(steps, placed, folder, name, fail, next_)
@@ -192,7 +192,7 @@ function M.create_notebook_backend(options)
 		--: returns()
 		local move_to = placed.move_to
 		if not move_to then return fail(results.failed("files can't be moved there")) end
-		steps.set_current_operation(move_to({ folder = folder, name = name }, function(moved) if moved.is == "done" then next_(moved.value) else fail(moved) end end))
+		steps.set_current_operation(move_to({ folder = folder, name = name }, function(moved) if moved.discriminator == "done" then next_(moved.value) else fail(moved) end end))
 	end
 
 	local function write(change, told)
@@ -211,14 +211,14 @@ function M.create_notebook_backend(options)
 		file_at(steps, outer, key, told, function(placed)
 			if not placed then return told(results.failed("it no longer exists")) end
 			steps.set_current_operation(placed.file.read(function(content)
-				if content.is ~= "done" then return told(content) end
+				if content.discriminator ~= "done" then return told(content) end
 				if content.value ~= before then return told(results.failed(CHANGED)) end
 				if not after then
 					local trash = options.trash
 					if trash then return free_place(steps, paths.join(trash, paths.name(key)), told, function(folder, name) move(steps, placed, folder, name, told, function() told(results.success(keepings.create_write_result(""))) end) end) end
 					local remove = placed.remove
 					if not remove then return told(results.failed("files can't be removed there")) end
-					return steps.set_current_operation(remove(function(removed) if removed.is == "done" then told(results.success(keepings.create_write_result(""))) else told(removed) end end))
+					return steps.set_current_operation(remove(function(removed) if removed.discriminator == "done" then told(results.success(keepings.create_write_result(""))) else told(removed) end end))
 				end
 				local function replace(at, path, fail)
 					--: is(at, folders.PlacedFile); is(path, String); is(fail, Function({ results.ErrorResult }, {}))
@@ -226,7 +226,7 @@ function M.create_notebook_backend(options)
 					if after == before then return told(results.success(keepings.create_write_result(path))) end
 					local own = at.file.replace
 					if not own then return fail(results.failed((at.count_places or 1) > 1 and "this file has several hard links, and only this one would be changed" or "this file can't be changed")) end
-					steps.set_current_operation(own(after, function(done) if done.is == "done" then told(results.success(keepings.create_write_result(path))) else fail(done) end end))
+					steps.set_current_operation(own(after, function(done) if done.discriminator == "done" then told(results.success(keepings.create_write_result(path))) else fail(done) end end))
 				end
 				if not new_key or new_key == key then return replace(placed, key, told) end
 				folder_at(steps, outer, paths.folder(new_key), true, told, function(folder)
@@ -235,7 +235,7 @@ function M.create_notebook_backend(options)
 						replace(moved, new_key, function(trouble)
 							folder_at(steps, outer, paths.folder(key), true, told, function(back)
 								if not back then return told(trouble) end
-								move(steps, moved, back, paths.name(key), function(no) told({ is = "unclear", error_message = results.error_message_from_result(trouble) .. ", and it stays at " .. new_key .. ": " .. results.error_message_from_result(no) }) end, function() told(trouble) end)
+								move(steps, moved, back, paths.name(key), function(no) told({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. ", and it stays at " .. new_key .. ": " .. results.error_message_from_result(no) }) end, function() told(trouble) end)
 							end)
 						end)
 					end)
@@ -298,7 +298,7 @@ function M.create_notebook_backend(options)
 			-- What fails is a folder that went while it was looked at; what is heard next says so.
 			look(steps, function(trouble)
 				if is_over then return end
-				if trouble.is == "failed" then over() else told(trouble) end
+				if trouble.discriminator == "failed" then over() else told(trouble) end
 			end, function(all)
 				if is_over then return end
 				for path, one in pairs(followed) do
@@ -323,13 +323,13 @@ function M.create_notebook_backend(options)
 								--: is(entry, Optional(folders.Entry)); is(is_known, Boolean)
 								--: returns()
 								if is_over then return end
-								if is_known and not followed[own] and not (entry and entry.is == "folder") then return tell(own) end
+								if is_known and not followed[own] and not (entry and entry.discriminator == "folder") then return tell(own) end
 								-- With a folder, all that is in it comes or goes.
 								tell(nil)
 								follow_all()
 							end
 							if not inner or followed[own] then return hear(nil, false) end
-							steps.set_current_operation(inner.find_one(name, function(found) if found.is == "done" then hear(found.value, true) else hear(nil, false) end end))
+							steps.set_current_operation(inner.find_one(name, function(found) if found.discriminator == "done" then hear(found.value, true) else hear(nil, false) end end))
 						end, interrupted = function(why)
 							-- Another that can't be followed any more is one that is gone.
 							if path == "" then told(results.failed(why)) else follow_all() end

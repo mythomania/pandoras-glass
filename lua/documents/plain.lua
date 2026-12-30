@@ -25,9 +25,9 @@ local function language_of(language)
 			--: returns()
 			local own = source.texts(1, reading.marks)
 			own.add(text:sub(from + 1, to), from, to, true, "")
-			local block = { is = "paragraph", text = own.text(), marks = own.marks }
+			local block = { discriminator = "paragraph", text = own.text(), marks = own.marks }
 			--: is(block, documents.TextBlock)
-			if language then block = { is = "code", text = own.text(), marks = own.marks, language = language } end
+			if language then block = { discriminator = "code", text = own.text(), marks = own.marks, language = language } end
 			reading.texts[block] = own.place("text", from, "")
 			reading.blocks[#reading.blocks + 1] = block
 			-- What separates it from the one before is its own.
@@ -93,8 +93,8 @@ function M.writer(tools)
 		--: is(losses, List(results.DataLoss)); is(texts, List(String))
 		for _, one in ipairs(documents.texts(new.blocks)) do
 			texts[#texts + 1] = one.text
-			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { lost_item_description = "the " .. mark.is, content = one.text:sub(mark.from_byte + 1, mark.to_byte), reason = "a text alone has no marks" } end
-			if one.is == "heading" then losses[#losses + 1] = { lost_item_description = "that something is a heading", content = one.text, reason = "a text alone has none" } else continue end
+			for _, mark in ipairs(one.marks) do losses[#losses + 1] = { lost_item_description = "the " .. mark.discriminator, content = one.text:sub(mark.from_byte + 1, mark.to_byte), reason = "a text alone has no marks" } end
+			if one.discriminator == "heading" then losses[#losses + 1] = { lost_item_description = "that something is a heading", content = one.text, reason = "a text alone has none" } else continue end
 		end
 		return results.deliver_later(tools, told, results.with_losses(table.concat(texts, "\n\n") .. "\n", losses))
 	end }

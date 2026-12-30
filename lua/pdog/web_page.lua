@@ -57,18 +57,18 @@ local AT, REMOVED = "shared", "removed"
 local function without_paths(value, name_of)
 	--: is(value, Json); is(name_of, Function({ String }, { String }))
 	--: returns(Json)
-	if type(value) ~= "table" or value.is ~= "object" then return value end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return value end
 	local own = {} --: is(own, Map(String, Json))
 	for name, one in pairs(value.fields) do
-		local path = name == "background_picture" and type(one) == "table" and one.is == "object" and one.fields.path or nil
-		if type(path) == "string" and type(one) == "table" and one.is == "object" then
+		local path = name == "background_picture" and type(one) == "table" and one.discriminator == "object" and one.fields.path or nil
+		if type(path) == "string" and type(one) == "table" and one.discriminator == "object" then
 			local fields = {} --: is(fields, Map(String, Json))
 			for key, each in pairs(one.fields) do fields[key] = each end
 			fields.path = name_of(path)
-			own[name] = { is = "object", fields = fields }
+			own[name] = { discriminator = "object", fields = fields }
 		else own[name] = without_paths(one, name_of) end
 	end
-	return { is = "object", fields = own }
+	return { discriminator = "object", fields = own }
 end
 
 -- Only what a page can use. Not the settings for single things, because these contain paths, also of things that the device can't access.
@@ -81,13 +81,13 @@ local function look_for_page(all, name_of)
 		--: is(from, String); is(is_kept, Function({ String }, { Boolean }))
 		--: returns()
 		local value, own = all[from], {} --: is(own, Map(String, Json))
-		for name, one in pairs(type(value) == "table" and value.is == "object" and value.fields or {}) do if is_kept(name) then own[name] = without_paths(one, name_of) end end
-		out[from] = { is = "object", fields = own }
+		for name, one in pairs(type(value) == "table" and value.discriminator == "object" and value.fields or {}) do if is_kept(name) then own[name] = without_paths(one, name_of) end end
+		out[from] = { discriminator = "object", fields = own }
 	end
 	only("appearance", function(name) return name ~= "by_path" end)
 	only("default_view", function() return true end)
 	only("sound", function() return true end)
-	return json.write_any({ is = "object", fields = out })
+	return json.write_any({ discriminator = "object", fields = out })
 end
 
 function M.serve(o)
@@ -123,7 +123,7 @@ function M.serve(o)
 		if one and one.shows then at = AT .. one.shows end
 		local scripts = {} --: is(scripts, List(String))
 		if one then scripts[1] = files:address("pdog.js") end
-		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { kind = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
+		return pages.html({ title = "Pandora's Glass", style_sheet = {}, top = {}, main = { discriminator = "text", key = "loading", text = one and "Loading…" or trouble or "", live = "status" } }, { language = "en", rtl = false, rows = 0,
 			styles = { files:address("base.css") }, scripts = scripts, initial_data_json = '{"look":' .. json.text(look) .. ',"begins":' .. json.any_text(at) .. ',"name":' .. json.any_text(one and one.name or "") .. ',"can_change":' .. (one and one.can_change and "true" or "false") .. ',"can_arrange":' .. (one and one.files and "true" or "false") .. ',"has_models":' .. (one and one.models and "true" or "false") .. "}" })
 	end
 	handing, why = o.web:hand_out({ name = "pdog", port = o.port, listen_addresses = o.places, devices = o.devices, save_devices = o.keep, origins = function(port)

@@ -75,7 +75,7 @@ return function(o)
 			if not text_files.is_text(content) then return told(nil) end
 		end
 		one.reader.read({ content = content, format = one.format }, function(result)
-			if result.is ~= "done" or #result.value.value.blocks == 0 then return told(nil) end
+			if result.discriminator ~= "done" or #result.value.value.blocks == 0 then return told(nil) end
 			told(previews.create_thumbnail(o.tools, result.value.value))
 		end)
 	end
@@ -143,7 +143,7 @@ return function(o)
 			local read_inside = now and now.read_picture
 			if inside and read_inside then
 				steps.set_current_operation(read_inside(inside, function(found)
-					if found.is ~= "done" then return told(found) end
+					if found.discriminator ~= "done" then return told(found) end
 					o.picture_of(found.value, { width = wide, height = wide * 4 }, function(made, why)
 						if steps.is_stopped() then return end
 						if made then told(results.success(made)) else told(results.failed(why or "It can't be read.")) end
@@ -209,11 +209,11 @@ return function(o)
 			if not one then return ready("Unsupported format.") end
 			last = one.reader.read({ content = content, format = one.format }, function(result)
 				if is_closed then return end
-				if result.is ~= "done" then return ready(results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return ready(results.error_message_from_result(result)) end
 				let_go()
 				local is_newer, new = document ~= nil, result.value.value
 				document, held = new, formats.pictures(new)
-				viewing:set_source({ is = "document", document = new }, is_newer)
+				viewing:set_source({ discriminator = "document", document = new }, is_newer)
 				ready(nil)
 			end)
 		end, wear = function(document_look, now_scale)
@@ -245,7 +245,7 @@ return function(o)
 			local to = 1
 			while to < #block.text and (block.text:byte(to + 1) or 0) >= 0x80 and (block.text:byte(to + 1) or 0) < 0xC0 do to = to + 1 end
 			find({ block = block, from_byte = 0, to_byte = to }, function(result)
-				if result.is == "done" and now then
+				if result.discriminator == "done" and now then
 					local span = result.value
 					told({ from_byte = span.from_byte, to_byte = span.from_byte, text = "" })
 				else end

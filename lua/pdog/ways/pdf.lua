@@ -53,7 +53,7 @@ function M.new(opener)
 			return told(nil)
 		end
 		local noted, saved = changes.new(), around.saved_state
-		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
+		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 		local kept_scale = before.scale
 		local scale_before = type(kept_scale) == "number" and kept_scale or nil --: is(scale_before, Optional(Number))
 		-- entries: its outline, once it's known. needs_password: it was asked for one. is_wrong: the one that was given isn't it.
@@ -109,13 +109,13 @@ function M.new(opener)
 			local function say(key, text)
 				--: is(key, String); is(text, String)
 				--: returns()
-				out[#out + 1] = { kind = "text", key = key, live = "status", text = text }
+				out[#out + 1] = { discriminator = "text", key = key, live = "status", text = text }
 			end
 			local function button(key, text, press)
 				--: is(key, String); is(text, String); is(press, Function({}, {}))
 				--: returns()
 				-- In a row, so that it isn't wider than its text.
-				out[#out + 1] = { kind = "group", key = key .. " row", style_rule = sheet.buttons, children = { { kind = "button", key = key, style_rule = sheet.choice, text = text, press = press } } }
+				out[#out + 1] = { discriminator = "group", key = key .. " row", style_rule = sheet.buttons, children = { { discriminator = "button", key = key, style_rule = sheet.choice, text = text, press = press } } }
 			end
 			if trouble then say("trouble", trouble)
 			elseif state == "missing" and about then
@@ -134,7 +134,7 @@ function M.new(opener)
 					begin_here(password)
 				end
 				say("password", is_wrong and "The password is incorrect." or "This file is protected with a password.")
-				out[#out + 1] = { kind = "field", key = "password field", label = "Password", field = field, on_editing_ended = function(how) if how == "enter" then try() end end }
+				out[#out + 1] = { discriminator = "field", key = "password field", label = "Password", field = field, on_editing_ended = function(how) if how == "enter" then try() end end }
 				button("open", "Open", try)
 			end
 			return out
@@ -144,10 +144,10 @@ function M.new(opener)
 			noted:read("")
 			local now, sheet = opened, around.get_theme("pdf", around.resource).document.sheet
 			local name = around.resource.name
-			if now then return { title = name, style_sheet = sheet, top = {}, main = { kind = "document", key = "pdf", document = "pdf", label = name } } end
+			if now then return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "document", key = "pdf", document = "pdf", label = name } } end
 			-- It was downloaded, for this window or another one.
 			if not is_opening and not trouble and not needs_password and opener.state() == "ready" then around.timers:schedule_after(0, function() begin_here(nil) end) end
-			return { title = name, style_sheet = sheet, top = {}, main = { kind = "group", key = "says", style_rule = sheet.says, children = saying(sheet) } }
+			return { title = name, style_sheet = sheet, top = {}, main = { discriminator = "group", key = "says", style_rule = sheet.says, children = saying(sheet) } }
 		end, documents = function()
 			local now = opened
 			if not now then error("no document is open", 0) end
@@ -162,7 +162,7 @@ function M.new(opener)
 			local scale = nil --: is(scale, Optional(Number))
 			if now then scale = now.shown.own_scale else scale = scale_before end
 			if not scale then return nil end
-			return { is = "object", fields = { scale = scale } }
+			return { discriminator = "object", fields = { scale = scale } }
 		end, actions = function()
 			noted:read("")
 			local now, ask = opened, around.ask_text

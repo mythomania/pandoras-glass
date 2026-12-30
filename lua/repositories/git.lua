@@ -143,7 +143,7 @@ return function(options)
 				own(commit(description), nil, function()
 					local reset = git.reset
 					running.ask(runner, steps, reset.call({ reset.quiet(), reset.raw("--pathspec-from-file=-"), reset.pathspec_file_nul() }), { has_side_effects = true, input = joined(paths) }, function(trouble)
-						fail({ is = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) })
+						fail({ discriminator = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) })
 					end, function() next_() end)
 				end)
 			end
@@ -176,7 +176,7 @@ return function(options)
 			if part.content then contents[#contents + 1] = part end
 			files_of.find_entry(steps, folder, part.path, fail, function(entry)
 				local is_there = false
-				if entry then if entry.is == "folder" then is_there = false else is_there = true end end
+				if entry then if entry.discriminator == "folder" then is_there = false else is_there = true end end
 				if is_there then there[#there + 1] = part.path elseif not part.content then gone[#gone + 1] = part.path end
 				sort_out()
 			end)
@@ -218,7 +218,7 @@ return function(options)
 		--: is(next_, Function({ Boolean }, {}))
 		--: returns()
 		look(steps, git.rev_parse.call({ git.rev_parse.verify(), git.rev_parse.quiet(), git.rev_parse.text("MERGE_HEAD") }), function(trouble)
-			if trouble.is == "failed" then next_(false) else fail(trouble) end
+			if trouble.discriminator == "failed" then next_(false) else fail(trouble) end
 		end, function() next_(true) end)
 	end
 	local function open(steps, fail, next_)
@@ -372,7 +372,7 @@ return function(options)
 				local merge = git.merge
 				head(steps, fail, function(before)
 					run(steps, merge.call({ merge.no_edit(), merge.commit(), merge.no_squash(), merge.cleanup("verbatim"), merge.raw("--message=" .. description), merge.text(branch.newest or "") }), function(trouble)
-						if trouble.is ~= "failed" then return fail(trouble) end
+						if trouble.discriminator ~= "failed" then return fail(trouble) end
 						has_open_merge(steps, fail, function(is_open) if is_open then next_("conflicted") else fail(trouble) end end)
 					end, function() head(steps, fail, function(after) next_(after == before and "nothing new" or "merged") end) end)
 				end)

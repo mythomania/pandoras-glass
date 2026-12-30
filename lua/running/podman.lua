@@ -41,7 +41,7 @@ return function(options)
 			runs.run_read_only(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
 				--: is(trouble, results.ErrorResult)
 				-- One that was started with --rm is gone at its end.
-				if trouble.is == "failed" and trouble.error_message:lower():find("no such", 1, true) then return next_("ended") end
+				if trouble.discriminator == "failed" and trouble.error_message:lower():find("no such", 1, true) then return next_("ended") end
 				fail(trouble)
 			end, function(output)
 				local status, since = output:match('^(%S+) "([^"]*)"')
@@ -76,7 +76,7 @@ return function(options)
 					was_asked = true
 					end_it(steps, function(trouble)
 						-- podman was told to stop waiting, and says that in its own way.
-						if steps.is_stopped() then return told({ is = "unclear", error_message = "it was asked to end, and may still do so" }) end
+						if steps.is_stopped() then return told({ discriminator = "unclear", error_message = "it was asked to end, and may still do so" }) end
 						told(trouble)
 					end, function() told(results.success_without_value) end)
 				end
@@ -131,7 +131,7 @@ return function(options)
 			if not id or not STATES[schema.text(fields.State) or ""] then return next_one() end
 			-- `ps` writes when it began in whole seconds.
 			runs.run_read_only(runner, steps, podman.inspect.call({ podman.inspect.type("container"), podman.inspect.format(HOW), podman.inspect.text(id) }), function(trouble)
-				if trouble.is ~= "failed" then return told(trouble) end
+				if trouble.discriminator ~= "failed" then return told(trouble) end
 				next_one()
 			end, function(output)
 				local started = output:match('"([^"]*)"')

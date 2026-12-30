@@ -42,7 +42,7 @@ function M.groups(ids, groups, choice_of)
 	local shown = {} --: is(shown, List(choosers.Group))
 	for i, group in ipairs(groups) do
 		local all = lists[i] or {}
-		if #all > 0 then shown[#shown + 1] = { label = group.label, is = "do", choices = all } end
+		if #all > 0 then shown[#shown + 1] = { label = group.label, discriminator = "do", choices = all } end
 	end
 	return shown
 end

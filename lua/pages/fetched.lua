@@ -81,7 +81,7 @@ return function(options)
 		end, on_ended = function(trouble)
 			if is_too_much then return told(results.failed("the page is too large")) end
 			if trouble then return told(trouble) end
-			if status == 429 or status == 503 then return told({ is = "not now", error_message = reason }) end
+			if status == 429 or status == 503 then return told({ discriminator = "not now", error_message = reason }) end
 			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			local small = kind:lower()
 			if not (small:find("html", 1, true) or small:find("^text/plain") or small:find("xml", 1, true)) then return told(results.failed("it isn't a web page, but " .. kind)) end

@@ -315,7 +315,7 @@ local LOADING_MS, AGAIN_MS = 600, 4000
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 local function name_of(path)
@@ -378,11 +378,11 @@ function M.new(o)
 	local function with_at(state, at_of)
 		--: is(state, Json); is(at_of, Function({ String }, { String }))
 		--: returns(Json)
-		if type(state) ~= "table" or state.is ~= "object" or type(state.fields.at) ~= "string" then return state end
+		if type(state) ~= "table" or state.discriminator ~= "object" or type(state.fields.at) ~= "string" then return state end
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, one in pairs(state.fields) do fields[name] = one end
 		fields.at = at_of(values.text(state.fields.at))
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end
 	local saved = o.journal:load()
 	pcall(function()
@@ -446,12 +446,12 @@ function M.new(o)
 	end)
 
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
-	local done_in = require("pdog.kept_places").wrap_edited_texts(written.new({ journal = o.journal, saved = type(saved) == "table" and saved.is == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
+	local done_in = require("pdog.kept_places").wrap_edited_texts(written.new({ journal = o.journal, saved = type(saved) == "table" and saved.discriminator == "object" and saved.fields.written or nil, unix_time = o.unix_time, now_ms = o.now_ms, wake = o.wake, changed = function() if save_soon then save_soon() end end, trouble = function(why)
 		o.log("Unsaved changes can't be backed up: " .. why)
 		for _, one in ipairs(all) do one.show_message("Can't back up unsaved changes: " .. why .. ". Save the file to keep them.") end
 	end }), kept, function(path) return disk.entry_address_from_path(reach, path) end, disk.path_from_address)
 	-- Its entries have a key where their address was.
-	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.is == "object" and saved.fields.closed or nil, unix_time = o.unix_time })
+	local closed = recently_closed.new({ saved_state = type(saved) == "table" and saved.discriminator == "object" and saved.fields.closed or nil, unix_time = o.unix_time })
 	closed.update_moved_addresses(function(at)
 		local key = not require("pdog.keeping").is_key(at) and kept.key(at)
 		if key and key ~= at then return key, nil end
@@ -503,7 +503,7 @@ function M.new(o)
 			local ids, placed = {}, {} --: is(ids, Map(String, Json)); is(placed, List(Json))
 			for slot, id in pairs(own.ids) do ids[tostring(slot)] = id end
 			for id in pairs(own.user_placed_action_ids) do placed[#placed + 1] = id end
-			placed_in[name] = object({ ids = object(ids), placed = { is = "list", items = placed }, began = own.serialized_initial_slots or "" })
+			placed_in[name] = object({ ids = object(ids), placed = { discriminator = "list", items = placed }, began = own.serialized_initial_slots or "" })
 		end
 
 		local function uses_out(own)
@@ -519,7 +519,7 @@ function M.new(o)
 			if own then typed[#typed + 1] = object({ text = text, uses = uses_out(own) }) end
 		end
 		if not is_ending then finding = finder and finder.words() end
-		o.journal:keep(object({ settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { is = "list", items = open }, recent = { is = "list", items = lines }, use = object(use), chosen = object({ typed = { is = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
+		o.journal:keep(object({ settings = o.settings.out(), finding = finding, knows_copies = knows_copies, written = done_in.out(), closed = closed.serialize_state(), windows = { discriminator = "list", items = open }, recent = { discriminator = "list", items = lines }, use = object(use), chosen = object({ typed = { discriminator = "list", items = typed }, all = uses_out(chosen_state.all) }), slots = object(placed_in) }), done)
 	end
 	-- At logout, windows are told to end, and what changed in the last second would be lost.
 	local hold_ending = o.hold_ending or function() end
@@ -788,7 +788,7 @@ function M.new(o)
 		--: is(at, String); is(name, String); is(told, Function({ Optional(Thing), String }, {}))
 		--: returns()
 		reach.find_resource(at, function(found)
-			if found.is ~= "done" then return told(nil, name .. ": " .. results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, name .. ": " .. results.error_message_from_result(found)) end
 			local one = thing.read(o.types, found.value.type_name, found.value.value)
 			if not one then return told(nil, "Can't open “" .. name .. "”.") end
 			if one.type_name == thing.LINK then return told(nil, "Can't open “" .. name .. "”: the link's target “" .. values.text(one.value.link_target) .. "” doesn't exist.") end
@@ -819,7 +819,7 @@ function M.new(o)
 		local function open()
 			--: returns()
 			reach.call(at, "open_place", nil, function(result)
-				if result.is ~= "done" then return say(results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return say(results.error_message_from_result(result)) end
 				local path = result.value.value
 				if type(path) ~= "string" then return say("Can't open “" .. one.name .. "”.") end
 				find_folder(path, say, opened)
@@ -835,7 +835,7 @@ function M.new(o)
 		end
 		ask("Passphrase for “" .. one.name .. "”", function(secret)
 			reach.call(at, "unlock_place", secret, function(result)
-				if result.is ~= "done" then return say(results.error_message_from_result(result)) end
+				if result.discriminator ~= "done" then return say(results.error_message_from_result(result)) end
 				open()
 			end)
 		end)
@@ -868,7 +868,7 @@ function M.new(o)
 		--: is(at, String)
 		--: returns(Optional(Json))
 		local was = done_in.before(key_inside(at))
-		return type(was) == "table" and was.is == "object" and was.fields.view or nil
+		return type(was) == "table" and was.discriminator == "object" and was.fields.view or nil
 	end
 	local function keep_view(at, view)
 		--: is(at, String); is(view, Json)
@@ -878,7 +878,7 @@ function M.new(o)
 		for _, one in ipairs(all) do if key_of(one.resource.address) == key then return end end
 		for one in pairs(insides) do if key_of(one.resource.address) == key then return end end
 		local was, new = done_in.before(key), {} --: is(new, Map(String, Json))
-		if type(was) == "table" and was.is == "object" then for name, value in pairs(was.fields) do new[name] = value end else new = {} end
+		if type(was) == "table" and was.discriminator == "object" then for name, value in pairs(was.fields) do new[name] = value end else new = {} end
 		new.view = view
 		done_in.closed(key, object(new), false, true)
 	end
@@ -1245,9 +1245,9 @@ function M.new(o)
 					opening = opening + 1
 					reach.find_resource(at, function(result)
 						opening, left = opening - 1, left - 1
-						local there = result.is == "done" and thing.read(o.types, result.value.type_name, result.value.value) or nil
-						if there then found[#found + 1] = { address = at, versioned_address = result.is == "done" and result.value.address or at, type_name = there.type_name, name = name_of(path), value = there.value, can = there.can }
-						else told(nil, name_of(path) .. ": " .. (result.is ~= "done" and results.error_message_from_result(result) or "can't read the file.")) end
+						local there = result.discriminator == "done" and thing.read(o.types, result.value.type_name, result.value.value) or nil
+						if there then found[#found + 1] = { address = at, versioned_address = result.discriminator == "done" and result.value.address or at, type_name = there.type_name, name = name_of(path), value = there.value, can = there.can }
+						else told(nil, name_of(path) .. ": " .. (result.discriminator ~= "done" and results.error_message_from_result(result) or "can't read the file.")) end
 						if left > 0 or #found == 0 then return end
 						if does == "trash" then work.remove(found, told)
 						elseif does == "move" then pasted.move(found, folder_at, from, told)
@@ -1459,7 +1459,7 @@ function M.new(o)
 			hint()
 		end, on_event = function(heard)
 			local name = heard.shortcut_request.name
-			if heard.is == "pressed" then
+			if heard.discriminator == "pressed" then
 				if name ~= FIND.name then act(name, "", nil, nobody, nothing) elseif find_anywhere then find_anywhere() end
 			-- Only the key that somebody turned on just now is told.
 			elseif name ~= is_new then return
@@ -1764,7 +1764,7 @@ function M.new(o)
 				local given, asked = {}, one.asked --: is(given, Map(String, Json))
 				if args:find("%S") then
 					local read = json.read_any(args)
-					if type(read) ~= "table" or read.is ~= "object" then
+					if type(read) ~= "table" or read.discriminator ~= "object" then
 						finish(starts.EXIT.wrong, "The arguments of “" .. id .. "” must be a JSON object.")
 						return done()
 					end
@@ -2179,7 +2179,7 @@ function M.new(o)
 		--: is(done, doing.Done)
 		local at = disk.entry_address_from_path(reach, path)
 		reach.find_resource(at, function(found)
-			if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 			local there = thing.read(o.types, found.value.type_name, found.value.value)
 			if not there then return told(nil, "This type of item isn't supported.") end
 			there.address, there.versioned_address = thing.strip_version(at), found.value.address
@@ -2290,7 +2290,7 @@ function M.new(o)
 			return info and { said = info.said, is_done = info.is_done } or nil
 		end, open = function() open(nil) end, recheck = function(done)
 			local place = folders.place(path)
-			if place then place.index.refresh(function(looked) if looked.is == "done" then done() else return end end) end
+			if place then place.index.refresh(function(looked) if looked.discriminator == "done" then done() else return end end) end
 		end } --: is(own, way.Indexing)
 		return own
 	end

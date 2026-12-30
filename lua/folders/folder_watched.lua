@@ -264,7 +264,7 @@ function kinds.PlacedFile(watcher)
 		local kept = {} --: is(kept, List(folder.PlacedFile))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "file",
+			discriminator = "file",
 			is_hidden = value.is_hidden,
 			entity_tag = value.entity_tag,
 			name = value.name,
@@ -453,7 +453,7 @@ function kinds.Subfolder(watcher)
 		local kept = {} --: is(kept, List(folder.Subfolder))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "folder",
+			discriminator = "folder",
 			is_hidden = value.is_hidden,
 			changed_at_unix_seconds = value.changed_at_unix_seconds,
 			entity_tag = value.entity_tag,
@@ -564,7 +564,7 @@ function kinds.Link(watcher)
 		local kept = {} --: is(kept, List(folder.Link))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "link",
+			discriminator = "link",
 			is_hidden = value.is_hidden,
 			entity_tag = value.entity_tag,
 			name = value.name,
@@ -608,7 +608,7 @@ function kinds.OtherEntry(watcher)
 		local kept = {} --: is(kept, List(folder.OtherEntry))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "other",
+			discriminator = "other",
 			is_hidden = value.is_hidden,
 			entity_tag = value.entity_tag,
 			name = value.name,
@@ -642,17 +642,17 @@ function kinds.Entry(watcher)
 	local function unwrap(value)
 		--: is(value, folder.Entry)
 		--: returns(folder.Entry)
-		if value.is == "file" then return kinds.PlacedFile(watcher).unwrap(value)
-		elseif value.is == "folder" then return kinds.Subfolder(watcher).unwrap(value)
-		elseif value.is == "link" then return kinds.Link(watcher).unwrap(value)
+		if value.discriminator == "file" then return kinds.PlacedFile(watcher).unwrap(value)
+		elseif value.discriminator == "folder" then return kinds.Subfolder(watcher).unwrap(value)
+		elseif value.discriminator == "link" then return kinds.Link(watcher).unwrap(value)
 		else return kinds.OtherEntry(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, folder.Entry)
 		--: returns(folder.Entry)
-		if value.is == "file" then return kinds.PlacedFile(watcher).wrap(value)
-		elseif value.is == "folder" then return kinds.Subfolder(watcher).wrap(value)
-		elseif value.is == "link" then return kinds.Link(watcher).wrap(value)
+		if value.discriminator == "file" then return kinds.PlacedFile(watcher).wrap(value)
+		elseif value.discriminator == "folder" then return kinds.Subfolder(watcher).wrap(value)
+		elseif value.discriminator == "link" then return kinds.Link(watcher).wrap(value)
 		else return kinds.OtherEntry(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -660,18 +660,18 @@ end
 function texts.Entry(value)
 	--: is(value, folder.Entry)
 	--: returns(String)
-		if value.is == "file" then return texts.PlacedFile(value)
-		elseif value.is == "folder" then return texts.Subfolder(value)
-		elseif value.is == "link" then return texts.Link(value)
+		if value.discriminator == "file" then return texts.PlacedFile(value)
+		elseif value.discriminator == "folder" then return texts.Subfolder(value)
+		elseif value.discriminator == "link" then return texts.Link(value)
 		else return texts.OtherEntry(value) end
 end
 function walks.Entry(value, visitor)
 	--: is(value, folder.Entry)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "file" then walks.PlacedFile(value, visitor)
-		elseif value.is == "folder" then walks.Subfolder(value, visitor)
-		elseif value.is == "link" then walks.Link(value, visitor)
+		if value.discriminator == "file" then walks.PlacedFile(value, visitor)
+		elseif value.discriminator == "folder" then walks.Subfolder(value, visitor)
+		elseif value.discriminator == "link" then walks.Link(value, visitor)
 		else walks.OtherEntry(value, visitor) end
 end
 

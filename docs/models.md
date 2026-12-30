@@ -206,7 +206,7 @@ them before a merge.
 
 1. **A picture of the kind "solid":** a color picture that has a depth picture of its own (32-bit float; a card without it draws everything but models). Nobody
    outside `card.lua` sees or names the depth; `card.lua` derives its layout and waits as for the others.
-2. **A step "solid":** `{ kind = "solid", into, clear, draws = { { records, count, picture, blends, constants } } }`. One render pass with
+2. **A step "solid":** `{ discriminator = "solid", into, clear, draws = { { records, count, picture, blends, constants } } }`. One render pass with
    color and depth; triangles; depth compared and written, or only compared for see-through materials. Color and depth are emptied by one triangle
    over everything, and the back of a face is left out by the fragment shader, so neither clear values nor a cull mode had to be added to what can be said.
 3. **Vertices are pulled from the records,** by `gl_VertexIndex`: the vertex shader reads the index and the attributes from the storage buffer that

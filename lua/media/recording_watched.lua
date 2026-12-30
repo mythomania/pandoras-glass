@@ -195,7 +195,7 @@ end
 function texts.RecordingQuality(value)
 	--: is(value, recording.RecordingQuality)
 	--: returns(String)
-		if value.is == "exact" then return saving_watched.texts.Exact(value)
+		if value.discriminator == "exact" then return saving_watched.texts.Exact(value)
 		else return texts.PictureBits(value) end
 end
 

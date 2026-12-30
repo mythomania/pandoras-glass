@@ -146,12 +146,12 @@ return function(tools)
 		--: is(next_, Function({ Number, Number, Number, Number, String }, {}))
 		--: returns()
 		steps.set_current_operation(files.find_size(file, function(sized)
-			if sized.is ~= "done" then return fail(sized) end
+			if sized.discriminator ~= "done" then return fail(sized) end
 			local size = sized.value
 			if size == 0 then return next_(0, 0, 0, 0, "\0\0") end
 			local tail = math.min(size, END_BYTES + LONGEST_COMMENT + PLACE_64_BYTES)
 			steps.set_current_operation(file.read_part({ from_byte = size - tail, count_bytes = tail }, function(got)
-				if got.is ~= "done" then return fail(got) end
+				if got.discriminator ~= "done" then return fail(got) end
 				local text, found = got.value, nil
 				--: is(found, Optional(Number))
 				for i = #text - END_BYTES + 1, 1, -1 do
@@ -178,7 +178,7 @@ return function(tools)
 					--: returns()
 					if place < 0 or place + END_64_BYTES > ends_at then return or_else() end
 					steps.set_current_operation(file.read_part({ from_byte = place, count_bytes = END_64_BYTES }, function(long)
-						if long.is ~= "done" then return fail(long) end
+						if long.discriminator ~= "done" then return fail(long) end
 						local own = long.value
 						if own:sub(1, 4) ~= END_64 then return or_else() end
 						local long_bytes, long_from = number(own, 41, 8), number(own, 49, 8)
@@ -203,7 +203,7 @@ return function(tools)
 		--: is(next_, Function({ Number }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = entry.local_header_offset, count_bytes = ENTRY_BYTES }, function(head)
-			if head.is ~= "done" then return fail(head) end
+			if head.discriminator ~= "done" then return fail(head) end
 			local from = entry.local_header_offset + ENTRY_BYTES + number(head.value, 27, 2) + number(head.value, 29, 2)
 			if head.value:sub(1, 4) ~= ENTRY or from + entry.packed_bytes > entry.next_at then return fail(results.failed("it's damaged: its local file header doesn't match the central directory")) end
 			next_(from)
@@ -230,7 +230,7 @@ return function(tools)
 					--: returns()
 					from = begins_at
 					steps.set_current_operation(file.read_part({ from_byte = begins_at + range.from_byte, count_bytes = count }, function(got)
-						if got.is ~= "done" then return told(got) end
+						if got.discriminator ~= "done" then return told(got) end
 						if #got.value ~= count then return told(results.failed("the archive is incomplete")) end
 						if checked ~= range.from_byte or entry.packed_bytes ~= entry.size then return told(got) end
 						-- Whoever reads it from the beginning on gets it checked.
@@ -240,7 +240,7 @@ return function(tools)
 						end, function()
 							if steps.is_stopped() then
 								checked = -1
-								return told({ is = "stopped" })
+								return told({ discriminator = "stopped" })
 							end
 							if checked == entry.size and crc ~= entry.crc then told(results.failed("it's damaged: the checksum doesn't match")) else told(got) end
 						end)
@@ -285,7 +285,7 @@ return function(tools)
 		find_end(steps, file, fail, function(count, bytes, listed_at, shift, comment)
 			if count > archives.MOST_ITEMS or files.problem_of_size(bytes) then return fail(results.failed("it contains too many files to list")) end
 			steps.set_current_operation(file.read_part({ from_byte = listed_at, count_bytes = math.max(1, bytes) }, function(listed)
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local directory, why = read_entries(listed.value, count, shift, listed_at)
 				if not directory then return fail(results.failed("this ZIP archive is damaged: " .. (why or ""))) end
 				directory.comment = comment
@@ -293,10 +293,10 @@ return function(tools)
 				--: is(items, List(archives.Item)); is(links, List(archives.Item)); is(loses, List(results.DataLoss))
 				for i, entry in ipairs(directory.entries) do
 					local kind = kind_of(entry)
-					local item = { path = entry.path, is = "file", size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra_field), is_program = math.floor(mode_of(entry) / 64) % 2 == 1, leads_to = nil, file_id = nil } --: is(item, archives.Item)
-					if entry.path:sub(-1) == "/" or kind == FOLDER then item.is = "folder" elseif kind == LINK then item.is = "link" end
+					local item = { path = entry.path, discriminator = "file", size_bytes = entry.size, changed_at_unix_seconds = changed_at(entry.extra_field), is_program = math.floor(mode_of(entry) / 64) % 2 == 1, leads_to = nil, file_id = nil } --: is(item, archives.Item)
+					if entry.path:sub(-1) == "/" or kind == FOLDER then item.discriminator = "folder" elseif kind == LINK then item.discriminator = "link" end
 					known[item], items[i] = entry, item
-					if item.is == "link" then links[#links + 1] = item end
+					if item.discriminator == "link" then links[#links + 1] = item end
 					local upper = entry.path:upper()
 					for _, kind_of_signature in ipairs({ "RSA", "DSA", "EC", "SF" }) do is_signed = is_signed or upper:find("^META%-INF/[^/]*%." .. kind_of_signature .. "$") ~= nil end
 					is_signed = is_signed or entry.path:find("^_xmlsignatures/") ~= nil
@@ -315,17 +315,17 @@ return function(tools)
 					local link = links[at]
 					if link then
 						if (link.size_bytes or 0) > LONGEST_LINK then
-							link.is = "other"
+							link.discriminator = "other"
 							return next_link()
 						end
 						return steps.set_current_operation(content(file, link).read_part({ from_byte = 0, count_bytes = LONGEST_LINK }, function(got)
-							if got.is == "done" then link.leads_to = got.value else link.is = "other" end
+							if got.discriminator == "done" then link.leads_to = got.value else link.discriminator = "other" end
 							next_link()
 						end))
 					end
 					if is_signed or listed_at < 16 or #directory.entries == 0 then return finish() end
 					steps.set_current_operation(file.read_part({ from_byte = listed_at - 16, count_bytes = 16 }, function(got)
-						if got.is ~= "done" then return fail(got) end
+						if got.discriminator ~= "done" then return fail(got) end
 						is_signed = got.value == "APK Sig Block 42"
 						finish()
 					end))
@@ -342,7 +342,7 @@ return function(tools)
 		--: is(fail, Function({ results.ErrorResult }, {}))
 		--: is(next_, Function({ Entry, List(String) }, {}))
 		--: returns()
-		local whole = new.is == "link" and new.leads_to or new.content or ""
+		local whole = new.discriminator == "link" and new.leads_to or new.content or ""
 		local packed, packed_bytes, crc, at = {}, 0, 0, 0
 		--: is(packed, List(String))
 		unpacked.slowly(tools, steps, whole, function(piece)
@@ -356,7 +356,7 @@ return function(tools)
 			else packed_bytes = math.huge end
 			return nil
 		end, function()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			local method = DEFLATED
 			if packed_bytes >= #whole then packed, packed_bytes, method = { whole }, #whole, STORED end
 			next_({ path = new.path, version_made_by = UNIX, version_needed_to_extract = PLAIN, flags = 0, method = method, last_mod_time_and_date = "", crc = crc, packed_bytes = packed_bytes, size = #whole, extra_field = "", comment = "", internal_file_attributes = 0, outer = 0, local_header_offset = 0, next_at = 0 }, packed)
@@ -395,15 +395,15 @@ return function(tools)
 
 		local function add_new()
 			if not new then return next_({ before = before, piece = function() return "" end, after = function() return ending(at) end, size_bytes = nil }) end
-			local is_folder, own = new.is == "folder", new
+			local is_folder, own = new.discriminator == "folder", new
 			local path = is_folder and own.path .. "/" or own.path
 			if #path > ALL_ONES_16 then return fail(results.failed("the name is too long for a ZIP archive")) end
 			local now = math.floor(tools.unix_time())
 			local when, extra = written_time(now), "UT" .. two(5) .. "\1" .. four(now)
-			local mode = is_folder and FOLDER + 493 or own.is == "link" and LINK + 511 or FILE + (own.is_program and 493 or 420)
+			local mode = is_folder and FOLDER + 493 or own.discriminator == "link" and LINK + 511 or FILE + (own.is_program and 493 or 420)
 			-- 4.4.15: the lower half of the outer attributes is for MS-DOS, where 16 says that it's a folder
 			local outer = mode * 65536 + (is_folder and 16 or 0)
-			if own.is ~= "file" or own.content then
+			if own.discriminator ~= "file" or own.content then
 				return pack(steps, own, fail, function(entry, packed)
 					entry.last_mod_time_and_date, entry.extra_field, entry.outer, entry.flags = when, extra, outer, utf8_flag(path)
 					local from = at
@@ -438,7 +438,7 @@ return function(tools)
 		local function go_on(index)
 			--: is(index, Number)
 			--: returns()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			for i = index, #job.kept do
 				local kept = job.kept[i]
 				if not kept then break end
@@ -463,7 +463,7 @@ return function(tools)
 					local written = entry.path:sub(-1) == "/" and path .. "/" or path
 					-- The name is also before the content (section 4.3.7).
 					return steps.set_current_operation(job.file.read_part({ from_byte = entry.local_header_offset, count_bytes = ENTRY_BYTES }, function(got)
-						if got.is ~= "done" then return fail(got) end
+						if got.discriminator ~= "done" then return fail(got) end
 						local head = got.value
 						local rest = entry.local_header_offset + ENTRY_BYTES + number(head, 27, 2)
 						if head:sub(1, 4) ~= ENTRY or rest > entry.next_at then return fail(results.failed("the archive is damaged")) end
@@ -491,11 +491,11 @@ return function(tools)
 		if not file.size_bytes then
 			-- Its end can only be found by unpacking all of it.
 			return file.read_part({ from_byte = 0, count_bytes = 4 }, function(got)
-				if got.is == "done" then told(results.success(got.value == ENTRY or got.value == END)) else told(got) end
+				if got.discriminator == "done" then told(results.success(got.value == ENTRY or got.value == END)) else told(got) end
 			end)
 		end
 		local steps = results.create_operation_sequence()
-		find_end(steps, file, function(trouble) if trouble.is == "failed" then told(results.success(false)) else told(trouble) end end, function() told(results.success(true)) end)
+		find_end(steps, file, function(trouble) if trouble.discriminator == "failed" then told(results.success(false)) else told(trouble) end end, function() told(results.success(true)) end)
 		return steps.operation
 	end
 

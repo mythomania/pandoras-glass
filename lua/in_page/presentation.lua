@@ -239,7 +239,7 @@ function M.new(browser, bridge, shared)
 			for _, one in ipairs(own.dialogs or {}) do dialogs[#dialogs + 1] = one end
 			for _, one in ipairs(made.panels) do dialogs[#dialogs + 1] = one end
 			for _, one in ipairs(own.top) do top[#top + 1] = one end
-			if main.kind == "field" then
+			if main.discriminator == "field" then
 				local field = main.field
 				local difference = nil --: is(difference, Optional(parts.Difference))
 				if field:has_lines() then difference = bridge.difference(field) end
@@ -288,7 +288,7 @@ function M.new(browser, bridge, shared)
 
 		local remembered = options.saved_presentation_state.place
 		local known = nil --: is(known, Optional(desks.At))
-		if type(remembered) == "table" and remembered.is == "object" then
+		if type(remembered) == "table" and remembered.discriminator == "object" then
 			local x, y = remembered.fields.x, remembered.fields.y
 			if type(x) == "number" and type(y) == "number" then known = { x = x, y = y, is_filling = remembered.fields.is_filling == true } end
 		else end
@@ -305,7 +305,7 @@ function M.new(browser, bridge, shared)
 		if not docked then tabs_in[id] = (tabs_in[id] or 0) + 1 end
 		local function moved()
 			local one = not docked and desk.stands(id) or nil
-			if one then options.remember("place", { is = "object", fields = { x = one.x, y = one.y, is_filling = one.is_filling } }) end
+			if one then options.remember("place", { discriminator = "object", fields = { x = one.x, y = one.y, is_filling = one.is_filling } }) end
 		end
 		entry.moved = moved
 		-- Outside of the panel of a chooser is its backdrop, which belongs to it.

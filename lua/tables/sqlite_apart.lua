@@ -43,7 +43,7 @@ local function integer(low, high)
 	-- In two parts, as a Number can't hold it.
 	local rest = high % 1e6 * 2 ^ 32 + low
 	local first = math.floor(high / 1e6) * 2 ^ 32 + math.floor(rest / 1e6)
-	return { is = "integer", digits = (is_below and "-" or "") .. ("%.0f%06.0f"):format(first, rest % 1e6) }
+	return { discriminator = "integer", digits = (is_below and "-" or "") .. ("%.0f%06.0f"):format(first, rest % 1e6) }
 end
 -- IEEE 754, binary64.
 local function double(low, high)
@@ -75,7 +75,7 @@ local function answer_of(columns, bytes)
 			elseif kind == 3 or kind == 4 then
 				local size = whole(bytes, at + 1)
 				local inside = bytes:sub(at + 5, at + 4 + size)
-				if kind == 3 then row[i] = inside else row[i] = { is = "bytes", bytes = inside } end
+				if kind == 3 then row[i] = inside else row[i] = { discriminator = "bytes", bytes = inside } end
 				at = at + 5 + size
 			else
 				row[i] = tables.NOTHING
@@ -144,24 +144,24 @@ function M.new(o)
 			end
 			process.used = process.used + 1
 			local used, is_stopped, is_over = process.used, false, false
-			process.library:call("run", { is_change and "change" or "read", { kind = "items", items = given } }, function(told, trouble)
+			process.library:call("run", { is_change and "change" or "read", { discriminator = "items", items = given } }, function(told, trouble)
 				is_over = true
 				if is_change then finish(own, process) end
-				if is_stopped then return fail({ is = "stopped" }) end
+				if is_stopped then return fail({ discriminator = "stopped" }) end
 				if trouble then
-					if is_change and trouble.discriminator == "gone" then return fail({ is = "unclear", error_message = "the process that changed it ended: " .. trouble.text }) end
+					if is_change and trouble.discriminator == "gone" then return fail({ discriminator = "unclear", error_message = "the process that changed it ended: " .. trouble.text }) end
 					if not is_change and not is_again and (trouble.discriminator == "again" or trouble.discriminator == "gone") then
 						finish(own, process)
 						return try(true)
 					end
-					if trouble.discriminator == "again" or trouble.text:find("database is locked", 1, true) then return fail({ is = "not now", error_message = trouble.text, again_in_ms = nil }) end
+					if trouble.discriminator == "again" or trouble.text:find("database is locked", 1, true) then return fail({ discriminator = "not now", error_message = trouble.text, again_in_ms = nil }) end
 					return fail(results.failed(trouble.text))
 				end
 				local answers = {}
 				--: is(answers, List(sqlite.Answer))
 				for i, one in ipairs(told or {}) do
 					if type(one) == "table" then
-						if one.kind == "items" then
+						if one.discriminator == "items" then
 							local columns, bytes = one.items[1], one.items[2]
 							if type(columns) == "number" and type(bytes) == "string" then answers[i] = answer_of(columns, bytes) end
 						else continue end

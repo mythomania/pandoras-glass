@@ -22,7 +22,7 @@ local EACH = 200
 function M.new()
 	--: returns(MessageLog)
 	-- Before the first: never gone.
-	local nothing = { is = "message", message_number = 0, stands_from = 0, written_by = "us", message_text = "", told_at_unix_seconds = 0 } --: is(nothing, KeptMessage)
+	local nothing = { discriminator = "message", message_number = 0, stands_from = 0, written_by = "us", message_text = "", told_at_unix_seconds = 0 } --: is(nothing, KeptMessage)
 	local head = { kept_message = nothing, was_dropped = false } --: is(head, KeptLink)
 	local tail, by_number, readers = head, {}, {}
 	--: is(by_number, Map(Number, KeptLink)); is(readers, Set(LogReader))
@@ -42,7 +42,7 @@ function M.new()
 	return { add_message = function(written_by, text, at)
 		last = last + 1
 		if written_by == "us" then last_written = last end
-		local message = { is = "message", message_number = last, stands_from = last, written_by = written_by, message_text = text, told_at_unix_seconds = at } --: is(message, KeptMessage)
+		local message = { discriminator = "message", message_number = last, stands_from = last, written_by = written_by, message_text = text, told_at_unix_seconds = at } --: is(message, KeptMessage)
 		local link = { kept_message = message, link_before = tail, was_dropped = false } --: is(link, KeptLink)
 		tail.link_after = link
 		tail, by_number[last] = link, link
@@ -73,7 +73,7 @@ function M.new()
 		if text then
 			local old = final.kept_message
 			bytes = bytes + #text - #old.message_text
-			final.kept_message = { is = "message", message_number = old.message_number, stands_from = first.kept_message.stands_from, written_by = old.written_by, message_text = text, told_at_unix_seconds = old.told_at_unix_seconds }
+			final.kept_message = { discriminator = "message", message_number = old.message_number, stands_from = first.kept_message.stands_from, written_by = old.written_by, message_text = text, told_at_unix_seconds = old.told_at_unix_seconds }
 		end
 		return nil
 	end, kept_bytes = function() return bytes end, last_written = function() return last_written end, lost_count = function() return lost end, read_after = function(after)

@@ -44,18 +44,18 @@ local function paint(p, x, y)
 	--: is(y, Number)
 	--: returns(display.Paint)
 	if type(p) == "number" then return p end
-	if p.kind == "linear" then
-		return { kind = "linear", x0 = p.x0 + x, y0 = p.y0 + y, x1 = p.x1 + x, y1 = p.y1 + y, color_stops = p.color_stops, is_repeating = p.is_repeating }
-	elseif p.kind == "radial" then
-		return { kind = "radial", x = p.x + x, y = p.y + y, rx = p.rx, ry = p.ry, color_stops = p.color_stops, is_repeating = p.is_repeating }
-	elseif p.kind == "conic" then
-		return { kind = "conic", x = p.x + x, y = p.y + y, angle = p.angle, color_stops = p.color_stops }
-	elseif p.kind == "steps" then
-		return { kind = "steps", image_pyramid = p.image_pyramid, number = p.number, x = p.x + x, y = p.y + y, w = p.w, h = p.h, visible_source_box = p.visible_source_box, scaling = p.scaling }
-	elseif p.kind == "planes" then
-		return { kind = "planes", planes = p.planes, next_planes = p.next_planes, x = p.x + x, y = p.y + y, w = p.w, h = p.h, scaling = p.scaling }
+	if p.discriminator == "linear" then
+		return { discriminator = "linear", x0 = p.x0 + x, y0 = p.y0 + y, x1 = p.x1 + x, y1 = p.y1 + y, color_stops = p.color_stops, is_repeating = p.is_repeating }
+	elseif p.discriminator == "radial" then
+		return { discriminator = "radial", x = p.x + x, y = p.y + y, rx = p.rx, ry = p.ry, color_stops = p.color_stops, is_repeating = p.is_repeating }
+	elseif p.discriminator == "conic" then
+		return { discriminator = "conic", x = p.x + x, y = p.y + y, angle = p.angle, color_stops = p.color_stops }
+	elseif p.discriminator == "steps" then
+		return { discriminator = "steps", image_pyramid = p.image_pyramid, number = p.number, x = p.x + x, y = p.y + y, w = p.w, h = p.h, visible_source_box = p.visible_source_box, scaling = p.scaling }
+	elseif p.discriminator == "planes" then
+		return { discriminator = "planes", planes = p.planes, next_planes = p.next_planes, x = p.x + x, y = p.y + y, w = p.w, h = p.h, scaling = p.scaling }
 	else
-		return { kind = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, nine_slice_insets = p.nine_slice_insets, nine_slice_border_widths = p.nine_slice_border_widths }
+		return { discriminator = "picture", image = p.image, x = p.x + x, y = p.y + y, w = p.w, h = p.h, tiled = p.tiled, nine_slice_insets = p.nine_slice_insets, nine_slice_border_widths = p.nine_slice_border_widths }
 	end
 end
 
@@ -66,26 +66,26 @@ local function shift(into, ops, x, y)
 	--: is(y, Number)
 	--: returns()
 	for _, op in ipairs(ops) do
-		if op.kind == "fill" then into:fill(op.x + x, op.y + y, op.w, op.h, op.color)
-		elseif op.kind == "round_rect" then into:round_rect(op.x + x, op.y + y, op.w, op.h, op.r, op.fill, op.bw, op.border)
-		elseif op.kind == "stroke" then
+		if op.discriminator == "fill" then into:fill(op.x + x, op.y + y, op.w, op.h, op.color)
+		elseif op.discriminator == "round_rect" then into:round_rect(op.x + x, op.y + y, op.w, op.h, op.r, op.fill, op.bw, op.border)
+		elseif op.discriminator == "stroke" then
 			local points = {}
 			--: is(points, List(Number))
 			for i, v in ipairs(op.points) do points[i] = v + (i % 2 == 1 and x or y) end
 			into:stroke(points, op.t, op.color)
-		elseif op.kind == "text" then into:text(op.layout, op.x + x, op.y + y, op.color, op.color_override)
-		elseif op.kind == "line" then
+		elseif op.discriminator == "text" then into:text(op.layout, op.x + x, op.y + y, op.color, op.color_override)
+		elseif op.discriminator == "line" then
 			into:text_line({ size = op.size }, op.line, op.x + x, op.y + y, op.color, op.color_override, op.colors)
-		elseif op.kind == "image" then into:image(op.image, op.x + x, op.y + y, op.x1 - op.x0, op.y1 - op.y0, op.is_opaque)
-		elseif op.kind == "shape" then into:shape(shape(op.shape, x, y), paint(op.paint, x, y))
-		elseif op.kind == "bent" then
+		elseif op.discriminator == "image" then into:image(op.image, op.x + x, op.y + y, op.x1 - op.x0, op.y1 - op.y0, op.is_opaque)
+		elseif op.discriminator == "shape" then into:shape(shape(op.shape, x, y), paint(op.paint, x, y))
+		elseif op.discriminator == "bent" then
 			local list, at = display.new(), op.map_to_source
 			shift(list, op.contents.ops, x, y)
 			into:bend(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, function(px, py)
 				local u, v = at(px - x, py - y)
 				return u + x, v + y
 			end, op.is_moving)
-		elseif op.kind == "filtered" then
+		elseif op.discriminator == "filtered" then
 			local list, edge = display.new(), op.content_rect
 			shift(list, op.contents.ops, x, y)
 			into:filter(list, { x = op.x0 + x, y = op.y0 + y, w = op.x1 - op.x0, h = op.y1 - op.y0 }, op.filter, { x = edge.x + x, y = edge.y + y, w = edge.w, h = edge.h })

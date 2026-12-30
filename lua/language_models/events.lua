@@ -34,7 +34,7 @@ function M.error_result_from_response(status, fields, headers)
 	--: returns(results.ErrorResult)
 	local problem = fields and schema.fields(fields.error)
 	local why = problem and schema.text(problem.message) or ("it answered %d"):format(status)
-	if status == 429 or status == 408 or status >= 500 then return { is = "not now", error_message = why, again_in_ms = http.after_ms(headers, 0) } end
+	if status == 429 or status == 408 or status >= 500 then return { discriminator = "not now", error_message = why, again_in_ms = http.after_ms(headers, 0) } end
 	return results.failed(why)
 end
 
@@ -47,14 +47,14 @@ function M.get_json(options, path, told)
 	--: is(headers, Map(String, String)); is(parts, List(String))
 	local stop = http.ask(options.tools, options.reach, { method = "GET", target = path, headers = options.headers, body = "", silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(piece) parts[#parts + 1] = piece end,
 		on_ended = function(ending)
-			if ending.is ~= "whole" then return told({ is = "not now", error_message = ending.error_message }) end
+			if ending.discriminator ~= "whole" then return told({ discriminator = "not now", error_message = ending.error_message }) end
 			local fields = read(table.concat(parts))
 			if status ~= 200 then return told(M.error_result_from_response(status, fields, headers)) end
 			if fields then told(results.success(fields)) else told(results.failed("the answer can't be understood")) end
 		end })
 	steps.set_current_operation({ cancel = function()
 		stop()
-		options.tools.schedule(function() told({ is = "stopped" }) end, options.tools.now_ms())
+		options.tools.schedule(function() told({ discriminator = "stopped" }) end, options.tools.now_ms())
 	end })
 	return steps.operation
 end
@@ -100,12 +100,12 @@ function M.ask(options, body, understand, told)
 		if more and more ~= "" then
 			local last = pieces[#pieces]
 			-- What nobody has taken yet is one piece.
-			local own = { is = "text", text = more } --: is(own, model.Piece)
-			if last and last.is == "text" then last.text = last.text .. more else pieces[#pieces + 1] = own end
+			local own = { discriminator = "text", text = more } --: is(own, model.Piece)
+			if last and last.discriminator == "text" then last.text = last.text .. more else pieces[#pieces + 1] = own end
 		end
 		if heard.trouble then over = heard.trouble end
 		if ending then
-			local own = { is = "end", why = ending } --: is(own, model.Piece)
+			local own = { discriminator = "end", why = ending } --: is(own, model.Piece)
 			pieces[#pieces + 1] = own
 			is_done = true
 		end
@@ -114,7 +114,7 @@ function M.ask(options, body, understand, told)
 	local sent = { { "Content-Type", "application/json" }, { "Accept", "text/event-stream" } }
 	--: is(sent, List(http.Header))
 	for _, one in ipairs(options.headers) do sent[#sent + 1] = one end
-	local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.write({ is = "object", fields = body }), silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(bytes)
+	local stop = http.ask(tools, options.reach, { method = "POST", target = options.path, headers = sent, body = json.write({ discriminator = "object", fields = body }), silent_ms = options.silent_ms }, { head = function(head) status, headers = head.status, head.headers end, body = function(bytes)
 		buffer = buffer .. bytes
 		if status ~= 200 then return end
 		while true do
@@ -127,13 +127,13 @@ function M.ask(options, body, understand, told)
 		end
 	end, on_ended = function(ending)
 		if is_done or over then return end
-		if status ~= 0 and status ~= 200 and ending.is == "whole" then over = M.error_result_from_response(status, read(buffer), headers) else over = { is = "not now", error_message = ending.error_message ~= "" and ending.error_message or "the answer broke off" } end
+		if status ~= 0 and status ~= 200 and ending.discriminator == "whole" then over = M.error_result_from_response(status, read(buffer), headers) else over = { discriminator = "not now", error_message = ending.error_message ~= "" and ending.error_message or "the answer broke off" } end
 		tell()
 	end })
 	local own = { cancel = function()
 		if is_done or over then return end
 		stop()
-		over, pieces = { is = "stopped" }, {}
+		over, pieces = { discriminator = "stopped" }, {}
 		tools.schedule(tell, tools.now_ms())
 	end } --: is(own, Running)
 	running = own

@@ -7,7 +7,7 @@ local shipped = require("pdog.shipped")
 local T = {}
 
 function T.over_any_color()
-	local look = declared.read(declared_settings.read, { { appearance = { is = "object", fields = shipped.default_appearance } } }, {}).appearance
+	local look = declared.read(declared_settings.read, { { appearance = { discriminator = "object", fields = shipped.default_appearance } } }, {}).appearance
 	for _, name in ipairs({ "light", "dark" }) do
 		local own = look[name].colors
 		local c = { ink = own.text.value, pale = own.secondary_text.value }

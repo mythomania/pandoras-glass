@@ -18,7 +18,7 @@ function M.run(tools, calculate, told)
 	local go_on = in_pieces(function(pause) made = results.success(calculate(pause)) end)
 	local function slice()
 		--: returns()
-		if is_stopped then return told({ is = "stopped" }) end
+		if is_stopped then return told({ discriminator = "stopped" }) end
 		local until_ms, is_done = tools.now_ms() + SLICE_MS, false
 		local ran, why = pcall(function()
 			repeat is_done = go_on() until is_done or tools.now_ms() >= until_ms

@@ -63,10 +63,10 @@ return function(tools, folder_at, path, kind_of, most_followed)
 		local steps = results.create_operation_sequence()
 		local function take(listed)
 			--: is(listed, results.Result(found_changes.ChangeSet(finding.FolderSearchResult)))
-			if is_over or listed.is ~= "done" then return end
+			if is_over or listed.discriminator ~= "done" then return end
 			for _, one in ipairs(listed.value.changed_items) do
 				local thing = one.item
-				if thing and thing.entry.is == "file" then known[one.key] = true end
+				if thing and thing.entry.discriminator == "file" then known[one.key] = true end
 			end
 			local more = listed.value.list_more
 			if more then steps.set_current_operation(more(take)) end

@@ -140,24 +140,24 @@ function Writer:value(t, v)
 	local c = t:sub(1, 1)
 	self:align(alignment(t))
 	local size = SIZE[c]
-	if size and v.type == "number" then
+	if size and v.discriminator == "number" then
 		self:integer(v.number, size)
-	elseif c == "b" and v.type == "flag" then
+	elseif c == "b" and v.discriminator == "flag" then
 		self:integer(v.flag and 1 or 0, 4)
-	elseif c == "d" and v.type == "number" then
+	elseif c == "d" and v.discriminator == "number" then
 		local double = self.memory.Doubles(1)
 		double:set(0, v.number)
 		self:raw(double:bytes():text(0, 8))
-	elseif (c == "s" or c == "o") and v.type == "text" then
+	elseif (c == "s" or c == "o") and v.discriminator == "text" then
 		self:integer(#v.text, 4)
 		self:raw(v.text .. "\0")
-	elseif c == "g" and v.type == "text" then
+	elseif c == "g" and v.discriminator == "text" then
 		self:integer(#v.text, 1)
 		self:raw(v.text .. "\0")
-	elseif c == "v" and v.type == "variant" then
+	elseif c == "v" and v.discriminator == "variant" then
 		self:value("g", value.text(v.signature))
 		self:value(v.signature, v.value)
-	elseif c == "a" and v.type == "items" then
+	elseif c == "a" and v.discriminator == "items" then
 		-- The length excludes the padding before the first element.
 		local elem = t:sub(2)
 		local a = alignment(elem)
@@ -168,10 +168,10 @@ function Writer:value(t, v)
 		self:integer(elems.n - start, 4)
 		self:align(a)
 		self:raw(elems:string())
-	elseif (c == "(" or c == "{") and v.type == "items" then
+	elseif (c == "(" or c == "{") and v.discriminator == "items" then
 		self:values(t:sub(2, -2), v.items)
 	else
-		error("cannot marshal a " .. v.type .. " as D-Bus type " .. t)
+		error("cannot marshal a " .. v.discriminator .. " as D-Bus type " .. t)
 	end
 end
 

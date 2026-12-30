@@ -82,7 +82,7 @@ return function(options)
 		end
 		if kind == "patch_apply_end" then
 			local does = items.parse_tool_item({ type = "FileChange", changes = event.changes or false }, find_session)
-			return { how = event.success == true and "done" or "failed", result = text_of(event.stdout), files = does and does.is == "changes" and #does.files > 0 and does.files or nil }
+			return { how = event.success == true and "done" or "failed", result = text_of(event.stdout), files = does and does.discriminator == "changes" and #does.files > 0 and does.files or nil }
 		end
 		return nil
 	end
@@ -98,8 +98,8 @@ return function(options)
 		local arguments = text_of(payload.arguments) or text_of(payload.input) or json.write(payload.action or "")
 		local does = payload.type == "local_shell_call" and items.of_call("shell", arguments, directory) or items.of_call(name, arguments, directory)
 		local files = outcome and outcome.files
-		local changed = { is = "changes", files = files or {} } --: is(changed, sessions.Doing)
-		if files then does = does.is == "changes" and changed or does end
+		local changed = { discriminator = "changes", files = files or {} } --: is(changed, sessions.Doing)
+		if files then does = does.discriminator == "changes" and changed or does end
 		local how = outcome and outcome.how or outcome and outcome.result and "done" or "unknown" --: is(how, sessions.How)
 		return known.action(place, does, how, outcome and outcome.result)
 	end
@@ -141,7 +141,7 @@ return function(options)
 					state.seen[of] = true
 					local started = number_of(payload.started_at_ms)
 					local entry = items.entry(known, { session = id, id = of, at_unix_seconds = started and started / 1000 or place.at_unix_seconds }, item, find_session)
-					local text = entry and entry.is == "text" and entry
+					local text = entry and entry.discriminator == "text" and entry
 					if text and text.by == "person" then state.said[text.text] = (state.said[text.text] or 0) + 1 end
 					return entry
 				end
@@ -227,7 +227,7 @@ return function(options)
 				--: returns()
 				local entry = look(state, line)
 				if not entry then return end
-				local text = entry.is == "text" and entry
+				local text = entry.discriminator == "text" and entry
 				if state.goes_back > 0 then
 					if text and text.by == "person" then state.goes_back = state.goes_back - 1 end
 					return
@@ -242,7 +242,7 @@ return function(options)
 				--: is(stop, Optional(Number))
 				--: returns()
 				steps.set_current_operation(lines.read_lines_before(source, stop, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					for _, line in ipairs(result.value.lines) do take(line) end
 					local more = result.value.more
 					if not more then return told(results.list_page_result(all, nil)) end
@@ -283,7 +283,7 @@ return function(options)
 							left[#left + 1] = found.source
 						end
 					end
-				end, function(result) if result.is == "done" then next_one() else told(result) end end))
+				end, function(result) if result.discriminator == "done" then next_one() else told(result) end end))
 			end
 			next_one()
 			return steps.operation
@@ -311,7 +311,7 @@ return function(options)
 					local entry = look(state, line)
 					if entry then
 						last = entry
-						follower.on_event({ is = "changed", entry = entry })
+						follower.on_event({ discriminator = "changed", entry = entry })
 					end
 					return
 				end
@@ -319,21 +319,21 @@ return function(options)
 				if call and what:find("_call$") and entry then
 					local id_of = known.entry_id(entry)
 					if id_of then calls[call] = { place = id_of, payload = payload } end
-					local begun = id_of and entry.is == "action" and known.action(id_of, entry.does, "running", nil) or entry
-					return follower.on_event({ is = "added", entry = begun })
+					local begun = id_of and entry.discriminator == "action" and known.action(id_of, entry.does, "running", nil) or entry
+					return follower.on_event({ discriminator = "added", entry = begun })
 				end
 				local open_call = call and calls[call]
 				if call and open_call and what:find("_output$") then
 					calls[call] = nil
 					state.seen[call] = true
-					return follower.on_event({ is = "changed", entry = call_entry(open_call.place, open_call.payload, about.directory, state.outcomes[call]) })
+					return follower.on_event({ discriminator = "changed", entry = call_entry(open_call.place, open_call.payload, about.directory, state.outcomes[call]) })
 				end
-				local point, before = state.point, last and last.is == "text" and last
+				local point, before = state.point, last and last.discriminator == "text" and last
 				state.point = nil
-				if point and before and before.by == "agent" then follower.on_event({ is = "changed", entry = known.with_point(before, point) }) end
+				if point and before and before.by == "agent" then follower.on_event({ discriminator = "changed", entry = known.with_point(before, point) }) end
 				if entry then
 					last = entry
-					follower.on_event({ is = "added", entry = entry })
+					follower.on_event({ discriminator = "added", entry = entry })
 				end
 			end })
 		end
@@ -352,7 +352,7 @@ return function(options)
 		local steps, source = results.create_operation_sequence(), found.source
 		local about = { program_name = "Codex", changed_at_unix_seconds = found.changed_at_unix_seconds } --: is(about, sessions.About)
 		steps.set_current_operation(lines.beginning(source, BEGINNING, function(beginning)
-			if beginning.is ~= "done" then return told(beginning) end
+			if beginning.discriminator ~= "done" then return told(beginning) end
 			local id, is_delegated, first = nil, false, nil
 			--: is(id, Optional(String)); is(first, Optional(String))
 			for _, line in ipairs(beginning.value) do
@@ -383,17 +383,17 @@ return function(options)
 		local steps = results.create_operation_sequence()
 		-- The name begins with a time that the key doesn't say. So all are listed, but only this one is read.
 		steps.set_current_operation(listing.newest_first(folder, "^rollout%-.*" .. key:gsub("%-", "%%-") .. "%.jsonl$", 3, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local one, loss = result.value.value[1], result.value.losses[1]
 			if not one then return told(loss and results.failed("it isn't in what could be read: " .. loss.reason) or results.success(nil)) end
-			steps.set_current_operation(find_about(one, function(made) if made.is == "done" then told(results.success(made.value.item)) else told(made) end end))
+			steps.set_current_operation(find_about(one, function(made) if made.discriminator == "done" then told(results.success(made.value.item)) else told(made) end end))
 		end))
 		return steps.operation
 	end, list_sessions = function(told)
 		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(listing.newest_first(folder, "^rollout%-.*%.jsonl$", 3, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			for _, found in ipairs(result.value.value) do
 				local id = found.source.name:match("(%x+%-%x+%-%x+%-%x+%-%x+)%.jsonl$")
 				if id then sources[id] = found end

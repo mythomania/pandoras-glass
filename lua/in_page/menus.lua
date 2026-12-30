@@ -54,7 +54,7 @@ local function items_now(owner)
 	--: returns(List(menus.Item))
 	local items = nil --: is(items, Optional(Function({}, { List(things.Item) })))
 	if owner then
-		if owner.kind == "button" then items = owner.menu elseif owner.kind == "group" then items = owner.menu elseif owner.kind == "table" then items = owner.menu else end
+		if owner.discriminator == "button" then items = owner.menu elseif owner.discriminator == "group" then items = owner.menu elseif owner.discriminator == "table" then items = owner.menu else end
 	end
 	return items and items_of(items()) or {}
 end
@@ -81,7 +81,7 @@ function M.new(o)
 			opened[id] = own
 		end
 		local wanted, node = markup.nodes_from_page_element(o.page(), owner, o.options, before)[2], document.getElementById(id)
-		if node and wanted and wanted.kind == "element" then matcher.match(node, wanted) else end
+		if node and wanted and wanted.discriminator == "element" then matcher.match(node, wanted) else end
 		return known.menu
 	end
 
@@ -90,7 +90,7 @@ function M.new(o)
 		--: returns(Optional(things.Item))
 		local at = origin(target)
 		local from = at and at.from
-		if from and from.is == "item" then return from.item end
+		if from and from.discriminator == "item" then return from.item end
 		return nil
 	end
 
@@ -195,15 +195,15 @@ function M.new(o)
 		local at = origin(target)
 		while at do
 			local node, from = at.node, at.from
-			if from.is == "row" then
+			if from.discriminator == "row" then
 				local all, id, before = from.table, from.id, from.id_prefix
 				local list, whole = all.list, node.closest("table")
 				if list and all.menu then
 					return { node = node, choose = function() if not list.list_options.choice:is_key_selected(id) then list.list_options.choice:select_only({ id }) end end, open = function() open(all, whole and whole.id or "", before, x, y) end }
 				end
-			elseif from.is == "thing" then
+			elseif from.discriminator == "thing" then
 				local thing, before = from.page_element, from.id_prefix --: is(thing, Thing)
-				if thing.kind == "field" then return nil elseif thing.kind == "group" then
+				if thing.discriminator == "field" then return nil elseif thing.discriminator == "group" then
 					if thing.menu then return { node = node, choose = function() end, open = function() open(thing, node.id, before, x, y) end } end
 				else end
 			else end
@@ -322,7 +322,7 @@ function M.new(o)
 		if o.is_busy() or not node or node.localName ~= "menu" then return end
 		local is_open, at = node.matches(":popover-open"), origin(node.previousElementSibling)
 		local from = at and at.from
-		if is_open and from and from.is == "thing" then menu_of(node.id, from.page_element, from.id_prefix) else end
+		if is_open and from and from.discriminator == "thing" then menu_of(node.id, from.page_element, from.id_prefix) else end
 		local menu = menu_at(node)
 		-- The finger that opened it came up beside it. It is shown again, if it isn't yet.
 		if menu and is_open and not menu.open then menu:show_menu() elseif menu and not is_open and not (hold and hold.held) then menu:hide() end
@@ -339,7 +339,7 @@ function M.new(o)
 		for id, one in pairs(opened) do
 			local own = document.getElementById(id)
 			local before = own and own.contains(node) and own.previousElementSibling
-			if not one.menu.open and one.owner.kind == "table" and before then return before.id end
+			if not one.menu.open and one.owner.discriminator == "table" and before then return before.id end
 		end
 		return nil
 	end, pressed = function(e)

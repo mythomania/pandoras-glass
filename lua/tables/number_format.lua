@@ -13,7 +13,7 @@ local M = {}
 --: local Value = tables.Value
 -- A part of a code. is: "text": as it stands. "digits": the only one: whole, after, optional: how many digits before and after the point, and how many of these are left out at the end if they are 0; power: the sign and the digits of E+00
 --   "date": letters: such as "yyyy". "itself": the text of the cell. "percent": its sign
---: Part = { is = String, text = String }
+--: Part = { discriminator = String, text = String }
 --: Digits = { whole = Number, after = Number, optional = Number, has_thousands = Boolean, scale = Number, power = Optional(Number), has_plus = Boolean }
 --: Section = { parts = List(Part), digits = Optional(Digits), is_moment = Boolean, has_half_days = Boolean, percents = Number, color = Optional(Number), is_known = Boolean, is_elapsed = Boolean }
 
@@ -46,7 +46,7 @@ local function read_section(code)
 		--: is(is, String); is(text, String)
 		--: returns()
 		local last = parts[#parts]
-		if is == "text" and last and last.is == "text" then last.text = last.text .. text else parts[#parts + 1] = { is = is, text = text } end
+		if is == "text" and last and last.discriminator == "text" then last.text = last.text .. text else parts[#parts + 1] = { discriminator = is, text = text } end
 	end
 	while at <= #code do
 		local one = code:sub(at, at)
@@ -91,7 +91,7 @@ local function read_section(code)
 		elseif one == "." and code:find("^%.[0#%?]", at) then
 			-- After seconds these are parts of one.
 			local last = parts[#parts]
-			if last and (last.is == "date" or last.is == "elapsed") and last.text:find("s") then at = at + #(code:match("^%.[0#%?]+", at) or ".")
+			if last and (last.discriminator == "date" or last.discriminator == "elapsed") and last.text:find("s") then at = at + #(code:match("^%.[0#%?]+", at) or ".")
 			else
 				if digits_at ~= 0 then section.is_known = false end
 				add("digits", "")
@@ -125,12 +125,12 @@ local function read_section(code)
 	local before = nil
 	--: is(before, Optional(Part))
 	for _, part in ipairs(parts) do
-		if part.is == "date" or part.is == "elapsed" then
+		if part.discriminator == "date" or part.discriminator == "elapsed" then
 			local own = before
 			if own then
 				local first, second = own.text:sub(1, 1), part.text:sub(1, 1)
-				if second == "m" and first == "h" and #part.text <= 2 and part.is == "date" then part.text = part.text == "m" and "i" or "ii"
-				elseif second == "s" and first == "m" and #own.text <= 2 and own.is == "date" then own.text = own.text == "m" and "i" or "ii" end
+				if second == "m" and first == "h" and #part.text <= 2 and part.discriminator == "date" then part.text = part.text == "m" and "i" or "ii"
+				elseif second == "s" and first == "m" and #own.text <= 2 and own.discriminator == "date" then own.text = own.text == "m" and "i" or "ii" end
 			end
 			before = part
 		end
@@ -256,7 +256,7 @@ function M.write(code, value)
 		section = all[4]
 		if not section then return nil, nil end
 	elseif type(value) == "table" then
-		if value.is == "moment" then moment = value.text else return nil, nil end
+		if value.discriminator == "moment" then moment = value.text else return nil, nil end
 	else return nil, nil end
 	if not section or not section.is_known then return nil, nil end
 	if type(value) == "table" and not section.is_moment or type(value) == "number" and section.is_moment then return nil, nil end
@@ -264,16 +264,16 @@ function M.write(code, value)
 	--: is(out, List(String))
 	local seconds = math.floor(number * 86400 + 0.5)
 	for _, part in ipairs(section.parts) do
-		if part.is == "text" then out[#out + 1] = part.text
-		elseif part.is == "itself" then out[#out + 1] = type(value) == "number" and tables.text(number) or tables.text(value)
-		elseif part.is == "digits" then
+		if part.discriminator == "text" then out[#out + 1] = part.text
+		elseif part.discriminator == "itself" then out[#out + 1] = type(value) == "number" and tables.text(number) or tables.text(value)
+		elseif part.discriminator == "digits" then
 			local how = section.digits
 			if how then out[#out + 1] = digits_of(number * 100 ^ section.percents, how) end
-		elseif part.is == "elapsed" then
+		elseif part.discriminator == "elapsed" then
 			local first = part.text:sub(1, 1)
 			local count = math.floor(seconds / (first == "h" and 3600 or first == "m" and 60 or 1))
 			out[#out + 1] = ("0"):rep(#part.text - #("%d"):format(count)) .. ("%d"):format(count)
-		elseif part.is == "half" then
+		elseif part.discriminator == "half" then
 			local is_after = (tonumber(moment:sub(12, 13)) or 0) >= 12
 			local halves = part.text
 			out[#out + 1] = #halves == 3 and (is_after and "P" or "A") or is_after and "PM" or "AM"

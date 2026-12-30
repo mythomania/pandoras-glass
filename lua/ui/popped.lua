@@ -59,8 +59,8 @@ local function open(o)
 	local kept, win = keeping.new(nil), o.win
 	local look = bared[o.look] or bare(o.look)
 	bared[o.look] = look
-	local page = { title = o.name, style_sheet = look, top = {}, main = { kind = "group", key = "all", label = o.name, menu = o.items, children = {
-		{ kind = "text", key = "room", text = " " } } } }
+	local page = { title = o.name, style_sheet = look, top = {}, main = { discriminator = "group", key = "all", label = o.name, menu = o.items, children = {
+		{ discriminator = "text", key = "room", text = " " } } } }
 	--: is(page, things.Page)
 	local ui = tree.new({ opens = true, person = o.person, kept = kept,
 		root = shown.new({ person = o.person, ui_state = kept, page = function() return page end }), w = ROOM, h = ROOM, scale = win.scale })
@@ -90,19 +90,19 @@ function Popped:event(e)
 	--: returns(Boolean)
 	local popup, input = self.popup, self.input
 	if self.gone then return false end
-	if e.type == "popup_done" and e.popup == popup then
+	if e.discriminator == "popup_done" and e.popup == popup then
 		self.gone = true
-	elseif e.type == "key" then
+	elseif e.discriminator == "key" then
 		local key = { key = e.key, text = e.text, shift = e.shift, ctrl = e.ctrl, alt = e.alt, super = e.is_super_pressed, is_repeat = e["repeat"] or false, time = e.time }
 		--: is(key, controls.Key)
 		input:key(key)
-	elseif e.type == "resize" and e.popup == popup then
+	elseif e.discriminator == "resize" and e.popup == popup then
 		self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
-	elseif e.type == "pointer_move" and e.popup == popup then
+	elseif e.discriminator == "pointer_move" and e.popup == popup then
 		input:move(e.x / popup.scale, e.y / popup.scale)
-	elseif e.type == "pointer_leave" and e.popup == popup then
+	elseif e.discriminator == "pointer_leave" and e.popup == popup then
 		input:leave()
-	elseif e.type == "pointer_button" then
+	elseif e.discriminator == "pointer_button" then
 		if e.popup ~= popup then
 			-- A press outside only closes the menu.
 			self.gone = self.gone or e.is_pressed
@@ -114,7 +114,7 @@ function Popped:event(e)
 			input:up(e.x / popup.scale, e.y / popup.scale)
 		end
 	else
-		return (e.type == "scale" or e.type == "frame") and e.popup == popup
+		return (e.discriminator == "scale" or e.discriminator == "frame") and e.popup == popup
 	end
 	self.ui:update()
 	if not menu_in(self.ui.root) then self.gone = true end

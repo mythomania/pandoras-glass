@@ -3,7 +3,7 @@
 --   facts.of(root) -> a list of Facts. root: pages.html's tree
 --   facts.text(fact, name) -> the first text of this name, or nil. facts.thing(fact, name) -> the first Fact of this name, or nil
 --   Fact: kinds: what it is, such as { "Event" }: without "https://schema.org/". OpenGraph's are "og:website"
---     properties: Said.is: "text", or "thing": a Fact in it
+--     properties: Said.discriminator: "text", or "thing": a Fact in it
 local json = require("web.json")
 local html = require("pages.html")
 local schema = require("net.schema")
@@ -11,8 +11,8 @@ local xml = require("net.xml")
 
 local M = {}
 
---: SaidText = { is = "text", name = String, text = String }
---: SaidThing = { is = "thing", name = String, nested_item = StructuredDataItem }
+--: SaidText = { discriminator = "text", name = String, text = String }
+--: SaidThing = { discriminator = "thing", name = String, nested_item = StructuredDataItem }
 --: Said = OneOf(SaidText, SaidThing)
 --: StructuredDataItem = { kinds = List(String), properties = List(Said) }
 
@@ -36,11 +36,11 @@ local function from_json(value, depth)
 			local inner = schema.fields(one)
 			if inner and inner["@value"] ~= nil then
 				local plain = inner["@value"]
-				if type(plain) == "string" then own.properties[#own.properties + 1] = { is = "text", name = name, text = plain } end
-			elseif inner then if depth < DEEPEST then own.properties[#own.properties + 1] = { is = "thing", name = name, nested_item = from_json(inner, depth + 1) } end
-			elseif type(one) == "string" then own.properties[#own.properties + 1] = { is = "text", name = name, text = one }
-			elseif type(one) == "number" then own.properties[#own.properties + 1] = { is = "text", name = name, text = one % 1 == 0 and ("%.0f"):format(one) or tostring(one) }
-			elseif type(one) == "boolean" and value[name] ~= nil then own.properties[#own.properties + 1] = { is = "text", name = name, text = tostring(one) } end
+				if type(plain) == "string" then own.properties[#own.properties + 1] = { discriminator = "text", name = name, text = plain } end
+			elseif inner then if depth < DEEPEST then own.properties[#own.properties + 1] = { discriminator = "thing", name = name, nested_item = from_json(inner, depth + 1) } end
+			elseif type(one) == "string" then own.properties[#own.properties + 1] = { discriminator = "text", name = name, text = one }
+			elseif type(one) == "number" then own.properties[#own.properties + 1] = { discriminator = "text", name = name, text = one % 1 == 0 and ("%.0f"):format(one) or tostring(one) }
+			elseif type(one) == "boolean" and value[name] ~= nil then own.properties[#own.properties + 1] = { discriminator = "text", name = name, text = tostring(one) } end
 		end
 	end
 	return own
@@ -61,7 +61,7 @@ local function from_microdata(element, depth)
 			local thing = is_item and depth < DEEPEST and from_microdata(inner, depth + 1) or nil
 			-- "content" only counts for some elements, but is used with all.
 			local text = inner.attributes.content or inner.attributes[VALUES[inner.name] or ""] or html.text(inner)
-			for name in names:gmatch("%S+") do own.properties[#own.properties + 1] = thing and { is = "thing", name = name, nested_item = thing } or { is = "text", name = name, text = text } end
+			for name in names:gmatch("%S+") do own.properties[#own.properties + 1] = thing and { discriminator = "thing", name = name, nested_item = thing } or { discriminator = "text", name = name, text = text } end
 		end
 		return is_item
 	end)
@@ -87,11 +87,11 @@ function M.extract_items(root)
 		local name, content = own.property, own.content
 		if element.name == "script" and (own.type or ""):lower():find("^application/ld%+json") then
 			local node = element.nodes[1]
-			local value = node and node.is == "text" and json.read(node.text)
+			local value = node and node.discriminator == "text" and json.read(node.text)
 			if value then add(value) end
 		elseif element.name == "meta" and name and content and name:find("^%a+:") then
 			if name == "og:type" then graph.kinds = { "og:" .. content } end
-			graph.properties[#graph.properties + 1] = { is = "text", name = name, text = content }
+			graph.properties[#graph.properties + 1] = { discriminator = "text", name = name, text = content }
 		elseif own.itemscope and not own.itemprop then all[#all + 1] = from_microdata(element, 1) end
 		return false
 	end)
@@ -103,14 +103,14 @@ function M.text(fact, name)
 	--: is(fact, StructuredDataItem)
 	--: is(name, String)
 	--: returns(Optional(String))
-	for _, one in ipairs(fact.properties) do if one.is == "text" and one.name == name then return one.text end end
+	for _, one in ipairs(fact.properties) do if one.discriminator == "text" and one.name == name then return one.text end end
 	return nil
 end
 function M.find_nested_item(fact, name)
 	--: is(fact, StructuredDataItem)
 	--: is(name, String)
 	--: returns(Optional(StructuredDataItem))
-	for _, one in ipairs(fact.properties) do if one.is == "thing" and one.name == name then return one.nested_item end end
+	for _, one in ipairs(fact.properties) do if one.discriminator == "thing" and one.name == name then return one.nested_item end end
 	return nil
 end
 

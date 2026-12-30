@@ -48,7 +48,7 @@ local function found_as(what, make, told)
 	--: returns(results.ResultCallback(Optional(T)))
 	return function(found)
 		--: is(found, results.Result(Optional(T)))
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local own = found.value
 		if own == nil then return told(gone(what)) end
 		told(results.success(make(own)))
@@ -60,8 +60,8 @@ function M.pages(web)
 	--: returns(marks.Kind(things.Page))
 	return { name = "page", note = function(one) return one.page.address, nil end, find = function(note, told)
 		return web.open(note, function(opened)
-			if opened.is ~= "done" then return told(opened) end
-			local own = { is = "page", page = opened.value } --: is(own, things.Page)
+			if opened.discriminator ~= "done" then return told(opened) end
+			local own = { discriminator = "page", page = opened.value } --: is(own, things.Page)
 			told(results.success(own))
 		end)
 	end }
@@ -83,7 +83,7 @@ function M.games(tools, libraries)
 		if not library then return results.deliver_later(tools, told, gone("the library")) end
 		return library.find_one(key, found_as("the game", function(entry)
 			--: is(entry, games.Entry)
-			local own = { is = "game", library_name = name, game = entry } --: is(own, things.Game)
+			local own = { discriminator = "game", library_name = name, game = entry } --: is(own, things.Game)
 			return own
 		end, told))
 	end }
@@ -104,10 +104,10 @@ function M.mails(tools, mailboxes)
 			local mailbox = mailboxes[at]
 			if not mailbox then return told(gone("the mail")) end
 			steps.set_current_operation(mailbox.find_one_by_message_id(note, function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local mail = found.value
 				if not mail then return next_mailbox() end
-				local own = { is = "mail", mail = mail } --: is(own, things.Mail)
+				local own = { discriminator = "mail", mail = mail } --: is(own, things.Mail)
 				told(results.success(own))
 			end))
 		end
@@ -133,7 +133,7 @@ function M.messages(tools, chats)
 		if not find_one then return results.deliver_later(tools, told, gone("the chat")) end
 		return find_one(key, found_as("the message", function(message)
 			--: is(message, chat_messages.Message)
-			local own = { is = "message", chat_name = name, message = message } --: is(own, things.Message)
+			local own = { discriminator = "message", chat_name = name, message = message } --: is(own, things.Message)
 			return own
 		end, told))
 	end }
@@ -156,15 +156,15 @@ function M.files(folder)
 			--: returns()
 			local name, more = rest:match("^([^/]*)/?(.*)$")
 			steps.set_current_operation(inside.find_one(name or "", function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
 				if not entry then return told(gone("the file")) end
-				if entry.is == "folder" and more and more ~= "" then
+				if entry.discriminator == "folder" and more and more ~= "" then
 					names[#names + 1] = entry.name
 					return go(entry, more)
 				end
-				if entry.is ~= "file" or more ~= "" then return told(gone("the file")) end
-				local own = { is = "file", folder_names = names, file = entry } --: is(own, things.File)
+				if entry.discriminator ~= "file" or more ~= "" then return told(gone("the file")) end
+				local own = { discriminator = "file", folder_names = names, file = entry } --: is(own, things.File)
 				told(results.success(own))
 			end))
 		end
@@ -181,23 +181,23 @@ function M.things(tools, some)
 	--: is(all, List(marks.Kind(Thing)))
 	if of_pages then all[#all + 1] = marks.part_of(of_pages, function(one)
 		--: is(one, Thing)
-		return one.is == "page" and one or nil
+		return one.discriminator == "page" and one or nil
 	end, function(own) return own end) end
 	if of_games then all[#all + 1] = marks.part_of(of_games, function(one)
 		--: is(one, Thing)
-		return one.is == "game" and one or nil
+		return one.discriminator == "game" and one or nil
 	end, function(own) return own end) end
 	if of_mails then all[#all + 1] = marks.part_of(of_mails, function(one)
 		--: is(one, Thing)
-		return one.is == "mail" and one or nil
+		return one.discriminator == "mail" and one or nil
 	end, function(own) return own end) end
 	if of_messages then all[#all + 1] = marks.part_of(of_messages, function(one)
 		--: is(one, Thing)
-		return one.is == "message" and one or nil
+		return one.discriminator == "message" and one or nil
 	end, function(own) return own end) end
 	if of_files then all[#all + 1] = marks.part_of(of_files, function(one)
 		--: is(one, Thing)
-		return one.is == "file" and one or nil
+		return one.discriminator == "file" and one or nil
 	end, function(own) return own end) end
 	return marks.one_of(tools, all)
 end

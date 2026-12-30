@@ -40,7 +40,7 @@ local function memfs(files)
 			local out = {}
 			for p in pairs(files) do
 				local name = p:match("^" .. dir:gsub("%p", "%%%0") .. "/([^/]+)$")
-				if name then out[#out + 1] = { name = name, kind = "file" } end
+				if name then out[#out + 1] = { name = name, file_type = "file" } end
 			end
 			table.sort(out, function(a, b) return a.name < b.name end)
 			return out

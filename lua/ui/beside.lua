@@ -215,7 +215,7 @@ local function pointer_of(self, key)
 			if what == "move" then self.o.on_pointer_event("over", key, x, y) end
 			return false
 		end
-		if what == "press" and e.type == "pointer_button" and e.button == 1 then
+		if what == "press" and e.discriminator == "pointer_button" and e.button == 1 then
 			local new = { key = key, x = x, y = y, is_dragged = false } --: is(new, Pressed)
 			self.pressed_control = new
 			self.o.on_pointer_event("press", key, x, y)

@@ -246,8 +246,8 @@ return function(options)
 		--: returns()
 		where(steps, fail, function(_, branch) operation(steps, fail, function(before)
 			do_it(function(trouble)
-				if trouble.is == "unclear" then return fail(trouble) end
-				run(steps, jj.operation_restore.call({ jj.operation_restore.text(before) }), function(other) fail({ is = "unclear", error_message = results.error_message_from_result(trouble) .. "; and it can't be taken back: " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
+				if trouble.discriminator == "unclear" then return fail(trouble) end
+				run(steps, jj.operation_restore.call({ jj.operation_restore.text(before) }), function(other) fail({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. "; and it can't be taken back: " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
 			end, function()
 				local function noted(after)
 					--: is(after, Optional(String))

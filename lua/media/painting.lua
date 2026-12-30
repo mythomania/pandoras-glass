@@ -35,16 +35,16 @@ local M = {}
 --: local Frame = images.Frame
 --: local Picture = pictures.Picture
 --: local Mixing = pictures.Mixing
---: NoiseStep = { is = "noise", frame = Frame, seed = Number, mean = Number, standard_deviation = Number }
---: TextStep = { is = "text", frame = Frame, text = results.Content(String), font = pictures.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: SvgStep = { is = "SVG", frame = Frame, content = results.Content(String) }
---: BlurredStep = { is = "blurred", frame = Frame, image = Image, standard_deviation_px = Number, mixing = Mixing }
+--: NoiseStep = { discriminator = "noise", frame = Frame, seed = Number, mean = Number, standard_deviation = Number }
+--: TextStep = { discriminator = "text", frame = Frame, text = results.Content(String), font = pictures.Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
+--: SvgStep = { discriminator = "SVG", frame = Frame, content = results.Content(String) }
+--: BlurredStep = { discriminator = "blurred", frame = Frame, image = Image, standard_deviation_px = Number, mixing = Mixing }
 --: Smooth = OneOf("lanczos3", "triangle")
---: ResizedStep = { is = "resized", frame = Frame, image = Image, kernel = Smooth, mixing = Mixing }
---: MovedStep = { is = "moved", frame = Frame, image = Image, degrees_clockwise = Number, around_x_px = Number, around_y_px = Number, right_px = Number, down_px = Number, mixing = Mixing }
---: CalculatedStep = { is = "calculated", frame = Frame, images = List(Image), px_per_unit = Number, red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = formulas.Formula, mixing = Mixing }
---: MixedStep = { is = "mixed", frame = Frame, from = Image, to = Image, share = Number, mask = Optional(Image), mixing = Mixing }
---: LaidStep = { is = "laid", frame = Frame, below = Image, above = Image, blend = pictures.Blend, mixing = Mixing }
+--: ResizedStep = { discriminator = "resized", frame = Frame, image = Image, kernel = Smooth, mixing = Mixing }
+--: MovedStep = { discriminator = "moved", frame = Frame, image = Image, degrees_clockwise = Number, around_x_px = Number, around_y_px = Number, right_px = Number, down_px = Number, mixing = Mixing }
+--: CalculatedStep = { discriminator = "calculated", frame = Frame, images = List(Image), px_per_unit = Number, red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = formulas.Formula, mixing = Mixing }
+--: MixedStep = { discriminator = "mixed", frame = Frame, from = Image, to = Image, share = Number, mask = Optional(Image), mixing = Mixing }
+--: LaidStep = { discriminator = "laid", frame = Frame, below = Image, above = Image, blend = pictures.Blend, mixing = Mixing }
 --: Step = OneOf(NoiseStep, TextStep, SvgStep, BlurredStep, ResizedStep, MovedStep, CalculatedStep, MixedStep, LaidStep)
 --: Painter = { name = String, most_off = Number, why_not = Function({ Step }, { Optional(String) }), paint = results.ReadOnly(Function({ Step, results.ResultCallback(Image) }, { results.Operation })) }
 --: local Wanted = { picture = Picture, scale = Number, at_seconds = Number, frame = Optional(Frame) }
@@ -74,7 +74,7 @@ local function carry_out(job, step, next_)
 	local why = painter.why_not(step)
 	if why then return job.fail(results.failed(why)) end
 	job.steps.set_current_operation(painter.paint(step, function(result)
-		if result.is ~= "done" then return job.fail(result) end
+		if result.discriminator ~= "done" then return job.fail(result) end
 		if not images.same_frame(result.value.frame, frame) then return job.fail(results.failed(painter.name .. " painted something of another size")) end
 		next_(result.value)
 	end))
@@ -101,7 +101,7 @@ local function pause(job, next_)
 	job.steps.set_current_operation({ cancel = function()
 		if is_over then return end
 		is_over = true
-		job.options.tools.schedule(function() job.fail({ is = "stopped" }) end, job.options.tools.now_ms())
+		job.options.tools.schedule(function() job.fail({ discriminator = "stopped" }) end, job.options.tools.now_ms())
 	end })
 	job.options.tools.schedule(go, job.options.tools.now_ms())
 end
@@ -154,7 +154,7 @@ local function noise(job, picture, window, next_)
 		if not square then return next_(out) end
 		-- Another seed for each square, below 2^31, as programs want it.
 		local seed = (picture.seed * 7919 + square.left_px / SQUARE * 104729 + square.top_px / SQUARE * 1299709) % 2147483629
-		carry_out(job, { is = "noise", frame = square, seed = seed, mean = picture.mean, standard_deviation = picture.standard_deviation }, function(image)
+		carry_out(job, { discriminator = "noise", frame = square, seed = seed, mean = picture.mean, standard_deviation = picture.standard_deviation }, function(image)
 			local both = images.intersection(square, window)
 			for y = both.top_px, both.top_px + both.height_px - 1 do
 				out.values:copy(((y - window.top_px) * window.width_px + both.left_px - window.left_px) * 4, image.values, ((y - square.top_px) * SQUARE + both.left_px - square.left_px) * 4, both.width_px * 4)
@@ -185,7 +185,7 @@ local function turned(job, picture, scale, at, window, next_)
 			return next_(images.crop_image(memory, images.remap_image(memory, image, all, from), window))
 		end
 		local wanted = images.intersection(all, window)
-		carry_out(job, { is = "moved", frame = wanted, image = image, degrees_clockwise = degrees, around_x_px = own.left_px + own.width_px / 2, around_y_px = own.top_px + own.height_px / 2, right_px = 0, down_px = 0, mixing = picture.mixing or "light" },
+		carry_out(job, { discriminator = "moved", frame = wanted, image = image, degrees_clockwise = degrees, around_x_px = own.left_px + own.width_px / 2, around_y_px = own.top_px + own.height_px / 2, right_px = 0, down_px = 0, mixing = picture.mixing or "light" },
 			function(done) next_(images.crop_image(memory, done, window)) end)
 	end)
 end
@@ -209,24 +209,24 @@ local function painted(job, picture, scale, at, window, next_)
 		--: returns()
 		next_(images.crop_image(memory, image, window))
 	end
-	if picture.is == "given" then
+	if picture.discriminator == "given" then
 		local source = picture.source
 		return job.steps.set_current_operation(source.read(at, function(result)
-			if result.is ~= "done" then return job.fail(result) end
+			if result.discriminator ~= "done" then return job.fail(result) end
 			local image = result.value
 			if image.frame.width_px ~= source.width_px or image.frame.height_px ~= source.height_px then return job.fail(results.failed("a picture that was given has another size than it says")) end
 			if scale == 1 then return cut(placed(image, 0, 0)) end
-			carry_out(job, { is = "resized", frame = whole, image = image, kernel = "lanczos3", mixing = "light" }, cut)
+			carry_out(job, { discriminator = "resized", frame = whole, image = image, kernel = "lanczos3", mixing = "light" }, cut)
 		end))
-	elseif picture.is == "color" then return next_(images.filled(memory, window, picture.color))
-	elseif picture.is == "noise" then return noise(job, picture, window, next_)
-	elseif picture.is == "text" then
-		return carry_out(job, { is = "text", frame = window, text = picture.text, font = picture.font, size_px = picture.size_px * scale, color = picture.color, left_px = picture.left_px * scale, baseline_px = picture.baseline_px * scale }, next_)
-	elseif picture.is == "SVG" then return carry_out(job, { is = "SVG", frame = whole, content = picture.content }, cut)
-	elseif picture.is == "framed" then return paint(job, picture.picture, scale, at, wanted, cut)
-	elseif picture.is == "in time" then return paint(job, picture.picture, scale, picture.from_seconds + at * picture.speed, window, next_)
-	elseif picture.is == "turned" then return turned(job, picture, scale, at, window, next_)
-	elseif picture.is == "moved" then
+	elseif picture.discriminator == "color" then return next_(images.filled(memory, window, picture.color))
+	elseif picture.discriminator == "noise" then return noise(job, picture, window, next_)
+	elseif picture.discriminator == "text" then
+		return carry_out(job, { discriminator = "text", frame = window, text = picture.text, font = picture.font, size_px = picture.size_px * scale, color = picture.color, left_px = picture.left_px * scale, baseline_px = picture.baseline_px * scale }, next_)
+	elseif picture.discriminator == "SVG" then return carry_out(job, { discriminator = "SVG", frame = whole, content = picture.content }, cut)
+	elseif picture.discriminator == "framed" then return paint(job, picture.picture, scale, at, wanted, cut)
+	elseif picture.discriminator == "in time" then return paint(job, picture.picture, scale, picture.from_seconds + at * picture.speed, window, next_)
+	elseif picture.discriminator == "turned" then return turned(job, picture, scale, at, window, next_)
+	elseif picture.discriminator == "moved" then
 		local right, down = values.evaluate_at(picture.right_px, at) * scale, values.evaluate_at(picture.down_px, at) * scale
 		local whole_right, whole_down = floor(right + 0.5), floor(down + 0.5)
 		-- Less than this is only what adding up numbers is off by.
@@ -235,9 +235,9 @@ local function painted(job, picture, scale, at, window, next_)
 		end
 		local from = images.grown({ left_px = window.left_px - whole_right, top_px = window.top_px - whole_down, width_px = window.width_px, height_px = window.height_px }, 2)
 		return paint(job, picture.picture, scale, at, from, function(image)
-			carry_out(job, { is = "moved", frame = window, image = image, degrees_clockwise = 0, around_x_px = 0, around_y_px = 0, right_px = right, down_px = down, mixing = picture.mixing or "light" }, next_)
+			carry_out(job, { discriminator = "moved", frame = window, image = image, degrees_clockwise = 0, around_x_px = 0, around_y_px = 0, right_px = right, down_px = down, mixing = picture.mixing or "light" }, next_)
 		end)
-	elseif picture.is == "flipped" then
+	elseif picture.discriminator == "flipped" then
 		if not own then return job.fail(results.failed("what goes on for ever has no middle to be flipped around: frame it first")) end
 		local is_across = picture.exchanged == "left and right"
 		local from = { left_px = is_across and 2 * whole.left_px + whole.width_px - wanted.left_px - wanted.width_px or wanted.left_px, top_px = is_across and wanted.top_px or 2 * whole.top_px + whole.height_px - wanted.top_px - wanted.height_px, width_px = wanted.width_px, height_px = wanted.height_px } --: is(from, Frame)
@@ -247,7 +247,7 @@ local function painted(job, picture, scale, at, window, next_)
 				return x, wanted.height_px - 1 - y
 			end))
 		end)
-	elseif picture.is == "resized" then
+	elseif picture.discriminator == "resized" then
 		local inner = pictures.frame_at(picture.picture, at)
 		if not inner then return job.fail(results.failed("what goes on for ever has no size that could be another: frame it first")) end
 		return paint(job, picture.picture, 1, at, images.round_scaled_frame(inner, 1), function(image)
@@ -256,22 +256,22 @@ local function painted(job, picture, scale, at, window, next_)
 			if kernel == "nearest" then
 				return cut(images.remap_image(memory, image, whole, function(x, y) return floor((x + 0.5) * width / whole.width_px), floor((y + 0.5) * height / whole.height_px) end))
 			end
-			carry_out(job, { is = "resized", frame = whole, image = image, kernel = kernel == "triangle" and "triangle" or "lanczos3", mixing = picture.mixing or "light" }, cut)
+			carry_out(job, { discriminator = "resized", frame = whole, image = image, kernel = kernel == "triangle" and "triangle" or "lanczos3", mixing = picture.mixing or "light" }, cut)
 		end)
-	elseif picture.is == "blurred" then
+	elseif picture.discriminator == "blurred" then
 		local deviation = values.evaluate_at(picture.standard_deviation_px, at) * scale
 		if deviation <= 0 then return paint(job, picture.picture, scale, at, window, next_) end
 		local from = images.grown(wanted, ceil(FAR * deviation) + 1)
 		if picture.edges ~= "transparent" and own then from = images.intersection(from, whole) end
 		return paint(job, picture.picture, scale, at, from, function(image)
-			carry_out(job, { is = "blurred", frame = from, image = image, standard_deviation_px = deviation, mixing = picture.mixing or "light" }, function(done) cut(images.crop_image(memory, done, wanted)) end)
+			carry_out(job, { discriminator = "blurred", frame = from, image = image, standard_deviation_px = deviation, mixing = picture.mixing or "light" }, function(done) cut(images.crop_image(memory, done, wanted)) end)
 		end)
-	elseif picture.is == "laid" then
+	elseif picture.discriminator == "laid" then
 		return paint_all(job, { picture.below, picture.above }, scale, at, wanted, function(both)
 			local below, above = both[1], both[2]
-			if below and above then carry_out(job, { is = "laid", frame = wanted, below = below, above = above, blend = picture.blend or "normal", mixing = picture.mixing or "light" }, cut) end
+			if below and above then carry_out(job, { discriminator = "laid", frame = wanted, below = below, above = above, blend = picture.blend or "normal", mixing = picture.mixing or "light" }, cut) end
 		end)
-	elseif picture.is == "mixed" then
+	elseif picture.discriminator == "mixed" then
 		local share, list, mask = max(0, min(1, values.evaluate_at(picture.share, at))), { picture.from, picture.to }, picture.mask
 		--: is(list, List(Picture))
 		if share == 0 then return paint(job, picture.from, scale, at, wanted, cut) end
@@ -279,9 +279,9 @@ local function painted(job, picture, scale, at, window, next_)
 		if mask then list[3] = mask end
 		return paint_all(job, list, scale, at, wanted, function(all)
 			local from, to = all[1], all[2]
-			if from and to then carry_out(job, { is = "mixed", frame = wanted, from = from, to = to, share = share, mask = all[3], mixing = picture.mixing or "light" }, cut) end
+			if from and to then carry_out(job, { discriminator = "mixed", frame = wanted, from = from, to = to, share = share, mask = all[3], mixing = picture.mixing or "light" }, cut) end
 		end)
-	elseif picture.is == "sequence" then
+	elseif picture.discriminator == "sequence" then
 		local begin = 0
 		for _, part in ipairs(picture.parts) do
 			local seconds = part.seconds
@@ -290,12 +290,12 @@ local function painted(job, picture, scale, at, window, next_)
 			begin = begin + seconds
 		end
 		return next_(images.new(memory, window))
-	elseif picture.is == "calculated" then
+	elseif picture.discriminator == "calculated" then
 		return paint_all(job, picture.pictures, scale, at, wanted, function(all)
 			local opacity = 1 --: is(opacity, formulas.Formula)
-			if #all > 0 then opacity = { is = "color of", picture = 1, channel = "opacity" } end
+			if #all > 0 then opacity = { discriminator = "color of", picture = 1, channel = "opacity" } end
 			opacity = picture.opacity or opacity
-			carry_out(job, { is = "calculated", frame = wanted, images = all, px_per_unit = scale, red = formulas.substitute_time(picture.red, at), green = formulas.substitute_time(picture.green, at), blue = formulas.substitute_time(picture.blue, at), opacity = formulas.substitute_time(opacity, at), mixing = picture.mixing or "light" }, cut)
+			carry_out(job, { discriminator = "calculated", frame = wanted, images = all, px_per_unit = scale, red = formulas.substitute_time(picture.red, at), green = formulas.substitute_time(picture.green, at), blue = formulas.substitute_time(picture.blue, at), opacity = formulas.substitute_time(opacity, at), mixing = picture.mixing or "light" }, cut)
 		end)
 	else return paint(job, pictures.simplified(picture), scale, at, window, next_) end
 end
@@ -363,7 +363,7 @@ function M.source(options, picture, scale, seconds)
 	local frame = images.round_scaled_frame(own, scale)
 	return { width_px = frame.width_px, height_px = frame.height_px, seconds = seconds, read = function(at, told)
 		return M.paint(options, { picture = picture, scale = scale, at_seconds = at, frame = frame }, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local image = { frame = { left_px = 0, top_px = 0, width_px = frame.width_px, height_px = frame.height_px }, values = result.value.values } --: is(image, Image)
 			told(results.success(image))
 		end)

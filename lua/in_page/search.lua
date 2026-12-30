@@ -37,7 +37,7 @@ function M.new(o)
 		local steps = results.create_operation_sequence()
 		local function hear(result)
 			--: is(result, results.Result(results.ListPage(searches.Match)))
-			if result.is ~= "done" then return ended(false) end
+			if result.discriminator ~= "done" then return ended(false) end
 			local is_left_out, list_more = false, result.value.list_more
 			add(result.value.items)
 			if list_more then return steps.set_current_operation(list_more(hear)) end
@@ -61,7 +61,7 @@ function M.new(o)
 		local steps = results.create_operation_sequence()
 		local function hear(result)
 			--: is(result, results.Result(results.ListPage(searches.Row)))
-			if result.is ~= "done" then return ended(results.error_message_from_result(result)) end
+			if result.discriminator ~= "done" then return ended(results.error_message_from_result(result)) end
 			local rows, list_more = {}, result.value.list_more --: is(rows, List(sources.Entry))
 			for _, row in ipairs(result.value.items) do
 				local opens, copies, small = row.address_to_open, row.copies, nil --: is(small, Optional(Function({}, { Optional(palettes.ItemThumbnail) })))

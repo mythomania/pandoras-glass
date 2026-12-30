@@ -86,7 +86,7 @@ return function(options)
 		--: returns(Optional(feeds.Medium))
 		local address = addresses.resolve_reference(base, from)
 		if from == "" or not address then return nil end
-		return { is = kind:find("^audio/") and "sound" or kind:find("^video/") and "film" or "other", label = label ~= "" and label or address.path:match("[^/]*$") or "", content_type = kind, size_bytes = bytes ~= 0 and bytes or nil, seconds = duration, height_pixels = nil,
+		return { discriminator = kind:find("^audio/") and "sound" or kind:find("^video/") and "film" or "other", label = label ~= "" and label or address.path:match("[^/]*$") or "", content_type = kind, size_bytes = bytes ~= 0 and bytes or nil, seconds = duration, height_pixels = nil,
 			save = function(place, told) return saving(tools, visitor, address, place, told) end }
 	end
 
@@ -220,7 +220,7 @@ return function(options)
 			if trouble then return told(trouble) end
 			local before = last
 			if status == 304 and before then return told(results.success(before)) end
-			if status == 429 or status == 503 then return told({ is = "not now", error_message = reason, again_in_ms = after_ms }) end
+			if status == 429 or status == 503 then return told({ discriminator = "not now", error_message = reason, again_in_ms = after_ms }) end
 			if status < 200 or status > 299 then return told(results.failed(("%d %s"):format(status, reason))) end
 			if count > MOST_BYTES then return told(results.failed("it's too much for a feed")) end
 			local is, value, notes = formats_of.read(options.formats, table.concat(parts))
@@ -233,11 +233,11 @@ return function(options)
 	local function entries(told)
 		--: is(told, results.ResultCallback(List(feeds.Entry)))
 		--: returns(results.Operation)
-		return ask(function(result) if result.is == "done" then told(results.success(result.value.entries)) else told(result) end end)
+		return ask(function(result) if result.discriminator == "done" then told(results.success(result.value.entries)) else told(result) end end)
 	end
 	return { read_about = function(told)
-		return ask(function(result) if result.is == "done" then told(results.success(result.value.about)) else told(result) end end)
+		return ask(function(result) if result.discriminator == "done" then told(results.success(result.value.about)) else told(result) end end)
 	end, list_entries = function(told)
-		return ask(function(result) if result.is == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
+		return ask(function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.entries, nil)) else told(result) end end)
 	end, find_one = function(key, told) return feeds.find_one(entries, key, told) end, follow_new_entries = function(follower) return feeds.following(tools, entries, options.every_ms, follower) end }
 end

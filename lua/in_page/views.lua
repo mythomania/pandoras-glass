@@ -70,7 +70,7 @@ local function coming(name, kind, side, log)
 	--: returns(Function({ Function({ T }, {}) }, {}))
 	local there, waiting = nil, {} --: is(there, Optional(T)); is(waiting, List(Function({ T }, {})))
 	carried.ask(side, name, "", "reads", nil, kind, function(found)
-		if found.is ~= "done" then return log(name .. ": " .. results.error_message_from_result(found)) end
+		if found.discriminator ~= "done" then return log(name .. ": " .. results.error_message_from_result(found)) end
 		there = found.value
 		for _, told in ipairs(waiting) do told(found.value) end
 	end)
@@ -101,7 +101,7 @@ function M.new(o, told)
 				if steps.is_stopped() then return end
 				--: is(there, text_colors.TextColors)
 				steps.set_current_operation(there.outline({ language = language, host_language = nil, text = read(math.huge) or "" }, function(result)
-					if result.is ~= "done" then
+					if result.discriminator ~= "done" then
 						log(results.error_message_from_result(result))
 						return
 					end
@@ -126,7 +126,7 @@ function M.new(o, told)
 	end
 
 	carried.ask(side, "tiles", "", "reads", nil, tiles_carried.Tiles(side), function(found)
-		if found.is ~= "done" then return told(nil, results.error_message_from_result(found)) end
+		if found.discriminator ~= "done" then return told(nil, results.error_message_from_result(found)) end
 		local ways = {} --: is(ways, List(way.Viewer))
 		local folder_kind, checkers = folder_carried.Folder(side), {} --: is(checkers, Map(String, paints.Image))
 		local palette = {} --: is(palette, List(color_choosers.NamedColor))
@@ -139,7 +139,7 @@ function M.new(o, told)
 		local picture_way = picture({ -- The ids of pages need no bytes.
 			draw = o.can_change and { palette = palette, new_id = function() return ids(function() return "" end) end } or nil, opener = opening_pictures({ browser = o.browser, all = all_pictures, bytes = parts.bytes, picture_at = parts.picture_at, side = side, file_of = file_of, edits = o.can_change and coming("edits", picture_edits_carried.PictureEdits(side), side, log) or nil, folder_at = function(at, told)
 			reach.find_resource(at, function(there)
-				if there.is == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.error_message_from_result(there)) end
+				if there.discriminator == "done" then told(folder_kind.read(there.value.value), "") else told(nil, results.error_message_from_result(there)) end
 			end)
 		end }), checkers = function(one, other)
 			local key = one .. " " .. other
@@ -180,7 +180,7 @@ function M.new(o, told)
 		local function file_at(at, told)
 			--: is(at, String); is(told, Function({ Optional(files.File) }, {}))
 			reach.find_resource(at, function(there)
-				local one = there.is == "done" and thing.read(o.types, there.value.type_name, there.value.value) or nil
+				local one = there.discriminator == "done" and thing.read(o.types, there.value.type_name, there.value.value) or nil
 				local part = one and thing.find_part_of_type(o.types, one, "files.file.File")
 				told(part and file_of(part) or nil)
 			end)
@@ -195,7 +195,7 @@ function M.new(o, told)
 					if not file or not allow then return done("This can't be remembered for this file.") end
 					allow(file, function(result)
 						--: is(result, results.Result(results.NoValue))
-						if result.is == "done" then done(nil) else done(results.error_message_from_result(result)) end
+						if result.discriminator == "done" then done(nil) else done(results.error_message_from_result(result)) end
 					end)
 				end)
 			end)

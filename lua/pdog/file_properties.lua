@@ -26,7 +26,7 @@ local M = {}
 local function number_of(all, name)
 	--: is(all, List(property.Property)); is(name, String)
 	--: returns(Optional(Number))
-	for _, one in ipairs(all) do if one.name == name then if one.is == "number" then return one.number else return nil end end end
+	for _, one in ipairs(all) do if one.name == name then if one.discriminator == "number" then return one.number else return nil end end end
 	return nil
 end
 
@@ -35,9 +35,9 @@ local function with_megapixels(others)
 	--: returns(file_finding.ReadProperties)
 	local function read(file, name, told)
 		return others.read(file, name, function(got)
-			local all = got.is == "done" and got.value or nil
+			local all = got.discriminator == "done" and got.value or nil
 			local width, height = all and number_of(all, "width_px"), all and number_of(all, "height_px")
-			if all and width and height then all[#all + 1] = { is = "number", name = "megapixels", number = width * height / 1e6 } end
+			if all and width and height then all[#all + 1] = { discriminator = "number", name = "megapixels", number = width * height / 1e6 } end
 			told(got)
 		end)
 	end

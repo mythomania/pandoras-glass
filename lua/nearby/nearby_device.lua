@@ -14,10 +14,10 @@ local results = require("results")
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Paired = { is = "paired" }
---: Compare = { is = "compare", code = String, go_on = Function({ Boolean, results.ResultCallback(Pairing) }, { Running }) }
---: TypeThere = { is = "type there", code = String, go_on = Function({ results.ResultCallback(Pairing) }, { Running }) }
---: TypeHere = { is = "type here", go_on = Function({ String, results.ResultCallback(Pairing) }, { Running }) }
+--: Paired = { discriminator = "paired" }
+--: Compare = { discriminator = "compare", code = String, go_on = Function({ Boolean, results.ResultCallback(Pairing) }, { Running }) }
+--: TypeThere = { discriminator = "type there", code = String, go_on = Function({ results.ResultCallback(Pairing) }, { Running }) }
+--: TypeHere = { discriminator = "type here", go_on = Function({ String, results.ResultCallback(Pairing) }, { Running }) }
 --: Pairing = OneOf(Paired, Compare, TypeThere, TypeHere)
 --: NearbyDevice = { name = String, what = Optional(String), belongs_here = Boolean, is_connected = Boolean, charge = Optional(Number), pair = Optional(Function({ results.ResultCallback(Pairing) }, { Running })), connect = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), disconnect = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))), forget = Optional(results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running }))) }
 --: Radio = { find_whether_on = results.ReadOnly(Function({ results.ResultCallback(Boolean) }, { Running })), change = results.Idempotent(Function({ Boolean, results.ResultCallback(Nothing) }, { Running })) }

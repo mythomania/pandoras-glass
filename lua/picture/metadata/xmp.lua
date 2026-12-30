@@ -137,7 +137,7 @@ function M.cropped(packet, w, h, leave)
 			first = first or trouble_with(name or full, space or element.space, text)
 		end
 		local own = {} --: is(own, List(String))
-		for _, node in ipairs(element.nodes) do if node.is == "text" then own[#own + 1] = node.text else first = first or trouble_in(node.element) end end
+		for _, node in ipairs(element.nodes) do if node.discriminator == "text" then own[#own + 1] = node.text else first = first or trouble_in(node.element) end end
 		local text = table.concat(own)
 		-- List items are in the RDF namespace, whatever property they belong to.
 		return first or (element.space == RDF and bytes.has_data(text) and "unknown data" or element.space ~= RDF and trouble_with(element.name, element.space, text)) or nil

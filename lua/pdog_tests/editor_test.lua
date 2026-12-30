@@ -246,7 +246,7 @@ function T.several_places_are_one_edit()
 	-- What is written down, and what was before edits had several places.
 	local read = kept_json.read_edits(kept_json.write_edits(ed.edited_text.undo_stack))
 	eq(#read, 2) eq(#read[2].replacements, 2) eq(read[2].replacements[2].removed, "ab") eq(read[2].selections_after[1].caret, 13) eq(read[2].edit_category, "delete_before")
-	local old = kept_json.read_edits({ is = "list", items = { { is = "list", items = { "type", 4, "", "xyz", 4, 4, 7, 7, 12 } } } })[1]
+	local old = kept_json.read_edits({ discriminator = "list", items = { { discriminator = "list", items = { "type", 4, "", "xyz", 4, 4, 7, 7, 12 } } } })[1]
 	eq(old.replacements[1].pos, 4) eq(old.replacements[1].inserted, "xyz") eq(old.selections_before[1].caret, 4) eq(old.selections_after[1].caret, 7) eq(old.edited_at_ms, 12)
 	eq(pcall(function() ed.edited_text:change({ part(3, "", "a"), part(1, "", "a") }, "type", at(1)) end), false)
 end

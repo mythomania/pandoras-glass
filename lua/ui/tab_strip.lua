@@ -91,22 +91,22 @@ function M.row(o)
 		is.on_pointer_leave = function() o.on_hovered_tab_changed(nil) end
 		is.drag = function(dragged) if dragged.start then o.drag(i) end end
 		is.on_pointer_input = function(p)
-			if p.is ~= "press" or p.button ~= "middle" then return false end
+			if p.discriminator ~= "press" or p.button ~= "middle" then return false end
 			o.close(i)
 			return true
 		end
 		local parts = {
-			{ kind = "drawing", w = 0, h = 0, draw = plate, args = { one.is_active and colors.active or colors.fill, one.is_active and (colors.active_line or colors.ink) or colors.line, colors.corner_radius_px, colors.active_line or colors.ink, colors.ink }, background_corner_radius = colors.corner_radius_px },
-			{ kind = "text", text = (one.is_unsaved and "• " or "") .. short(one.label), style = o.person.style(LETTERS), color = one.is_active and colors.ink or colors.secondary_text_color, halo = colors.text_halo, is_single_line = true },
+			{ discriminator = "drawing", w = 0, h = 0, draw = plate, args = { one.is_active and colors.active or colors.fill, one.is_active and (colors.active_line or colors.ink) or colors.line, colors.corner_radius_px, colors.active_line or colors.ink, colors.ink }, background_corner_radius = colors.corner_radius_px },
+			{ discriminator = "text", text = (one.is_unsaved and "• " or "") .. short(one.label), style = o.person.style(LETTERS), color = one.is_active and colors.ink or colors.secondary_text_color, halo = colors.text_halo, is_single_line = true },
 		} --: is(parts, List(elements.Element))
 		if one.is_active or o.hovered == i then
 			local closes = behaviors.button({ name = "Close tab", press = function() o.close(i) end, stays = true }) --: is(closes, controls.ControlProperties)
 			closes.cursor = "pointer"
-			parts[3] = { kind = "drawing", key = "close", w = CLOSE, h = CLOSE, draw = cross, args = { colors.ink, colors.text_halo and colors.text_halo.color or 0, colors.active, colors.corner_radius_px }, is = closes }
+			parts[3] = { discriminator = "drawing", key = "close", w = CLOSE, h = CLOSE, draw = cross, args = { colors.ink, colors.text_halo and colors.text_halo.color or 0, colors.active, colors.corner_radius_px }, is = closes }
 		end
-		children[i] = { kind = "group", key = "tab " .. i, is = is, arrange = TAB, children = parts }
+		children[i] = { discriminator = "group", key = "tab " .. i, is = is, arrange = TAB, children = parts }
 	end
-	return { kind = "group", key = o.label, is = { role = "tablist", name = o.label }, arrange = ROW, children = children }
+	return { discriminator = "group", key = o.label, is = { role = "tablist", name = o.label }, arrange = ROW, children = children }
 end
 
 return M

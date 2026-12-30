@@ -4,8 +4,8 @@ local results = require("results")
 local settings = require("settings.setting")
 local support = ...
 
-local function number(n) return { is = "number", number = n } end
-local function text(t) return { is = "text", text = t } end
+local function number(n) return { discriminator = "number", number = n } end
+local function text(t) return { discriminator = "text", text = t } end
 
 local IMPLS = {}
 
@@ -55,7 +55,7 @@ tests.what_the_kernel_goes_by_and_what_is_stored = neighbors.each(support, { it 
 	local changed = world.value(function(told) return state.comes_from.change(number(2), told) end)
 	eq(changed.takes_effect, "after the next start of the computer")
 	eq(own.directory.read("sys/net/ipv4/conf/eth0.5/rp_filter"), "0\n")
-	eq(world.ask(function(told) return filter.change(text("1\nkernel.x = 2"), told) end).is, "failed")
+	eq(world.ask(function(told) return filter.change(text("1\nkernel.x = 2"), told) end).discriminator, "failed")
 end }).it_it
 
 return tests

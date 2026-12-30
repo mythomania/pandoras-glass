@@ -62,10 +62,10 @@ function M.open(options)
 		--: returns(Optional(property.Property))
 		local name, text, number, time, flag = part.text("name"), part.text("text"), part.number("number"), part.number("time"), part.flag("flag")
 		if part.text("kind") ~= "property" or not name then return nil
-		elseif text then return { is = "text", name = name, text = text }
-		elseif number then return { is = "number", name = name, number = number }
-		elseif time then return { is = "time", name = name, unix_seconds = time }
-		elseif flag ~= nil then return { is = "yes or no", name = name, is_true = flag }
+		elseif text then return { discriminator = "text", name = name, text = text }
+		elseif number then return { discriminator = "number", name = name, number = number }
+		elseif time then return { discriminator = "time", name = name, unix_seconds = time }
+		elseif flag ~= nil then return { discriminator = "yes or no", name = name, is_true = flag }
 		else return nil end
 	end
 	-- All that is said about a note, as one text.
@@ -74,7 +74,7 @@ function M.open(options)
 		--: returns(String)
 		local all, day = { property.title(thing.text("title") or "") }, thing.text("day")
 		--: is(all, List(property.Property))
-		if day then all[2] = { is = "text", name = by_id.names.day, text = day } end
+		if day then all[2] = { discriminator = "text", name = by_id.names.day, text = day } end
 		for _, tag in ipairs(thing.links("tagged")) do
 			local title = tag.text("title")
 			if title and not tag.is_deleted() then all[#all + 1] = property.tag(title) end
@@ -115,8 +115,8 @@ function M.open(options)
 		local day = nil
 		--: is(day, Optional(String))
 		for own, one in pairs(wanted) do
-			if one.name == by_id.names.day and one.is == "text" then day = one.text
-			elseif one.name == TAG and one.is == "text" then
+			if one.name == by_id.names.day and one.discriminator == "text" then day = one.text
+			elseif one.name == TAG and one.discriminator == "text" then
 				local tag = store.named("tag " .. one.text)
 				if tag.is_deleted() then tag.restore() end
 				if tag.text("title") ~= one.text then
@@ -130,7 +130,7 @@ function M.open(options)
 				part.set_link("of", thing)
 				part.set("kind", "property")
 				part.set("name", one.name)
-				if one.is == "text" then part.set("text", one.text) elseif one.is == "number" then part.set("number", one.number) elseif one.is == "time" then part.set("time", one.unix_seconds) else part.set("flag", one.is_true) end
+				if one.discriminator == "text" then part.set("text", one.text) elseif one.discriminator == "number" then part.set("number", one.number) elseif one.discriminator == "time" then part.set("time", one.unix_seconds) else part.set("flag", one.is_true) end
 			end
 		end
 		set("day", day)
@@ -213,7 +213,7 @@ function M.open(options)
 				--: returns()
 				local thing = there(id)
 				local content = thing and thing.content("content")
-				if steps.is_stopped() then return told({ is = "stopped" }) end
+				if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 				if not content then return told(results.failed(GONE)) end
 				local piece, why = content.read(count, PIECE)
 				if not piece then return told(results.failed(why or "it can't be read")) end
@@ -244,7 +244,7 @@ function M.open(options)
 		local steps, notes, others = results.create_operation_sequence(), store.find_objects({ object_type = "note" }), store.find_objects({ object_type = "file" })
 		local function look()
 			--: returns()
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			if not notes.is_complete() or not others.is_complete() then return tools.schedule(look, tools.now_ms() + AGAIN_MS) end
 			local all = {}
 			--: is(all, List(keepings.Listed))
@@ -279,7 +279,7 @@ function M.open(options)
 	end
 
 	local keeping = { find_one = function(id, told) return results.deliver_later(tools, told, results.success(listed_as(id))) end, list = list, write = function(one, told)
-		return write_all({ one }, function(done) if done.is == "done" then told(results.success(done.value[1] or keepings.create_write_result(""))) else told(done) end end)
+		return write_all({ one }, function(done) if done.discriminator == "done" then told(results.success(done.value[1] or keepings.create_write_result(""))) else told(done) end end)
 	end, write_all = write_all, add_file = function(file, told)
 		--: is(file, notebooks.NewFile); is(told, results.ResultCallback(String))
 		local coming, why = store.receive()

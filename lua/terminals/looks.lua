@@ -59,7 +59,7 @@ local function color_key(color)
 	--: is(color, Optional(Color))
 	--: returns(String)
 	if not color then return "" end
-	if color.is == "numbered" then return "n" .. color.number end
+	if color.discriminator == "numbered" then return "n" .. color.number end
 	return ("e%d.%d.%d"):format(color.red, color.green, color.blue)
 end
 
@@ -109,7 +109,7 @@ end
 local function numbered(number)
 	--: is(number, Number)
 	--: returns(Color)
-	return { is = "numbered", number = number }
+	return { discriminator = "numbered", number = number }
 end
 
 -- The color that begins at all[at], which is 38, 48 or 58, and where the next number is. Both ways of writing it: 38;2;r;g;b as programs do, and
@@ -128,7 +128,7 @@ local function color_at(all, at)
 		if kind ~= 2 then return nil, at + 1 end
 		local from = #own >= 6 and 4 or 3
 		local r, g, b = own[from] or 0, own[from + 1] or 0, own[from + 2] or 0
-		return { is = "exact", red = max(0, min(255, r)), green = max(0, min(255, g)), blue = max(0, min(255, b)) }, at + 1
+		return { discriminator = "exact", red = max(0, min(255, r)), green = max(0, min(255, g)), blue = max(0, min(255, b)) }, at + 1
 	end
 	local function number(i)
 		--: is(i, Number)
@@ -138,7 +138,7 @@ local function color_at(all, at)
 	end
 	if number(1) == 5 then return number(2) <= 255 and numbered(number(2)) or nil, at + 3 end
 	if number(1) ~= 2 then return nil, at + 2 end
-	return { is = "exact", red = min(255, number(2)), green = min(255, number(3)), blue = min(255, number(4)) }, at + 5
+	return { discriminator = "exact", red = min(255, number(2)), green = min(255, number(3)), blue = min(255, number(4)) }, at + 5
 end
 
 local Pen = {}
@@ -322,7 +322,7 @@ local function described(color, from, bright, exact)
 	--: is(exact, Number)
 	--: returns(String)
 	if not color then return "" end
-	if color.is == "exact" then return (";%d:2::%d:%d:%d"):format(exact, color.red, color.green, color.blue) end
+	if color.discriminator == "exact" then return (";%d:2::%d:%d:%d"):format(exact, color.red, color.green, color.blue) end
 	local n = color.number
 	if n < 8 and from > 0 then return ";" .. from + n end
 	if n < 16 and bright > 0 then return ";" .. bright + n - 8 end

@@ -63,7 +63,7 @@ local function tag_of(records)
 			return name
 		end
 	end
-	return refuse("the records in this OneOf have no field that distinguishes them", "add a field with a different string literal to each, such as is = \"here\"")
+	return refuse("the records in this OneOf have no field that distinguishes them", "add a field with a different string literal to each, such as discriminator = \"here\"")
 end
 
 -- What is read and written has a function of its own, whose types are written down.
@@ -191,7 +191,7 @@ local function new_reader(module_name)
 		end
 		if others > 1 or others == 1 and #records > 0 then
 			refuse("Lua can't distinguish the list, set or map in this OneOf from the other table",
-				"wrap it in a record with a distinguishing string: { is = \"here\", ids = List(String) }")
+				"wrap it in a record with a distinguishing string: { discriminator = \"here\", ids = List(String) }")
 		end
 		if texts and texts.only then
 			table.sort(texts.only)
@@ -241,13 +241,13 @@ end
 
 local function case_of(one, text)
 	for _, case in ipairs(one and one.is == "one" and one.of or {}) do
-		if case.is == "record" and case.tags.is == text then
+		if case.is == "record" and case.tags.discriminator == text then
 			return case
 		end
 	end
 end
 
--- Whether it's how a change ends: OneOf({ is = "done" }, { is = "refused", why = String }, { is = "unknown" }).
+-- Whether it's how a change ends: OneOf({ discriminator = "done" }, { discriminator = "refused", why = String }, { discriminator = "unknown" }).
 local function is_end(one)
 	local done, refused, unknown = case_of(one, "done"), case_of(one, "refused"), case_of(one, "unknown")
 	local why = refused and #refused.fields == 2 and refused.fields[2]
@@ -619,8 +619,8 @@ local function function_of(name, type, describe)
 	local gives = describe(type.results[1])
 	local waiting = case_of(gives, "waiting")
 	if not waiting or #waiting.fields > 1 then
-		refuse("the return type has no case { is = \"waiting\" }",
-			"the value arrives later in a page, so the caller must handle that case: OneOf(..., { is = \"waiting\" })")
+		refuse("the return type has no case { discriminator = \"waiting\" }",
+			"the value arrives later in a page, so the caller must handle that case: OneOf(..., { discriminator = \"waiting\" })")
 	end
 	return { name = name, kind = "read", takes = takes, gives = gives, sent = without(gives, waiting) }
 end
@@ -699,13 +699,13 @@ local function lua_source(things_type, module_name, modules)
 				reads[at] = read(type, "given[" .. at .. "]")
 			end
 			local lines = { "function " .. name .. "(handed)", "\t--: is(handed, HANDED)", "\t--: returns(lines." .. ({ read = "Reading", ask = "Asking", change = "Changing" })[one.kind] .. ")",
-				"\treturn { kind = \"" .. one.kind .. "\", prepare = function(given)", "\t\tvalues.count(given, " .. #one.takes .. ")",
+				"\treturn { discriminator = \"" .. one.kind .. "\", prepare = function(given)", "\t\tvalues.count(given, " .. #one.takes .. ")",
 				#reads > 0 and "\t\tlocal " .. letters(one) .. " = " .. table.concat(reads, ", ") or nil }
 			local call = access(thing) .. "." .. one.name
 			if one.kind == "read" then
 				lines[#lines + 1] = "\t\treturn function()"
 				lines[#lines + 1] = "\t\t\tlocal got = " .. call .. "(" .. letters(one) .. ")"
-				lines[#lines + 1] = "\t\t\tif " .. (one.gives.of[1].is ~= "record" and "type(got) == \"table\" and " or "") .. "got.is == \"waiting\" then return nil end"
+				lines[#lines + 1] = "\t\t\tif " .. (one.gives.of[1].is ~= "record" and "type(got) == \"table\" and " or "") .. "got.discriminator == \"waiting\" then return nil end"
 				lines[#lines + 1] = "\t\t\treturn " .. write(one.gives, "got")
 				lines[#lines + 1] = "\t\tend"
 			elseif one.kind == "ask" then
@@ -717,7 +717,7 @@ local function lua_source(things_type, module_name, modules)
 				if one.ends then
 					lines[#lines + 1] = "\t\t\t" .. call .. "(" .. letters(one, "function(how)")
 					lines[#lines + 1] = "\t\t\t\t--: is(how, " .. one.ends .. ")"
-					lines[#lines + 1] = "\t\t\t\tif how.is == \"refused\" then ended(how.why) elseif how.is == \"unknown\" then ended(\"\") else ended(nil) end"
+					lines[#lines + 1] = "\t\t\t\tif how.discriminator == \"refused\" then ended(how.why) elseif how.discriminator == \"unknown\" then ended(\"\") else ended(nil) end"
 					lines[#lines + 1] = "\t\t\tend)"
 				else
 					lines[#lines + 1] = "\t\t\t" .. call .. "(" .. letters(one) .. ")"

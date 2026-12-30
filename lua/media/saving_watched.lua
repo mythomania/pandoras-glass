@@ -219,8 +219,8 @@ end
 function texts.Quality(value)
 	--: is(value, saving.Quality)
 	--: returns(String)
-		if value.is == "exact" then return texts.Exact(value)
-		elseif value.is == "at most" then return texts.AtMost(value)
+		if value.discriminator == "exact" then return texts.Exact(value)
+		elseif value.discriminator == "at most" then return texts.AtMost(value)
 		else return texts.Alike(value) end
 end
 
@@ -357,9 +357,9 @@ end
 function texts.FilmQuality(value)
 	--: is(value, saving.FilmQuality)
 	--: returns(String)
-		if value.is == "exact" then return texts.Exact(value)
-		elseif value.is == "at most" then return texts.AtMost(value)
-		elseif value.is == "bits per second" then return texts.BitsPerSecond(value)
+		if value.discriminator == "exact" then return texts.Exact(value)
+		elseif value.discriminator == "at most" then return texts.AtMost(value)
+		elseif value.discriminator == "bits per second" then return texts.BitsPerSecond(value)
 		else return texts.Alike(value) end
 end
 

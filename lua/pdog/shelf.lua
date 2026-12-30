@@ -149,7 +149,7 @@ function M.new(o)
 	local function reference(at)
 		--: is(at, String)
 		--: returns(String)
-		return json.write_any({ is = "object", fields = { verb = "copy", at = { is = "list", items = { at } } } })
+		return json.write_any({ discriminator = "object", fields = { verb = "copy", at = { discriminator = "list", items = { at } } } })
 	end
 	--: Kept = Function({ Optional(Copy), Optional(String) }, {})
 	local function put_path(path, origin, only_copies, at, told)
@@ -185,7 +185,7 @@ function M.new(o)
 		--: is(at, String); is(name, String); is(told, Kept)
 		--: returns()
 		o.things.find(at, function(found)
-			if found.is == "gone" then return told(nil, "no longer there") end
+			if found.discriminator == "gone" then return told(nil, "no longer there") end
 			local called = ((name ~= "" and name or found.name):gsub("[/%z]", "∕"))
 			if called == "" then called = "Item" end
 			history.add_to_shelf(source_of({ handed.OWN }, whole_of({ [handed.OWN] = reference(at) }), rules.THIS, nil), { name = called, title = called, only_copies = true, added_at_unix_seconds = nil }, told)

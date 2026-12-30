@@ -14,9 +14,9 @@ local mail = require("mails.mail")
 local mail_watched = require("mails.mail_watched")
 
 --: Place = OneOf("Attachment.read", "Event.icalendar", "Event.notes", "Event.place", "Event.title", "EventChanges.notes", "EventChanges.place", "EventChanges.title", "Mail.subject", "MailContent.html", "MailContent.text", "NewAttachment.content", "NewEvent.notes", "NewEvent.place", "NewEvent.title", "NewMail.html", "NewMail.subject", "NewMail.text", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read")
---: Invited = { is = "invited", event = calendar_watched.Event, answer = Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation }) }
---: EventCancellation = { is = "canceled", event = calendar_watched.Event, accept = Function({ results.ResultCallback(calendar.Event) }, { results.Operation }) }
---: Answered = { is = "answered", event = calendar_watched.Event, guest = calendar.Guest, accept = Function({ results.ResultCallback(calendar.Event) }, { results.Operation }) }
+--: Invited = { discriminator = "invited", event = calendar_watched.Event, answer = Function({ calendar.Answer, results.ResultCallback(calendar.Event) }, { results.Operation }) }
+--: EventCancellation = { discriminator = "canceled", event = calendar_watched.Event, accept = Function({ results.ResultCallback(calendar.Event) }, { results.Operation }) }
+--: Answered = { discriminator = "answered", event = calendar_watched.Event, guest = calendar.Guest, accept = Function({ results.ResultCallback(calendar.Event) }, { results.Operation }) }
 --: Invitation = OneOf(Invited, EventCancellation, Answered)
 --: Invited_answer = { does = "invitations.Invited.answer", on = Invited, given = calendar.Answer, result = Optional(results.Result(calendar_watched.Event)) }
 --: EventCancellation_accept = { does = "invitations.EventCancellation.accept", on = EventCancellation, result = Optional(results.Result(calendar_watched.Event)) }
@@ -133,7 +133,7 @@ function kinds.Invited(watcher)
 	local function create_observed_value(value)
 		--: is(value, invitations.Invited)
 		--: returns(Invited)
-		local own = { is = "invited", event = kind_calendar_Event(watcher).create_observed_value(value.event), answer = value.answer } --: is(own, Invited)
+		local own = { discriminator = "invited", event = kind_calendar_Event(watcher).create_observed_value(value.event), answer = value.answer } --: is(own, Invited)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Invited_whole[own] = value end
 		return own
 	end
@@ -149,7 +149,7 @@ function kinds.Invited(watcher)
 		local kept = {} --: is(kept, List(invitations.Invited))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "invited",
+			discriminator = "invited",
 			event = kind_calendar_Event(watcher).wrap(value.event),
 			answer = function(given, told)
 			local given_noted = kind_calendar_Answer(watcher).create_observed_value(given)
@@ -185,7 +185,7 @@ function kinds.EventCancellation(watcher)
 	local function create_observed_value(value)
 		--: is(value, invitations.EventCancellation)
 		--: returns(EventCancellation)
-		local own = { is = "canceled", event = kind_calendar_Event(watcher).create_observed_value(value.event), accept = value.accept } --: is(own, EventCancellation)
+		local own = { discriminator = "canceled", event = kind_calendar_Event(watcher).create_observed_value(value.event), accept = value.accept } --: is(own, EventCancellation)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then EventCancellation_whole[own] = value end
 		return own
 	end
@@ -201,7 +201,7 @@ function kinds.EventCancellation(watcher)
 		local kept = {} --: is(kept, List(invitations.EventCancellation))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "canceled",
+			discriminator = "canceled",
 			event = kind_calendar_Event(watcher).wrap(value.event),
 			accept = watching.wrap_async_function(own_accept, kind_calendar_Event(watcher), watcher.began, function(result)
 				local call = { does = "invitations.EventCancellation.accept", on = on(), result = result } --: is(call, EventCancellation_accept)
@@ -234,7 +234,7 @@ function kinds.Answered(watcher)
 	local function create_observed_value(value)
 		--: is(value, invitations.Answered)
 		--: returns(Answered)
-		local own = { is = "answered", event = kind_calendar_Event(watcher).create_observed_value(value.event), guest = value.guest, accept = value.accept } --: is(own, Answered)
+		local own = { discriminator = "answered", event = kind_calendar_Event(watcher).create_observed_value(value.event), guest = value.guest, accept = value.accept } --: is(own, Answered)
 		if keeps(watcher, "Event.icalendar") and keeps(watcher, "Event.notes") and keeps(watcher, "Event.place") and keeps(watcher, "Event.title") then Answered_whole[own] = value end
 		return own
 	end
@@ -250,7 +250,7 @@ function kinds.Answered(watcher)
 		local kept = {} --: is(kept, List(invitations.Answered))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "answered",
+			discriminator = "answered",
 			event = kind_calendar_Event(watcher).wrap(value.event),
 			guest = value.guest,
 			accept = watching.wrap_async_function(own_accept, kind_calendar_Event(watcher), watcher.began, function(result)
@@ -284,22 +284,22 @@ function kinds.Invitation(watcher)
 	local function create_observed_value(value)
 		--: is(value, invitations.Invitation)
 		--: returns(Invitation)
-		if value.is == "invited" then return kinds.Invited(watcher).create_observed_value(value)
-		elseif value.is == "canceled" then return kinds.EventCancellation(watcher).create_observed_value(value)
+		if value.discriminator == "invited" then return kinds.Invited(watcher).create_observed_value(value)
+		elseif value.discriminator == "canceled" then return kinds.EventCancellation(watcher).create_observed_value(value)
 		else return kinds.Answered(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, invitations.Invitation)
 		--: returns(invitations.Invitation)
-		if value.is == "invited" then return kinds.Invited(watcher).unwrap(value)
-		elseif value.is == "canceled" then return kinds.EventCancellation(watcher).unwrap(value)
+		if value.discriminator == "invited" then return kinds.Invited(watcher).unwrap(value)
+		elseif value.discriminator == "canceled" then return kinds.EventCancellation(watcher).unwrap(value)
 		else return kinds.Answered(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, invitations.Invitation)
 		--: returns(invitations.Invitation)
-		if value.is == "invited" then return kinds.Invited(watcher).wrap(value)
-		elseif value.is == "canceled" then return kinds.EventCancellation(watcher).wrap(value)
+		if value.discriminator == "invited" then return kinds.Invited(watcher).wrap(value)
+		elseif value.discriminator == "canceled" then return kinds.EventCancellation(watcher).wrap(value)
 		else return kinds.Answered(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -307,16 +307,16 @@ end
 function texts.Invitation(value)
 	--: is(value, Invitation)
 	--: returns(String)
-		if value.is == "invited" then return texts.Invited(value)
-		elseif value.is == "canceled" then return texts.EventCancellation(value)
+		if value.discriminator == "invited" then return texts.Invited(value)
+		elseif value.discriminator == "canceled" then return texts.EventCancellation(value)
 		else return texts.Answered(value) end
 end
 function walks.Invitation(value, visitor)
 	--: is(value, Invitation)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "invited" then walks.Invited(value, visitor)
-		elseif value.is == "canceled" then walks.EventCancellation(value, visitor)
+		if value.discriminator == "invited" then walks.Invited(value, visitor)
+		elseif value.discriminator == "canceled" then walks.EventCancellation(value, visitor)
 		else walks.Answered(value, visitor) end
 end
 

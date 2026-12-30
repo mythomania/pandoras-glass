@@ -174,8 +174,8 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				documents((there) => {
 					if (is_over) return;
 					const loading = there.load_picture({ format: format_now, file: own_file, address, is_once }, (result) => {
-						if (result.is === "failed" && !is_over) failed(image, address, result.error_message);
-						told(result.is === "done" ? result.value : undefined);
+						if (result.discriminator === "failed" && !is_over) failed(image, address, result.error_message);
+						told(result.discriminator === "done" ? result.value : undefined);
 					});
 					stop = () => loading.cancel();
 				});
@@ -233,8 +233,8 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			documents((there) => {
 				if (is_closed || !end.isConnected) return;
 				running = there.read({ format: format_now, text: text_now, file: own_file, is_once, from }, (result) => {
-					if (is_closed || result.is === "stopped" || !end.isConnected) return;
-					if (result.is === "done") {
+					if (is_closed || result.discriminator === "stopped" || !end.isConnected) return;
+					if (result.discriminator === "done") {
 						end.remove();
 						return add(result.value.html, result.value.next);
 					}
@@ -251,12 +251,12 @@ export default function drawing_documents({ documents, color, language_of, pictu
 			documents((there) => {
 				if (is_closed) return;
 				running = there.read({ format: format_now, text: text_now, file: own_file, is_once, from: undefined }, (result) => {
-					if (is_closed || result.is === "stopped") return;
-					if (result.is === "done") {
+					if (is_closed || result.discriminator === "stopped") return;
+					if (result.discriminator === "done") {
 						if (result.value.css !== css_now) looked.replaceSync(css_now = result.value.css);
 						put(result.value.html, result.value.next);
 					}
-					ready(result.is === "done" ? undefined : result.error_message);
+					ready(result.discriminator === "done" ? undefined : result.error_message);
 				});
 			});
 		}
@@ -321,7 +321,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 				const number = all_blocks.findIndex((one) => one.getBoundingClientRect().bottom > top) + 1, text = text_now;
 				if (number === 0) return;
 				documents((there) => void there.find_block({ format: format_now, text, number }, (result) => {
-					if (result.is !== "done" || result.value === undefined) return;
+					if (result.discriminator !== "done" || result.value === undefined) return;
 					const at = places_in(text)(result.value);
 					told({ from_byte: at, to_byte: at, text: "" });
 				}));
@@ -341,7 +341,7 @@ export default function drawing_documents({ documents, color, language_of, pictu
 	};
 	/** @param {string} _ @param {string} format @param {(small: Thumbnail | undefined) => void} told @param {ThumbnailRequest} of */
 	const glance = (_, format, told, of) => documents((there) => void there.read_beginning({ format, file: file_of(of.viewed_part) }, (result) => {
-		told(result.is === "done" ? small_of(result.value.html, result.value.css) : undefined);
+		told(result.discriminator === "done" ? small_of(result.value.html, result.value.css) : undefined);
 	}));
 	return { draw, glance, reads: true };
 }

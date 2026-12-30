@@ -60,14 +60,14 @@ function CHECKS.asking_one_that_is_paused_to_end(world, own, eq)
 		eq(result, nil)
 		running.stop()
 		world.run(function() return result end)
-		eq(result.is, "unclear")
+		eq(result.discriminator, "unclear")
 		return
 	end
 	world.value(one.ask_to_end)
 	eq(state(world, one), "ended")
 	world.value(one.ask_to_end)
-	eq(world.ask(one.pausing.pause).is, "failed")
-	eq(world.ask(one.measure).is, "failed")
+	eq(world.ask(one.pausing.pause).discriminator, "failed")
+	eq(world.ask(one.measure).discriminator, "failed")
 	eq(own.find(world.value(own.programs.list)), nil)
 end
 

@@ -32,9 +32,9 @@ local function list(place, component, told)
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(dav_cards.find_home_set_path(place, function(home)
-		if home.is ~= "done" then return told(home) end
+		if home.discriminator ~= "done" then return told(home) end
 		steps.set_current_operation(dav_cards.collections({ connection = place.connection, path = home.value, kind = place.kind }, function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local some = {}
 			--: is(some, List(dav_cards.Collection))
 			for _, one in ipairs(listed.value) do
@@ -56,7 +56,7 @@ local function add(place, random, component, name, told)
 	--: returns(Running)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(dav_cards.find_home_set_path(place, function(home)
-		if home.is ~= "done" then return told(home) end
+		if home.discriminator ~= "done" then return told(home) end
 		steps.set_current_operation(dav_cards.add_collection({ connection = place.connection, path = home.value, kind = place.kind, component = component, name = name, folder_name = hash.hex(random(8)) }, told))
 	end))
 	return steps.operation
@@ -75,14 +75,14 @@ function M.calendars(options)
 	end
 	return { list_calendars = function(told)
 		return list(place, "VEVENT", function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(calendars.Calendar))
 			for i, one in ipairs(listed.value) do all[i] = make(one.path, one.name) end
 			told(results.success(all))
 		end)
 	end, add_calendar = function(name, told)
-		return add(place, options.tools.random, "VEVENT", name, function(added) if added.is == "done" then told(results.success(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random, "VEVENT", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 
@@ -99,14 +99,14 @@ function M.tasks(options)
 	end
 	return { list_task_lists = function(told)
 		return list(place, "VTODO", function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(tasks.TaskList))
 			for i, one in ipairs(listed.value) do all[i] = make(one.path, one.name) end
 			told(results.success(all))
 		end)
 	end, add_task_list = function(name, told)
-		return add(place, options.tools.random, "VTODO", name, function(added) if added.is == "done" then told(results.success(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random, "VTODO", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 
@@ -122,14 +122,14 @@ function M.address_books(options)
 	end
 	return { list_address_books = function(told)
 		return list(place, "", function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(people.AddressBook))
 			for i, one in ipairs(listed.value) do all[i] = make(one.path, one.name) end
 			told(results.success(all))
 		end)
 	end, add_address_book = function(name, told)
-		return add(place, options.tools.random, "", name, function(added) if added.is == "done" then told(results.success(make(added.value, name))) else told(added) end end)
+		return add(place, options.tools.random, "", name, function(added) if added.discriminator == "done" then told(results.success(make(added.value, name))) else told(added) end end)
 	end }
 end
 

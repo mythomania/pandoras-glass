@@ -44,7 +44,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -89,7 +89,7 @@ function M.write_Resp_text(value)
 	if v1 ~= nil then fields["resp-text-code"] = M.write_any(v1) end
 	local v2 = value.text
 	if v2 ~= nil then fields.text = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Resp_text(value)
 	--: is(value, Optional(Json))
@@ -109,7 +109,7 @@ function M.write_List_of_any(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_any(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_any(value)
 	--: is(value, Optional(Json))
@@ -132,7 +132,7 @@ function M.write_Capability_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Capability_gives(value)
 	--: is(value, Optional(Json))
@@ -153,7 +153,7 @@ function M.write_Noop_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Noop_gives(value)
 	--: is(value, Optional(Json))
@@ -173,7 +173,7 @@ function M.write_List_of_text(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_text(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_text(value)
 	--: is(value, Optional(Json))
@@ -196,7 +196,7 @@ function M.write_Append_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Append_gives(value)
 	--: is(value, Optional(Json))
@@ -217,7 +217,7 @@ function M.write_Create_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Create_gives(value)
 	--: is(value, Optional(Json))
@@ -238,7 +238,7 @@ function M.write_Delete_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Delete_gives(value)
 	--: is(value, Optional(Json))
@@ -259,7 +259,7 @@ function M.write_List_select_opts(value)
 	--: is(fields, schema.Fields)
 	local v1 = value.word
 	if v1 ~= nil then fields.word = M.write_any(v1) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_select_opts(value)
 	--: is(value, Optional(Json))
@@ -277,7 +277,7 @@ function M.write_List_return_opts(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.RETURN = M.write_List_of_any(value.RETURN)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_return_opts(value)
 	--: is(value, Optional(Json))
@@ -296,7 +296,7 @@ function M.write_List_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_gives(value)
 	--: is(value, Optional(Json))
@@ -317,7 +317,7 @@ function M.write_Rename_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Rename_gives(value)
 	--: is(value, Optional(Json))
@@ -338,7 +338,7 @@ function M.write_Select_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Select_gives(value)
 	--: is(value, Optional(Json))
@@ -359,7 +359,7 @@ function M.write_Uid_move_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Uid_move_gives(value)
 	--: is(value, Optional(Json))
@@ -380,7 +380,7 @@ function M.write_Uid_fetch_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Uid_fetch_gives(value)
 	--: is(value, Optional(Json))
@@ -400,7 +400,7 @@ function M.write_Search_return_opts(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.RETURN = M.write_List_of_any(value.RETURN)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Search_return_opts(value)
 	--: is(value, Optional(Json))
@@ -420,7 +420,7 @@ function M.write_Search_program(value)
 	local v1 = value.CHARSET
 	if v1 ~= nil then fields.CHARSET = M.write_text(v1) end
 	fields["search-key"] = M.write_List_of_any(value["search-key"])
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Search_program(value)
 	--: is(value, Optional(Json))
@@ -441,7 +441,7 @@ function M.write_Uid_search_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Uid_search_gives(value)
 	--: is(value, Optional(Json))
@@ -463,7 +463,7 @@ function M.write_Store_att_flags_FLAGS(value)
 	local v1 = value[".SILENT"]
 	if v1 ~= nil then fields[".SILENT"] = M.write_boolean(v1) end
 	fields.word = M.write_any(value.word)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Store_att_flags_FLAGS(value)
 	--: is(value, Optional(Json))
@@ -485,7 +485,7 @@ function M.write_Store_att_flags(value)
 	local v1 = value.word
 	if v1 ~= nil then fields.word = M.write_text(v1) end
 	fields.FLAGS = M.write_Store_att_flags_FLAGS(value.FLAGS)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Store_att_flags(value)
 	--: is(value, Optional(Json))
@@ -506,7 +506,7 @@ function M.write_Uid_store_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Uid_store_gives(value)
 	--: is(value, Optional(Json))
@@ -527,7 +527,7 @@ function M.write_Uid_expunge_gives(value)
 	--: is(fields, schema.Fields)
 	fields.said = M.write_Resp_text(value.said)
 	fields.data = M.write_List_of_any(value.data)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Uid_expunge_gives(value)
 	--: is(value, Optional(Json))
@@ -550,7 +550,7 @@ function M.capability(connection, arguments, done, hearing)
 	local own = {}
 	--: is(own, services.Arguments)
 	return connection.call("capability", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Capability_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Capability_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -563,7 +563,7 @@ function M.noop(connection, arguments, done, hearing)
 	local own = {}
 	--: is(own, services.Arguments)
 	return connection.call("noop", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Noop_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Noop_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -582,7 +582,7 @@ function M.append(connection, arguments, done, hearing)
 	if v3 ~= nil then own["date-time"] = M.write_text(v3) end
 	own.literal = M.write_text(arguments.literal)
 	return connection.call("append", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Append_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Append_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -596,7 +596,7 @@ function M.create(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_any(arguments.mailbox)
 	return connection.call("create", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Create_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Create_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -610,7 +610,7 @@ function M.delete(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_any(arguments.mailbox)
 	return connection.call("delete", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Delete_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Delete_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -629,7 +629,7 @@ function M.list(connection, arguments, done, hearing)
 	local v4 = arguments["list-return-opts"]
 	if v4 ~= nil then own["list-return-opts"] = M.write_List_return_opts(v4) end
 	return connection.call("list", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -643,7 +643,7 @@ function M.rename(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_List_of_any(arguments.mailbox)
 	return connection.call("rename", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Rename_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Rename_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -657,7 +657,7 @@ function M.select(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.mailbox = M.write_any(arguments.mailbox)
 	return connection.call("select", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Select_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Select_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -672,7 +672,7 @@ function M.uid_move(connection, arguments, done, hearing)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	own.mailbox = M.write_any(arguments.mailbox)
 	return connection.call("uid move", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Uid_move_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Uid_move_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -687,7 +687,7 @@ function M.uid_fetch(connection, arguments, done, hearing)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	own.word = M.write_any(arguments.word)
 	return connection.call("uid fetch", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Uid_fetch_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Uid_fetch_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -703,7 +703,7 @@ function M.uid_search(connection, arguments, done, hearing)
 	if v1 ~= nil then own["search-return-opts"] = M.write_Search_return_opts(v1) end
 	own["search-program"] = M.write_Search_program(arguments["search-program"])
 	return connection.call("uid search", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Uid_search_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Uid_search_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -718,7 +718,7 @@ function M.uid_store(connection, arguments, done, hearing)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	own["store-att-flags"] = M.write_Store_att_flags(arguments["store-att-flags"])
 	return connection.call("uid store", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Uid_store_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Uid_store_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -732,7 +732,7 @@ function M.uid_expunge(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own["sequence-set"] = M.write_text(arguments["sequence-set"])
 	return connection.call("uid expunge", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Uid_expunge_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Uid_expunge_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

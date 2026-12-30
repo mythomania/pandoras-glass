@@ -64,7 +64,7 @@ return function(tools, bus, radio)
 		local tell, step = own.tell, nil
 		--: is(step, Optional(nearby.Pairing))
 		if member == "RequestConfirmation" then
-			step = { is = "compare", code = ("%06d"):format(body:u()), go_on = function(whether, told)
+			step = { discriminator = "compare", code = ("%06d"):format(body:u()), go_on = function(whether, told)
 				return go_on(own, function()
 					if whether then call.reply("", calls.write_nothing) else call.refuse(REJECTED, "it isn't the same") end
 				end, told)
@@ -73,9 +73,9 @@ return function(tools, bus, radio)
 			call.reply("", calls.write_nothing)
 			local code = member == "DisplayPasskey" and ("%06d"):format(body:u()) or body:s()
 			-- It's called again for each digit that is typed.
-			if tell then step = { is = "type there", code = code, go_on = function(told) return go_on(own, function() end, told) end } end
+			if tell then step = { discriminator = "type there", code = code, go_on = function(told) return go_on(own, function() end, told) end } end
 		elseif member == "RequestPasskey" or member == "RequestPinCode" then
-			step = { is = "type here", go_on = function(code, told)
+			step = { discriminator = "type here", go_on = function(code, told)
 				return go_on(own, function()
 					local number = tonumber(code)
 					if member == "RequestPinCode" then return call.reply("s", function(to) to:s(code) end) end
@@ -96,7 +96,7 @@ return function(tools, bus, radio)
 		--: is(path, String)
 		--: is(told, results.ResultCallback(nearby.Pairing))
 		--: returns(results.Operation)
-		if going[path] then return results.deliver_later(tools, told, { is = "not now", error_message = "it's being paired already", again_in_ms = nil }) end
+		if going[path] then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "it's being paired already", again_in_ms = nil }) end
 		local device, stop_call = service.object(path), function() end
 		local own = { tell = told, ended = nil, stop = function() end } --: is(own, Going)
 		local function finish(result)
@@ -112,13 +112,13 @@ return function(tools, bus, radio)
 			if own.ended then return end
 			stop_call()
 			device_made.call.CancelPairing(device, OPTIONS, function() end)
-			finish({ is = "unclear", error_message = "it was stopped on the way" })
+			finish({ discriminator = "unclear", error_message = "it was stopped on the way" })
 		end
 		going[path] = own
 		stop_call = device_made.call.Pair(device, PAIRING, function(answer, problem)
 			if not answer then return finish(bus_outcomes.error_result_from_problem(problem, true)) end
 			device_made.write.Trusted(device, true, OPTIONS, function()
-				local paired = { is = "paired" } --: is(paired, nearby.Paired)
+				local paired = { discriminator = "paired" } --: is(paired, nearby.Paired)
 				finish(results.success(paired))
 			end)
 		end)

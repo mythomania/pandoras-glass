@@ -30,7 +30,7 @@ return function(service, told)
 			local color = 255
 			for i = 1, 3 do
 				local one = parts[i]
-				local part = one and one.type == "number" and one.number or 0
+				local part = one and one.discriminator == "number" and one.number or 0
 				color = color * 256 + math.max(0, math.min(255, math.floor(part * 255 + 0.5)))
 			end
 			told(color, nil)

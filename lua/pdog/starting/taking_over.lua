@@ -105,7 +105,7 @@ function M.migrate_fallback_folder(o, folder, stand_in, places)
 		local marks, said = {}, {} --: is(marks, Map(String, Json)); is(said, List(Json))
 		for path, mark in pairs(added) do marks[path] = mark end
 		for i, one in ipairs(tells) do said[i] = one end
-		local ok, why = files.replace_file(stand_in .. "/" .. ADDED, json.write_any({ is = "object", fields = { added = { is = "object", fields = marks }, tells = { is = "list", items = said }, planned = planned } }), true)
+		local ok, why = files.replace_file(stand_in .. "/" .. ADDED, json.write_any({ discriminator = "object", fields = { added = { discriminator = "object", fields = marks }, tells = { discriminator = "list", items = said }, planned = planned } }), true)
 		if not ok then error(why or "it can't be written", 0) end
 	end
 	local function adding(path)

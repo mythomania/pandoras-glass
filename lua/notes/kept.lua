@@ -106,10 +106,10 @@ end
 local function same_meaning(a, b)
 	--: is(a, keepings.Meaning); is(b, keepings.Meaning)
 	--: returns(Boolean)
-	if a.is == "note" and b.is == "note" then return a.key == b.key and a.part == b.part end
-	if a.is == "file" and b.is == "file" then return a.key == b.key end
-	if a.is == "address" and b.is == "address" then return a.address == b.address end
-	return a.is == b.is
+	if a.discriminator == "note" and b.discriminator == "note" then return a.key == b.key and a.part == b.part end
+	if a.discriminator == "file" and b.discriminator == "file" then return a.key == b.key end
+	if a.discriminator == "address" and b.discriminator == "address" then return a.address == b.address end
+	return a.discriminator == b.discriminator
 end
 
 -- As a new change that takes these back.
@@ -239,7 +239,7 @@ return function(options)
 			fail_with(trouble)
 		end
 		if at_once and #writes > 0 then
-			return steps.set_current_operation(at_once(writes, function(done) if done.is == "done" then next_(done.value) else fail(done) end end))
+			return steps.set_current_operation(at_once(writes, function(done) if done.discriminator == "done" then next_(done.value) else fail(done) end end))
 		end
 		local done, at = {}, 0
 		--: is(done, List(keepings.Wrote))
@@ -267,12 +267,12 @@ return function(options)
 				local one = left[number]
 				if one then
 					keeping.write(one, function(result)
-						if result.is == "done" then return go_on() end
+						if result.discriminator == "done" then return go_on() end
 						stays[#stays + 1] = (one.key or "") .. ": " .. results.error_message_from_result(result)
 						go_on()
 					end)
-				elseif #stays > 0 then fail({ is = "unclear", error_message = results.error_message_from_result(trouble) .. ". The changes made before that couldn't be undone: " .. table.concat(stays, "; ") })
-				elseif trouble.is == "unclear" then fail(trouble)
+				elseif #stays > 0 then fail({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. ". The changes made before that couldn't be undone: " .. table.concat(stays, "; ") })
+				elseif trouble.discriminator == "unclear" then fail(trouble)
 				else clear(function() fail(trouble) end) end
 			end
 			go_on()
@@ -282,15 +282,15 @@ return function(options)
 			at = at + 1
 			local one = writes[at]
 			if not one then return clear(function() next_(done) end) end
-			if steps.is_stopped() then return take_back({ is = "stopped" }) end
+			if steps.is_stopped() then return take_back({ discriminator = "stopped" }) end
 			steps.set_current_operation(keeping.write(one, function(result)
-				if result.is ~= "done" then return take_back(result) end
+				if result.discriminator ~= "done" then return take_back(result) end
 				done[at] = result.value
 				go_on()
 			end))
 		end
 		if not unfinished or #writes < 2 then return go_on() end
-		steps.set_current_operation(unfinished.write(written(writes), function(result) if result.is == "done" then go_on() else fail(result) end end))
+		steps.set_current_operation(unfinished.write(written(writes), function(result) if result.discriminator == "done" then go_on() else fail(result) end end))
 	end
 
 	-- What a program that ended in the middle has left is taken back, but for what somebody has changed since.
@@ -300,7 +300,7 @@ return function(options)
 		if is_whole or not unfinished then return next_() end
 		local own = unfinished
 		steps.set_current_operation(own.read(function(text)
-			if text.is ~= "done" then return fail(text) end
+			if text.discriminator ~= "done" then return fail(text) end
 			local writes = text.value ~= "" and read_writes(text.value) or nil
 			if not writes then
 				is_whole = true
@@ -317,12 +317,12 @@ return function(options)
 				if one then
 					-- It fails for all that wasn't changed yet, or is another by now.
 					steps.set_current_operation(keeping.write(one, function(result)
-						if result.is == "not now" or result.is == "stopped" or result.is == "unclear" then return fail(result) end
+						if result.discriminator == "not now" or result.discriminator == "stopped" or result.discriminator == "unclear" then return fail(result) end
 						go_on()
 					end))
 				else
 					steps.set_current_operation(own.write("", function(cleared)
-						if cleared.is ~= "done" then return fail(cleared) end
+						if cleared.discriminator ~= "done" then return fail(cleared) end
 						is_whole = true
 						next_()
 					end))
@@ -339,8 +339,8 @@ return function(options)
 		--: returns()
 		local key, known = one.key, seen[one.key]
 		steps.set_current_operation(one.read(function(content)
-			if content.is == "failed" then return next_(nil) end
-			if content.is ~= "done" then return fail(content) end
+			if content.discriminator == "failed" then return next_(nil) end
+			if content.discriminator ~= "done" then return fail(content) end
 			local head = known and known.head
 			if not head or head.content ~= content.value then
 				local read = notation.read(key, content.value)
@@ -405,7 +405,7 @@ return function(options)
 				again(steps, fail, next_)
 			end
 			return steps.set_current_operation(find_one(key, function(found)
-				if found.is ~= "done" then return lose(found) end
+				if found.discriminator ~= "done" then return lose(found) end
 				local one, known = found.value, seen[key]
 				readers[key], names_of_files[key] = one and one.read or nil, one and one.name or nil
 				if not one then
@@ -422,7 +422,7 @@ return function(options)
 		end
 		make_whole(steps, fail, function()
 			steps.set_current_operation(keeping.list(function(listed)
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				local all, at, files, heads, now = listed.value, 0, {}, {}, {}
 				--: is(files, List(String)); is(heads, List(Head)); is(now, Map(String, Seen))
 				readers, names_of_files = {}, {}
@@ -445,7 +445,7 @@ return function(options)
 						if not one.is_note then files[#files + 1] = key
 						elseif known and known.version == one.version and one.version ~= "" then take(key, known)
 						else
-							if steps.is_stopped() then return fail({ is = "stopped" }) end
+							if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 							return look_at(steps, one, fail, function(own)
 								if own then take(key, own) end
 								go_on()
@@ -530,7 +530,7 @@ return function(options)
 				if one.before and key and now and now.key ~= "" then moved(key, now.key) end
 			end
 			-- It's there, whatever becomes of looking at it.
-			load(steps, function(trouble) fail({ is = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(index) next_(index, done) end)
+			load(steps, function(trouble) fail({ discriminator = "unclear", error_message = "it was written, but then an error occurred: " .. results.error_message_from_result(trouble) }) end, function(index) next_(index, done) end)
 		end)
 	end
 
@@ -555,7 +555,7 @@ return function(options)
 			end
 			if #more == 0 then return next_(index, done) end
 			perform(steps, more, function(trouble)
-				write_all(steps, reversed(writes, done), function(other) fail({ is = "unclear", error_message = "the notes were saved, but not the links between them: " .. results.error_message_from_result(trouble) .. "; " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
+				write_all(steps, reversed(writes, done), function(other) fail({ discriminator = "unclear", error_message = "the notes were saved, but not the links between them: " .. results.error_message_from_result(trouble) .. "; " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
 			end, function(last, wrote)
 				for i, number in ipairs(whose) do
 					local own, change = wrote[i], more[i]
@@ -603,15 +603,15 @@ return function(options)
 			local content, why = notation.do_task(head.content, found, doing)
 			local again = content and notation.read(head.key, content)
 			if not content or not again then return told(results.failed(why or "it can't be done here")) end
-			if doing.is == "remove" and #again.tasks >= #head.read.tasks or doing.is ~= "remove" and #again.tasks ~= #head.read.tasks then return told(results.failed("it would have a different meaning here")) end
+			if doing.discriminator == "remove" and #again.tasks >= #head.read.tasks or doing.discriminator ~= "remove" and #again.tasks ~= #head.read.tasks then return told(results.failed("it would have a different meaning here")) end
 			perform(steps, { { key = head.key, before = head.content, after = content } }, told, function(now)
 				local there = now.by_key[head.key]
 				local page = there and make_page(now, there)
 				local own = page and page.tasks[math.min(number, #page.tasks)]
 				local gone = { key = "", title = task.title, notes = "", labels = task.labels, is_done = task.is_done, is_recurring = false, subtasks = {} } --: is(gone, tasks.Task)
-				if doing.is == "remove" then told(results.success(gone))
+				if doing.discriminator == "remove" then told(results.success(gone))
 				elseif own then told(results.success(own.task))
-				else told({ is = "unclear", error_message = CHANGED }) end
+				else told({ discriminator = "unclear", error_message = CHANGED }) end
 			end)
 		end)
 		return steps.operation
@@ -627,9 +627,9 @@ return function(options)
 			return function(told) return do_task(head.key, head.content, raw, what, told) end
 		end
 		return { key = key .. " " .. head.key, title = raw.title, notes = "", due = raw.due, priority = raw.priority, labels = raw.labels, is_done = raw.is_done, done_at_unix_seconds = raw.done_at_unix_seconds, is_recurring = raw.comes_back, subtasks = {},
-			finish = raw.can_finish and doing({ is = "finish" }) or nil, reopen = doing({ is = "reopen" }), change = function(changes, told) return doing({ is = "change", changes = changes })(told) end, remove = function(told)
+			finish = raw.can_finish and doing({ discriminator = "finish" }) or nil, reopen = doing({ discriminator = "reopen" }), change = function(changes, told) return doing({ discriminator = "change", changes = changes })(told) end, remove = function(told)
 				--: is(told, results.ResultCallback(Nothing))
-				return doing({ is = "remove" })(function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
+				return doing({ discriminator = "remove" })(function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end)
 			end }
 	end
 
@@ -642,9 +642,9 @@ return function(options)
 			local meaning = notation.meaning(index, head.key, link.address)
 			local to = nil
 			--: is(to, Optional(notebooks.Target))
-			if meaning.is == "note" then
+			if meaning.discriminator == "note" then
 				local who, part = who_of(meaning.key), meaning.part
-				to = { is = "note", part = part, open = function(told)
+				to = { discriminator = "note", part = part, open = function(told)
 					--: is(told, results.ResultCallback(notebooks.Spot))
 					local steps = results.create_operation_sequence()
 					load(steps, told, function(now)
@@ -657,10 +657,10 @@ return function(options)
 					end)
 					return steps.operation
 				end }
-			elseif meaning.is == "file" then to = { is = "file", file = make_file(meaning.key) }
-			elseif meaning.is == "address" then to = { is = "address", address = meaning.address }
-			elseif meaning.is == "nothing yet" then to = { is = "nothing yet", title = meaning.title }
-			else to = { is = "unknown", why = meaning.why } end
+			elseif meaning.discriminator == "file" then to = { discriminator = "file", file = make_file(meaning.key) }
+			elseif meaning.discriminator == "address" then to = { discriminator = "address", address = meaning.address }
+			elseif meaning.discriminator == "nothing yet" then to = { discriminator = "nothing yet", title = meaning.title }
+			else to = { discriminator = "unknown", why = meaning.why } end
 			links[i] = { block = link.block, from_byte = link.from_byte, to_byte = link.to_byte, property_name = link.property_name, is_embedded = link.is_embedded, to = to }
 		end
 		-- By the line that says it, so that it's another one once that changes.
@@ -754,10 +754,10 @@ return function(options)
 				local meaning, to = nil, edit.to
 				--: is(meaning, Optional(keepings.Meaning))
 				local named = ""
-				if to.is == "note" or to.is == "new note" then
+				if to.discriminator == "note" or to.discriminator == "new note" then
 					local goal, trouble, goal_blocks, goal_content = nil, nil, {}, nil
 					--: is(goal, Optional(Item)); is(trouble, Optional(String)); is(goal_blocks, List(documents.Block)); is(goal_content, Optional(String))
-					if to.is == "note" then
+					if to.discriminator == "note" then
 						goal, trouble = find(notes_told[to.page.note], false)
 						goal_blocks, goal_content = to.page.document.blocks, to.page.document.content
 						if goal and goal ~= item then goal.is_goal = false end
@@ -789,13 +789,13 @@ return function(options)
 							end
 						end
 					end
-					meaning, named = { is = "note", key = goal.key or "", part = part }, goal.read.title
-				elseif to.is == "file" then
+					meaning, named = { discriminator = "note", key = goal.key or "", part = part }, goal.read.title
+				elseif to.discriminator == "file" then
 					local key = files_told[to.file]
 					if not key then return "this isn't a file of this notebook" end
-					meaning, named = { is = "file", key = key }, to.file.name
-				elseif to.is == "address" then meaning, named = { is = "address", address = to.address }, to.address
-				else meaning, named = { is = "nothing yet", title = to.title }, to.title end
+					meaning, named = { discriminator = "file", key = key }, to.file.name
+				elseif to.discriminator == "address" then meaning, named = { discriminator = "address", address = to.address }, to.address
+				else meaning, named = { discriminator = "nothing yet", title = to.title }, to.title end
 				local is_there = edit.from_byte < edit.to_byte
 				local text = is_there and block.text:sub(edit.from_byte + 1, edit.to_byte) or named
 				local index, key = index_now(), item.key or ""
@@ -846,19 +846,19 @@ return function(options)
 				table.sort(links, function(a, b) return a.from_byte > b.from_byte end)
 				for _, one in ipairs(links) do
 					local to = one.to
-					local goal = to.is == "new note" and made[to.note.blocks] or nil
+					local goal = to.discriminator == "new note" and made[to.note.blocks] or nil
 					local kept_of = {}
 					--: is(kept_of, List({ item = Item, content = String, read = keepings.Read }))
 					kept_of[1] = { item = item, content = item.content, read = item.read }
 					if goal and goal ~= item then kept_of[2] = { item = goal, content = goal.content, read = goal.read } end
 					local why, text = put_link(item, note.blocks, one), one.block.text:sub(one.from_byte + 1, one.to_byte)
 					local function back() for _, own in ipairs(kept_of) do own.item.content, own.item.read = own.content, own.read end end
-					local to_note, is_to_part = goal and to.is == "new note" and to.note or nil, to.is == "new note" and to.block ~= nil
+					local to_note, is_to_part = goal and to.discriminator == "new note" and to.note or nil, to.discriminator == "new note" and to.block ~= nil
 					if why and to_note and is_to_part then
 						-- To the note, then, if not to that part of it.
 						back()
 						lose("the part that a link points to", why, text)
-						why = put_link(item, note.blocks, { block = one.block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { is = "new note", note = to_note, block = nil } })
+						why = put_link(item, note.blocks, { block = one.block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { discriminator = "new note", note = to_note, block = nil } })
 					end
 					if why then
 						back()
@@ -870,7 +870,7 @@ return function(options)
 			local function apply(edit, next_)
 				--: is(edit, notebooks.Edit); is(next_, Function({ Optional(String) }, {}))
 				--: returns()
-				if edit.is == "new note" then
+				if edit.discriminator == "new note" then
 					local board = edit.board
 					if board and (board.format ~= notation.board_format or #edit.blocks > 0 or edit.day) then return next_("there is no such board here") end
 					local text = notation.write_blocks(edit.blocks, lose)
@@ -883,7 +883,7 @@ return function(options)
 					items[#items + 1], made[edit.blocks] = own, own
 					if not current then index_now() else keepings.put_in(notation, current, head_of(own)) end
 					return next_(nil)
-				elseif edit.is == "new content" then
+				elseif edit.discriminator == "new content" then
 					local known = notes_told[edit.page.note]
 					local head = known and before.by_key[keys[known.who] or ""]
 					if edit.should_merge and known and head and head.content ~= known.content and not by_key[head.key] then
@@ -897,26 +897,26 @@ return function(options)
 					local item, why = find(known, true)
 					if not item then return next_(why) end
 					return next_(put(item, { key = item.key, content = edit.document.content }, nil))
-				elseif edit.is == "new board" then
+				elseif edit.discriminator == "new board" then
 					local item, why = find(notes_told[edit.page.note], true)
 					if not item then return next_(why) end
 					local there = item.read.board
 					if not there or there.format ~= edit.board.format then return next_("this note isn't such a board") end
 					return next_(put(item, { key = item.key, content = edit.board.content }, nil))
-				elseif edit.is == "new title" then
+				elseif edit.discriminator == "new title" then
 					local item, why = find(notes_told[edit.note], false)
 					if not item then return next_(why) end
 					return next_(put(item, notation.retitle(index_now(), head_of(item), edit.title)))
-				elseif edit.is == "new properties" then
+				elseif edit.discriminator == "new properties" then
 					local item, why = find(notes_told[edit.note], false)
 					if not item then return next_(why) end
 					return next_(put(item, notation.set(index_now(), head_of(item), edit.taken, edit.put)))
-				elseif edit.is == "removal" then
+				elseif edit.discriminator == "removal" then
 					local item, why = find(notes_told[edit.note], false)
 					if item then item.is_gone, current = true, nil end
 					return next_(why)
-				elseif edit.is == "new link" then return next_(new_link(edit))
-				elseif edit.is == "new sayings" then
+				elseif edit.discriminator == "new link" then return next_(new_link(edit))
+				elseif edit.discriminator == "new sayings" then
 					local item, why = find(notes_told[edit.page.note], true)
 					if not item then return next_(why) end
 					local block = twin(edit.page.document.blocks, item.read.document.blocks, edit.block)
@@ -928,13 +928,13 @@ return function(options)
 					local do_change = edit.page.document.change
 					if not item or not do_change then return next_(why or "it can't be changed") end
 					local block = edit.block
-					if block.is ~= "heading" then return next_("this isn't a heading") end
+					if block.discriminator ~= "heading" then return next_("this isn't a heading") end
 					local number = 0
 					for i, one in ipairs(documents.texts(edit.page.document.blocks)) do if one == block then number = i end end
-					local all = { { is = "new text", block = block, from_byte = 0, to_byte = #block.text, text = edit.text } }
+					local all = { { discriminator = "new text", block = block, from_byte = 0, to_byte = #block.text, text = edit.text } }
 					--: is(all, List(documents.Change))
 					steps.set_current_operation(do_change(all, function(result)
-						if result.is ~= "done" then return next_(results.error_message_from_result(result)) end
+						if result.discriminator ~= "done" then return next_(results.error_message_from_result(result)) end
 						for _, loss in ipairs(result.value.losses) do lose(loss.lost_item_description, loss.reason, loss.content) end
 						local bad = put(item, { key = item.key, content = result.value.value.content }, nil)
 						if bad then return next_(bad) end
@@ -950,8 +950,8 @@ return function(options)
 			local function still(meant)
 				--: is(meant, keepings.Meaning)
 				--: returns(Optional(keepings.Meaning))
-				if meant.is == "file" then return meant end
-				if meant.is ~= "note" then return nil end
+				if meant.discriminator == "file" then return meant end
+				if meant.discriminator ~= "note" then return nil end
 				local goal, part = by_key[meant.key], meant.part
 				if not goal then return meant end
 				local key, was = goal.key, goal.was
@@ -959,7 +959,7 @@ return function(options)
 				local block, now = part and was and notation.find_part(was.read, part), nil
 				--: is(now, Optional(String))
 				if block and was then for i, one in ipairs(documents.texts(was.read.document.blocks)) do if one == documents.text_block(block) then now = goal.renamed[i] end end end
-				return { is = "note", key = key, part = now or part }
+				return { discriminator = "note", key = key, part = now or part }
 			end
 
 			-- Links that would lead somewhere else than before lead there again.
@@ -1013,7 +1013,7 @@ return function(options)
 			local function finish()
 				--: returns()
 				for _, edit in ipairs(edits) do
-					if edit.is ~= "new note" then continue end
+					if edit.discriminator ~= "new note" then continue end
 					local item = made[edit.blocks]
 					if item then put_links_of(edit, item) end
 				end
@@ -1040,7 +1040,7 @@ return function(options)
 					local index = index_now()
 					local own = { pages = {}, count_others = count_others, losses = losses } --: is(own, notebooks.Foreseen)
 					for _, edit in ipairs(edits) do
-						if edit.is ~= "new note" then continue end
+						if edit.discriminator ~= "new note" then continue end
 						local item = made[edit.blocks]
 						if item then own.pages[#own.pages + 1] = make_page(index, head_of(item)) end
 					end
@@ -1081,7 +1081,7 @@ return function(options)
 	local function foresee(edits, told)
 		--: is(edits, List(notebooks.Edit)); is(told, results.ResultCallback(notebooks.Foreseen))
 		--: returns(Running)
-		return change_or_foresee(edits, function(result) if result.is ~= "done" then told(result) else return end end, told)
+		return change_or_foresee(edits, function(result) if result.discriminator ~= "done" then told(result) else return end end, told)
 	end
 
 	-- One note that is there, or a new one: make(Index) says what it's to be.
@@ -1100,12 +1100,12 @@ return function(options)
 				if there and there.content == placed.content then return told(results.success(make_note(there))) end
 				perform(steps, { write }, function(trouble)
 					-- Somebody else has just written there.
-					if trouble.is == "failed" and times < TIMES then return try() end
+					if trouble.discriminator == "failed" and times < TIMES then return try() end
 					told(trouble)
 				end, function(now, done)
 					local first = done[1]
 					local head = now.by_key[first and first.key or ""]
-					if head then told(results.success(make_note(head))) else told({ is = "unclear", error_message = "it was written, but no longer exists" }) end
+					if head then told(results.success(make_note(head))) else told({ discriminator = "unclear", error_message = "it was written, but no longer exists" }) end
 				end)
 			end)
 		end
@@ -1116,7 +1116,7 @@ return function(options)
 	local function text_of(head)
 		--: is(head, Head)
 		--: returns(property.Property)
-		return { is = "text", name = "text", text = documents.plain(head.read.document.blocks) }
+		return { discriminator = "text", name = "text", text = documents.plain(head.read.document.blocks) }
 	end
 	local own = { name = options.name, change = change, foresee = foresee, find_items = function(wanted, told)
 		--: is(wanted, List(property.Condition)); is(told, results.ResultCallback(results.ListPage(Note)))
@@ -1161,7 +1161,7 @@ return function(options)
 	if add_file then
 		own.add_file = function(file, told)
 			--: is(told, results.ResultCallback(notebooks.AttachedFile))
-			return add_file(file, function(added) if added.is == "done" then told(results.success(make_file(added.value))) else told(added) end end)
+			return add_file(file, function(added) if added.discriminator == "done" then told(results.success(make_file(added.value))) else told(added) end end)
 		end
 	end
 
@@ -1203,9 +1203,9 @@ return function(options)
 						for key in pairs(wanted) do
 							local old, head = last[key], index.by_key[key]
 							last[key] = head
-							if old and not head then steady.on_event({ is = "removed", note = make_note(old) })
-							elseif head and not old then steady.on_event({ is = "added", note = make_note(head) })
-							elseif old and head and old.content ~= head.content then steady.on_event({ is = "changed", note = make_note(head) }) end
+							if old and not head then steady.on_event({ discriminator = "removed", note = make_note(old) })
+							elseif head and not old then steady.on_event({ discriminator = "added", note = make_note(head) })
+							elseif old and head and old.content ~= head.content then steady.on_event({ discriminator = "changed", note = make_note(head) }) end
 							if is_over then return end
 						end
 						return ended()
@@ -1216,11 +1216,11 @@ return function(options)
 					known = now
 					steady.started({ can_have_missed_events = false })
 					if last then
-						for key, head in pairs(last) do if not now[key] then steady.on_event({ is = "removed", note = make_note(head) }) end end
+						for key, head in pairs(last) do if not now[key] then steady.on_event({ discriminator = "removed", note = make_note(head) }) end end
 						for _, head in ipairs(index.heads) do
 							local old = last[head.key]
-							if not old then steady.on_event({ is = "added", note = make_note(head) })
-							elseif old.content ~= head.content then steady.on_event({ is = "changed", note = make_note(head) }) end
+							if not old then steady.on_event({ discriminator = "added", note = make_note(head) })
+							elseif old.content ~= head.content then steady.on_event({ discriminator = "changed", note = make_note(head) }) end
 							if is_over then return end
 						end
 					end

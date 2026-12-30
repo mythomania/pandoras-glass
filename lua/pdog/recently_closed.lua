@@ -83,9 +83,9 @@ function M.new(o)
 		for i, one in ipairs(entries) do
 			local fields = { at = one.address, name = one.name, closed_at = one.closed_at, state = one.state } --: is(fields, Map(String, Json))
 			if one.requested_viewer_id then fields.as = one.requested_viewer_id end
-			items[i] = { is = "object", fields = fields }
+			items[i] = { discriminator = "object", fields = fields }
 		end
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end } --: is(own, ClosedWindowHistory)
 	return own
 end

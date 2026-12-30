@@ -52,7 +52,7 @@ function M.offer(all, verb, path_of, shown, read, files_of)
 			give(out)
 		end)
 	end
-	local own = json.write_any({ is = "object", fields = { verb = verb, at = { is = "list", items = at } } })
+	local own = json.write_any({ discriminator = "object", fields = { verb = verb, at = { discriminator = "list", items = at } } })
 	local first = all[1]
 	local picture, picture_path = first and #all == 1 and PICTURES[texts.fold(first.name:match("%.([^.]+)$") or "")] or nil, first and path_of(first.address)
 	local types = { M.OWN } --: is(types, List(String))

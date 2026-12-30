@@ -56,10 +56,10 @@ function M.new(o)
 		--: is(what, String); is(more, Map(String, Json)); is(told, Function({ Optional(Json) }, {}))
 		--: returns()
 		more["do"] = what
-		o.ask(json.write({ is = "object", fields = more }), function(answer, why)
+		o.ask(json.write({ discriminator = "object", fields = more }), function(answer, why)
 			--: is(answer, Optional(String)); is(why, Optional(String))
 			local read = answer and json.is_utf8(answer) and json.read(answer) or nil
-			local problem = read == nil and (why or "no answer") or type(read) == "table" and read.is == "object" and text_or_nil(read.fields.problem) or nil
+			local problem = read == nil and (why or "no answer") or type(read) == "table" and read.discriminator == "object" and text_or_nil(read.fields.problem) or nil
 			-- Log each reason only once, because requests are frequent.
 			if problem and not complained[problem] then
 				complained[problem] = true
@@ -101,8 +101,8 @@ function M.new(o)
 	end, put = function(own, to, done)
 		local box, on = to.box, to.on
 		local fields = { workspace = to.workspace, floats = to.floats, is_sticky = to.is_sticky, on = on and on.name } --: is(fields, Map(String, Json))
-		if box then fields.box = { is = "object", fields = { x = box.x, y = box.y, w = box.w, h = box.h } } end
-		ask("put", { id = own.id, to = { is = "object", fields = fields } }, function() done() end)
+		if box then fields.box = { discriminator = "object", fields = { x = box.x, y = box.y, w = box.w, h = box.h } } end
+		ask("put", { id = own.id, to = { discriminator = "object", fields = fields } }, function() done() end)
 	end, focus = function(id) ask("focus", { id = id }, function() end) end, in_front = o.tells_front and function(told)
 		ask("front", {}, function(answer) told(text_or_nil(values.fields(answer).program)) end)
 	end or nil }

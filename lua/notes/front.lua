@@ -71,9 +71,9 @@ function M.property(name, value)
 	local function add(one)
 		--: is(one, json.Json)
 		--: returns()
-		if type(one) == "string" then all[#all + 1] = { is = "text", name = name, text = one }
-		elseif type(one) == "number" then all[#all + 1] = { is = "number", name = name, number = one }
-		elseif type(one) == "boolean" then all[#all + 1] = { is = "yes or no", name = name, is_true = one } end
+		if type(one) == "string" then all[#all + 1] = { discriminator = "text", name = name, text = one }
+		elseif type(one) == "number" then all[#all + 1] = { discriminator = "number", name = name, number = one }
+		elseif type(one) == "boolean" then all[#all + 1] = { discriminator = "yes or no", name = name, is_true = one } end
 	end
 	local items = schema.items(value)
 	if items then for _, one in ipairs(items) do add(one) end else add(value) end
@@ -83,7 +83,7 @@ end
 local function is_understood(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Boolean)
-	for _, one in ipairs(value ~= nil and schema.items(value) or {}) do if type(one) == "table" and one.is ~= "null" then return false end end
+	for _, one in ipairs(value ~= nil and schema.items(value) or {}) do if type(one) == "table" and one.discriminator ~= "null" then return false end end
 	return value ~= nil and schema.fields(value) == nil
 end
 
@@ -98,7 +98,7 @@ local function several(name, value)
 	local items = {}
 	--: is(items, List(json.Json))
 	for one in value:gmatch("[^%s,]+") do items[#items + 1] = one end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 local function properties_of(entry)
 	--: is(entry, Entry)
@@ -106,7 +106,7 @@ local function properties_of(entry)
 	local value = entry.value
 	if value == nil then return {} end
 	local all = M.property(TOLD[entry.name] or entry.name, several(entry.name, value))
-	if all[1] and all[1].name == property.names.tag then for _, one in ipairs(all) do if one.is == "text" then one.text = one.text:gsub("^#", "") else continue end end end
+	if all[1] and all[1].name == property.names.tag then for _, one in ipairs(all) do if one.discriminator == "text" then one.text = one.text:gsub("^#", "") else continue end end end
 	return all
 end
 
@@ -137,8 +137,8 @@ end
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
 	--: returns(Boolean)
-	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number
-	elseif a.is == "time" and b.is == "time" then return a.unix_seconds == b.unix_seconds elseif a.is == "yes or no" and b.is == "yes or no" then return a.is_true == b.is_true else return false end
+	if a.discriminator == "text" and b.discriminator == "text" then return a.text == b.text elseif a.discriminator == "number" and b.discriminator == "number" then return a.number == b.number
+	elseif a.discriminator == "time" and b.discriminator == "time" then return a.unix_seconds == b.unix_seconds elseif a.discriminator == "yes or no" and b.discriminator == "yes or no" then return a.is_true == b.is_true else return false end
 end
 M.same = same
 
@@ -146,8 +146,8 @@ M.same = same
 local function scalar(one, is_in_brackets)
 	--: is(one, property.Property); is(is_in_brackets, Boolean)
 	--: returns(Optional(String), Optional(String))
-	if one.is == "number" then return json.number(one.number), nil elseif one.is == "yes or no" then return one.is_true and "true" or "false", nil
-	elseif one.is == "time" then return nil, "dates and times there are texts without a time zone" end
+	if one.discriminator == "number" then return json.number(one.number), nil elseif one.discriminator == "yes or no" then return one.is_true and "true" or "false", nil
+	elseif one.discriminator == "time" then return nil, "dates and times there are texts without a time zone" end
 	-- Obsidian takes it for a day only without quotes.
 	if reader.is_date(one.text) then return one.text, nil end
 	return yaml.text_source(one.text, "plain", is_in_brackets)

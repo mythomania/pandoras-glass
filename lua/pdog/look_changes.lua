@@ -52,7 +52,7 @@ local APPEARANCE = declared_settings.NONE.appearance
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 local function begins(names, with)
@@ -191,10 +191,10 @@ function M.new(o)
 			for i, one in ipairs(parts) do
 				local names, fields = {}, {} --: is(names, List(Json)); is(fields, Fields)
 				for j, name in ipairs(one.names) do names[j] = name end
-				fields.names, fields.before, fields.after = { is = "list", items = names }, one.before, one.after
+				fields.names, fields.before, fields.after = { discriminator = "list", items = names }, one.before, one.after
 				items[i] = object(fields)
 			end
-			return object({ is = "settings", text = text, parts = { is = "list", items = items } })
+			return object({ is = "settings", text = text, parts = { discriminator = "list", items = items } })
 		end }
 	end
 	local function step(all)

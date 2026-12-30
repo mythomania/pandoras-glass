@@ -89,7 +89,7 @@ local function index_rows(self)
 end
 
 -- The label beside the checkbox, also where it takes several lines.
-local BESIDE = { kind = "places", gap_rem = 0.375, columns = { { kind = "fit" }, { kind = "share", flex_factor = 1 } }, lines = { { "check", "text" } } } --: is(BESIDE, lays.LayoutStyle)
+local BESIDE = { discriminator = "places", gap_rem = 0.375, columns = { { discriminator = "fit" }, { discriminator = "share", flex_factor = 1 } }, lines = { { "check", "text" } } } --: is(BESIDE, lays.LayoutStyle)
 local ROW = { layout = BESIDE } --: is(ROW, looks.Rule)
 local INDENTED = { padding_inline_start_rem = 1.25, layout = BESIDE } --: is(INDENTED, looks.Rule)
 local PLAIN = {} --: is(PLAIN, looks.Rule)
@@ -149,12 +149,12 @@ function M.new(o)
 		local own = self.rows[key]
 		local label = self:label(key)
 		if not self.proposes then
-			local place = { style_rule = PLAIN, page_element = { kind = "group", key = "in", style_rule = own and own.entry and PLACE or PLAIN, children = { { kind = "text", key = "place", text = label } } } } --: is(place, things.Cell)
+			local place = { style_rule = PLAIN, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry and PLACE or PLAIN, children = { { discriminator = "text", key = "place", text = label } } } } --: is(place, things.Cell)
 			return { place }
 		end
 		-- The label isn't part of it, so that a press there selects the row.
-		local check = { kind = "check", key = "on", text = "", label = label, checked_state = self:checked(key), set = function(so) self:choose(self:entries_of(key), so) end } --: is(check, things.Check)
-		local cell = { style_rule = PLAIN, page_element = { kind = "group", key = "in", style_rule = own and own.entry and INDENTED or ROW, children = { check, { kind = "text", key = "label", text = label } } } } --: is(cell, things.Cell)
+		local check = { discriminator = "check", key = "on", text = "", label = label, checked_state = self:checked(key), set = function(so) self:choose(self:entries_of(key), so) end } --: is(check, things.Check)
+		local cell = { style_rule = PLAIN, page_element = { discriminator = "group", key = "in", style_rule = own and own.entry and INDENTED or ROW, children = { check, { discriminator = "text", key = "label", text = label } } } } --: is(cell, things.Cell)
 		return { cell }
 	end
 	-- Kept, as a table with another function is shown anew.
@@ -403,9 +403,9 @@ function Review:main()
 	self.noted:read("shown")
 	local field, index = self.field, self.shown
 	local text = index and self.set.texts[index]
-	if not field or not index or not text then return { kind = "text", key = "none", text = "No changes" } end
+	if not field or not index or not text then return { discriminator = "text", key = "none", text = "No changes" } end
 	local code = self.o.code(index)
-	return { kind = "field", key = ("preview %d"):format(index), label = self.o.name(text.address), field = field, letters = code and "fixed" or nil, should_indent_wrapped_lines = code ~= nil, numbers = code ~= nil }
+	return { discriminator = "field", key = ("preview %d"):format(index), label = self.o.name(text.address), field = field, letters = code and "fixed" or nil, should_indent_wrapped_lines = code ~= nil, numbers = code ~= nil }
 end
 
 -- row_look: as things.Table has it, or nil for the one that the page has for rows.
@@ -415,8 +415,8 @@ function Review:create_side_panel(row_look)
 	self.noted:read("shown")
 	if not self.field then return nil end
 	local table_, list, row = {}, self.list, self.row --: is(table_, List(things.PageElement))
-	if list and row then table_[1] = { kind = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.list_options.source, row = row, row_look = row_look, list = list } end
-	return { kind = "group", key = "changes", label = self.set.title, children = table_ }
+	if list and row then table_[1] = { discriminator = "table", key = "list", name = self.set.title, columns = { { name = "Change" } }, source = list.list_options.source, row = row, row_look = row_look, list = list } end
+	return { discriminator = "group", key = "changes", label = self.set.title, children = table_ }
 end
 
 -- Ends what the preview needs; own:show begins it again.

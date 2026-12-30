@@ -59,8 +59,8 @@ function M.one_by_one(find_one, at_once)
 				local running = find_one(key, function(one)
 					count, asked[key], is_told = count - 1, nil, true
 					if is_over then return end
-					if one.is == "failed" then found.losses[key] = one.error_message
-					elseif one.is ~= "done" then
+					if one.discriminator == "failed" then found.losses[key] = one.error_message
+					elseif one.discriminator ~= "done" then
 						is_over = true
 						stop()
 						return told(one)
@@ -112,7 +112,7 @@ function M.create_source_from_list(options)
 	local function by_listing(keys, told)
 		--: is(keys, List(String)); is(told, results.ResultCallback(FetchedItems(T)))
 		return results.list_all(options.list, function(all)
-			if all.is ~= "done" then return told(all) end
+			if all.discriminator ~= "done" then return told(all) end
 			local wanted, found = {}, { items_by_key = {}, losses = {} }
 			--: is(wanted, Set(String)); is(found, FetchedItems(T))
 			for _, key in ipairs(keys) do wanted[key] = true end
@@ -126,7 +126,7 @@ function M.create_source_from_list(options)
 	if find_one then
 		local ask = find_one
 		several = M.one_by_one(function(key, told) return ask(key, function(one)
-			if one.is ~= "done" then return told(one) end
+			if one.discriminator ~= "done" then return told(one) end
 			local thing = one.value
 			if thing == nil then return told(results.success(nil)) end
 			told(results.success(whole(thing)))
@@ -137,12 +137,12 @@ function M.create_source_from_list(options)
 	return { list_changes = function(known, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(results.list_all_with_losses(options.list, function(all)
-			if all.is ~= "done" then return told(all) end
+			if all.discriminator ~= "done" then return told(all) end
 			local things = {}
 			--: is(things, List(changes.ChangedItem(T)))
 			for i, one in ipairs(all.value.value) do things[i] = whole(one) end
 			steps.set_current_operation(changes.of_all(things, known, function(new)
-				if new.is ~= "done" then return told(new) end
+				if new.discriminator ~= "done" then return told(new) end
 				new.value.losses = all.value.losses
 				told(new)
 			end))

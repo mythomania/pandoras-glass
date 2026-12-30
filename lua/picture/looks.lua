@@ -58,7 +58,7 @@ function M.wrap_with_cache(looks, path, small)
 				local was_read = false
 				small(begins, function(hear)
 					read(function(got)
-						was_read = got.is == "done"
+						was_read = got.discriminator == "done"
 						hear(got)
 					end)
 				end, found.side, function(look)

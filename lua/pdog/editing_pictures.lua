@@ -79,13 +79,13 @@ function M.new(o)
 		--: is(file, files.File); is(enlarged, Optional(Number)); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(run, Function({ pictures.Picture, String }, {}))
 		--: returns()
 		steps.set_current_operation(file.read(function(got)
-			if got.is ~= "done" then return fail(got) end
+			if got.discriminator ~= "done" then return fail(got) end
 			local bytes = got.value
 			local request = o.open({ bytes = bytes, enlarged = enlarged }, function(picture, why)
 				if not picture then return fail(results.failed(why or "Can't read the image.")) end
 				if steps.is_stopped() then
 					picture:close()
-					return fail({ is = "stopped" })
+					return fail({ discriminator = "stopped" })
 				end
 				run(picture, bytes)
 			end)
@@ -125,13 +125,13 @@ function M.new(o)
 			local opacity = look.opacity or 1
 			is_good = is_good and opacity >= 0 and opacity <= 1
 			local text = nil --: is(text, Optional(String))
-			if what.is == "stroke" or what.is == "line" then
+			if what.discriminator == "stroke" or what.discriminator == "line" then
 				points = points + #what.relative_points
 				for _, at in ipairs(what.relative_points) do is_good = is_good and is_near(at.x) and is_near(at.y) end
 				-- Each dash is a line of its own.
 				if look.dash then points = points + (place.width + place.height) / 5 end
 			else end
-			if what.is == "text" or what.is == "shape" or what.is == "line" then text = what.text elseif what.is == "stroke" then else is_good = false end
+			if what.discriminator == "text" or what.discriminator == "shape" or what.discriminator == "line" then text = what.text elseif what.discriminator == "stroke" then else is_good = false end
 			letters = letters + #(text or "")
 			if not is_good then return nil, "Can't read this drawing." end
 		end
@@ -150,7 +150,7 @@ function M.new(o)
 		if wrong then return results.deliver_later(tools, told, results.failed(wrong)) end
 		if wanted.should_remove_metadata then
 			steps.set_current_operation(file.read(function(got)
-				if got.is ~= "done" then return told(got) end
+				if got.discriminator ~= "done" then return told(got) end
 				local own_part = part and { x = part.x, y = part.y, width = part.width, height = part.height } --: is(own_part, Optional(pictures.ImageRectangle))
 				o.without(got.value, own_part, over, function(new, is_png, said)
 					if not new then return told(results.failed(said)) end
@@ -188,7 +188,7 @@ function M.new(o)
 		--: is(wanted, edits.Wanted); is(told, results.ResultCallback(edits.Made))
 		--: returns(Running)
 		return render(wanted, wanted.file, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local new = result.value
 			local one = { id = new_id(), bytes = nil, digest = text_files.digest(new.bytes), from = new.from, wanted = wanted, trashed = nil, other = nil } --: is(one, Content)
 			made.all[one.id] = one
@@ -205,13 +205,13 @@ function M.new(o)
 		if bytes then return results.deliver_later(tools, told, results.success(bytes)) end
 		if trashed then
 			return o.originals.read_trashed(trashed, function(result)
-				if result.is == "done" and text_files.digest(result.value) ~= one.digest then return told(results.failed("The original isn't in the trash anymore.")) end
+				if result.discriminator == "done" and text_files.digest(result.value) ~= one.digest then return told(results.failed("The original isn't in the trash anymore.")) end
 				told(result)
 			end)
 		end
 		if not wanted then return results.deliver_later(tools, told, GONE) end
 		return render(wanted, file or wanted.file, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			if result.value.from ~= one.from then return told(results.failed("The file has changed since.")) end
 			one.digest = text_files.digest(result.value.bytes)
 			hold(one, result.value.bytes)
@@ -228,9 +228,9 @@ function M.new(o)
 		if not one then return results.deliver_later(tools, told, GONE) end
 		if not add_file then return results.deliver_later(tools, told, results.failed("Files can't be added there.")) end
 		steps.set_current_operation(bytes_of(one, nil, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			steps.set_current_operation(add_file({ name = what.name, content = got.value }, function(result)
-				if result.is == "done" then told(results.success_without_value) else told(result) end
+				if result.discriminator == "done" then told(results.success_without_value) else told(result) end
 			end))
 		end))
 		return steps.operation
@@ -238,12 +238,12 @@ function M.new(o)
 		local one, steps = made.all[what.id], results.create_operation_sequence()
 		if not one then return results.deliver_later(tools, told, GONE) end
 		steps.set_current_operation(bytes_of(one, what.file, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			-- Only the first time: after that the original is there already.
 			local trashes = one.other == nil
 			local put = { file = what.file, content = got.value, expects = one.from, trashes = trashes } --: is(put, ToPut)
 			steps.set_current_operation(o.originals.put_over(put, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local other, trashed = one.other, result.value
 				if not other then
 					local original = { id = new_id(), bytes = nil, digest = one.from, from = one.digest, wanted = nil, trashed = trashed, other = one.id } --: is(original, Content)

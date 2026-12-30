@@ -25,7 +25,7 @@ function M.new(o)
 	return { keep = function(at, out, texts)
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, text in pairs(texts) do fields[name] = text end
-		local value = { is = "object", fields = { out = out, texts = { is = "object", fields = fields } } } --: is(value, Json)
+		local value = { discriminator = "object", fields = { out = out, texts = { discriminator = "object", fields = fields } } } --: is(value, Json)
 		local ok, why = pcall(function()
 			storage.setItem(key(at), json.write_any(value))
 		end)
@@ -38,9 +38,9 @@ function M.new(o)
 		storage.removeItem(key(at))
 	end, find = function(at)
 		local value = json.read(storage.getItem(key(at)) or "null")
-		if type(value) ~= "table" or value.is ~= "object" then return nil end
+		if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 		local out, given, texts = value.fields.out, value.fields.texts, {} --: is(texts, Map(String, String))
-		if out == nil or type(given) ~= "table" or given.is ~= "object" then return nil end
+		if out == nil or type(given) ~= "table" or given.discriminator ~= "object" then return nil end
 		for name, text in pairs(given.fields) do if type(text) == "string" then texts[name] = text end end
 		return { out = out, texts = texts }
 	end }

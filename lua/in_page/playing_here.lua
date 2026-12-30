@@ -186,7 +186,7 @@ function M.new(browser, types, sound, from)
 		local measured, wave, wave_length, is_closed = nil, nil, 0, false --: is(measured, Optional(waveforms.Waveform)); is(wave, Optional(toolbars.Wave)); is(wave_length, Number)
 		from.waveforms(function(there)
 			there.read(from.file_of(part), function(found)
-				if found.is ~= "done" or is_closed then return end
+				if found.discriminator ~= "done" or is_closed then return end
 				measured = found.value
 				hear()
 			end)

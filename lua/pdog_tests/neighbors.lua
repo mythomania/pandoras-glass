@@ -208,7 +208,7 @@ function M.new(support)
 	end
 	function world.value(start)
 		local result = world.ask(start)
-		if result.is ~= "done" then error(result.is .. ": " .. (result.error_message or ""), 2) end
+		if result.discriminator ~= "done" then error(result.discriminator .. ": " .. (result.error_message or ""), 2) end
 		return result.value
 	end
 	function world.also_close(close) closing[#closing + 1] = close end

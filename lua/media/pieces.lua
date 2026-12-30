@@ -19,11 +19,11 @@ function M.in_folder(place)
 		local steps = results.create_operation_sequence()
 		if in_pieces then
 			steps.set_current_operation(in_pieces({ name = place.name, size_bytes = coming.size_bytes }, function(begun)
-				if begun.is ~= "done" then return told(begun) end
+				if begun.discriminator ~= "done" then return told(begun) end
 				local writing = begun.value
 				local own = { write = writing.write, cancel = writing.cancel, finish = function(finished)
 					return writing.finish(function(result)
-						if result.is ~= "done" then return finished(result) end
+						if result.discriminator ~= "done" then return finished(result) end
 						finished(results.success(result.value.file))
 					end)
 				end } --: is(own, files.Writing)
@@ -51,7 +51,7 @@ function M.in_folder(place)
 			return later(given_up)
 		end, finish = function(finished)
 			return add({ name = place.name, content = table.concat(all) }, function(result)
-				if result.is ~= "done" then return finished(result) end
+				if result.discriminator ~= "done" then return finished(result) end
 				finished(results.success(result.value.file))
 			end)
 		end } --: is(writing, files.Writing)
@@ -68,7 +68,7 @@ function M.write(new_file, coming, more, told)
 	--: returns(results.Operation)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(new_file.begin_writing(coming, function(begun)
-		if begun.is ~= "done" then return told(begun) end
+		if begun.discriminator ~= "done" then return told(begun) end
 		local writing = begun.value
 		local function give_up(trouble)
 			--: is(trouble, results.ErrorResult)
@@ -77,17 +77,17 @@ function M.write(new_file, coming, more, told)
 		end
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return give_up({ is = "stopped" }) end
+			if steps.is_stopped() then return give_up({ discriminator = "stopped" }) end
 			more(function(bytes, trouble)
 				if trouble then return give_up(trouble) end
 				if not bytes then
 					return steps.set_current_operation(writing.finish(function(finished)
-						if finished.is ~= "done" then return give_up(finished) end
+						if finished.discriminator ~= "done" then return give_up(finished) end
 						told(finished)
 					end))
 				end
 				steps.set_current_operation(writing.write(bytes, function(written)
-					if written.is ~= "done" then return give_up(written) end
+					if written.discriminator ~= "done" then return give_up(written) end
 					go_on()
 				end))
 			end)

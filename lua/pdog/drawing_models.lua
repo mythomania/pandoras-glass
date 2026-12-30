@@ -183,7 +183,7 @@ function M.new(o)
 			if not full then return then_("", 0, 0) end
 			local fitted = multiplied(o.memory, smaller.fit(o.memory, full, size))
 			o.written.write(fitted, function(there)
-				if there.is ~= "done" then return then_("", 0, 0) end
+				if there.discriminator ~= "done" then return then_("", 0, 0) end
 				o.written.store_bytes(file, what, there.value)
 				o.written.store_bytes(file, ("model texture %d size"):format(image), ("%d %d"):format(full.w, full.h))
 				then_(there.value, full.w, full.h)
@@ -250,7 +250,7 @@ function M.new(o)
 		if not path or not (side >= 1 and side <= MOST_SIDE) then return results.deliver_later(tools, told, results.failed("No preview.")) end
 		-- With this computer's settings: what a browser changed for itself isn't known here.
 		o.opening.create_thumbnail(o.on_disk(path), side, o.is_alone, o.opens(o.set_of(path)), function(image)
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			if not image then return told(results.failed("No preview.")) end
 			steps.set_current_operation(o.written.write(image, told, true))
 		end)

@@ -317,8 +317,8 @@ end
 function texts.Verdict(value)
 	--: is(value, task.Verdict)
 	--: returns(String)
-		if value.is == "went well" then return texts.WentWell(value)
-		elseif value.is == "failed" then return texts.Failed(value)
+		if value.discriminator == "went well" then return texts.WentWell(value)
+		elseif value.discriminator == "failed" then return texts.Failed(value)
 		else return texts.Unknown(value) end
 end
 
@@ -363,8 +363,8 @@ end
 function texts.Missed(value)
 	--: is(value, task.Missed)
 	--: returns(String)
-		if value.is == "none missed" then return texts.NoneMissed(value)
-		elseif value.is == "missed" then return texts.SomeMissed(value)
+		if value.discriminator == "none missed" then return texts.NoneMissed(value)
+		elseif value.discriminator == "missed" then return texts.SomeMissed(value)
 		else return texts.MissedUnknown(value) end
 end
 

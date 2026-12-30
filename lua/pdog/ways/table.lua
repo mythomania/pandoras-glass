@@ -56,13 +56,13 @@ local LETTERS = 14
 local WAIT_MS, SMALL_MS, RETRY_MS, LOG_MS = 1000, 4000, 300, 1000
 -- The number of lines of a text preview, where small tables can't be drawn.
 local LINES = 6
-local NOTHING = { is = "null" } --: is(NOTHING, json.Json)
+local NOTHING = { discriminator = "null" } --: is(NOTHING, json.Json)
 
 -- The fields of an object, or nothing for other values.
 local function fields_in(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Map(String, json.Json))
-	if type(value) == "table" then if value.is == "object" then return value.fields else return {} end end
+	if type(value) == "table" then if value.discriminator == "object" then return value.fields else return {} end end
 	return {}
 end
 
@@ -103,7 +103,7 @@ local function with_choices(tools, inner, choices)
 		--: is(name, String); is(told, results.ResultCallback(tables.Table))
 		local steps, choice = results.create_operation_sequence(), choices[name]
 		steps.set_current_operation(inner.open(name, function(opened)
-			if opened.is ~= "done" or not choice then return told(opened) end
+			if opened.discriminator ~= "done" or not choice then return told(opened) end
 			local ids = {}
 			--: is(ids, List(String))
 			for id in pairs(choice.reads) do ids[#ids + 1] = id end
@@ -116,14 +116,14 @@ local function with_choices(tools, inner, choices)
 				for _, column in ipairs(table_.columns) do is_there = is_there or column.id == id end
 				if not is_there then return read(table_, i + 1) end
 				steps.set_current_operation(read_as(id, choice.reads[id] == "number" and "number" or nil, function(again)
-					if again.is ~= "done" then return told(again) end
+					if again.discriminator ~= "done" then return told(again) end
 					read(again.value, i + 1)
 				end))
 			end
 			local has_names, name_it = choice.has_names, opened.value.first_row_as_names
 			if has_names == nil or not name_it or has_names == opened.value.is_first_row_names then return read(opened.value, 1) end
 			steps.set_current_operation(name_it(has_names, function(again)
-				if again.is ~= "done" then return told(again) end
+				if again.discriminator ~= "done" then return told(again) end
 				read(again.value, 1)
 			end))
 		end))
@@ -158,12 +158,12 @@ local function choices_to(choices)
 		local reads, fields = {}, {}
 		--: is(reads, Map(String, json.Json)); is(fields, Map(String, json.Json))
 		for id, as in pairs(one.reads) do reads[id] = as end
-		fields.reads = { is = "object", fields = reads }
+		fields.reads = { discriminator = "object", fields = reads }
 		local has_names = one.has_names
 		if has_names ~= nil then fields.has_names = has_names end
-		out[name] = { is = "object", fields = fields }
+		out[name] = { discriminator = "object", fields = fields }
 	end
-	return { is = "object", fields = out }
+	return { discriminator = "object", fields = out }
 end
 
 return function(o)
@@ -211,12 +211,12 @@ return function(o)
 		local running = first_of.read(tools, all, function(read)
 			if is_over then return end
 			is_over = true
-			if read.is ~= "done" then return told(nil) end
+			if read.discriminator ~= "done" then return told(nil) end
 			local first = read.value
-			first.read_rows({ conditions = {}, order = {}, row_position = { is = "first" }, count = LINES }, function(rows)
+			first.read_rows({ conditions = {}, order = {}, row_position = { discriminator = "first" }, count = LINES }, function(rows)
 				local lines = {}
 				--: is(lines, List(String))
-				if rows.is == "done" then
+				if rows.discriminator == "done" then
 					for i, row in ipairs(rows.value.rows) do
 						local cells = {}
 						--: is(cells, List(String))
@@ -239,12 +239,12 @@ return function(o)
 		--: is(around, way.ViewerContext); is(told, Function({ Optional(way.View) }, {}))
 		--: returns()
 		around.begins(function(begins)
-			local kind = begins.is == "done" and kind_of(around.resource.name, begins.value, o.coloring.language) or nil
+			local kind = begins.discriminator == "done" and kind_of(around.resource.name, begins.value, o.coloring.language) or nil
 			if not kind then return told(nil) end
 			local file = file_at.new({ reach = around.resource_client, types = around.types, shows = "files.file.File", at = around.get_address })
 			local own = fields_in(around.saved_state)
 			local encoding = encoded.new({ around = around, language = o.coloring.language, saved = own })
-			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.is == "done" and begins.value or "" })
+			local in_utf8 = encoded_file.new({ tools = tools, look = file.look, encoding = encoding, begins = begins.discriminator == "done" and begins.value or "" })
 			if kind == "csv" then file.look = in_utf8.look end
 			local drafts = drafted.new({ tools = tools, look = file.look, field = around.kept:field("draft", { text = "", multiline = true, can_change = false, now_ms = tools.now_ms }) })
 			local look = kind == "csv" and drafts.look or file.look
@@ -349,7 +349,7 @@ return function(o)
 				if known then return next_(known, "") end
 				all.open(name, function(opened)
 					if is_closed then return end
-					if opened.is ~= "done" then return next_(nil, results.error_message_from_result(opened)) end
+					if opened.discriminator ~= "done" then return next_(nil, results.error_message_from_result(opened)) end
 					local already = by_name[name]
 					if already then return next_(already, "") end
 					local was = fields_in(kept[name])
@@ -431,7 +431,7 @@ return function(o)
 				--: returns()
 				all.list(function(found)
 					if is_closed then return end
-					if found.is ~= "done" then return next_(results.error_message_from_result(found)) end
+					if found.discriminator ~= "done" then return next_(results.error_message_from_result(found)) end
 					listing = found.value
 					local names = {}
 					--: is(names, List(String))
@@ -446,11 +446,11 @@ return function(o)
 							return next_(nil)
 						end
 						one.changed:check_for_conflicts(function(checked)
-							if checked.is == "done" or checked.is == "stopped" then return go(i + 1) end
+							if checked.discriminator == "done" or checked.discriminator == "stopped" then return go(i + 1) end
 							if one.changed:count() > 0 then return next_("The changes in “" .. name .. "” no longer apply: " .. results.error_message_from_result(checked)) end
 							-- Its columns have changed, or it no longer exists.
 							local fields = { grid = one.grid:serialize_state() } --: is(fields, Map(String, json.Json))
-							by_name[name], kept[name] = nil, { is = "object", fields = fields }
+							by_name[name], kept[name] = nil, { discriminator = "object", fields = fields }
 							if current ~= one then return go(i + 1) end
 							for _, each_ in ipairs(listing.tables) do
 								if each_.name == name then
@@ -466,14 +466,14 @@ return function(o)
 			end
 			-- Reads the open tables again without their changes, because these are in the draft now, or were discarded.
 			local function forget()
-				each(function(one) kept[one.name] = { is = "object", fields = { grid = one.grid:serialize_state() } } end)
+				each(function(one) kept[one.name] = { discriminator = "object", fields = { grid = one.grid:serialize_state() } } end)
 				by_name = {}
 			end
 			-- The file has changed, and there is a draft.
 			local function compare()
 				drafts.compare(function(now)
 					if is_closed then return end
-					if now.is ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(now)) end
+					if now.discriminator ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(now)) end
 					if now.value == "base" then return end
 					if now.value == "draft" then
 						drafts.clear()
@@ -497,7 +497,7 @@ return function(o)
 				if is_typing() then return tools.schedule(looked, tools.now_ms() + RETRY_MS) end
 				file.sign(function(now)
 					if is_closed then return end
-					if now.is ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(now)) end
+					if now.discriminator ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(now)) end
 					if now.value == sign then return end
 					sign = now.value
 					if drafts.text() then return compare() end
@@ -574,17 +574,17 @@ return function(o)
 						--: returns()
 						local draft = drafts.text()
 						if count() > 0 or not draft and not is_all then
-							changeds.save(opened_ones(), function(result) if result.is == "done" then next_(results.success(true)) else next_(result) end end)
+							changeds.save(opened_ones(), function(result) if result.discriminator == "done" then next_(results.success(true)) else next_(result) end end)
 							return
 						end
 						drafts.look(function(found)
-							if found.is ~= "done" then return next_(found) end
+							if found.discriminator ~= "done" then return next_(found) end
 							local replace = found.value.replace
 							if not replace then return next_(results.failed("this file is read-only")) end
 							local function put_there(whole)
 								--: is(whole, results.Result(String))
-								if whole.is ~= "done" then return next_(whole) end
-								replace(whole.value, function(replaced) if replaced.is == "done" then next_(results.success(true)) else next_(replaced) end end)
+								if whole.discriminator ~= "done" then return next_(whole) end
+								replace(whole.value, function(replaced) if replaced.discriminator == "done" then next_(results.success(true)) else next_(replaced) end end)
 							end
 							--: is(put_there, results.ResultCallback(String))
 							if draft then put_there(results.success(draft)) else found.value.read(put_there) end
@@ -602,7 +602,7 @@ return function(o)
 							end
 							settled()
 						end
-						if result.is ~= "done" then
+						if result.discriminator ~= "done" then
 							wrong("Not saved: " .. results.error_message_from_result(result))
 							if drafts.text() then compare() end
 							return finish()
@@ -610,7 +610,7 @@ return function(o)
 						wrong(nil)
 						around.show_message("Saved")
 						file.sign(function(now)
-							if now.is == "done" then sign = now.value else sign = "" end
+							if now.discriminator == "done" then sign = now.value else sign = "" end
 							finish()
 						end)
 					end)
@@ -625,13 +625,13 @@ return function(o)
 				--: is(coming, List(tables.TableChanges))
 				for _, one in ipairs(opened_ones()) do if one:count() > 0 then coming[#coming + 1] = one:changes() end end
 				if #coming == 0 then
-					look(function(found) if found.is == "done" then found.value.read(told_content) else told_content(found) end end)
+					look(function(found) if found.discriminator == "done" then found.value.read(told_content) else told_content(found) end end)
 					return
 				end
 				local caught = nil --: is(caught, Optional(String))
 				local copy = tables_of(kind, around.resource.name, function(hear)
 					return look(function(found)
-						if found.is ~= "done" then return hear(found) end
+						if found.discriminator ~= "done" then return hear(found) end
 						local other = found.value
 						other.replace = function(bytes, done)
 							caught = bytes
@@ -644,7 +644,7 @@ return function(o)
 				if not change then return end
 				change(coming, function(result)
 					local bytes = caught
-					if result.is ~= "done" then return told_content(result) end
+					if result.discriminator ~= "done" then return told_content(result) end
 					told_content(bytes and results.success(bytes) or results.failed("nothing was written"))
 				end)
 			end
@@ -657,7 +657,7 @@ return function(o)
 				local go_on = around.save_as
 				if not folder or not name or not go_on then return context.finish() end
 				content(function(made)
-					if made.is == "done" then return go_on(name, encoding.bytes(made.value), folder, function(now) is_taken = now end, context.finish) end
+					if made.discriminator == "done" then return go_on(name, encoding.bytes(made.value), folder, function(now) is_taken = now end, context.finish) end
 					wrong("Not saved: " .. results.error_message_from_result(made))
 					context.finish()
 				end)
@@ -698,7 +698,7 @@ return function(o)
 				end
 				if is_ours then
 					drafts.rebase(function(made)
-						if made.is ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(made)) end
+						if made.discriminator ~= "done" then return wrong("Can't read the file: " .. results.error_message_from_result(made)) end
 						is_behind = false
 						wrong(nil)
 						save()
@@ -757,13 +757,13 @@ return function(o)
 					around.show_message("Can't show as text: " .. why)
 				end
 				file.look(function(found)
-					if found.is ~= "done" then return failed(results.error_message_from_result(found)) end
+					if found.discriminator ~= "done" then return failed(results.error_message_from_result(found)) end
 					local size = found.value.size_bytes
 					if size and size > open_text.MOST_BYTES then return failed("the file is too large") end
 					found.value.read(function(real)
-						if real.is ~= "done" then return failed(results.error_message_from_result(real)) end
+						if real.discriminator ~= "done" then return failed(results.error_message_from_result(real)) end
 						content(function(made)
-							if made.is ~= "done" then return failed(results.error_message_from_result(made)) end
+							if made.discriminator ~= "done" then return failed(results.error_message_from_result(made)) end
 							with_text(function(is_there)
 								local own_text = text
 								if is_closed then return end
@@ -797,12 +797,12 @@ return function(o)
 				end
 				-- Test it separately first, because a text is often invalid while it's being edited.
 				all.list(function(found)
-					if found.is ~= "done" then return failed(results.error_message_from_result(found)) end
+					if found.discriminator ~= "done" then return failed(results.error_message_from_result(found)) end
 					local first = first_of.find_default_table_name(found.value)
 					if not first then return failed("it's empty") end
 					all.open(first, function(opened)
 						if is_closed then return end
-						if opened.is ~= "done" then return failed(results.error_message_from_result(opened)) end
+						if opened.discriminator ~= "done" then return failed(results.error_message_from_result(opened)) end
 						if #opened.value.columns == 0 then return failed("it's empty") end
 						forget()
 						listing = found.value
@@ -811,7 +811,7 @@ return function(o)
 							current = one
 							wrong(nil)
 							file.sign(function(now)
-								if now.is == "done" then sign = now.value else sign = "" end
+								if now.discriminator == "done" then sign = now.value else sign = "" end
 								turned(false)
 							end)
 						end)
@@ -842,29 +842,29 @@ return function(o)
 						for i, name in ipairs(names) do if name == key then return i, true end end
 						return 1, false
 					end, name = function(key) return key end } --: is(source, controls.Source)
-					out[1] = { kind = "one_of", key = "table", label = "Table", source = source, value = names[at], set = go_to }
+					out[1] = { discriminator = "one_of", key = "table", label = "Table", source = source, value = names[at], set = go_to }
 				end
 				if kind == "csv" then for _, each_ in ipairs(encoding.top(sheet.note)) do out[#out + 1] = each_ end end
 				local unsaved, others = count()
 				local why = others > 0 and (others == 1 and "Another app changed 1 of the rows you changed." or "Another app changed " .. others .. " of the rows you changed.") or is_behind and "Another app changed this file. Your changes aren't saved." or trouble
-				if why then out[#out + 1] = { kind = "text", key = "trouble", style_rule = sheet.trouble, text = why, live = "alert" } end
+				if why then out[#out + 1] = { discriminator = "text", key = "trouble", style_rule = sheet.trouble, text = why, live = "alert" } end
 				if others > 0 or is_behind then
 					local choices_ = {}
 					--: is(choices_, List(things.PageElement))
-					for _, id in ipairs({ "keep_mine", "take_theirs" }) do choices_[#choices_ + 1] = { kind = "button", key = id, style_rule = sheet.choice, text = label(id) or id, press = function() around.run(id, { around.resource }) end } end
-					out[#out + 1] = { kind = "group", key = "choices", style_rule = sheet.both, children = choices_ }
+					for _, id in ipairs({ "keep_mine", "take_theirs" }) do choices_[#choices_ + 1] = { discriminator = "button", key = id, style_rule = sheet.choice, text = label(id) or id, press = function() around.run(id, { around.resource }) end } end
+					out[#out + 1] = { discriminator = "group", key = "choices", style_rule = sheet.both, children = choices_ }
 				end
 				if trouble and encoding.is_other() and unsaved > 0 then
-					out[#out + 1] = { kind = "group", key = "utf8", style_rule = sheet.both, children = { { kind = "button", key = "save_as_utf8", style_rule = sheet.choice, text = around.label("save_as_utf8"), press = function() around.run("save_as_utf8", { around.resource }) end } } }
+					out[#out + 1] = { discriminator = "group", key = "utf8", style_rule = sheet.both, children = { { discriminator = "button", key = "save_as_utf8", style_rule = sheet.choice, text = around.label("save_as_utf8"), press = function() around.run("save_as_utf8", { around.resource }) end } } }
 				end
 				local lost = {}
 				--: is(lost, List(String))
 				if unsaved > 0 and not trouble then
 					for _, each_ in ipairs(one and one.changed.data_losses or {}) do lost[#lost + 1] = each_.lost_item_description end
 				end
-				if #lost > 0 then out[#out + 1] = { kind = "text", key = "lost", style_rule = sheet.note, text = "Saving removes " .. table.concat(lost, ", ") .. "." } end
+				if #lost > 0 then out[#out + 1] = { discriminator = "text", key = "lost", style_rule = sheet.note, text = "Saving removes " .. table.concat(lost, ", ") .. "." } end
 				local left_out = one and one.grid:get_status().omitted_content_labels or {}
-				if #left_out > 0 then out[#out + 1] = { kind = "text", key = "left_out", style_rule = sheet.note, text = "Not shown: " .. table.concat(left_out, ", ") } end
+				if #left_out > 0 then out[#out + 1] = { discriminator = "text", key = "left_out", style_rule = sheet.note, text = "Not shown: " .. table.concat(left_out, ", ") } end
 				return out, sheet
 			end
 			local function page()
@@ -875,7 +875,7 @@ return function(o)
 				local one = current
 				if one then one.grid.changes:read("about") end
 				local top, sheet = top_of()
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { kind = "document", key = "cells", document = one and "table " .. one.name or "list", label = one and one.name or around.resource.name } }
+				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "document", key = "cells", document = one and "table " .. one.name or "list", label = one and one.name or around.resource.name } }
 			end
 
 			-- Actions ----------------------------------------------------------------------------------
@@ -945,7 +945,7 @@ return function(o)
 					local choice = choices[one.name] or { has_names = nil, reads = {} } --: is(choice, Choice)
 					choices[one.name] = choice
 					set(choice)
-					one.changed:check_for_conflicts(function(checked) if checked.is == "done" then return wrong(nil) end wrong("Can't read the table: " .. results.error_message_from_result(checked)) end)
+					one.changed:check_for_conflicts(function(checked) if checked.discriminator == "done" then return wrong(nil) end wrong("Can't read the table: " .. results.error_message_from_result(checked)) end)
 				end
 				if table_.first_row_as_names then add("first_row_names", function()
 					-- The column ids change with the names.
@@ -990,9 +990,9 @@ return function(o)
 				each(function(one)
 					local changed = one.changed:serialize_state()
 					-- The text already includes the changes.
-					tables_out[one.name] = { is = "object", fields = { grid = one.grid:serialize_state(), changes = not is_text and not is_taken and changed or NOTHING } }
+					tables_out[one.name] = { discriminator = "object", fields = { grid = one.grid:serialize_state(), changes = not is_text and not is_taken and changed or NOTHING } }
 				end)
-				fields.tables, fields.current = { is = "object", fields = tables_out }, now and now.name or false
+				fields.tables, fields.current = { discriminator = "object", fields = tables_out }, now and now.name or false
 				local own_text = text
 				if is_text and own_text then
 					-- Unsaved text has to be restored as text, even if the user hasn't selected that view.
@@ -1003,7 +1003,7 @@ return function(o)
 				if draft and not is_taken then fields.draft = draft end
 				fields.as = chosen
 				encoding.out(fields)
-				return { is = "object", fields = fields }
+				return { discriminator = "object", fields = fields }
 			end
 			local function begin()
 				--: returns()
@@ -1159,16 +1159,16 @@ return function(o)
 				end)
 			end
 			file.look(function(found)
-				if found.is ~= "done" then return told(nil) end
+				if found.discriminator ~= "done" then return told(nil) end
 				if kind == "csv" and (chosen or drafts.text() == nil and o.view_of(SEPARATORS[ending_of(around.resource.name)] == "\t" and "tsv" or "csv")) == "text" then
 					can_write = found.value.replace ~= nil
 					return begin_as_text(nil)
 				end
 				can_write = found.value.replace ~= nil
 				file.sign(function(now)
-					if now.is == "done" then sign = now.value else sign = "" end
+					if now.discriminator == "done" then sign = now.value else sign = "" end
 					all.list(function(names)
-						if names.is ~= "done" then
+						if names.discriminator ~= "done" then
 							return begin_as_text(results.error_message_from_result(names))
 						end
 						listing = names.value

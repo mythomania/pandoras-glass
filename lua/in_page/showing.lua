@@ -79,17 +79,17 @@ local function shows_of(page)
 	--: is(page, things.Page)
 	--: returns(Optional(String))
 	local main = page.main
-	if main.kind == "table" then return main.content_key end
+	if main.discriminator == "table" then return main.content_key end
 	return nil
 end
 
 local function is_other_page(was, now)
 	--: is(was, Optional(things.Page)); is(now, things.Page)
 	--: returns(Boolean)
-	if not was or was.style_sheet ~= now.style_sheet or was.main.kind ~= now.main.kind or was.main.key ~= now.main.key or shows_of(was) ~= shows_of(now) then return true end
+	if not was or was.style_sheet ~= now.style_sheet or was.main.discriminator ~= now.main.discriminator or was.main.key ~= now.main.key or shows_of(was) ~= shows_of(now) then return true end
 	local main = now.main
 	-- Nothing is there that could stay where it is.
-	if main.kind == "table" then return main.source.count() == 0 end
+	if main.discriminator == "table" then return main.source.count() == 0 end
 	return false
 end
 
@@ -141,14 +141,14 @@ function M.new(browser, native, o)
 		--: returns(Optional(things.PageElement))
 		local at = origin(target)
 		local from = at and at.from
-		if from and from.is == "thing" then return from.page_element end
+		if from and from.discriminator == "thing" then return from.page_element end
 		return nil
 	end
 	local function range_of(target)
 		--: is(target, Optional(Element))
 		--: returns(Optional(things.Range))
 		local thing = thing_at(target)
-		if thing and thing.kind == "range" then return thing end
+		if thing and thing.discriminator == "range" then return thing end
 		return nil
 	end
 
@@ -156,7 +156,7 @@ function M.new(browser, native, o)
 		--: is(target, Optional(browsers.EventTarget))
 		--: returns(Optional(Field))
 		local thing = thing_at(target)
-		if thing and thing.kind == "field" then return thing.field end
+		if thing and thing.discriminator == "field" then return thing.field end
 		return nil
 	end
 	local function each(selector, act)
@@ -204,7 +204,7 @@ function M.new(browser, native, o)
 			local shown = rows.new({ browser = browser, matcher = matcher, when_idle = native.when_idle, table = node, port = port, el = el, soon = soon, shown = update_drawn, make = function(key, index, is_unseen)
 				local one = tables[id]
 				local piece = markup.row(page_now(), one and one.el or el, key, index, is_unseen and unseen or options, before)
-				if piece.kind == "words" then error("a line is an element", 0) end
+				if piece.discriminator == "words" then error("a line is an element", 0) end
 				return piece
 			end })
 			local active, asked = asked_of(el)
@@ -280,9 +280,9 @@ function M.new(browser, native, o)
 		each("table", function(node)
 			local at = origin(node)
 			local from = at and at.from
-			if from and from.is == "thing" then
+			if from and from.discriminator == "thing" then
 				local thing = from.page_element --: is(thing, things.PageElement)
-				if thing.kind == "table" then update_table(node, thing, from.id_prefix, places[node.id]) else end
+				if thing.discriminator == "table" then update_table(node, thing, from.id_prefix, places[node.id]) else end
 			else end
 		end)
 		for _, id in ipairs(old) do
@@ -321,7 +321,7 @@ function M.new(browser, native, o)
 			local thing = thing_at(node)
 			if not thing then return end
 			written[#written + 1] = { node = node, thing = thing }
-			if thing.kind ~= "field" then return end
+			if thing.discriminator ~= "field" then return end
 			local field = thing.field
 			native.select_again(node, field)
 			if not field.is_focus_requested then return end
@@ -335,7 +335,7 @@ function M.new(browser, native, o)
 		each("dialog", function(node)
 			local at, dialog = origin(node), browser.HTMLDialogElement.of(node)
 			local from = at and at.from
-			if not dialog or not from or from.is ~= "dialog" or from.dialog.open == dialog.open then return end
+			if not dialog or not from or from.discriminator ~= "dialog" or from.dialog.open == dialog.open then return end
 			if from.dialog.open then dialog.showModal() else dialog.close() end
 		end)
 	end
@@ -406,8 +406,8 @@ function M.new(browser, native, o)
 		local at = origin(target)
 		while at do
 			local from = at.from
-			if from.is == "row" then return { node = at.node, table = from.table, id = from.id } end
-			if from.is ~= "thing" or not IN_ROWS[from.page_element.kind] then return nil end
+			if from.discriminator == "row" then return { node = at.node, table = from.table, id = from.id } end
+			if from.discriminator ~= "thing" or not IN_ROWS[from.page_element.discriminator] then return nil end
 			at = origin(at.node.parentElement)
 		end
 		return nil
@@ -420,7 +420,7 @@ function M.new(browser, native, o)
 		--: is(at, matching.Origin)
 		--: returns(Boolean)
 		local from = at.from
-		return from.is == "thing" and (from.page_element.kind == "button" or from.page_element.kind == "range")
+		return from.discriminator == "thing" and (from.page_element.discriminator == "button" or from.page_element.discriminator == "range")
 	end
 	root.listen.pointerdown(function(e)
 		if is_updating then return end
@@ -453,7 +453,7 @@ function M.new(browser, native, o)
 		if is_updating then return end
 		local at, row = origin(e.target), row_at(e.target)
 		local from = at and at.from
-		if is_closing or all_menus.is_held() or from and from.is == "item" and from.item.is_disabled then e.preventDefault()
+		if is_closing or all_menus.is_held() or from and from.discriminator == "item" and from.item.is_disabled then e.preventDefault()
 		elseif at and is_control(at) then
 		elseif row and row.table.list and (e.shiftKey or e.detail >= 2) then
 			-- Shift and a second press would select text.
@@ -482,22 +482,22 @@ function M.new(browser, native, o)
 		local from = at.from
 		if row and not is_control(at) then
 			-- With these keys, a link is the browser's.
-			local is_link, list = from.is == "thing" and from.page_element.kind == "link", row.table.list
+			local is_link, list = from.discriminator == "thing" and from.page_element.discriminator == "link", row.table.list
 			if is_link and (e.ctrlKey or e.metaKey or e.altKey) then return end
 			if is_link then e.preventDefault() end
 			local press = list and list:row(row.id).press
 			if press then press(press_of(e)) end
 			return
-		elseif from.is == "item" then
+		elseif from.discriminator == "item" then
 			-- The menu says whether its submenu is open.
 			if from.item.items then e.preventDefault() end
 			local is = all_menus.item_at(node)
 			local press = is and is.press
 			if press then press(press_of(e)) end
 			return
-		elseif from.is == "thing" then
+		elseif from.discriminator == "thing" then
 			local thing = from.page_element --: is(thing, things.PageElement)
-			if thing.kind == "button" then
+			if thing.discriminator == "button" then
 				if thing.is_disabled then return end
 				local press = thing.press
 				if press then press() end
@@ -551,7 +551,7 @@ function M.new(browser, native, o)
 		if node and area then left.set(node, { value = area.value, from = area.selectionStart, to = area.selectionEnd, direction = area.selectionDirection, top = node.scrollTop, across = node.scrollLeft }) end
 		if node then matcher.leave(node) end
 		-- Firefox also takes the focus away as it leaves the page, which isn't the person going elsewhere in it.
-		if thing and thing.kind == "field" then
+		if thing and thing.discriminator == "field" then
 			local tell = thing.on_editing_ended
 			if tell and document.hasFocus() and document.visibilityState == "visible" then tell("left") end
 		else end
@@ -572,9 +572,9 @@ function M.new(browser, native, o)
 			if plane then heard[#heard + 1] = plane.el.plane:is(plane.el) end
 		end
 		local from, list = at and at.from, nil --: is(list, Optional(lists.ListBox))
-		if from and from.is == "row" then list = from.table.list elseif from and from.is == "thing" then
+		if from and from.discriminator == "row" then list = from.table.list elseif from and from.discriminator == "thing" then
 			local thing = from.page_element --: is(thing, things.PageElement)
-			if thing.kind == "table" then list = thing.list else end
+			if thing.discriminator == "table" then list = thing.list else end
 		else end
 		if list then heard[#heard + 1] = list:grid() end
 		local item = all_menus.item_at(node)
@@ -591,19 +591,19 @@ function M.new(browser, native, o)
 		if slide(browser.Element.of(e.target), false) then return settle() end
 		local at, input = origin(e.target), browser.HTMLInputElement.of(e.target)
 		local from = at and at.from
-		if from and from.is == "one" then
+		if from and from.discriminator == "one" then
 			from.choice_element.set(from.key)
 			reader.on_invalidated(reader)
-		elseif from and from.is == "thing" then
+		elseif from and from.discriminator == "thing" then
 			local thing, choice = from.page_element, browser.HTMLSelectElement.of(e.target) --: is(thing, things.PageElement)
-			if thing.kind == "check" then
+			if thing.discriminator == "check" then
 				local set, was = thing.set, thing.checked_state == "true"
 				if input then
 					local checked = input.checked
 					input.checked = was
 					set(checked)
 				end
-			elseif thing.kind == "one_of" then
+			elseif thing.discriminator == "one_of" then
 				local set, was = thing.set, thing.value or ""
 				if choice then
 					local value = choice.value
@@ -617,7 +617,7 @@ function M.new(browser, native, o)
 	root.listen.toggle(function(e)
 		if is_updating then return end
 		local thing, details = thing_at(e.target), browser.HTMLDetailsElement.of(e.target) --: is(thing, Optional(things.PageElement))
-		if thing and thing.kind == "unfold" then
+		if thing and thing.discriminator == "unfold" then
 			local set, was = thing.set, thing.open
 			if details and details.open ~= was then set(details.open) end
 		else end
@@ -627,7 +627,7 @@ function M.new(browser, native, o)
 		if is_updating then return end
 		local at = origin(e.target)
 		local from = at and at.from
-		if from and from.is == "dialog" then
+		if from and from.discriminator == "dialog" then
 			e.preventDefault()
 			from.dialog.close()
 		else end
@@ -661,14 +661,14 @@ function M.new(browser, native, o)
 		--: is(node, Element); is(thing, things.PageElement); is(before, String); is(key, controls.Key)
 		--: returns(Boolean, Boolean)
 		local name = key.key or ""
-		if thing.kind == "field" then
+		if thing.discriminator == "field" then
 			local tell, field = thing.on_editing_ended, thing.field
 			if tell and (name == "escape" or name == "enter" and not field:has_lines() and not key.is_repeat) then
 				tell(name)
 				return true, true
 			end
 			return false, keys.is_typing(key, field:has_lines(), field:can_change())
-		elseif thing.kind == "table" then
+		elseif thing.discriminator == "table" then
 			local list, by = thing.list, steps_of(node.id, thing, name)
 			local is = list and list:grid()
 			local hear = is and is.key
@@ -680,12 +680,12 @@ function M.new(browser, native, o)
 			if bound and name == "enter" and (key.shift or key.ctrl) and not key.is_repeat and not node.closest("dialog") and bound(key) then return true, true end
 			if not by then return hear(key), false end
 			return hear({ item_delta = by, by_then = function() return steps_of(node.id, thing, name) end, key = key.key, text = key.text, shift = key.shift, ctrl = key.ctrl, alt = key.alt, super = key.super, is_repeat = key.is_repeat, time = key.time }), false
-		elseif thing.kind == "plane" then
+		elseif thing.discriminator == "plane" then
 			if all_planes.key({ node = node, el = thing }, key) then return true, true end
 			return false, not key.ctrl and not key.alt and not key.super and all_planes.has_way(node, name)
-		elseif thing.kind == "range" then
+		elseif thing.discriminator == "range" then
 			return false, MOVES[name] or name == "home" or name == "end"
-		elseif thing.kind == "button" then
+		elseif thing.discriminator == "button" then
 			if thing.menu and not thing.is_disabled and (name == "up" or name == "down") then return all_menus.button_key(thing, node.id, before, key), true end
 		else end
 		if name == "enter" or name == "space" then return key.is_repeat, true end
@@ -699,7 +699,7 @@ function M.new(browser, native, o)
 		local all = (root.querySelector("dialog:modal") or root).querySelectorAll("[aria-keyshortcuts]")
 		for i = 0, all.length - 1 do
 			local thing = thing_at(all.item(i)) --: is(thing, Optional(things.PageElement))
-			if thing and thing.kind == "button" then
+			if thing and thing.discriminator == "button" then
 				local press, is_on, has = thing.press, not thing.is_disabled, false
 				for _, one in ipairs(thing.keys or {}) do has = has or one == name end
 				if has and is_on then
@@ -725,7 +725,7 @@ function M.new(browser, native, o)
 		local at = origin(target)
 		while at do
 			local from = at.from
-			if from.is == "thing" then
+			if from.discriminator == "thing" then
 				local takes, ends = press_on(at.node, from.page_element, from.id_prefix, key)
 				if takes or ends then return takes end
 			else end
@@ -738,7 +738,7 @@ function M.new(browser, native, o)
 		is_by_key = true
 		-- A press leaves a caret in the text. If that text is gone since, Firefox takes the focus from the line at an arrow key that nobody uses.
 		local selection, at = browser.getSelection(), origin(e.target)
-		if at and at.from.is == "row" and selection and selection.isCollapsed then selection.removeAllRanges() end
+		if at and at.from.discriminator == "row" and selection and selection.isCollapsed then selection.removeAllRanges() end
 		if not e.isComposing and press_key(e.target, keys.key_from_event(e)) then e.preventDefault() end
 		settle()
 	end, seen)
@@ -770,7 +770,7 @@ function M.new(browser, native, o)
 	end, settle = function() settle() end, open_menu = function(id, x, y)
 		local at = origin(document.getElementById(id))
 		local from = at and at.from
-		if from and from.is == "thing" then all_menus.open(from.page_element, id, from.id_prefix, x, y) else end
+		if from and from.discriminator == "thing" then all_menus.open(from.page_element, id, from.id_prefix, x, y) else end
 	end }
 end
 

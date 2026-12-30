@@ -20,7 +20,7 @@ local NONE = {} --: is(NONE, Fields)
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(json.Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function M.introduction(client_version)

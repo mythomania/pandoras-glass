@@ -11,8 +11,8 @@ local local_times = require("schedules.local_times")
 
 local M = {}
 
---: Fixed = { is = "times", minutes = Set(Number), hours = Set(Number), days = Set(Number), months = Set(Number), weekdays = Set(Number), is_any_day = Boolean, is_any_weekday = Boolean, is_by_the_clock = Boolean }
---: Unsaid = { is = "unsaid", why = String }
+--: Fixed = { discriminator = "times", minutes = Set(Number), hours = Set(Number), days = Set(Number), months = Set(Number), weekdays = Set(Number), is_any_day = Boolean, is_any_weekday = Boolean, is_by_the_clock = Boolean }
+--: Unsaid = { discriminator = "unsaid", why = String }
 --: Times = OneOf(Fixed, Unsaid)
 
 local MONTHS = { jan = 1, feb = 2, mar = 3, apr = 4, may = 5, jun = 6, jul = 7, aug = 8, sep = 9, oct = 10, nov = 11, dec = 12 }
@@ -63,7 +63,7 @@ function M.read(line)
 	local text = line:gsub("^[ \t]*%-?", "")
 	local short, after = text:match("^(@%a+)[ \t]+(.*)$")
 	if short == "@reboot" then
-		local times = { is = "unsaid", why = "it runs when the computer is started" } --: is(times, Times)
+		local times = { discriminator = "unsaid", why = "it runs when the computer is started" } --: is(times, Times)
 		return times, after
 	end
 	local spelled = SHORT[short or ""]
@@ -76,12 +76,12 @@ function M.read(line)
 	local weekdays, any_weekday, chance_5 = read_field(weekday, 0, 7, WEEKDAYS)
 	if not minutes or not hours or not days or not months or not weekdays then return nil, "these are no times" end
 	if chance_1 or chance_2 or chance_3 or chance_4 or chance_5 then
-		local times = { is = "unsaid", why = "cron picks its times by chance" } --: is(times, Times)
+		local times = { discriminator = "unsaid", why = "cron picks its times by chance" } --: is(times, Times)
 		return times, rest
 	end
 	-- Both are Sunday.
 	if weekdays[7] then weekdays[0] = true end
-	local times = { is = "times", minutes = minutes, hours = hours, days = days, months = months, weekdays = weekdays, is_any_day = any_day, is_any_weekday = any_weekday, is_by_the_clock = any_minute or any_hour }
+	local times = { discriminator = "times", minutes = minutes, hours = hours, days = days, months = months, weekdays = weekdays, is_any_day = any_day, is_any_weekday = any_weekday, is_by_the_clock = any_minute or any_hour }
 	--: is(times, Times)
 	return times, rest
 end
@@ -93,7 +93,7 @@ function M.list_due_times(times, zone, from, to, most)
 	--: is(to, Number)
 	--: is(most, Number)
 	--: returns(Optional(List(Number)), Optional(String))
-	if times.is == "unsaid" then return nil, times.why end
+	if times.discriminator == "unsaid" then return nil, times.why end
 	local all, seen = {}, {}
 	--: is(all, List(Number)); is(seen, Set(Number))
 	local function add(at)

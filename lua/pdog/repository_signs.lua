@@ -81,7 +81,7 @@ function M.supply(supply, signs)
 		return signs.status(key)
 	end, properties = function(key)
 		local out, status = supply.properties(key), signs.status(key)
-		if status then out[#out + 1] = { is = "text", name = M.NAME, text = status } end
+		if status then out[#out + 1] = { discriminator = "text", name = M.NAME, text = status } end
 		return out
 	end, text = function(key, part, count)
 		if part ~= M.PART then return supply.text(key, part, count) end

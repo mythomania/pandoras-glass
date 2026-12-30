@@ -200,7 +200,7 @@ local function content(reader, tag)
 	local out = {}
 	--: is(out, List(Element))
 	for _, node in ipairs(tag.nodes) do
-		if node.is == "element" then
+		if node.discriminator == "element" then
 			local name, make = node.name, MAKERS[node.name]
 			if name == "r" and node.prefix ~= "w" then run(reader, node, out)
 			elseif make then out[#out + 1] = make(reader, node)

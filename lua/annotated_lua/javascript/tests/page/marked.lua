@@ -35,13 +35,13 @@ local function piece_text(piece, out, deep)
 	--: is(out, List(String))
 	--: is(deep, String)
 	--: returns()
-	if piece.kind == "words" then
+	if piece.discriminator == "words" then
 		out[#out + 1] = deep .. "'" .. piece.text
 		return
 	end
 	local line, from = deep .. piece.tag, piece.element_origin
 	for _, a in ipairs(piece.attributes) do line = line .. " " .. a[1] .. "=" .. a[2] end
-	out[#out + 1] = line .. (from and " from " .. from.is or "")
+	out[#out + 1] = line .. (from and " from " .. from.discriminator or "")
 	for _, child in ipairs(piece.children) do piece_text(child, out, deep .. " ") end
 end
 
@@ -51,7 +51,7 @@ local REFERS = { popovertarget = true, commandfor = true }
 local function id_of(piece)
 	--: is(piece, Optional(markup.HtmlNode))
 	--: returns(Optional(String))
-	for _, a in ipairs(piece and piece.kind == "element" and piece.attributes or {}) do
+	for _, a in ipairs(piece and piece.discriminator == "element" and piece.attributes or {}) do
 		if a[1] == "id" then return a[2] end
 	end
 	return nil
@@ -68,7 +68,7 @@ local function check_ids(pieces, again)
 	local function look(piece)
 		--: is(piece, markup.HtmlNode)
 		--: returns()
-		if piece.kind == "words" then return end
+		if piece.discriminator == "words" then return end
 		local from, id = piece.element_origin, id_of(piece)
 		for _, a in ipairs(piece.attributes) do
 			if REFERS[a[1]] then refers[#refers + 1] = a[2] end
@@ -181,33 +181,33 @@ function M.run(seed, count, line)
 			local children = {}
 			--: is(children, List(things.PageElement))
 			for i = 1, roll(4) - 1 do children[i] = thing(deep + 1, taken) end
-			return { kind = "group", key = "", style_rule = look(), states = states(), label = maybe(text()), children = children }
+			return { discriminator = "group", key = "", style_rule = look(), states = states(), label = maybe(text()), children = children }
 		end
 		local key, own = name(taken), nobody()
-		if kind == 1 then return { kind = "heading", key = key, style_rule = look(), states = states(), text = text() }
-		elseif kind == 2 then return { kind = "text", key = key, style_rule = look(), states = states(), text = text() }
-		elseif kind == 3 then return { kind = "picture", key = key, style_rule = look(), picture = "cat", label = text() }
-		elseif kind == 4 then return { kind = "link", key = key, style_rule = look(), text = text(), label = maybe(text()), picture = maybe("cat"), target_url = "https://example.org/?a&b" }
+		if kind == 1 then return { discriminator = "heading", key = key, style_rule = look(), states = states(), text = text() }
+		elseif kind == 2 then return { discriminator = "text", key = key, style_rule = look(), states = states(), text = text() }
+		elseif kind == 3 then return { discriminator = "picture", key = key, style_rule = look(), picture = "cat", label = text() }
+		elseif kind == 4 then return { discriminator = "link", key = key, style_rule = look(), text = text(), label = maybe(text()), picture = maybe("cat"), target_url = "https://example.org/?a&b" }
 		elseif kind == 5 then
-			return { kind = "button", key = key, style_rule = look(), states = states(), text = text(), label = maybe(text()), picture = maybe("cat"), press = nothing,
+			return { discriminator = "button", key = key, style_rule = look(), states = states(), text = text(), label = maybe(text()), picture = maybe("cat"), press = nothing,
 				is_disabled = roll(3) == 1, keys = roll(2) == 1 and { KEYS[roll(#KEYS)] or "", "delete" } or nil, menu = menu(), opens = maybe("a dialog"), closes = maybe("a dialog") }
 		elseif kind == 6 then
 			local checked = ({ "true", "false", "mixed" })[roll(3)] or ""
-			return { kind = "check", key = key, style_rule = look(), states = states(), text = text(), checked_state = checked, set = nothing, off = roll(3) == 1 }
+			return { discriminator = "check", key = key, style_rule = look(), states = states(), text = text(), checked_state = checked, set = nothing, off = roll(3) == 1 }
 		elseif kind == 7 then
 			local all = source()
-			return { kind = "one_of", key = key, style_rule = look(), label = text(), source = all, value = all.key_at(roll(3)), set = nothing, off = roll(3) == 1 }
-		elseif kind == 8 then return { kind = "unfold", key = key, style_rule = look(), text = text(), open = roll(2) == 1, set = nothing, inside = thing(deep + 1, own) }
+			return { discriminator = "one_of", key = key, style_rule = look(), label = text(), source = all, value = all.key_at(roll(3)), set = nothing, off = roll(3) == 1 }
+		elseif kind == 8 then return { discriminator = "unfold", key = key, style_rule = look(), text = text(), open = roll(2) == 1, set = nothing, inside = thing(deep + 1, own) }
 		elseif kind == 9 then
 			local children = {}
 			--: is(children, List(things.PageElement))
 			for i = 1, roll(4) - 1 do children[i] = thing(deep + 1, own) end
-			return { kind = "group", key = key ~= "" and key or "none", style_rule = look(), states = states(), label = maybe(text()), children = children, menu = menu() }
+			return { discriminator = "group", key = key ~= "" and key or "none", style_rule = look(), states = states(), label = maybe(text()), children = children, menu = menu() }
 		end
 		local inner, other = thing(4, own), thing(4, nobody())
 		local cell = { style_rule = plain, states = states(), text = text() }
 		--: is(cell, things.Cell)
-		return { kind = "table", key = key, style_rule = look(), row_look = look(), name = text(), columns = { { name = text() }, { name = text() } }, source = source(),
+		return { discriminator = "table", key = key, style_rule = look(), row_look = look(), name = text(), columns = { { name = text() }, { name = text() } }, source = source(),
 			row = function() return { cell, { style_rule = cell.style_rule, page_element = inner }, { style_rule = looks_of_cell, page_element = other } } end, menu = menu(), keys = maybe("x") and { "f2" } or nil }
 	end
 
@@ -218,15 +218,15 @@ function M.run(seed, count, line)
 		local beside = { thing(1, taken), thing(1, taken) }
 		--: is(beside, List(things.PageElement))
 		local page = { title = "Things", style_sheet = sheet, top = beside, main = thing(1, nobody()),
-			dialogs = { { kind = "dialog", key = "a dialog", name = text(), open = roll(2) == 1, close = nothing, children = { thing(2, nobody()) } } } }
+			dialogs = { { discriminator = "dialog", key = "a dialog", name = text(), open = roll(2) == 1, close = nothing, children = { thing(2, nobody()) } } } }
 		--: is(page, things.Page)
 		local from, to = roll(2), roll(4)
 		local options = { pictures = function() return { address = "cat.png", w = 32, h = 20 } end, rows = function() return from, to end }
 		--: is(options, markup.MarkupOptions)
 		local pieces = markup.page(page, options)
 		check_ids(pieces, function(made_from)
-			if made_from.is == "thing" then return markup.nodes_from_page_element(page, made_from.page_element, options, made_from.id_prefix) end
-			if made_from.is == "row" then return { markup.row(page, made_from.table, made_from.id, 1, options, made_from.id_prefix) } end
+			if made_from.discriminator == "thing" then return markup.nodes_from_page_element(page, made_from.page_element, options, made_from.id_prefix) end
+			if made_from.discriminator == "row" then return { markup.row(page, made_from.table, made_from.id, 1, options, made_from.id_prefix) } end
 			return {}
 		end)
 		for _, piece in ipairs(pieces) do piece_text(piece, out, "") end

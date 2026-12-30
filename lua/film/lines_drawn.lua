@@ -26,7 +26,7 @@ function M.draw(list, lines, o)
 		-- Subtitles that are pictures say where they are.
 		for _, one in ipairs(line.pictures) do
 			local x, y, w, h = o.x + one.left * o.w, o.y + one.top * o.h, one.width * o.w, one.height * o.h
-			list:shape({ x = x, y = y, w = w, h = h }, { kind = "picture", image = one, x = x, y = y, w = w, h = h })
+			list:shape({ x = x, y = y, w = w, h = h }, { discriminator = "picture", image = one, x = x, y = y, w = w, h = h })
 		end
 		local row = rows[floor((line.place - 1) / 3) + 1]
 		if line.text ~= "" and row then

@@ -47,12 +47,12 @@ for name in ("system command_lifecycle rate_limit_event tool_progress auth_statu
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 -- RFC 9562, version 4.
@@ -195,11 +195,11 @@ return function(options)
 			local is_wanted = true
 			say(function()
 				if not is_wanted then return nil, "it was stopped" end
-				return json.write(object({ type = "user", message = object({ role = "user", content = text }), parent_tool_use_id = { is = "null" }, uuid = uuid })), nil
+				return json.write(object({ type = "user", message = object({ role = "user", content = text }), parent_tool_use_id = { discriminator = "null" }, uuid = uuid })), nil
 			end, function(result)
-				if result.is == "done" or one.is_over then return end
+				if result.discriminator == "done" or one.is_over then return end
 				one.is_over, sent[uuid] = true, nil
-				if is_wanted then hear(result) else hear({ is = "stopped" }) end
+				if is_wanted then hear(result) else hear({ discriminator = "stopped" }) end
 			end)
 			return { cancel = function()
 				if one.is_over or not is_wanted then return end
@@ -246,7 +246,7 @@ return function(options)
 				end_session = function(hear) return results.deliver_later(tools, hear, results.failed("it only hears who delegated to it")) end } --: is(talk_not, sessions.Talk)
 			local one = running.new({ tools = tools, known = known, id = side, about = { program_name = "Claude Code", title = title, directory = options.works_in }, find_usage = function(hear)
 				--: is(hear, results.ResultCallback(sessions.Usage))
-				return results.deliver_later(tools, hear, { is = "not now", error_message = "it's only known together with that of the whole session" })
+				return results.deliver_later(tools, hear, { discriminator = "not now", error_message = "it's only known together with that of the whole session" })
 			end, talk = talk_not })
 			delegated[tool_id] = one
 			return one
@@ -286,14 +286,14 @@ return function(options)
 			end
 			for _, piece in ipairs(reader(message, find_session)) do
 				is_any = true
-				if piece.is == "entry" then
+				if piece.discriminator == "entry" then
 					into.add(piece.entry)
 					if said_as then main.set_working(true) end
 					if mine and not mine.is_over then
 						mine.is_over, sent[uuid] = true, nil
 						mine.told(results.success(piece.entry))
 					end
-				elseif piece.is == "begins" then
+				elseif piece.discriminator == "begins" then
 					actions[piece.tool_id] = { entry = piece.entry, live = into }
 					into.add(piece.entry)
 				else
@@ -435,7 +435,7 @@ return function(options)
 				sent[uuid] = nil
 				if one and not one.is_over then
 					one.is_over = true
-					one.told({ is = "stopped" })
+					one.told({ discriminator = "stopped" })
 				end
 			end
 			drop(done)
@@ -522,7 +522,7 @@ return function(options)
 			for _, one in pairs(all) do
 				if not one.is_over then
 					one.is_over = true
-					one.told({ is = "unclear", error_message = "the program ended before it said whether it got that" })
+					one.told({ discriminator = "unclear", error_message = "the program ended before it said whether it got that" })
 				end
 			end
 			is_there = ending ~= nil
@@ -570,12 +570,12 @@ return function(options)
 		if not id or not is_own(id) then return results.deliver_later(tools, told, results.failed("this isn't a session that Claude Code can go on with")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(running_ones.end_or_find(id, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local there = found.value
 			if there then return told(results.success(there)) end
 			-- Both now, as the file goes on growing once it runs.
 			steps.set_current_operation(kept.until_now(tools, known, session, id, function(before, listed)
-				if before.is ~= "done" then return told(before) end
+				if before.discriminator ~= "done" then return told(before) end
 				steps.set_current_operation(start({ id = id, goes_on_with = before.value, before_it = listed }, session.about.title, told))
 			end))
 		end))

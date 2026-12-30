@@ -39,7 +39,7 @@ function M.new(o)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(o.look(function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			steps.set_current_operation(found.value.read(told))
 		end))
 		return steps.operation
@@ -54,10 +54,10 @@ function M.new(o)
 			replace = replace and function(content, told)
 				local steps = results.create_operation_sequence()
 				steps.set_current_operation(real.read(function(read)
-					if read.is ~= "done" then return told(read) end
+					if read.discriminator ~= "done" then return told(read) end
 					if not text_files.is_digest_of(own.base, read.value) then return told(results.failed(CHANGED)) end
 					steps.set_current_operation(replace(content, function(replaced)
-						if replaced.is ~= "done" then return told(replaced) end
+						if replaced.discriminator ~= "done" then return told(replaced) end
 						if draft == own then now_draft(nil) end
 						told(replaced)
 					end))
@@ -69,7 +69,7 @@ function M.new(o)
 	return { look = function(told)
 		return o.look(function(found)
 			local own = draft
-			if found.is ~= "done" or not own then return told(found) end
+			if found.discriminator ~= "done" or not own then return told(found) end
 			told(results.success(file_of(found.value, own)))
 		end)
 	end, text = function() return draft and draft.text end, set = function(text, base)
@@ -78,22 +78,22 @@ function M.new(o)
 		return function() now_draft(before) end
 	end, clear = function() now_draft(nil) end, compare = function(told)
 		return read_real(function(read)
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			local own = draft
 			told(results.success(own and text_files.is_digest_of(own.base, read.value) and "base" or own and read.value == own.text and "draft" or "other"))
 		end)
 	end, rebase = function(told)
 		return read_real(function(read)
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			local own = draft
 			if own then draft = { text = own.text, base = text_files.digest(read.value) } end
 			told(results.success(true))
 		end)
 	end, out = function()
 		local own = draft
-		return own and { is = "object", fields = { base = own.base } } or nil
+		return own and { discriminator = "object", fields = { base = own.base } } or nil
 	end, back = function(saved)
-		if type(saved) ~= "table" or saved.is ~= "object" then return end
+		if type(saved) ~= "table" or saved.discriminator ~= "object" then return end
 		-- Earlier versions had the text here.
 		local text, base = saved.fields.text or o.field:text(), saved.fields.base
 		if type(text) == "string" and text ~= "" and type(base) == "string" then now_draft({ text = text, base = base }) end

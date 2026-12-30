@@ -23,7 +23,7 @@ function M.folder_address_from_path(reach, path)
 	--: is(reach, reaching.ResourceClient)
 	--: is(path, String)
 	--: returns(String)
-	return reach.create_call_address("open", "open_folder", { is = "object", fields = { path = path } })
+	return reach.create_call_address("open", "open_folder", { discriminator = "object", fields = { path = path } })
 end
 
 function M.entry_address_from_path(reach, path)
@@ -57,7 +57,7 @@ function M.inside_at(reach, path, within)
 	--: returns(String)
 	local items = {} --: is(items, List(json.Json))
 	for i, one in ipairs(within) do items[i] = one end
-	return reach.create_call_address("open", "open_inside", { is = "object", fields = { path = path, within = { is = "list", items = items } } })
+	return reach.create_call_address("open", "open_inside", { discriminator = "object", fields = { path = path, within = { discriminator = "list", items = items } } })
 end
 
 function M.inside_of(at)
@@ -85,7 +85,7 @@ end
 function M.place_at(reach, address)
 	--: is(reach, reaching.ResourceClient); is(address, String)
 	--: returns(String)
-	return reach.create_call_address("open", "open_place", { is = "object", fields = { address = address } })
+	return reach.create_call_address("open", "open_place", { discriminator = "object", fields = { address = address } })
 end
 
 function M.remote_location_from_address(at)

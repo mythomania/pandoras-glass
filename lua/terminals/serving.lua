@@ -76,7 +76,7 @@ return function(options)
 				--: is(result, results.Result(Nothing))
 				running[id] = nil
 				local out = answer(id)
-				if result.is == "done" then out:text("done") else wire.put_trouble(out, result) end
+				if result.discriminator == "done" then out:text("done") else wire.put_trouble(out, result) end
 				say(out)
 			end
 			--: is(told, results.ResultCallback(Nothing))
@@ -109,7 +109,7 @@ return function(options)
 				if link and link:get_buffered_byte_count() > FULL then return end
 				local screen, all = latest, kept
 				latest, kept = nil, {}
-				if screen then tell({ is = "seen", screen = screen }) end
+				if screen then tell({ discriminator = "seen", screen = screen }) end
 				for _, one in ipairs(all) do tell(one) end
 			end
 			flushes[id] = flush
@@ -124,7 +124,7 @@ return function(options)
 				out:text(why)
 				say(out)
 			end, on_event = function(one)
-				if one.is == "seen" then latest = one.screen else
+				if one.discriminator == "seen" then latest = one.screen else
 					if #kept < MOST_KEPT then kept[#kept + 1] = one end
 				end
 				flush()
@@ -138,7 +138,7 @@ return function(options)
 				--: is(result, results.Result(results.ListPage(terminal.Line)))
 				running[id] = nil
 				local out = answer(id)
-				if result.is ~= "done" then wire.put_trouble(out, result) else
+				if result.discriminator ~= "done" then wire.put_trouble(out, result) else
 					local more = result.value.list_more
 					out:text("done")
 					wire.put_list(out, result.value.items, wire.put_line)
@@ -166,7 +166,7 @@ return function(options)
 			if what == "read" then return own.read_screen(function(result)
 				running[id] = nil
 				local out = answer(id)
-				if result.is == "done" then
+				if result.discriminator == "done" then
 					out:text("done")
 					wire.put_screen(out, result.value, wire.create_sent_state())
 				else wire.put_trouble(out, result) end
@@ -208,7 +208,7 @@ return function(options)
 				running[id] = terminals.start(wire.take_new(from), function(result)
 					running[id] = nil
 					local out = answer(id)
-					if result.is == "done" then
+					if result.discriminator == "done" then
 						out:text("done")
 						put(out, result.value)
 					else wire.put_trouble(out, result) end

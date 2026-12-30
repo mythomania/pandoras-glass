@@ -3,21 +3,21 @@ local described = require("web.described")
 local file_types = require("files.file_types")
 
 local own = {
-	["sound.spectrograms.SpectrogramInfo"] = { is = "record",
+	["sound.spectrograms.SpectrogramInfo"] = { discriminator = "record",
 		fields = {
-			{ name = "width", data_type = { is = "number" } },
-			{ name = "height", data_type = { is = "number" } },
-			{ name = "seconds", data_type = { is = "number" } },
-			{ name = "rate", data_type = { is = "number" } },
-			{ name = "scale", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "width", data_type = { discriminator = "number" } },
+			{ name = "height", data_type = { discriminator = "number" } },
+			{ name = "seconds", data_type = { discriminator = "number" } },
+			{ name = "rate", data_type = { discriminator = "number" } },
+			{ name = "scale", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["sound.spectrograms.Spectrograms"] = { is = "record",
+	["sound.spectrograms.Spectrograms"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "read_info", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "type", name = "sound.spectrograms.SpectrogramInfo" }, is_optional = false },
-			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "files.file.File" }, result_type = { is = "text", sensitivity = "content" }, is_optional = false },
+			{ name = "read_info", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "type", name = "sound.spectrograms.SpectrogramInfo" }, is_optional = false },
+			{ name = "read", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "files.file.File" }, result_type = { discriminator = "text", sensitivity = "content" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

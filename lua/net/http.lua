@@ -8,7 +8,7 @@
 --   Hearing: head(Head): once, unless it fails before. body(piece): as it comes. sent(done, all): bytes of the body.
 --     ended(Ending): once, always, but not after stop()
 --   Head: { status, reason, headers }: headers by their names in small letters; one that comes twice is joined with ", "
---   Ending.is: "whole": all has arrived. "unreachable": nothing was sent, or not all of what is needed. "cut": it may have
+--   Ending.discriminator: "whole": all has arrived. "unreachable": nothing was sent, or not all of what is needed. "cut": it may have
 --     arrived, but the answer didn't or not all of it. "odd": the answer isn't HTTP
 --   http.escape(text, keep) -> with everything but letters, digits, "-._~" and what's in keep as %XX
 --   http.links(value) -> what a Link header has, by relation: { next = "/items?page=2" } (RFC 8288)
@@ -21,7 +21,7 @@ local M = {}
 --: Header = { String, String }
 --: Request = { method = String, target = String, headers = List(Header), body = String, silent_ms = Optional(Number) }
 --: Head = { status = Number, reason = String, headers = Map(String, String) }
---: Ending = { is = OneOf("whole", "unreachable", "cut", "odd"), error_message = String }
+--: Ending = { discriminator = OneOf("whole", "unreachable", "cut", "odd"), error_message = String }
 --: Hearing = { head = Function({ Head }, {}), body = Function({ String }, {}), on_ended = Function({ Ending }, {}), on_upload_progress = Optional(Function({ Number, Optional(Number) }, {})) }
 --: Decoder = { push = Method({ String, Function({ String }, {}) }, { Optional(Boolean), Optional(String) }), finish = Method({}, { Optional(Boolean), Optional(String) }) }
 --: HttpClientDependencies = { now_ms = Function({}, { Number }), schedule = Function({ Function({}, {}), Optional(Number) }, {}), decoder = Function({}, { Decoder }) }
@@ -174,7 +174,7 @@ function M.ask(tools, reach, request, hearing)
 		is_over = true
 		tools.schedule(on_silence, nil)
 		if link then link:close() end
-		hearing.on_ended({ is = kind, error_message = why })
+		hearing.on_ended({ discriminator = kind, error_message = why })
 	end
 	function on_silence()
 		if not link then cancel() end

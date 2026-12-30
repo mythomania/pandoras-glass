@@ -92,8 +92,8 @@ function M.new(options)
 			on_exit = function(how)
 				is_over = true
 				local code, signal = how.code, how.signal
-				for _, one in ipairs(new.unclear_codes) do if one.exit_code == code then return running.ended({ is = "unclear", error_message = one.why }) end end
-				if code then running.ended({ is = "returned", exit_code = code }) else running.ended({ is = "was ended", signal = signal or 0 }) end
+				for _, one in ipairs(new.unclear_codes) do if one.exit_code == code then return running.ended({ discriminator = "unclear", error_message = one.why }) end end
+				if code then running.ended({ discriminator = "returned", exit_code = code }) else running.ended({ discriminator = "was ended", signal = signal or 0 }) end
 			end,
 		})
 		if not program then return nil, trouble end

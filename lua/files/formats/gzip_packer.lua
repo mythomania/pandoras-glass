@@ -31,7 +31,7 @@ return function(tools, pack, crc32, name, comment)
 				crc = crc32(crc, slice) % 2 ^ 32
 				parts[#parts + 1] = pack(slice, false)
 				return nil
-			end, function() if own.is_stopped() then told({ is = "stopped" }) else told(results.success(table.concat(parts))) end end)
+			end, function() if own.is_stopped() then told({ discriminator = "stopped" }) else told(results.success(table.concat(parts))) end end)
 		end, tools.now_ms())
 		return own.operation
 	end, finish = function(told) return results.deliver_later(tools, told, results.success(before .. pack("", true) .. four(crc) .. four(size % 2 ^ 32))) end } --: is(out, one_content.Packer)

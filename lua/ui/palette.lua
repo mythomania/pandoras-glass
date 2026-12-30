@@ -187,15 +187,15 @@ function M.new(o)
 		local item, small = item_of(key), small_of(key)
 		local look = o.get_style_sheet()
 		local seen = { style_rule = look.small or NONE, text = small and small.symbol_text or "" } --: is(seen, things.Cell)
-		if small and small.picture then seen = { style_rule = look.small or NONE, page_element = { kind = "picture", key = "picture", style_rule = look.seen, picture = key, label = "" } } end
+		if small and small.picture then seen = { style_rule = look.small or NONE, page_element = { discriminator = "picture", key = "picture", style_rule = look.seen, picture = key, label = "" } } end
 		local note = item and item.secondary_text or small and small.text and small.text:gsub("%s+", " ") or ""
 		local beside, says = { style_rule = look.note or NONE, text = note }, item and o.get_details_override and o.get_details_override(item) --: is(beside, things.Cell)
-		if says then beside = { style_rule = look.note or NONE, page_element = { kind = "text", key = "says", style_rule = look.says, text = says, live = "status" } } end
+		if says then beside = { style_rule = look.note or NONE, page_element = { discriminator = "text", key = "says", style_rule = look.says, text = says, live = "status" } } end
 		local press = item and item == active() and o.key_button and o.key_button(item) or nil
 		local said = item and item.hint --: is(said, Optional(String))
 		if item and o.hint then said = o.hint(item) end
 		local hint = { style_rule = look.hint or NONE, text = said or "" } --: is(hint, things.Cell)
-		if item and press then hint = { style_rule = look.hint or NONE, page_element = { kind = "button", key = "key", style_rule = look.key, text = said or o.add_key or "", press = function()
+		if item and press then hint = { style_rule = look.hint or NONE, page_element = { discriminator = "button", key = "key", style_rule = look.key, text = said or o.add_key or "", press = function()
 			press()
 			-- The keyboard stays with the text.
 			field:ask()
@@ -210,14 +210,14 @@ function M.new(o)
 	end, select_all = function() field.edited_text:select_all() end, repeat_search = function() ask(field:text(), false) end, invalidate_page = function() noted:record_change("all") end, page = function()
 		noted:read("all")
 		local look = o.get_style_sheet()
-		local like = { { style_rule = look.small or NONE, page_element = { kind = "picture", key = "picture", style_rule = look.seen, picture = "", label = "" } }, { style_rule = look.label or NONE, text = "" }, { style_rule = look.note or NONE, text = "" }, { style_rule = look.hint or NONE, text = "" } } --: is(like, List(things.Cell))
-		local main = { kind = "table", key = "all", like = like, style_rule = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.PageElement)
-		if #order == 0 then main = { kind = "text", key = "nothing", style_rule = look.nothing, text = o.get_no_results_message(field:text()), live = "status" } end
-		local top = { { kind = "field", key = "words", style_rule = look.words, label = o.label, field = field } } --: is(top, List(things.PageElement))
-		if field:text() == "" then top[2] = { kind = "text", key = "help", style_rule = look.help, text = o.help } end
+		local like = { { style_rule = look.small or NONE, page_element = { discriminator = "picture", key = "picture", style_rule = look.seen, picture = "", label = "" } }, { style_rule = look.label or NONE, text = "" }, { style_rule = look.note or NONE, text = "" }, { style_rule = look.hint or NONE, text = "" } } --: is(like, List(things.Cell))
+		local main = { discriminator = "table", key = "all", like = like, style_rule = look.table, row_look = look.row, name = o.label, columns = { { name = "Preview" }, { name = "Name" }, { name = "Details" }, { name = "Shortcut" } }, source = source, row = row, list = list } --: is(main, things.PageElement)
+		if #order == 0 then main = { discriminator = "text", key = "nothing", style_rule = look.nothing, text = o.get_no_results_message(field:text()), live = "status" } end
+		local top = { { discriminator = "field", key = "words", style_rule = look.words, label = o.label, field = field } } --: is(top, List(things.PageElement))
+		if field:text() == "" then top[2] = { discriminator = "text", key = "help", style_rule = look.help, text = o.help } end
 		-- Under the field while there are items: without any, `nothing` has the place for it.
 		local status = #order > 0 and o.status and o.status() or nil
-		if status then top[#top + 1] = { kind = "text", key = "status", style_rule = look.help, text = status, live = "status" } end
+		if status then top[#top + 1] = { discriminator = "text", key = "status", style_rule = look.help, text = status, live = "status" } end
 		return { title = o.label, style_sheet = look, top = top, main = main }
 	end, pictures = function(name)
 		local small = small_of(name)

@@ -71,17 +71,17 @@ function M.from_reader_and_writer(tools, reader, writer)
 		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(reader.read(order.original, function(read)
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			local before = read.value.value
 			steps.set_current_operation(writer.write({ format = order.target.format, title = order.title or before.title, blocks = before.blocks }, function(written)
-				if written.is ~= "done" then return told(written) end
+				if written.discriminator ~= "done" then return told(written) end
 				local losses, content = {}, written.value.value
 				--: is(losses, List(results.DataLoss))
 				for _, one in ipairs(read.value.losses) do losses[#losses + 1] = one end
 				for _, one in ipairs(written.value.losses) do losses[#losses + 1] = one end
 				if before.read_picture then
 					for _, block in ipairs(documents.texts(before.blocks)) do
-						for _, mark in ipairs(block.marks) do if mark.is == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", content = mark.address, reason = "only its address is in the new document" } else continue end end
+						for _, mark in ipairs(block.marks) do if mark.discriminator == "picture" and not mark.address:find("^%a+:") then losses[#losses + 1] = { lost_item_description = "a picture", content = mark.address, reason = "only its address is in the new document" } else continue end end
 					end
 				end
 				local format = documents.format(reader.formats, order.target.format.name)
@@ -91,9 +91,9 @@ function M.from_reader_and_writer(tools, reader, writer)
 					return told(results.with_losses(converted, losses))
 				end
 				steps.set_current_operation(reader.read({ content = content, format = format }, function(again)
-					if again.is == "stopped" then return told(again) end
+					if again.discriminator == "stopped" then return told(again) end
 					local converted = { content = content, format = order.target.format, is_checked = false } --: is(converted, Converted)
-					if again.is ~= "done" then return told(results.with_losses(converted, losses)) end
+					if again.discriminator ~= "done" then return told(results.with_losses(converted, losses)) end
 					for _, one in ipairs(comparing.find_data_losses(before.blocks, again.value.value.blocks)) do losses[#losses + 1] = one end
 					converted.is_checked = true
 					told(results.with_losses(converted, losses))

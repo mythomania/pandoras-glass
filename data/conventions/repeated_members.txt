@@ -21,9 +21,9 @@ lua/agent_sessions/claude_code.lua Options: tools known model_name
 lua/agent_sessions/claude_code.lua From: id up_to
 lua/agent_sessions/claude_code.lua Sent: told is_over
 lua/agent_sessions/claude_code.lua -: entry live
-lua/agent_sessions/claude_lines.lua Told: is entry
-lua/agent_sessions/claude_lines.lua Begins: is tool_id entry
-lua/agent_sessions/claude_lines.lua Ends: is tool_id how result files
+lua/agent_sessions/claude_lines.lua Told: discriminator entry
+lua/agent_sessions/claude_lines.lua Begins: discriminator tool_id entry
+lua/agent_sessions/claude_lines.lua Ends: discriminator tool_id how result files
 lua/agent_sessions/claude_saved.lua Options: tools known folder
 lua/agent_sessions/claude_saved.lua State: wanted has_begun is_over ends recent
 lua/agent_sessions/claude_saved.lua Use: input output
@@ -50,38 +50,38 @@ lua/agent_sessions/opencode_saved.lua Tables: columns
 lua/agent_sessions/running.lua Options: tools known id about earlier find_usage talk
 lua/agent_sessions/running.lua Open: key wait request
 lua/agent_sessions/running.lua Live: session permissions add change settle end_it is_ended
-lua/agent_sessions/session.lua Written: is path content
-lua/agent_sessions/session.lua FileEdited: is path parts
-lua/agent_sessions/session.lua FileRemoved: is path
-lua/agent_sessions/session.lua FileMoved: is path
-lua/agent_sessions/session.lua Runs: is command directory
-lua/agent_sessions/session.lua Changes: is files
-lua/agent_sessions/session.lua Delegates: is task session
-lua/agent_sessions/session.lua OtherDoing: is name given
-lua/agent_sessions/session.lua Text: is by text at_unix_seconds can_go_on_from is_same_as
-lua/agent_sessions/session.lua Thought: is text at_unix_seconds can_go_on_from is_same_as
-lua/agent_sessions/session.lua Action: is does how result at_unix_seconds can_go_on_from is_same_as
-lua/agent_sessions/session.lua Notice: is text at_unix_seconds can_go_on_from is_same_as
-lua/agent_sessions/session.lua Unknown: is called text at_unix_seconds can_go_on_from is_same_as
+lua/agent_sessions/session.lua Written: discriminator path content
+lua/agent_sessions/session.lua FileEdited: discriminator path parts
+lua/agent_sessions/session.lua FileRemoved: discriminator path
+lua/agent_sessions/session.lua FileMoved: discriminator path
+lua/agent_sessions/session.lua Runs: discriminator command directory
+lua/agent_sessions/session.lua Changes: discriminator files
+lua/agent_sessions/session.lua Delegates: discriminator task session
+lua/agent_sessions/session.lua OtherDoing: discriminator name given
+lua/agent_sessions/session.lua Text: discriminator by text at_unix_seconds can_go_on_from is_same_as
+lua/agent_sessions/session.lua Thought: discriminator text at_unix_seconds can_go_on_from is_same_as
+lua/agent_sessions/session.lua Action: discriminator does how result at_unix_seconds can_go_on_from is_same_as
+lua/agent_sessions/session.lua Notice: discriminator text at_unix_seconds can_go_on_from is_same_as
+lua/agent_sessions/session.lua Unknown: discriminator called text at_unix_seconds can_go_on_from is_same_as
 lua/agent_sessions/session.lua Choice: text description
 lua/agent_sessions/session.lua Question: text choices
 lua/agent_sessions/session.lua Chosen: text
-lua/agent_sessions/session.lua WaitForPermission: is does
-lua/agent_sessions/session.lua WaitForAnswer: is questions answer
-lua/agent_sessions/session.lua Idle: is
-lua/agent_sessions/session.lua Working: is
-lua/agent_sessions/session.lua Waiting: is waits_for
-lua/agent_sessions/session.lua Ended: is why
-lua/agent_sessions/session.lua Added: is entry
-lua/agent_sessions/session.lua EntryChanged: is entry
-lua/agent_sessions/session.lua Writing: is piece
-lua/agent_sessions/session.lua StateChanged: is state
+lua/agent_sessions/session.lua WaitForPermission: discriminator does
+lua/agent_sessions/session.lua WaitForAnswer: discriminator questions answer
+lua/agent_sessions/session.lua Idle: discriminator
+lua/agent_sessions/session.lua Working: discriminator
+lua/agent_sessions/session.lua Waiting: discriminator waits_for
+lua/agent_sessions/session.lua Ended: discriminator why
+lua/agent_sessions/session.lua Added: discriminator entry
+lua/agent_sessions/session.lua EntryChanged: discriminator entry
+lua/agent_sessions/session.lua Writing: discriminator piece
+lua/agent_sessions/session.lua StateChanged: discriminator state
 lua/agent_sessions/session.lua About: program_name title directory model_name started_at_unix_seconds changed_at_unix_seconds
 lua/agent_sessions/session.lua Talk: send_text
 lua/agent_sessions/session.lua Session: key about list_entries find_usage follow talk
 lua/agent_sessions/session.lua Request: does why is_same_as refuse
-lua/agent_sessions/session.lua Asked: is request
-lua/agent_sessions/session.lua Settled: is request
+lua/agent_sessions/session.lua Asked: discriminator request
+lua/agent_sessions/session.lua Settled: discriminator request
 lua/agent_sessions/session.lua SavedSessions: find_one
 lua/agent_sessions/session.lua Started: session permissions
 lua/agent_sessions/session.lua Agent: go_on
@@ -147,13 +147,13 @@ lua/apart/typelib.lua Field: name type offset bits is_readable is_writable
 lua/apart/typelib.lua Property: name type is_readable is_writable gives
 lua/apart/typelib.lua Entry: kind name is_deprecated size functions fields properties signals values parent interfaces callback value type storage domain reference
 lua/apart/typelib.lua Namespace: name version libraries needs entries prefix
-lua/apart/values.lua None: kind
-lua/apart/values.lua Int64: kind
-lua/apart/values.lua Items: kind items
-lua/apart/values.lua Fields: kind fields
-lua/apart/values.lua Thing: kind id type
-lua/apart/values.lua CallbackReference: kind id
-lua/apart/values.lua File: kind index
+lua/apart/values.lua None: discriminator
+lua/apart/values.lua Int64: discriminator
+lua/apart/values.lua Items: discriminator items
+lua/apart/values.lua Fields: discriminator fields
+lua/apart/values.lua Thing: discriminator id type
+lua/apart/values.lua CallbackReference: discriminator id
+lua/apart/values.lua File: discriminator index
 lua/apart/values.lua Message: word id name values
 lua/applications/application.lua Application: key name description keywords start
 lua/applications/application.lua Applications: list
@@ -297,24 +297,24 @@ lua/boards/board.lua RotatedRectangle: x y width height
 lua/boards/board.lua Point: x y
 lua/boards/board.lua ItemStyle: color fill opacity text_size align
 lua/boards/board.lua ItemMetadata: groups frame link is_locked
-lua/boards/board.lua Text: is text is_wrapped
-lua/boards/board.lua Shape: is shape text
-lua/boards/board.lua FileThere: is address
-lua/boards/board.lua Address: is address
-lua/boards/board.lua Group: is text
+lua/boards/board.lua Text: discriminator text is_wrapped
+lua/boards/board.lua Shape: discriminator shape text
+lua/boards/board.lua FileThere: discriminator address
+lua/boards/board.lua Address: discriminator address
+lua/boards/board.lua Group: discriminator text
 lua/boards/board.lua Crop: x y width height
-lua/boards/board.lua Picture: is address crop
-lua/boards/board.lua Stroke: is relative_points is_free
-lua/boards/board.lua Line: is relative_points text
-lua/boards/board.lua Unknown: is name
+lua/boards/board.lua Picture: discriminator address crop
+lua/boards/board.lua Stroke: discriminator relative_points is_free
+lua/boards/board.lua Line: discriminator relative_points text
+lua/boards/board.lua Unknown: discriminator name
 lua/boards/board.lua Item: id rectangle style metadata content
-lua/boards/board.lua Add: is item above_item_id
-lua/boards/board.lua Remove: is id
-lua/boards/board.lua RectangleEdit: is id rectangle
-lua/boards/board.lua ContentEdit: is id content
-lua/boards/board.lua StyleEdit: is id style
-lua/boards/board.lua MetadataEdit: is id metadata
-lua/boards/board.lua OrderEdit: is id above_item_id
+lua/boards/board.lua Add: discriminator item above_item_id
+lua/boards/board.lua Remove: discriminator id
+lua/boards/board.lua RectangleEdit: discriminator id rectangle
+lua/boards/board.lua ContentEdit: discriminator id content
+lua/boards/board.lua StyleEdit: discriminator id style
+lua/boards/board.lua MetadataEdit: discriminator id metadata
+lua/boards/board.lua OrderEdit: discriminator id above_item_id
 lua/boards/board.lua Board: items background
 lua/boards/board.lua Changed: board unfit
 lua/boards/board.lua File: format content board
@@ -347,8 +347,8 @@ lua/boards/reader.lua BoardCodec: format read write change new
 lua/boards/selecting.lua Options: can_change refused plane origin board edit open new_id
 lua/boards/selecting.lua Selecting: hand key get_displayed_board choose remove lift paste duplicate draw
 lua/boards/selecting.lua Plan: board went small
-lua/boards/selecting.lua Handle: is across down x y number
-lua/boards/selecting.lua Drag: is from now handle before taken opens again is_moved shift unit
+lua/boards/selecting.lua Handle: discriminator across down x y number
+lua/boards/selecting.lua Drag: discriminator from now handle before taken opens again is_moved shift unit
 lua/boards/selecting.lua -: id input is_used
 lua/bookmarks/firefox.lua Folder: parent title
 lua/bookmarks/importing.lua Options: store
@@ -359,9 +359,9 @@ lua/bookmarks/importing.lua Seen: address properties
 lua/bookmarks/importing.lua Did: key taken put
 lua/bookmarks/source.lua Bookmark: id address properties
 lua/bookmarks/source.lua Source: id said read_all
-lua/calendars/calendar.lua OnDays: is
-lua/calendars/calendar.lua AtTimes: is from_unix_seconds to_unix_seconds zone_name
-lua/calendars/calendar.lua ByTheWall: is
+lua/calendars/calendar.lua OnDays: discriminator
+lua/calendars/calendar.lua AtTimes: discriminator from_unix_seconds to_unix_seconds zone_name
+lua/calendars/calendar.lua ByTheWall: discriminator
 lua/calendars/calendar.lua Guest: name address answer is_needed is_me
 lua/calendars/calendar.lua Invited: name address is_needed
 lua/calendars/calendar.lua EventChanges: title when place notes link labels is_busy is_canceled guests reminders
@@ -369,14 +369,14 @@ lua/calendars/calendar.lua Series: repeats change_all remove_all
 lua/calendars/calendar.lua Event: key title when place notes link labels is_busy is_canceled guests reminders change remove answer
 lua/calendars/calendar.lua NewEvent: title when place notes link labels is_busy guests reminders repeats
 lua/calendars/calendar.lua Period: from_unix_seconds before_unix_seconds
-lua/calendars/calendar.lua EventAdded: is event
-lua/calendars/calendar.lua EventChanged: is event
-lua/calendars/calendar.lua EventRemoved: is event
+lua/calendars/calendar.lua EventAdded: discriminator event
+lua/calendars/calendar.lua EventChanged: discriminator event
+lua/calendars/calendar.lua EventRemoved: discriminator event
 lua/calendars/calendar.lua Calendar: name find_one follow_changes
 lua/calendars/calendar.lua Free: from_unix_seconds to_unix_seconds
-lua/calendars/invitations.lua Invited: is event answer
-lua/calendars/invitations.lua EventCancellation: is event accept
-lua/calendars/invitations.lua Answered: is event guest accept
+lua/calendars/invitations.lua Invited: discriminator event answer
+lua/calendars/invitations.lua EventCancellation: discriminator event accept
+lua/calendars/invitations.lua Answered: discriminator event guest accept
 lua/calendars/invitations.lua Invitations: read invite
 lua/calendars/kept.lua Options: dependencies card_store format zones_of local_time_zone name poll_ms my_addresses
 lua/calendars/kept.lua Read: card whole uid master start length rule left_out others moments problem
@@ -387,7 +387,7 @@ lua/cards/card.lua Card: key text replace remove
 lua/cards/card.lua NewCard: uid text
 lua/cards/card.lua Wanted: component from_unix_seconds before_unix_seconds
 lua/cards/card.lua Cards: list find_one list_changes remove_all
-lua/cards/card.lua Changed: is card
+lua/cards/card.lua Changed: discriminator card
 lua/cards/card.lua ToFind: event_loop poll_ms card_store find_one properties_of
 lua/cards/dav.lua Options: tools connection path kind
 lua/cards/dav.lua Place: connection path kind
@@ -411,11 +411,11 @@ lua/chats/chat.lua SentFile: name content_type size_bytes read
 lua/chats/chat.lua NewFile: name content_type content text
 lua/chats/chat.lua Reaction: text by_name is_mine take_back
 lua/chats/chat.lua Message: key sender_name text is_mine answers file is_same_as reply edit remove
-lua/chats/chat.lua Said: is message
-lua/chats/chat.lua Edited: is message
-lua/chats/chat.lua Removed: is message
-lua/chats/chat.lua Reacted: is message reaction
-lua/chats/chat.lua TakenBack: is message reaction
+lua/chats/chat.lua Said: discriminator message
+lua/chats/chat.lua Edited: discriminator message
+lua/chats/chat.lua Removed: discriminator message
+lua/chats/chat.lua Reacted: discriminator message reaction
+lua/chats/chat.lua TakenBack: discriminator message reaction
 lua/chats/chat.lua Person: name is_me
 lua/chats/chat.lua Chat: send_text list_people find_one
 lua/chats/chat.lua Several: sent why
@@ -610,14 +610,14 @@ lua/dbus/service.lua Service: name object subscribe_to_availability only
 lua/dbus/service.lua Name: name
 lua/dbus/service.lua Bus: service names offer signal state close
 lua/dbus/types.lua Type: code text of
-lua/dbus/values.lua NumberValue: type number
-lua/dbus/values.lua WholeValue: type whole
-lua/dbus/values.lua TextValue: type text
-lua/dbus/values.lua FlagValue: type flag
-lua/dbus/values.lua BytesValue: type bytes
-lua/dbus/values.lua HandleValue: type handle
-lua/dbus/values.lua ItemsValue: type items
-lua/dbus/values.lua Variant: type signature value
+lua/dbus/values.lua NumberValue: discriminator number
+lua/dbus/values.lua WholeValue: discriminator whole
+lua/dbus/values.lua TextValue: discriminator text
+lua/dbus/values.lua FlagValue: discriminator flag
+lua/dbus/values.lua BytesValue: discriminator bytes
+lua/dbus/values.lua HandleValue: discriminator handle
+lua/dbus/values.lua ItemsValue: discriminator items
+lua/dbus/values.lua Variant: discriminator signature value
 lua/dbus/wire.lua Fds: list taken
 lua/dbus/xml.lua Element: name attributes children text comment
 lua/declared/ansible.lua Options: tools program place environment folder connection
@@ -628,8 +628,8 @@ lua/declared/nixos.lua Options: tools nix nix_env open place environment profile
 lua/declared/opentofu.lua Options: tools program place environment
 lua/deflate.lua Node: count symbol one other
 lua/disks/disk.lua Space: total_bytes
-lua/disks/disk.lua IsOpen: is folder place
-lua/disks/disk.lua NeedsPassword: is is_first go_on
+lua/disks/disk.lua IsOpen: discriminator folder place
+lua/disks/disk.lua NeedsPassword: discriminator is_first go_on
 lua/disks/disk.lua Volume: id label format is_encrypted is_locked size_bytes place folder open close
 lua/disks/disk.lua Wanted: size_bytes label format keeps
 lua/disks/disk.lua Disk: id name kind size_bytes is_removable volumes take_out
@@ -660,12 +660,12 @@ lua/disks/udisks.lua -: places is_divided is_open
 lua/documents/archive.lua Archive: files read write
 lua/documents/archive.lua Holder: content
 lua/documents/chat_markdown.lua Values: names by_name
-lua/documents/comparing.lua DifferentPart: is text
-lua/documents/comparing.lua Same: is before after
-lua/documents/comparing.lua Changed: is before after parts
-lua/documents/comparing.lua Removed: is before
-lua/documents/comparing.lua Added: is after
-lua/documents/comparing.lua Step: is before after
+lua/documents/comparing.lua DifferentPart: discriminator text
+lua/documents/comparing.lua Same: discriminator before after
+lua/documents/comparing.lua Changed: discriminator before after parts
+lua/documents/comparing.lua Removed: discriminator before
+lua/documents/comparing.lua Added: discriminator after
+lua/documents/comparing.lua Step: discriminator before after
 lua/documents/comparing.lua Counts: order count named content
 lua/documents/converter.lua Target: format looks has_contents has_numbered_headings
 lua/documents/converter.lua Citing: entries style
@@ -673,42 +673,42 @@ lua/documents/converter.lua Order: original target title look has_contents has_n
 lua/documents/converter.lua Converted: content format is_checked
 lua/documents/converter.lua Converter: sources targets convert
 lua/documents/document.lua Format: name
-lua/documents/document.lua Look: is from_byte to_byte text_style
-lua/documents/document.lua InlineCode: is from_byte to_byte
-lua/documents/document.lua Link: is from_byte to_byte address title
-lua/documents/document.lua Picture: is from_byte to_byte address title
-lua/documents/document.lua Formula: is from_byte to_byte notation source is_display
-lua/documents/document.lua Note: is from_byte to_byte blocks
+lua/documents/document.lua Look: discriminator from_byte to_byte text_style
+lua/documents/document.lua InlineCode: discriminator from_byte to_byte
+lua/documents/document.lua Link: discriminator from_byte to_byte address title
+lua/documents/document.lua Picture: discriminator from_byte to_byte address title
+lua/documents/document.lua Formula: discriminator from_byte to_byte notation source is_display
+lua/documents/document.lua Note: discriminator from_byte to_byte blocks
 lua/documents/document.lua Cited: key prefix suffix
-lua/documents/document.lua Citation: is from_byte to_byte
-lua/documents/document.lua Insertion: is from_byte to_byte by at_unix_seconds
-lua/documents/document.lua Deletion: is from_byte to_byte by at_unix_seconds
-lua/documents/document.lua Comment: is from_byte to_byte author_name text
-lua/documents/document.lua Tag: is from_byte to_byte name
-lua/documents/document.lua Embedded: is from_byte to_byte address
-lua/documents/document.lua Substituted: is from_byte to_byte
-lua/documents/document.lua UnknownMark: is from_byte to_byte description
-lua/documents/document.lua Paragraph: is text marks
-lua/documents/document.lua Heading: is text marks level name
-lua/documents/document.lua Code: is text marks language
+lua/documents/document.lua Citation: discriminator from_byte to_byte
+lua/documents/document.lua Insertion: discriminator from_byte to_byte by at_unix_seconds
+lua/documents/document.lua Deletion: discriminator from_byte to_byte by at_unix_seconds
+lua/documents/document.lua Comment: discriminator from_byte to_byte author_name text
+lua/documents/document.lua Tag: discriminator from_byte to_byte name
+lua/documents/document.lua Embedded: discriminator from_byte to_byte address
+lua/documents/document.lua Substituted: discriminator from_byte to_byte
+lua/documents/document.lua UnknownMark: discriminator from_byte to_byte description
+lua/documents/document.lua Paragraph: discriminator text marks
+lua/documents/document.lua Heading: discriminator text marks level name
+lua/documents/document.lua Code: discriminator text marks language
 lua/documents/document.lua Item: blocks is_checked
-lua/documents/document.lua ListBlock: is items is_numbered
-lua/documents/document.lua Quote: is blocks
-lua/documents/document.lua Group: is blocks
+lua/documents/document.lua ListBlock: discriminator items is_numbered
+lua/documents/document.lua Quote: discriminator blocks
+lua/documents/document.lua Group: discriminator blocks
 lua/documents/document.lua Cell: blocks is_heading align columns rows
-lua/documents/document.lua TableBlock: is rows
-lua/documents/document.lua Line: is
-lua/documents/document.lua Unknown: is description
+lua/documents/document.lua TableBlock: discriminator rows
+lua/documents/document.lua Line: discriminator
+lua/documents/document.lua Unknown: discriminator description
 lua/documents/document.lua Passage: block from_byte to_byte
 lua/documents/document.lua Span: from_byte to_byte
 lua/documents/document.lua Lead: link block
-lua/documents/document.lua NewText: is block from_byte to_byte text
-lua/documents/document.lua Marking: is block mark
-lua/documents/document.lua Unmarking: is block mark
-lua/documents/document.lua Removal: is block
-lua/documents/document.lua Addition: is after blocks
-lua/documents/document.lua Acceptance: is block mark
-lua/documents/document.lua Rejection: is block mark
+lua/documents/document.lua NewText: discriminator block from_byte to_byte text
+lua/documents/document.lua Marking: discriminator block mark
+lua/documents/document.lua Unmarking: discriminator block mark
+lua/documents/document.lua Removal: discriminator block
+lua/documents/document.lua Addition: discriminator after blocks
+lua/documents/document.lua Acceptance: discriminator block mark
+lua/documents/document.lua Rejection: discriminator block mark
 lua/documents/document.lua Suggestion: by at_unix_seconds texts
 lua/documents/document.lua Document: format content title author_names blocks change suggest read_picture
 lua/documents/document.lua Original: content format
@@ -773,7 +773,7 @@ lua/documents/source.lua ParsedDocument: blocks title author_names texts marks g
 lua/documents/source.lua Language: read escape mark blocks suggest
 lua/documents/source.lua Held: content pack finish is_text
 lua/documents/source.lua Builder: add mark length text marks pieces place
-lua/documents/source.lua Said: is text marks block
+lua/documents/source.lua Said: discriminator text marks block
 lua/documents/source.lua Turned: from_byte to_byte text
 lua/documents/source.lua Plan: edits
 lua/documents/source.lua End: to block
@@ -781,8 +781,8 @@ lua/documents/syntax.lua Node: node_type called from_byte to_byte name is_wrong 
 lua/documents/syntax.lua Problem: from_byte to_byte message
 lua/documents/syntax.lua Syntax: tree problems
 lua/documents/syntax.lua SyntaxReader: read
-lua/documents/tags.lua Text: is start_byte end_byte
-lua/documents/tags.lua Element: is name prefix attributes nodes start_byte inner_from inner_to end_byte is_single
+lua/documents/tags.lua Text: discriminator start_byte end_byte
+lua/documents/tags.lua Element: discriminator name prefix attributes nodes start_byte inner_from inner_to end_byte is_single
 lua/documents/tesseract.lua Options: tools program place languages
 lua/documents/tree_sitter.lua Language: name called kinds
 lua/documents/tree_sitter.lua Options: tools program place language
@@ -790,7 +790,7 @@ lua/documents/working.lua Work: folder place
 lua/downloads/aria2.lua Options: tools ask secret folder directory poll_ms
 lua/downloads/aria2.lua Known: id state next_id is_over
 lua/downloads/download.lua LoadedFile: path size_bytes done_bytes
-lua/downloads/download.lua State: is why name done_bytes total_bytes is_shared files
+lua/downloads/download.lua State: stage why name done_bytes total_bytes is_shared files
 lua/downloads/download.lua Download: follow pause go_on remove
 lua/downloads/download.lua Downloads: start list
 lua/downloads/in_folder.lua Options: tools visitor folder kept
@@ -807,15 +807,15 @@ lua/draw/boxes.lua Level: each boxes
 lua/draw/cover.lua Box: corners
 lua/draw/cover.lua Slice: top bottom x0 x1
 lua/draw/cover.lua Extent: x0 y0 x1 y1
-lua/draw/cover.lua IsBox: kind at r
-lua/draw/cover.lua IsSoft: kind at
-lua/draw/cover.lua IsRows: kind at
-lua/draw/cover.lua IsHole: kind source hole nested
-lua/draw/cover.lua Source: row is
+lua/draw/cover.lua IsBox: discriminator at r
+lua/draw/cover.lua IsSoft: discriminator at
+lua/draw/cover.lua IsRows: discriminator at
+lua/draw/cover.lua IsHole: discriminator source hole nested
+lua/draw/cover.lua Source: row
 lua/draw/filled.lua PixelBuffer: px w h stride memory
-lua/draw/filter.lua Blur: kind method
-lua/draw/filter.lua Color: kind brightness contrast saturation
-lua/draw/filter.lua Noise: kind
+lua/draw/filter.lua Blur: discriminator method
+lua/draw/filter.lua Color: discriminator brightness contrast saturation
+lua/draw/filter.lua Noise: discriminator
 lua/draw/filter.lua Edge: x0 y0 x1 y1
 lua/draw/filter.lua Picture: x y w h
 lua/draw/filter.lua Pass: to by taps edge
@@ -825,17 +825,17 @@ lua/draw/list.lua Layout: size lines ink
 lua/draw/list.lua WithFontSize: size
 lua/draw/list.lua Rect: x y w h
 lua/draw/list.lua TextColorOverride: color
-lua/draw/list.lua Fill: kind x y w h color
-lua/draw/list.lua RoundRect: kind x y w h r fill border
-lua/draw/list.lua Stroke: kind points t color
-lua/draw/list.lua Text: kind layout x y color color_override halo
+lua/draw/list.lua Fill: discriminator x y w h color
+lua/draw/list.lua RoundRect: discriminator x y w h r fill border
+lua/draw/list.lua Stroke: discriminator points t color
+lua/draw/list.lua Text: discriminator layout x y color color_override halo
 lua/draw/list.lua Halo: color width_em
-lua/draw/list.lua TextLine: kind size line x y color color_override colors halo
-lua/draw/list.lua Picture: kind image x y is_opaque
-lua/draw/list.lua Shape: kind shape paint
-lua/draw/list.lua Group: kind contents blends is_open x y map movable solid blend clip_shape what
-lua/draw/list.lua Bent: kind contents is_moving
-lua/draw/list.lua Filtered: kind contents filter
+lua/draw/list.lua TextLine: discriminator size line x y color color_override colors halo
+lua/draw/list.lua Picture: discriminator image x y is_opaque
+lua/draw/list.lua Shape: discriminator shape paint
+lua/draw/list.lua Group: discriminator contents blends is_open x y map movable solid blend clip_shape what
+lua/draw/list.lua Bent: discriminator contents is_moving
+lua/draw/list.lua Filtered: discriminator contents filter
 lua/draw/list.lua Contents: x0 y0 x1 y1 is_closed what tree
 lua/draw/list.lua As: map movable solid blend clip_shape
 lua/draw/on_card.lua Page: id w h bottom
@@ -849,22 +849,22 @@ lua/draw/on_card.lua Scene: pieces what place x0 y0 x1 y1 layers nested looked s
 lua/draw/on_card.lua Pending: what place x0 y0 x1 y1 top count made used
 lua/draw/on_card.lua Taken: masks picture behind replaces is_plain
 lua/draw/on_card.lua Kind: kind at
-lua/draw/paint.lua Linear: kind x0 y0 x1 y1 color_stops is_repeating
-lua/draw/paint.lua Radial: kind x y rx ry color_stops is_repeating
-lua/draw/paint.lua Conic: kind x y angle color_stops
-lua/draw/paint.lua Picture: kind image x y w h scaling
-lua/draw/paint.lua Film: kind planes x y w h scaling
+lua/draw/paint.lua Linear: discriminator x0 y0 x1 y1 color_stops is_repeating
+lua/draw/paint.lua Radial: discriminator x y rx ry color_stops is_repeating
+lua/draw/paint.lua Conic: discriminator x y angle color_stops
+lua/draw/paint.lua Picture: discriminator image x y w h scaling
+lua/draw/paint.lua Film: discriminator planes x y w h scaling
 lua/draw/paint.lua Source: is_opaque row
-lua/draw/paint.lua IsLinear: kind t from dx dy repeats
-lua/draw/paint.lua IsRadial: kind t by repeats
-lua/draw/paint.lua IsConic: kind t by angle
-lua/draw/paint.lua Laid: kind by image across down again
+lua/draw/paint.lua IsLinear: discriminator t from dx dy repeats
+lua/draw/paint.lua IsRadial: discriminator t by repeats
+lua/draw/paint.lua IsConic: discriminator t by angle
+lua/draw/paint.lua Laid: discriminator by image across down again
 lua/draw/paint.lua Table: colors count lo size first last
 lua/draw/paint.lua Piece: times
-lua/draw/paint.lua Placed: kind image x y
+lua/draw/paint.lua Placed: discriminator image x y
 lua/draw/painter.lua Snap: scale
 lua/draw/painter.lua Place: by
-lua/draw/painter.lua What: is
+lua/draw/painter.lua What: discriminator
 lua/draw/painter.lua As: source solid blend alone open depth
 lua/draw/painter.lua Painter: x0 y0 x1 y1 w cover is_going_on is_bending clip fill stroke mask image color paint whole moving
 lua/draw/planes.lua Format: w h depth shift shift_x shift_y matrix is_full
@@ -882,12 +882,12 @@ lua/draw/raster.lua Segment: by top bottom first last
 lua/draw/scaled.lua Image: px w h
 lua/draw/scaled.lua TileImage: tile image box
 lua/draw/scaled.lua ImagePyramid: is_animated width height changes tile
-lua/draw/scaled.lua Stepped: kind number x y w h scaling
-lua/draw/scaled.lua Whole: kind image x y w h scaling
+lua/draw/scaled.lua Stepped: discriminator number x y w h scaling
+lua/draw/scaled.lua Whole: discriminator image x y w h scaling
 lua/draw/scaled.lua DeferredRenderTask: x0 y0 x1 y1 run
 lua/draw/scaled.lua Where: x0 y0 x1 y1 left top right bottom is_going_on is_bending later
 lua/draw/scaled.lua Piece: image x0 y0 x1 y1 x y size across down a b c d
-lua/draw/scaled.lua Plan: kind by pieces scaling stands_in
+lua/draw/scaled.lua Plan: discriminator by pieces scaling stands_in
 lua/draw/scaled.lua Edged: image edge has
 lua/draw/scaled.lua Cell: is_opaque px images used
 lua/draw/scaled.lua Grid: by scaling cells
@@ -907,7 +907,7 @@ lua/drawings/on_picture.lua Options: plane origin items edit find_drag_binding_i
 lua/drawings/tools.lua Viewing: open refused
 lua/drawings/tools.lua Options: color_dialog plane origin board edit find_drag_binding_id new_id viewing is_always measure color size letters is_free palette ask show_message open pick_color saved_state
 lua/drawings/tools.lua Tools: tools get_displayed_board draw resize choosers serialize_state text_item paste
-lua/drawings/tools.lua Draft: is points start from to
+lua/drawings/tools.lua Draft: discriminator points start from to
 lua/files/formats/zip_parts.lua Entry: crc
 lua/input/xkb.lua Decl: var
 lua/pdog/application_source.lua Options: id label scope tools load say
@@ -916,7 +916,7 @@ lua/pdog/arranged.lua Filing: is_down fits
 lua/pdog/arranged.lua Arranged: show came changed knows hold count total key_at has index_of stays
 lua/pdog/arranging.lua Part: id name label wide of with measured bar summed whole set offered
 lua/pdog/arranging.lua Choice: id label days from to has one many
-lua/pdog/arranging.lua Group: id label name is choices of
+lua/pdog/arranging.lua Group: id label name discriminator choices of
 lua/pdog/arranging.lua Kind: id label parts groups sort layout has_folders
 lua/pdog/arranging.lua TypedPiece: from to colon conditions word
 lua/pdog/arranging.lua Suggestion: label note from_byte to_byte text
@@ -1086,10 +1086,10 @@ lua/pdog/installing_fonts.lua Found: own other
 lua/pdog/installing_fonts.lua Installing: folder path_of can find free ready shown
 lua/pdog/installing_fonts.lua Options: files home folder files_of path_of
 lua/pdog/journal.lua Disk: read replace begin remove part freed list
-lua/pdog/journal.lua New: is edit
-lua/pdog/journal.lua More: is edit
-lua/pdog/journal.lua Undo: is
-lua/pdog/journal.lua Redo: is
+lua/pdog/journal.lua New: discriminator edit
+lua/pdog/journal.lua More: discriminator edit
+lua/pdog/journal.lua Undo: discriminator
+lua/pdog/journal.lua Redo: discriminator
 lua/pdog/journal.lua Written: of name saved
 lua/pdog/journal.lua Other: of name number
 lua/pdog/journal.lua Source: bytes line
@@ -1504,7 +1504,7 @@ lua/pdog/thing_window.lua Offered: id what
 lua/pdog/thing_window.lua Lent: is_made content make
 lua/pdog/thing_window.lua Typed: at is_wide label field got
 lua/pdog/thing_window.lua -: actions run x y
-lua/pdog/things_at.lua Found: is name thing why
+lua/pdog/things_at.lua Found: discriminator name thing why
 lua/pdog/things_at.lua Options: reach types title
 lua/pdog/things_at.lua ThingsAt: find is_gone
 lua/pdog/trash_place.lua Options: trash reach kind make_folders find confirm shown put_back remove delete
@@ -1615,7 +1615,7 @@ lua/pdog/ways/row.lua Of: id shows kind gone data leaves_out parent
 lua/pdog/ways/row.lua Parent: property label opens
 lua/pdog/ways/run.lua Options: tools terminals installed path_of
 lua/pdog/ways/software.lua Of: id shows kind document running_at open at_of_path
-lua/pdog/ways/sound_connections.lua Held: is key x y is_moved over
+lua/pdog/ways/sound_connections.lua Held: discriminator key x y is_moved over
 lua/pdog/ways/sound_connections.lua Ends: from to from_name to_name
 lua/pdog/ways/sound_connections.lua Step: text cut made remembered
 lua/pdog/ways/sound_connections.lua Options: icon windows called
@@ -1669,18 +1669,18 @@ lua/executables/pe.lua Entry: id at
 lua/executables/reading.lua ExecutableMetadataReader: is_named matches icon
 lua/executables/window.lua View: size part number text
 lua/feeds/feed.lua About: title text page_address
-lua/feeds/feed.lua Medium: is label content_type size_bytes seconds height_pixels save
+lua/feeds/feed.lua Medium: discriminator label content_type size_bytes seconds height_pixels save
 lua/feeds/feed.lua Entry: key title text page_address authors tags
 lua/feeds/feed.lua Feed: list_entries find_one
 lua/feeds/fetched.lua Options: tools visitor formats address read_html every_ms
 lua/feeds/fetched.lua Read: about entries
 lua/feeds/yt_dlp.lua Options: tools program environment address place folder every_ms
 lua/feeds/yt_dlp.lua Read: about entries
-lua/files/archive.lua Item: path is size_bytes changed_at_unix_seconds is_program leads_to
+lua/files/archive.lua Item: path discriminator size_bytes changed_at_unix_seconds is_program leads_to
 lua/files/archive.lua Listing: items problems loses_if_changed
 lua/files/archive.lua Content: read_part unpacks_before_bytes
 lua/files/archive.lua Kept: item path is_program
-lua/files/archive.lua New: path is leads_to same_as is_program size_bytes content
+lua/files/archive.lua New: path discriminator leads_to same_as is_program size_bytes content
 lua/files/archive.lua Job: file listing kept new
 lua/files/archive.lua Segment: from_byte count_bytes text
 lua/files/archive.lua Writer: before piece after size_bytes
@@ -1721,19 +1721,19 @@ lua/files/formats/zip.lua ZipFormatDependencies: unix_time
 lua/files/formats/zip.lua Directory: entries comment
 lua/files/formats/zip_parts.lua Entry: path flags method size comment outer next_at
 lua/files/identities.lua Identities: renamed removed record_hard_link
-lua/files/ignoring.lua Token: is byte is_not ranges
+lua/files/ignoring.lua Token: discriminator byte is_not ranges
 lua/files/ignoring.lua Piece: tokens name
 lua/files/ignoring.lua Rule: pieces is_not is_whole
-lua/files/inside.lua OneContent: is file
-lua/files/inside.lua FolderInside: is folder problems loses_if_changed
-lua/files/inside.lua FilesInside: is problems loses_if_changed
+lua/files/inside.lua OneContent: discriminator file
+lua/files/inside.lua FolderInside: discriminator folder problems loses_if_changed
+lua/files/inside.lua FilesInside: discriminator problems loses_if_changed
 lua/files/inside.lua Format: name recognize
 lua/files/kinds.lua Kind: id label one
 lua/files/leading.lua Place: directory name
 lua/files/leading.lua Files: is_link read_link
 lua/files/leading.lua Watched: directory name
 lua/files/leading.lua WatchedFiles: can_write find_file_type
-lua/files/libarchive.lua Entry: path is size_bytes seconds mode leads_to same_as is_encrypted
+lua/files/libarchive.lua Entry: path discriminator size_bytes seconds mode leads_to same_as is_encrypted
 lua/files/libarchive.lua Next: entry
 lua/files/libarchive.lua Archive: read close is_closed
 lua/files/libarchive.lua Libarchive: read
@@ -1754,7 +1754,7 @@ lua/files/one_content.lua Options: tools name recognize look
 lua/files/packing.lua ArchiveWriterDependencies: memory
 lua/files/packing.lua Options: dependencies libarchive
 lua/files/packing.lua Format: id label
-lua/files/packing.lua Head: is path seconds size_bytes is_program leads_to
+lua/files/packing.lua Head: discriminator path seconds size_bytes is_program leads_to
 lua/files/packing.lua Writer: add piece end_file finish close
 lua/files/packing.lua Raw: add piece end_file finish
 lua/files/packing.lua Item: path entry
@@ -1824,7 +1824,7 @@ lua/film/lines_drawn.lua Row: block line
 lua/film/peaks.lua Peaks: rate go_on
 lua/film/pictures.lua Kept: frame at
 lua/film/pictures.lua Goal: mode tick width height takes_planes tries
-lua/film/pictures.lua Found: tick length is format size
+lua/film/pictures.lua Found: tick length discriminator format size
 lua/film/player.lua Options: memory sound schedule now_ms
 lua/film/player.lua PlayerOptions: sound text volume speed size start_seconds
 lua/film/player.lua Chunk: from count samples
@@ -1868,8 +1868,8 @@ lua/finding/filing.lua Searching: search count
 lua/finding/filing.lua IndexFileClient: kept heard put keep take_out list_unread list_left give_up search count close delete look_up
 lua/finding/filing_companion.lua Options: keeping sys library is_only_read
 lua/finding/finding.lua Source: name findable
-lua/finding/finding.lua Found: is source_name item
-lua/finding/finding.lua SourceTrouble: is source_name result
+lua/finding/finding.lua Found: discriminator source_name item
+lua/finding/finding.lua SourceTrouble: discriminator source_name result
 lua/finding/indexed.lua StorageProperties: is_encrypted is_removable disk
 lua/finding/indexed.lua State: is_known is_notified_immediately is_working error_message
 lua/finding/indexed.lua Kept: is_whole is_known is_working why losses
@@ -1889,20 +1889,20 @@ lua/finding/kinds_in_store.lua PropertyTypeStore: names declare
 lua/finding/listing.lua Row: key name properties
 lua/finding/listing.lua ListChanges: rows deleted_keys
 lua/finding/listing.lua Listing: list find_one follow_changes
-lua/finding/property.lua Text: is name text
+lua/finding/property.lua Text: discriminator name text
 lua/finding/property.lua UnreadText: name read
-lua/finding/property.lua NumberProperty: is name number
-lua/finding/property.lua Time: is name unix_seconds
-lua/finding/property.lua YesOrNo: is name is_true
-lua/finding/property.lua Has: is name
-lua/finding/property.lua TextContains: is name text
-lua/finding/property.lua TextEquals: is name text
-lua/finding/property.lua NumberFromTo: is name
-lua/finding/property.lua TimeFromBefore: is name from_unix_seconds before_unix_seconds
-lua/finding/property.lua IsSo: is name is_true
-lua/finding/property.lua Not: is condition
-lua/finding/property.lua AnyOf: is conditions
-lua/finding/property_kind.lua PropertyType: is choices
+lua/finding/property.lua NumberProperty: discriminator name number
+lua/finding/property.lua Time: discriminator name unix_seconds
+lua/finding/property.lua YesOrNo: discriminator name is_true
+lua/finding/property.lua Has: discriminator name
+lua/finding/property.lua TextContains: discriminator name text
+lua/finding/property.lua TextEquals: discriminator name text
+lua/finding/property.lua NumberFromTo: discriminator name
+lua/finding/property.lua TimeFromBefore: discriminator name from_unix_seconds before_unix_seconds
+lua/finding/property.lua IsSo: discriminator name is_true
+lua/finding/property.lua Not: discriminator condition
+lua/finding/property.lua AnyOf: discriminator conditions
+lua/finding/property_kind.lua PropertyType: discriminator choices
 lua/finding/property_kind.lua Bounds: from to above below
 lua/finding/ranges.lua Node: from to what weight left right
 lua/finding/ranges.lua Ranges: get remove around
@@ -1927,13 +1927,13 @@ lua/folders/folder.lua ComingFile: name size_bytes
 lua/folders/folder.lua NewLink: name link_target
 lua/folders/folder.lua EntryDestination: folder name
 lua/folders/folder.lua NewPlaceOfFile: file name
-lua/folders/folder.lua PlacedFile: is is_hidden entity_tag name file is_same_place remove rename move_to
+lua/folders/folder.lua PlacedFile: discriminator is_hidden entity_tag name file is_same_place remove rename move_to
 lua/folders/folder.lua Folder: list find_one add_file add_file_in_pieces follow_changes
 lua/folders/folder.lua ToMove: name version_tag to_name
 lua/folders/folder.lua MovedItem: name version_tag
-lua/folders/folder.lua Subfolder: is is_hidden changed_at_unix_seconds entity_tag name is_same_as is_same_place remove_if_empty rename move_to
-lua/folders/folder.lua Link: is is_hidden entity_tag name link_target remove
-lua/folders/folder.lua OtherEntry: is is_hidden entity_tag name remove
+lua/folders/folder.lua Subfolder: discriminator is_hidden changed_at_unix_seconds entity_tag name is_same_as is_same_place remove_if_empty rename move_to
+lua/folders/folder.lua Link: discriminator is_hidden entity_tag name link_target remove
+lua/folders/folder.lua OtherEntry: discriminator is_hidden entity_tag name remove
 lua/folders/folder.lua SubfolderOnlyFields: is_hidden changed_at_unix_seconds entity_tag is_same_as is_same_place remove_if_empty rename move_to
 lua/folders/indexed.lua IndexCounts: count count_unread count_failed hidden ignored private binary encoded
 lua/folders/indexed.lua Options: dependencies path get_folder private index_file storage_properties log read_text most_bytes read_properties
@@ -1948,14 +1948,14 @@ lua/folders/on_disk.lua Outline: entry
 lua/folders/on_disk.lua Outlined: outline glance
 lua/folders/on_disk.lua Known: path identity status
 lua/folders/on_disk.lua Latest: status
-lua/folders/on_disk.lua Where: is path status
+lua/folders/on_disk.lua Where: discriminator path status
 lua/folders/on_disk.lua KnownFolder: identity status
 lua/folders/on_disk.lua DiskFolders: get_folder copy move_all measure close
 lua/folders/places.lua Place: path identity
 lua/folders/places.lua Places: file folder renamed removed record_hard_link
 lua/folders/remote.lua RemoteFoldersDependencies: unix_time
 lua/folders/remote.lua Options: dependencies program read
-lua/folders/remote.lua State: is error_message
+lua/folders/remote.lua State: discriminator error_message
 lua/folders/remote.lua Server: token state is_held inner host
 lua/folders/remote.lua Remote: open connect state disconnect close
 lua/folders/remote_address.lua Address: scheme user host port path
@@ -1996,7 +1996,7 @@ lua/font/view.lua Options: font face names timers person colors copy show_messag
 lua/font/view.lua Size: size laid stamp w epoch tries draw
 lua/font/view.lua Chunk: first stamp epoch tries glyphs
 lua/font/view.lua Drawn: list ink x0 x1
-lua/font/view.lua Row: is size section first count
+lua/font/view.lua Row: discriminator size section first count
 lua/font/view.lua -: glyph size color picture
 lua/font/woff2.lua Outlines: count
 lua/font/woff2.lua Entry: tag version size
@@ -2015,9 +2015,9 @@ lua/formatting/program.lua Reader: grammar read
 lua/formatting/style.lua Names: list set
 lua/formatting/style.lua Where: inside after before
 lua/formatting/style.lua Place: inside after before
-lua/formatting/style.lua Condition: is number names where of
-lua/formatting/style.lua Style: is choice where answer number condition of
-lua/formatting/style.lua Said: is answer number tie is_general condition of
+lua/formatting/style.lua Condition: discriminator number names where of
+lua/formatting/style.lua Style: discriminator choice where answer number condition of
+lua/formatting/style.lua Said: discriminator answer number tie is_general condition of
 lua/formatting/style.lua Ties: numbers count
 lua/formatting/style.lua Case: answer number tie is_general conditions
 lua/formatting/style.lua Neighbors: next last
@@ -2037,10 +2037,10 @@ lua/games/game.lua LaunchOption: name is_chosen choose
 lua/games/game.lua Entry: key about game install language ways
 lua/games/game.lua Library: name find_one
 lua/games/itch.lua Options: tools connect
-lua/games/mines.lua Closed: is
-lua/games/mines.lua Flag: is
-lua/games/mines.lua Open: is around
-lua/games/mines.lua Mine: is
+lua/games/mines.lua Closed: discriminator
+lua/games/mines.lua Flag: discriminator
+lua/games/mines.lua Open: discriminator around
+lua/games/mines.lua Mine: discriminator
 lua/games/mines.lua Board: columns rows state at open flag
 lua/games/mods.lua Found: name description is_on from_byte to_byte
 lua/games/mods.lua Form: read write
@@ -2058,20 +2058,20 @@ lua/gpu/card.lua Listed: name kind device nodes
 lua/gpu/card.lua Export: fd offset pitch modifier most_w most_h
 lua/gpu/card.lua Use: layout stage access writes
 lua/gpu/card.lua Picture: kind w h image view memory frames use is_whole depth
-lua/gpu/card.lua Buffer: kind size buffer memory
+lua/gpu/card.lua Buffer: discriminator size buffer memory
 lua/gpu/card.lua Shared: buffer memory size usage ticket
-lua/gpu/card.lua Room: kind size buffer ticket bytes
+lua/gpu/card.lua Room: discriminator size buffer ticket bytes
 lua/gpu/card.lua Ticket: state wait
 lua/gpu/card.lua Part: at x y w h
 lua/gpu/card.lua By: records items x0 y0 x1 y1 reals
 lua/gpu/card.lua Draw: first count masks picture behind replaces is_plain by
-lua/gpu/card.lua Upload: kind from into parts
-lua/gpu/card.lua Copy: kind from into x y w h to_x to_y
-lua/gpu/card.lua Drawing: kind into x y w h clear left top draws
-lua/gpu/card.lua Reading: kind from x y w h into
+lua/gpu/card.lua Upload: discriminator from into parts
+lua/gpu/card.lua Copy: discriminator from into x y w h to_x to_y
+lua/gpu/card.lua Drawing: discriminator into x y w h clear left top draws
+lua/gpu/card.lua Reading: discriminator from x y w h into
 lua/gpu/card.lua SolidDraw: records count picture blends x y w h pixels index_at index_size constants
-lua/gpu/card.lua Solid: kind into clear draws
-lua/gpu/card.lua Shrinking: kind from into by x y w h
+lua/gpu/card.lua Solid: discriminator into clear draws
+lua/gpu/card.lua Shrinking: discriminator from into by x y w h
 lua/gpu/card.lua Order: commands family uses whole shared
 lua/gpu/cards.lua Files: list read_file
 lua/gpu/cards.lua Card: id nodes paths
@@ -2242,11 +2242,11 @@ lua/input/dbus.lua Subscription: match
 lua/input/dbus.lua Call: path interface member body sender
 lua/input/dbus.lua MethodReply: signature body error
 lua/input/dbus.lua Message: kind body path interface member error id silent serial sender
-lua/input/dbus_value.lua Num: type number
-lua/input/dbus_value.lua Text: type text
-lua/input/dbus_value.lua Flag: type flag
-lua/input/dbus_value.lua Items: type items
-lua/input/dbus_value.lua Variant: type signature value
+lua/input/dbus_value.lua Num: discriminator number
+lua/input/dbus_value.lua Text: discriminator text
+lua/input/dbus_value.lua Flag: discriminator flag
+lua/input/dbus_value.lua Items: discriminator items
+lua/input/dbus_value.lua Variant: discriminator signature value
 lua/input/input_method.lua System: program now_ms
 lua/input/input_method.lua Segment: start finish style
 lua/input/input_method.lua Preedit: text cursor_begin segments
@@ -2285,13 +2285,13 @@ lua/input/xkb.lua GroupInfo: type syms acts
 lua/input/xkb.lua KeyInfo: groups vmodmap repeats range redirect
 lua/kept/text_file.lua TextFile: read change remove
 lua/kept/text_file.lua -: version text
-lua/kept_programs/kept_program.lua KeptMessage: is
-lua/kept_programs/kept_program.lua UpToNow: is
-lua/kept_programs/kept_program.lua Fullness: is
-lua/kept_programs/kept_program.lua ProgramEnded: is
-lua/kept_programs/kept_program.lua LostTrack: is
-lua/kept_programs/kept_program.lua MessageWritten: is
-lua/kept_programs/kept_program.lua OthersWrote: is
+lua/kept_programs/kept_program.lua KeptMessage: discriminator
+lua/kept_programs/kept_program.lua UpToNow: discriminator
+lua/kept_programs/kept_program.lua Fullness: discriminator
+lua/kept_programs/kept_program.lua ProgramEnded: discriminator
+lua/kept_programs/kept_program.lua LostTrack: discriminator
+lua/kept_programs/kept_program.lua MessageWritten: discriminator
+lua/kept_programs/kept_program.lua OthersWrote: discriminator
 lua/kernel/facts.lua Fact: can_read can_write factor unit
 lua/kernel/facts.lua Pattern: pattern length
 lua/kernel/netlink.lua Attribute: name number type node
@@ -2302,17 +2302,17 @@ lua/kernel/netlink.lua Family: name version operations groups sets ask answer
 lua/kernel/yaml.lua Node: text items fields order
 lua/keys/keys.lua Preferred: key shift ctrl alt super
 lua/keys/keys.lua ShortcutRequest: name description preferred
-lua/keys/keys.lua Assigned: is shortcut_request
-lua/keys/keys.lua Pressed: is shortcut_request time
+lua/keys/keys.lua Assigned: discriminator shortcut_request
+lua/keys/keys.lua Pressed: discriminator shortcut_request time
 lua/keys/keys.lua Keys: follow
 lua/language_models/anthropic.lua Options: tools reach key silent_ms effort
 lua/language_models/events.lua Options: tools reach path headers silent_ms
 lua/language_models/events.lua Heard: text ending trouble
-lua/language_models/model.lua Text: is text
-lua/language_models/model.lua Picture: is content_type content
+lua/language_models/model.lua Text: discriminator text
+lua/language_models/model.lua Picture: discriminator content_type content
 lua/language_models/model.lua Message: by parts
 lua/language_models/model.lua Question: messages
-lua/language_models/model.lua End: is why
+lua/language_models/model.lua End: discriminator why
 lua/language_models/model.lua Model: name ask
 lua/language_models/model.lua Answer: text why
 lua/language_models/openai.lua Options: tools reach headers silent_ms base
@@ -2467,11 +2467,11 @@ lua/marks/mark.lua Mark: properties open change take_out
 lua/marks/mark.lua NewMark: thing properties
 lua/marks/mark.lua Shelf: name
 lua/marks/mark.lua Kind: name note find
-lua/marks/things.lua Page: is page
-lua/marks/things.lua Game: is library_name game
-lua/marks/things.lua Mail: is mail
-lua/marks/things.lua Message: is message
-lua/marks/things.lua File: is folder_names file
+lua/marks/things.lua Page: discriminator page
+lua/marks/things.lua Game: discriminator library_name game
+lua/marks/things.lua Mail: discriminator mail
+lua/marks/things.lua Message: discriminator message
+lua/marks/things.lua File: discriminator folder_names file
 lua/media/by_formula.lua Common: frame mixing
 lua/media/copies.lua Copies: tools place folder count
 lua/media/copies.lua Options: tools place folder
@@ -2493,12 +2493,12 @@ lua/media/ffmpeg_saver.lua Kind: format pictures pixels sound texts more
 lua/media/film_live.lua Options: tools memory painter mixer
 lua/media/film_live.lua Wanted: pictures_per_second samples_per_second channels
 lua/media/films.lua Line: at_seconds seconds text
-lua/media/films.lua TextLines: is lines
+lua/media/films.lua TextLines: discriminator lines
 lua/media/films.lua Between: from_seconds to_seconds
-lua/media/films.lua GivenTexts: is read
-lua/media/films.lua TextsInTime: is texts from_seconds
+lua/media/films.lua GivenTexts: discriminator read
+lua/media/films.lua TextsInTime: discriminator texts from_seconds
 lua/media/films.lua TextsPart: texts seconds
-lua/media/films.lua TextSequence: is parts
+lua/media/films.lua TextSequence: discriminator parts
 lua/media/films.lua Track: sound language title
 lua/media/films.lua Subtitles: texts language title
 lua/media/films.lua Chapter: at_seconds title
@@ -2515,19 +2515,19 @@ lua/media/finding.lua SceneChange: at_seconds difference
 lua/media/finding.lua SceneSearch: source least pictures_per_second
 lua/media/finding.lua SceneFinder: name most_off
 lua/media/formula_text.lua Language: number least power
-lua/media/formulas.lua ColorOf: is picture channel
-lua/media/formulas.lua Across: is
-lua/media/formulas.lua Down: is
-lua/media/formulas.lua Seconds: is
-lua/media/formulas.lua Sum: is of
-lua/media/formulas.lua Product: is of
-lua/media/formulas.lua Least: is of
-lua/media/formulas.lua Greatest: is of
-lua/media/formulas.lua Difference: is a b
-lua/media/formulas.lua Quotient: is a b
-lua/media/formulas.lua Power: is base
-lua/media/formulas.lua Sine: is
-lua/media/formulas.lua IfLess: is a b then_
+lua/media/formulas.lua ColorOf: discriminator picture channel
+lua/media/formulas.lua Across: discriminator
+lua/media/formulas.lua Down: discriminator
+lua/media/formulas.lua Seconds: discriminator
+lua/media/formulas.lua Sum: discriminator of
+lua/media/formulas.lua Product: discriminator of
+lua/media/formulas.lua Least: discriminator of
+lua/media/formulas.lua Greatest: discriminator of
+lua/media/formulas.lua Difference: discriminator a b
+lua/media/formulas.lua Quotient: discriminator a b
+lua/media/formulas.lua Power: discriminator base
+lua/media/formulas.lua Sine: discriminator
+lua/media/formulas.lua IfLess: discriminator a b then_
 lua/media/gm_painter.lua Work: inputs arguments
 lua/media/images.lua Frame: left_px top_px width_px height_px
 lua/media/images.lua Image: frame values
@@ -2546,14 +2546,14 @@ lua/media/live.lua Live: pictures sound follow
 lua/media/magick_opener.lua Shown: format width height seconds
 lua/media/magick_painter.lua Work: inputs arguments
 lua/media/matroska.lua Tracks: width_px height_px pictures_per_second bits samples_per_second channels
-lua/media/mixing.lua ToneStep: is samples_per_second first count hz
-lua/media/mixing.lua NoiseStep: is samples_per_second count seed standard_deviation
-lua/media/mixing.lua LouderStep: is samples first times
-lua/media/mixing.lua MixedStep: is all
-lua/media/mixing.lua FilteredStep: is samples kept hz
-lua/media/mixing.lua RearrangedStep: is samples channels
-lua/media/mixing.lua ResampledStep: is samples samples_per_second count from step
-lua/media/mixing.lua StretchedStep: is samples speed count
+lua/media/mixing.lua ToneStep: discriminator samples_per_second first count hz
+lua/media/mixing.lua NoiseStep: discriminator samples_per_second count seed standard_deviation
+lua/media/mixing.lua LouderStep: discriminator samples first times
+lua/media/mixing.lua MixedStep: discriminator all
+lua/media/mixing.lua FilteredStep: discriminator samples kept hz
+lua/media/mixing.lua RearrangedStep: discriminator samples channels
+lua/media/mixing.lua ResampledStep: discriminator samples samples_per_second count from step
+lua/media/mixing.lua StretchedStep: discriminator samples speed count
 lua/media/mixing.lua Mixer: name most_off why_not
 lua/media/opening.lua OpenedPicture: picture icc_profile exif about close
 lua/media/opening.lua PictureOpener: open
@@ -2564,48 +2564,48 @@ lua/media/own_finder.lua -: x1 x2 y1 y2
 lua/media/own_player.lua Options: tools memory painter mixer sound scale
 lua/media/own_player.lua Shown: at image
 lua/media/own_player.lua Chunk: from count samples
-lua/media/painting.lua NoiseStep: is frame seed mean standard_deviation
-lua/media/painting.lua TextStep: is frame text font size_px color left_px baseline_px
-lua/media/painting.lua SvgStep: is frame content
-lua/media/painting.lua BlurredStep: is frame image standard_deviation_px mixing
-lua/media/painting.lua ResizedStep: is frame image kernel mixing
-lua/media/painting.lua MovedStep: is frame image degrees_clockwise right_px down_px mixing
-lua/media/painting.lua CalculatedStep: is frame images red green blue opacity mixing
-lua/media/painting.lua MixedStep: is frame from to share mask mixing
-lua/media/painting.lua LaidStep: is frame below above blend mixing
+lua/media/painting.lua NoiseStep: discriminator frame seed mean standard_deviation
+lua/media/painting.lua TextStep: discriminator frame text font size_px color left_px baseline_px
+lua/media/painting.lua SvgStep: discriminator frame content
+lua/media/painting.lua BlurredStep: discriminator frame image standard_deviation_px mixing
+lua/media/painting.lua ResizedStep: discriminator frame image kernel mixing
+lua/media/painting.lua MovedStep: discriminator frame image degrees_clockwise right_px down_px mixing
+lua/media/painting.lua CalculatedStep: discriminator frame images red green blue opacity mixing
+lua/media/painting.lua MixedStep: discriminator frame from to share mask mixing
+lua/media/painting.lua LaidStep: discriminator frame below above blend mixing
 lua/media/painting.lua Painter: name most_off why_not paint
 lua/media/picture_savers.lua Program: name formats kept decode
 lua/media/pictures.lua PictureSource: width_px height_px seconds read
 lua/media/pictures.lua Font: content
 lua/media/pictures.lua Stop: at color
-lua/media/pictures.lua Given: is source
-lua/media/pictures.lua Plain: is color
-lua/media/pictures.lua Gradient: is shape stops mixing
-lua/media/pictures.lua Noise: is seed mean standard_deviation
-lua/media/pictures.lua Text: is text font size_px color left_px baseline_px
-lua/media/pictures.lua Svg: is content width_px height_px
-lua/media/pictures.lua Framed: is picture left_px top_px width_px height_px
-lua/media/pictures.lua Moved: is picture right_px down_px mixing
-lua/media/pictures.lua Flipped: is picture
-lua/media/pictures.lua Turned: is picture degrees_clockwise mixing
-lua/media/pictures.lua Resized: is picture width_px height_px kernel mixing
-lua/media/pictures.lua Blurred: is picture standard_deviation_px edges mixing
-lua/media/pictures.lua Sharpened: is picture standard_deviation_px amount mixing
-lua/media/pictures.lua Recolored: is picture brightness contrast saturation mixing
-lua/media/pictures.lua Faded: is picture opacity
-lua/media/pictures.lua InTime: is picture from_seconds speed
-lua/media/pictures.lua Laid: is below above blend mixing
-lua/media/pictures.lua Mixed: is from to share mask mixing
+lua/media/pictures.lua Given: discriminator source
+lua/media/pictures.lua Plain: discriminator color
+lua/media/pictures.lua Gradient: discriminator shape stops mixing
+lua/media/pictures.lua Noise: discriminator seed mean standard_deviation
+lua/media/pictures.lua Text: discriminator text font size_px color left_px baseline_px
+lua/media/pictures.lua Svg: discriminator content width_px height_px
+lua/media/pictures.lua Framed: discriminator picture left_px top_px width_px height_px
+lua/media/pictures.lua Moved: discriminator picture right_px down_px mixing
+lua/media/pictures.lua Flipped: discriminator picture
+lua/media/pictures.lua Turned: discriminator picture degrees_clockwise mixing
+lua/media/pictures.lua Resized: discriminator picture width_px height_px kernel mixing
+lua/media/pictures.lua Blurred: discriminator picture standard_deviation_px edges mixing
+lua/media/pictures.lua Sharpened: discriminator picture standard_deviation_px amount mixing
+lua/media/pictures.lua Recolored: discriminator picture brightness contrast saturation mixing
+lua/media/pictures.lua Faded: discriminator picture opacity
+lua/media/pictures.lua InTime: discriminator picture from_seconds speed
+lua/media/pictures.lua Laid: discriminator below above blend mixing
+lua/media/pictures.lua Mixed: discriminator from to share mask mixing
 lua/media/pictures.lua Part: picture seconds
-lua/media/pictures.lua Sequence: is parts
-lua/media/pictures.lua Calculated: is pictures red green blue opacity mixing
+lua/media/pictures.lua Sequence: discriminator parts
+lua/media/pictures.lua Calculated: discriminator pictures red green blue opacity mixing
 lua/media/playing.lua Choice: language title
 lua/media/playing.lua Seen: image lines at_seconds is_playing is_over problem
 lua/media/playing.lua Player: seconds sounds subtitles chapters look play pause go_to step set_volume close
 lua/media/probed.lua Stream: index kind codec seconds language title width height pictures_per_second samples_per_second channels primaries format
 lua/media/probed.lua Facts: streams seconds chapters about
 lua/media/recognizing.lua FilmKind: name ending
-lua/media/recording.lua PictureBits: is pictures
+lua/media/recording.lua PictureBits: discriminator pictures
 lua/media/recording.lua Recording: live folder quality pictures_per_second
 lua/media/recording.lua Recorded: seconds
 lua/media/recording.lua Recorder: name record
@@ -2613,13 +2613,13 @@ lua/media/saved.lua Names: picture sound texts font
 lua/media/saved.lua Things: picture sound texts font
 lua/media/saved.lua Reader: things fail
 lua/media/saving.lua PictureFormat: name ending bits has_opacity can_be_exact can_be_smaller
-lua/media/saving.lua Exact: is
-lua/media/saving.lua AtMost: is bytes
-lua/media/saving.lua Alike: is
+lua/media/saving.lua Exact: discriminator
+lua/media/saving.lua AtMost: discriminator bytes
+lua/media/saving.lua Alike: discriminator
 lua/media/saving.lua PictureToSave: image format quality about exif icc_profile
 lua/media/saving.lua PictureSaver: name formats save
 lua/media/saving.lua FilmFormat: name ending has_opacity can_be_exact can_be_smaller
-lua/media/saving.lua BitsPerSecond: is pictures
+lua/media/saving.lua BitsPerSecond: discriminator pictures
 lua/media/saving.lua FilmToSave: film to format quality pictures_per_second samples_per_second channels
 lua/media/saving.lua FilmSaver: name formats save
 lua/media/saving.lua FileToCut: file to from_seconds to_seconds
@@ -2629,25 +2629,25 @@ lua/media/saving.lua FilmCutter: name formats cut join
 lua/media/sounds.lua Samples: samples_per_second channels count values
 lua/media/sounds.lua Stretch: first count
 lua/media/sounds.lua SoundSource: channels samples_per_second seconds read
-lua/media/sounds.lua Given: is source
-lua/media/sounds.lua Silence: is
-lua/media/sounds.lua Tone: is hz
-lua/media/sounds.lua Noise: is seed standard_deviation
-lua/media/sounds.lua Louder: is sound times
-lua/media/sounds.lua Mixed: is sounds
-lua/media/sounds.lua Filtered: is sound kept hz
-lua/media/sounds.lua InTime: is sound from_seconds speed
-lua/media/sounds.lua Stretched: is sound speed
+lua/media/sounds.lua Given: discriminator source
+lua/media/sounds.lua Silence: discriminator
+lua/media/sounds.lua Tone: discriminator hz
+lua/media/sounds.lua Noise: discriminator seed standard_deviation
+lua/media/sounds.lua Louder: discriminator sound times
+lua/media/sounds.lua Mixed: discriminator sounds
+lua/media/sounds.lua Filtered: discriminator sound kept hz
+lua/media/sounds.lua InTime: discriminator sound from_seconds speed
+lua/media/sounds.lua Stretched: discriminator sound speed
 lua/media/sounds.lua Part: sound seconds
-lua/media/sounds.lua Sequence: is parts
-lua/media/sounds.lua Rearranged: is sound channels
+lua/media/sounds.lua Sequence: discriminator parts
+lua/media/sounds.lua Rearranged: discriminator sound channels
 lua/media/values.lua Point: at_seconds value
-lua/media/values.lua Moving: is points
-lua/media/vips_painter.lua Operation: is name settings from all
-lua/media/vips_painter.lua Given: is image
-lua/media/vips_painter.lua Mask: is weights
-lua/media/vips_painter.lua Bilinear: is
-lua/media/vips_painter.lua Drawn: is content width_px height_px
+lua/media/values.lua Moving: discriminator points
+lua/media/vips_painter.lua Operation: discriminator name settings from all
+lua/media/vips_painter.lua Given: discriminator image
+lua/media/vips_painter.lua Mask: discriminator weights
+lua/media/vips_painter.lua Bilinear: discriminator
+lua/media/vips_painter.lua Drawn: discriminator content width_px height_px
 lua/media/vips_painter.lua Setting: name value
 lua/media/vips_painter.lua Stopping: is_stopped number
 lua/media/wav.lua Options: tools memory mixer
@@ -2701,17 +2701,17 @@ lua/model/scene.lua Node: name parent children matrix pose weights
 lua/model/scene.lua Image: name type buffer at size file
 lua/model/scene.lua Texture: image set wrap_u wrap_v magnify minify between_levels offset rotation scale
 lua/model/scene.lua Material: name base_color alpha_mode alpha_cutoff is_double_sided is_unlit
-lua/model/scene.lua Perspective: kind name near far
-lua/model/scene.lua Orthographic: kind name near far
+lua/model/scene.lua Perspective: discriminator name near far
+lua/model/scene.lua Orthographic: discriminator name near far
 lua/model/scene.lua Skin: name root
 lua/model/scene.lua Channel: node path times values
 lua/model/scene.lua Animation: name channels
 lua/model/scene.lua SceneWarning: text count is_minor
 lua/model/scene.lua Place: name roots
 lua/model/scene.lua Scene: nodes roots places images cameras buffers lacks front
-lua/model/scene.lua More: is
-lua/model/scene.lua Sound: is least most boxes sizes
-lua/model/scene.lua Damaged: is why
+lua/model/scene.lua More: discriminator
+lua/model/scene.lua Sound: discriminator least most boxes sizes
+lua/model/scene.lua Damaged: discriminator why
 lua/model/sent.lua Accessor: byte_offset stride component_type component_count is_normalized
 lua/model/sent.lua Part: mode count indices position normal color uv vertex_end index_end base_color alpha_mode alpha_cutoff is_double_sided is_unlit image wrap_u wrap_v uv_transform magnify minify between_levels
 lua/model/sent.lua Draw: primitive_index matrix is_mirrored
@@ -2738,14 +2738,14 @@ lua/money/statements.lua Table: separator columns account currency
 lua/money/statements.lua -: name value
 lua/nearby/bluez.lua Going: tell ended stop
 lua/nearby/kde_connect.lua Known: path own
-lua/nearby/nearby_device.lua Paired: is
-lua/nearby/nearby_device.lua Compare: is code go_on
-lua/nearby/nearby_device.lua TypeThere: is code go_on
-lua/nearby/nearby_device.lua TypeHere: is go_on
+lua/nearby/nearby_device.lua Paired: discriminator
+lua/nearby/nearby_device.lua Compare: discriminator code go_on
+lua/nearby/nearby_device.lua TypeThere: discriminator code go_on
+lua/nearby/nearby_device.lua TypeHere: discriminator go_on
 lua/nearby/nearby_device.lua NearbyDevice: name what charge pair connect disconnect forget
 lua/nearby/nearby_device.lua Radio: find_whether_on change
 lua/nearby/nearby_device.lua NearbyDevices: list look_around radio
-lua/net/abnf.lua Node: is nodes node least most name text is_exact from to others
+lua/net/abnf.lua Node: discriminator nodes node least most name text is_exact from to others
 lua/net/abnf.lua Grammar: rules called order
 lua/net/abnf.lua Kind: type read write find
 lua/net/abnf.lua Options: values whole words
@@ -2778,7 +2778,7 @@ lua/net/graphql.lua Schema: service_description asked outputs
 lua/net/graphql.lua Options: headers depth
 lua/net/http.lua Request: method target headers body silent_ms
 lua/net/http.lua Head: status reason headers
-lua/net/http.lua Ending: is error_message
+lua/net/http.lua Ending: discriminator error_message
 lua/net/http.lua Hearing: head body on_ended
 lua/net/http.lua Decoder: push finish
 lua/net/http.lua HttpClientDependencies: now_ms schedule decoder
@@ -2807,17 +2807,17 @@ lua/net/modules.lua Known: text name
 lua/net/network.lua NetworkClientDependencies: random
 lua/net/network.lua Network: create_tcp_connector secure program dependencies
 lua/net/openapi.lua Base: url about
-lua/net/openapi.lua Key: name is called about
+lua/net/openapi.lua Key: name discriminator called about
 lua/net/openapi.lua Read: service_description routes bases keys
 lua/net/packets.lua Field: type name flag
 lua/net/packets.lua Fields: all each
 lua/net/packets.lua Description: numbers after
 lua/net/packets.lua Other: type write take
 lua/net/rnc.lua Start: space name type
-lua/net/rnc.lua Token: is text
-lua/net/rnc.lua Pattern: is mark text nodes
+lua/net/rnc.lua Token: discriminator text
+lua/net/rnc.lua Pattern: discriminator mark text nodes
 lua/net/rnc.lua Found: fields texts is_open
-lua/net/routes.lua Place: field name is style media
+lua/net/routes.lua Place: field name discriminator style media
 lua/net/routes.lua XmlName: name space
 lua/net/routes.lua Body: field media type xml write
 lua/net/routes.lua Reply: status media type field headers inside
@@ -2834,20 +2834,20 @@ lua/net/schema.lua Gap: place what
 lua/net/schema.lua Among: address unchecked
 lua/net/service.lua Operation: name about takes gives is_old
 lua/net/service.lua Service: name description operations names gaps
-lua/net/service.lua Answer: is value notes more
-lua/net/service.lua Refused: is code error_message value
-lua/net/service.lua NotNow: is error_message
-lua/net/service.lua Unclear: is error_message
-lua/net/service.lua Broken: is error_message
-lua/net/service.lua Wrong: is problems
-lua/net/service.lua Stopped: is
+lua/net/service.lua Answer: discriminator value notes more
+lua/net/service.lua Refused: discriminator code error_message value
+lua/net/service.lua NotNow: discriminator error_message
+lua/net/service.lua Unclear: discriminator error_message
+lua/net/service.lua Broken: discriminator error_message
+lua/net/service.lua Wrong: discriminator problems
+lua/net/service.lua Stopped: discriminator
 lua/net/service.lua Hearing: on_ended progress
-lua/net/service.lua There: is
-lua/net/service.lua Away: is error_message again_ms
-lua/net/service.lua Changed: is value
+lua/net/service.lua There: discriminator
+lua/net/service.lua Away: discriminator error_message again_ms
+lua/net/service.lua Changed: discriminator value
 lua/net/service.lua Connection: service_description call follow close
 lua/net/sftp.lua ProtocolDescription: service_description description others answers
-lua/net/sftp.lua Reply: is values
+lua/net/sftp.lua Reply: discriminator values
 lua/net/sftp.lua Question: name next
 lua/net/sftp.lua Session: ask can close
 lua/net/sftp.lua Job: session arguments hearing ended is_over
@@ -2861,17 +2861,17 @@ lua/net/streams.lua Connector: name open
 lua/net/streams.lua Hearing: on_ended
 lua/net/tls.lua Trust: library memory certificates
 lua/net/tls.lua EventLoop: schedule now_ms
-lua/net/types.lua Text: is format choices pattern
-lua/net/types.lua Amount: is format choices
-lua/net/types.lua Truth: is
-lua/net/types.lua Nothing: is
-lua/net/types.lua Bytes: is format
-lua/net/types.lua Items: is element_type
-lua/net/types.lua Record: is fields
-lua/net/types.lua Either: is types
-lua/net/types.lua All: is types
-lua/net/types.lua Named: is name
-lua/net/types.lua Anything: is why
+lua/net/types.lua Text: discriminator format choices pattern
+lua/net/types.lua Amount: discriminator format choices
+lua/net/types.lua Truth: discriminator
+lua/net/types.lua Nothing: discriminator
+lua/net/types.lua Bytes: discriminator format
+lua/net/types.lua Items: discriminator element_type
+lua/net/types.lua Record: discriminator fields
+lua/net/types.lua Either: discriminator types
+lua/net/types.lua All: discriminator types
+lua/net/types.lua Named: discriminator name
+lua/net/types.lua Anything: discriminator why
 lua/net/types.lua Xml: name space item
 lua/net/types.lua Field: name data_type is_required description xml
 lua/net/visiting.lua UrlFetcherDependencies: unix_time
@@ -2881,11 +2881,11 @@ lua/net/visiting.lua Hearing: head body on_ended
 lua/net/visiting.lua Fetched: address content_type content
 lua/net/visiting.lua Visitor: ask fetch
 lua/net/visiting.lua Cookie: name value host path
-lua/net/xml.lua Text: is text
-lua/net/xml.lua Inner: is element
+lua/net/xml.lua Text: discriminator text
+lua/net/xml.lua Inner: discriminator element
 lua/net/xml.lua Element: name space attributes nodes
-lua/networks/network.lua InIt: is
-lua/networks/network.lua NeedsPassword: is is_first go_on
+lua/networks/network.lua InIt: discriminator
+lua/networks/network.lua NeedsPassword: discriminator is_first go_on
 lua/networks/network.lua Network: name is_known strength protection join leave forget
 lua/networks/network.lua Radio: find_whether_on change
 lua/networks/network.lua Networks: list look_around radio follow
@@ -2915,16 +2915,16 @@ lua/notes/keeping.lua Wrote: key content
 lua/notes/keeping.lua Keeping: list find_one write add_file follow
 lua/notes/keeping.lua RawLink: block from_byte to_byte property_name is_embedded address from_source to_source
 lua/notes/keeping.lua RawTask: block title due priority labels is_done done_at_unix_seconds from_source to_source
-lua/notes/keeping.lua Doing: is changes
+lua/notes/keeping.lua Doing: discriminator changes
 lua/notes/keeping.lua Read: title properties day document reading links sayings tasks board
 lua/notes/keeping.lua Head: key content read
 lua/notes/keeping.lua Index: heads by_key called files places leading
 lua/notes/keeping.lua Leading: head number
-lua/notes/keeping.lua MeansNote: is key part
-lua/notes/keeping.lua MeansFile: is key
-lua/notes/keeping.lua MeansAddress: is address
-lua/notes/keeping.lua MeansNothing: is title
-lua/notes/keeping.lua MeansUnknown: is why
+lua/notes/keeping.lua MeansNote: discriminator key part
+lua/notes/keeping.lua MeansFile: discriminator key
+lua/notes/keeping.lua MeansAddress: discriminator address
+lua/notes/keeping.lua MeansNothing: discriminator title
+lua/notes/keeping.lua MeansUnknown: discriminator why
 lua/notes/keeping.lua Placed: key content
 lua/notes/keeping.lua NewText: title day text properties board
 lua/notes/keeping.lua Notation: read meaning link set add has_days say
@@ -2954,31 +2954,31 @@ lua/notes/notebook.lua Note: key title properties day read
 lua/notes/notebook.lua Saying: block properties
 lua/notes/notebook.lua TaskThere: block task
 lua/notes/notebook.lua Page: note document links sayings tasks board
-lua/notes/notebook.lua ToNote: is part open
-lua/notes/notebook.lua ToFile: is file
-lua/notes/notebook.lua ToAddress: is address
-lua/notes/notebook.lua ToNothing: is title
-lua/notes/notebook.lua ToUnknown: is why
+lua/notes/notebook.lua ToNote: discriminator part open
+lua/notes/notebook.lua ToFile: discriminator file
+lua/notes/notebook.lua ToAddress: discriminator address
+lua/notes/notebook.lua ToNothing: discriminator title
+lua/notes/notebook.lua ToUnknown: discriminator why
 lua/notes/notebook.lua Link: block from_byte to_byte property_name is_embedded to
 lua/notes/notebook.lua Spot: page block
 lua/notes/notebook.lua Reference: page link
-lua/notes/notebook.lua GoalNote: is page block
-lua/notes/notebook.lua NewNote: is title day blocks properties board links
-lua/notes/notebook.lua GoalNew: is note block
+lua/notes/notebook.lua GoalNote: discriminator page block
+lua/notes/notebook.lua NewNote: discriminator title day blocks properties board links
+lua/notes/notebook.lua GoalNew: discriminator note block
 lua/notes/notebook.lua NewNoteLink: block from_byte to_byte is_embedded to
-lua/notes/notebook.lua NewBoard: is page board
-lua/notes/notebook.lua NewContent: is page document
-lua/notes/notebook.lua NewTitle: is note title
-lua/notes/notebook.lua NewProperties: is note taken put
-lua/notes/notebook.lua NewHeading: is page block text
-lua/notes/notebook.lua NewSayings: is page block taken put
-lua/notes/notebook.lua NewLink: is page block from_byte to_byte is_embedded to
-lua/notes/notebook.lua Removal: is note
+lua/notes/notebook.lua NewBoard: discriminator page board
+lua/notes/notebook.lua NewContent: discriminator page document
+lua/notes/notebook.lua NewTitle: discriminator note title
+lua/notes/notebook.lua NewProperties: discriminator note taken put
+lua/notes/notebook.lua NewHeading: discriminator page block text
+lua/notes/notebook.lua NewSayings: discriminator page block taken put
+lua/notes/notebook.lua NewLink: discriminator page block from_byte to_byte is_embedded to
+lua/notes/notebook.lua Removal: discriminator note
 lua/notes/notebook.lua Changed: notes count_others losses undo
 lua/notes/notebook.lua Foreseen: pages count_others losses
-lua/notes/notebook.lua NoteAdded: is note
-lua/notes/notebook.lua NoteChanged: is note
-lua/notes/notebook.lua NoteRemoved: is note
+lua/notes/notebook.lua NoteAdded: discriminator note
+lua/notes/notebook.lua NoteChanged: discriminator note
+lua/notes/notebook.lua NoteRemoved: discriminator note
 lua/notes/notebook.lua Notebook: find_one name change add_file follow_changes
 lua/notes/notion.lua Options: tools clock name connection poll_ms unfinished
 lua/notes/obsidian.lua HeadingThere: level text block
@@ -2995,17 +2995,17 @@ lua/notes/own.lua Texts: parts own take_tag
 lua/notifications/desktop_notices.lua Tools: unix_time
 lua/notifications/desktop_notices.lua Shown: notice keys
 lua/notifications/notices.lua Notice: sender_name title text urgency answers sent_at_unix_seconds choose is_same_as
-lua/notifications/notices.lua Came: is notice
-lua/notifications/notices.lua ChangedNotice: is notice
-lua/notifications/notices.lua TakenBack: is notice
-lua/notifications/notices.lua SeenElsewhere: is notice
+lua/notifications/notices.lua Came: discriminator notice
+lua/notifications/notices.lua ChangedNotice: discriminator notice
+lua/notifications/notices.lua TakenBack: discriminator notice
+lua/notifications/notices.lua SeenElsewhere: discriminator notice
 lua/notifications/notices.lua Notices: follow
 lua/notifications/notifier.lua Notification: title text urgency answers
-lua/notifications/notifier.lua Chosen: is
-lua/notifications/notifier.lua Opened: is
-lua/notifications/notifier.lua Dismissed: is
-lua/notifications/notifier.lua Expired: is
-lua/notifications/notifier.lua HandedOn: is
+lua/notifications/notifier.lua Chosen: discriminator
+lua/notifications/notifier.lua Opened: discriminator
+lua/notifications/notifier.lua Dismissed: discriminator
+lua/notifications/notifier.lua Expired: discriminator
+lua/notifications/notifier.lua HandedOn: discriminator
 lua/notifications/ntfy.lua Tools: unix_time
 lua/notifications/ntfy.lua Topic: path name token
 lua/pages/asking.lua Options: program place environment
@@ -3014,16 +3014,16 @@ lua/pages/asking.lua Asked: ask stop
 lua/pages/borrowed.lua Screen: w h density
 lua/pages/borrowed.lua Options: when load runs_scripts name screen is_dark text_px follow
 lua/pages/boxes.lua Marker: text symbol style
-lua/pages/boxes.lua Replaced: is kind element label
-lua/pages/boxes.lua Blocks: is all
-lua/pages/boxes.lua Lines: is pieces number
+lua/pages/boxes.lua Replaced: discriminator kind element label
+lua/pages/boxes.lua Blocks: discriminator all
+lua/pages/boxes.lua Lines: discriminator pieces number
 lua/pages/boxes.lua Cell: box columns rows
 lua/pages/boxes.lua Row: style element cells
 lua/pages/boxes.lua Group: style element rows what
 lua/pages/boxes.lua Column: style span group
-lua/pages/boxes.lua Table: is columns groups
+lua/pages/boxes.lua Table: discriminator columns groups
 lua/pages/boxes.lua Box: style element is_own what marker
-lua/pages/boxes.lua AtomPiece: is style element box
+lua/pages/boxes.lua AtomPiece: discriminator style element box
 lua/pages/boxes.lua Text: box lines
 lua/pages/boxes.lua Tree: root texts
 lua/pages/boxes.lua Options: is_open
@@ -3034,8 +3034,8 @@ lua/pages/chromium.lua Options: tools program place png arguments
 lua/pages/coloring.lua Known: tree
 lua/pages/css.lua Word: text number unit from to is_whole
 lua/pages/css.lua Declaration: name is_important from to
-lua/pages/css.lua StyleRule: is prelude declarations rules from
-lua/pages/css.lua AtRule: is name prelude rules declarations from to
+lua/pages/css.lua StyleRule: discriminator prelude declarations rules from
+lua/pages/css.lua AtRule: discriminator name prelude rules declarations from to
 lua/pages/css.lua Sheet: rules text from
 lua/pages/engine.lua Loaded: content media_type
 lua/pages/engine.lua Size: w h scale is_dark
@@ -3049,8 +3049,8 @@ lua/pages/engine.lua Spoken: role name value level is_focused box nodes
 lua/pages/engine.lua Found: count at said
 lua/pages/engine.lua View: resize point key type find copy select_all read press show place go close
 lua/pages/engine.lua Engine: name open
-lua/pages/facts.lua SaidText: is name text
-lua/pages/facts.lua SaidThing: is name
+lua/pages/facts.lua SaidText: discriminator name text
+lua/pages/facts.lua SaidThing: discriminator name
 lua/pages/facts.lua StructuredDataItem: kinds properties
 lua/pages/fetched.lua Options: tools visitor read most_bytes
 lua/pages/following.lua Read: source losses
@@ -3065,16 +3065,16 @@ lua/pages/formulas/font.lua Parts: list italics overlap
 lua/pages/formulas/laid.lua Options: fonts size is_display
 lua/pages/formulas/laid.lua Placed: element x y w ascent descent
 lua/pages/formulas/laid.lua Laid: w ascent descent draw text places
-lua/pages/formulas/laid.lua Word: is layout x y color
-lua/pages/formulas/laid.lua Bar: is x y w h color
+lua/pages/formulas/laid.lua Word: discriminator layout x y color
+lua/pages/formulas/laid.lua Bar: discriminator x y w h color
 lua/pages/formulas/laid.lua Glyph: gid x y across down
-lua/pages/formulas/laid.lua Glyphs: is face list x y color
-lua/pages/formulas/laid.lua Lines: is points t color
+lua/pages/formulas/laid.lua Glyphs: discriminator face list x y color
+lua/pages/formulas/laid.lua Lines: discriminator points t color
 lua/pages/formulas/laid.lua Box: w ascent descent italics pieces inner element color
 lua/pages/formulas/laid.lua Inner: box x y
 lua/pages/formulas/laid.lua Style: size depth is_display is_hidden color
-lua/pages/formulas/laid.lua Upright: is ascent descent
-lua/pages/formulas/laid.lua Across: is w
+lua/pages/formulas/laid.lua Upright: discriminator ascent descent
+lua/pages/formulas/laid.lua Across: discriminator w
 lua/pages/formulas/laid.lua Operator: element text cp is_stretchy is_symmetric is_large has_movable_limits is_across left right
 lua/pages/formulas/laid.lua Stretched: list advance ascent descent italics
 lua/pages/formulas/laid.lua Work: options face metrics units cores sizes deep
@@ -3103,11 +3103,11 @@ lua/pages/html_tree.lua Format: element name key
 lua/pages/in_browser.lua Options: tools connection read
 lua/pages/inline.lua Size: w h baseline
 lua/pages/inline.lua Atom: widths lay
-lua/pages/inline.lua TextPiece: is text style element is_opaque
-lua/pages/inline.lua OpenPiece: is style element is_start
-lua/pages/inline.lua ClosePiece: is is_end
-lua/pages/inline.lua AtomPiece: is style element atom
-lua/pages/inline.lua BreakPiece: is element
+lua/pages/inline.lua TextPiece: discriminator text style element is_opaque
+lua/pages/inline.lua OpenPiece: discriminator style element is_start
+lua/pages/inline.lua ClosePiece: discriminator is_end
+lua/pages/inline.lua AtomPiece: discriminator style element atom
+lua/pages/inline.lua BreakPiece: discriminator element
 lua/pages/inline.lua Options: fonts is_old language
 lua/pages/inline.lua InlineBox: id style element outer is_start is_end font size
 lua/pages/inline.lua Span: style box atom element font size meets is_mark is_opaque language
@@ -3142,7 +3142,7 @@ lua/pages/outside.lua Report: items pointed wanted
 lua/pages/outside.lua Options: setting
 lua/pages/page.lua Link: text address relation open
 lua/pages/page.lua Choice: text value
-lua/pages/page.lua Field: is name label value choices is_required is_chosen
+lua/pages/page.lua Field: discriminator name label value choices is_required is_chosen
 lua/pages/page.lua Answer: field values
 lua/pages/page.lua Form: name fields button
 lua/pages/page.lua Feed: title address
@@ -3159,18 +3159,18 @@ lua/pages/part.lua Arranged: of made
 lua/pages/part.lua Cell: name is_heading x y w h
 lua/pages/part.lua Row: cells x y w h
 lua/pages/part.lua Area: x y w h
-lua/pages/placed.lua LinesIn: is laid number atoms
-lua/pages/placed.lua Thing: is kind element label
-lua/pages/placed.lua Symbol: is name
+lua/pages/placed.lua LinesIn: discriminator laid number atoms
+lua/pages/placed.lua Thing: discriminator kind element label
+lua/pages/placed.lua Symbol: discriminator name
 lua/pages/placed.lua Line: x y w h edge color is_across
-lua/pages/placed.lua Rules: is lines
+lua/pages/placed.lua Rules: discriminator lines
 lua/pages/placed.lua Placed: x y w h style element content children is_cut opacity first last is_visible
 lua/pages/placed.lua Edges: top right bottom left
 lua/pages/properties.lua Edge: width style color
 lua/pages/properties.lua Corner: across down
 lua/pages/properties.lua Shadow: x y blur spread color is_inside
 lua/pages/properties.lua Decoration: line style color size offset
-lua/pages/properties.lua Piece: is text
+lua/pages/properties.lua Piece: discriminator text
 lua/pages/properties.lua Style: display is_rtl width height least_w most_w least_h most_h color background families weight is_italic align indent transform tab raised is_collapsed spacing_x spacing_y is_visible opacity shadows pieces canvas float clear is_moved
 lua/pages/properties.lua Making: style parent w h is_dark zero text_px density is_old
 lua/pages/properties.lua Said: name set
@@ -3179,18 +3179,18 @@ lua/pages/properties.lua Cast: sums color is_inside
 lua/pages/properties.lua Short: names read has_more
 lua/pages/reading.lua SeenLink: text address relation
 lua/pages/reading.lua Pair: name value is_hidden
-lua/pages/reading.lua FormPart: is field
-lua/pages/reading.lua Fixed: is pair
+lua/pages/reading.lua FormPart: discriminator field
+lua/pages/reading.lua Fixed: discriminator pair
 lua/pages/reading.lua SeenForm: at name button method address media fields parts
 lua/pages/reading.lua Seen: title language text links feeds facts forms
-lua/pages/selectors.lua IdPart: is name
-lua/pages/selectors.lua ClassPart: is name
-lua/pages/selectors.lua NamePart: is name
-lua/pages/selectors.lua AttributePart: is name op value
-lua/pages/selectors.lua NthPart: is step first
-lua/pages/selectors.lua AnyPart: is of is_not
-lua/pages/selectors.lua StatePart: is name
-lua/pages/selectors.lua UnknownPart: is text
+lua/pages/selectors.lua IdPart: discriminator name
+lua/pages/selectors.lua ClassPart: discriminator name
+lua/pages/selectors.lua NamePart: discriminator name
+lua/pages/selectors.lua AttributePart: discriminator name op value
+lua/pages/selectors.lua NthPart: discriminator step first
+lua/pages/selectors.lua AnyPart: discriminator of is_not
+lua/pages/selectors.lua StatePart: discriminator name
+lua/pages/selectors.lua UnknownPart: discriminator text
 lua/pages/selectors.lua Step: before parts
 lua/pages/selectors.lua Selector: steps of text
 lua/pages/steering.lua Request: address is_going answer
@@ -3203,9 +3203,9 @@ lua/pages/styles.lua Place: sheet line from_byte
 lua/pages/styles.lua Mark: id what why place
 lua/pages/styles.lua Pending: name words
 lua/pages/styles.lua Prepared: id said is_important place text
-lua/pages/styles.lua Unknown: is text
-lua/pages/styles.lua Asked: is words
-lua/pages/styles.lua Supported: is words
+lua/pages/styles.lua Unknown: discriminator text
+lua/pages/styles.lua Asked: discriminator words
+lua/pages/styles.lua Supported: discriminator words
 lua/pages/styles.lua Flat: id selector declarations conditions tier
 lua/pages/styles.lua Face: family addresses mark
 lua/pages/styles.lua Sheets: page rules marks faces missing is_old count
@@ -3224,15 +3224,15 @@ lua/pages/tables.lua Track: is_begun gap least most percent is_fixed column
 lua/pages/tables.lua RowAt: row group is_first is_last
 lua/pages/tables.lua Grid: spots rows tracks across down border spacing_x spacing_y least most
 lua/pages/tables.lua Held: spot inside w h baseline
-lua/pages/tree.lua Element: is name kind attributes nodes parent index from_byte
-lua/pages/tree.lua Text: is text parent index
+lua/pages/tree.lua Element: discriminator name kind attributes nodes parent index from_byte
+lua/pages/tree.lua Text: discriminator text parent index
 lua/pages/tree.lua Page: root
 lua/pages/values.lua Length: px percent
 lua/pages/values.lua Scale: font root w h zero
 lua/pages/values.lua Color: system
 lua/pages/values.lua Kinds: percent negative number
-lua/pages/viewing.lua PageSource: is html
-lua/pages/viewing.lua DocumentSource: is document
+lua/pages/viewing.lua PageSource: discriminator html
+lua/pages/viewing.lua DocumentSource: discriminator document
 lua/pages/viewing.lua Loaded: content
 lua/pages/viewing.lua Highlight: marks color
 lua/pages/viewing.lua Heading: level name id
@@ -3304,9 +3304,9 @@ lua/people/people.lua Picture: content_type content
 lua/people/people.lua Person: key name nicknames organization position mail_addresses phone_numbers postal_addresses links birthday notes labels read_picture change remove
 lua/people/people.lua PersonChanges: name nicknames organization position mail_addresses phone_numbers postal_addresses links birthday notes labels picture
 lua/people/people.lua NewPerson: name nicknames organization position mail_addresses phone_numbers postal_addresses links birthday notes labels picture
-lua/people/people.lua PersonAdded: is person
-lua/people/people.lua PersonChanged: is person
-lua/people/people.lua PersonRemoved: is person
+lua/people/people.lua PersonAdded: discriminator person
+lua/people/people.lua PersonChanged: discriminator person
+lua/people/people.lua PersonRemoved: discriminator person
 lua/people/people.lua AddressBook: name list_people find_one follow_changes
 lua/picture/colors.lua Change: matrix out is_gray known
 lua/picture/crop_file.lua Other: name steps usual is_moving has_alpha keeps
@@ -3455,7 +3455,7 @@ lua/places/place.lua Ways: by
 lua/places/place.lua Hour: at_unix_seconds
 lua/places/place.lua Forecast: made_by hours
 lua/plans/generations.lua Generation: number made_at_unix_seconds is_current
-lua/plans/plan.lua Change: is label
+lua/plans/plan.lua Change: discriminator label
 lua/plans/plan.lua IrreversibleLoss: lost_item_description reason
 lua/plans/plan.lua Plan: changes losses unknowns download_bytes
 lua/plans/plan.lua Snapshot: name made_at_unix_seconds is_current
@@ -3490,7 +3490,7 @@ lua/programs/program_source.lua Available: name version about
 lua/programs/program_source.lua ProgramSource: search list_earlier
 lua/programs/whole_run.lua How: has_side_effects network
 lua/programs/whole_run.lua Whole: code output
-lua/readings/reading.lua Answer: is text secondary_text
+lua/readings/reading.lua Answer: discriminator text secondary_text
 lua/readings/reading.lua AnswerProvider: read
 lua/readings/units.lua Unit: kind by offset shown
 lua/repositories/folder_state.lua BranchStatus: branch version
@@ -3509,7 +3509,7 @@ lua/repositories/git_folder_state.lua Options: files start
 lua/repositories/git_folder_state.lua Found: root own common
 lua/repositories/git_login.lua Ssh: path
 lua/repositories/git_objects.lua Source: read list
-lua/repositories/git_objects.lua Found: is id bytes why
+lua/repositories/git_objects.lua Found: discriminator id bytes why
 lua/repositories/git_objects.lua Object: kind bytes
 lua/repositories/git_objects.lua Pack: name count
 lua/repositories/git_objects_work.lua System: film shared_memory memory
@@ -3533,7 +3533,7 @@ lua/repositories/keeping.lua Sources: list add remove get send
 lua/repositories/keeping.lua Program: log unsaved files content check restore save save_parts has_lines lines take_in undo names branches sources
 lua/repositories/keeping.lua Options: runner folder is_seen_by_others
 lua/repositories/pijul.lua Options: tools program place folder identity environment
-lua/repositories/pijul.lua Entry: is content
+lua/repositories/pijul.lua Entry: discriminator content
 lua/repositories/pijul.lua Logged: hash state found is_first
 lua/repositories/pijul.lua Status: path what
 lua/repositories/pijul.lua Statuses: channel changes is_new
@@ -3548,13 +3548,13 @@ lua/repositories/repository.lua SomeToSave: description changes
 lua/repositories/repository.lua PartToSave: change content
 lua/repositories/repository.lua PartsToSave: description parts
 lua/repositories/repository.lua Conflict: path before ours theirs settle
-lua/repositories/repository.lua Conflicted: is conflicts finish give_up
-lua/repositories/repository.lua MergedVersion: is version
-lua/repositories/repository.lua NothingNew: is
+lua/repositories/repository.lua Conflicted: discriminator conflicts finish give_up
+lua/repositories/repository.lua MergedVersion: discriminator version
+lua/repositories/repository.lua NothingNew: discriminator
 lua/repositories/repository.lua Branch: name is_current list_versions merge remove
 lua/repositories/repository.lua Branches: list add
-lua/repositories/repository.lua GotAll: is
-lua/repositories/repository.lua NeedsLogin: is go_on
+lua/repositories/repository.lua GotAll: discriminator
+lua/repositories/repository.lua NeedsLogin: discriminator go_on
 lua/repositories/repository.lua Source: name address remove
 lua/repositories/repository.lua NewSource: name address
 lua/repositories/repository.lua Sources: list add
@@ -3568,11 +3568,11 @@ lua/repositories/svn.lua Info: root at revision
 lua/repositories/svn.lua Status: path what
 lua/repositories/svn.lua Clash: left
 lua/repositories/svn.lua Logged: found revision
-lua/results.lua Success: is value
-lua/results.lua Failed: is error_message
-lua/results.lua Unavailable: is error_message
-lua/results.lua UnknownOutcome: is error_message
-lua/results.lua Canceled: is
+lua/results.lua Success: discriminator value
+lua/results.lua Failed: discriminator error_message
+lua/results.lua Unavailable: discriminator error_message
+lua/results.lua UnknownOutcome: discriminator error_message
+lua/results.lua Canceled: discriminator
 lua/results.lua Progress: total unit
 lua/results.lua Operation: cancel
 lua/results.lua DataLoss: lost_item_description content reason since_unix_seconds
@@ -3607,8 +3607,8 @@ lua/running/systemd_units.lua UnitAndServiceProperties: unit service
 lua/schedules/cron_tasks.lua Options: tools folder name user_name zone place log
 lua/schedules/cron_tasks.lua Line: text index
 lua/schedules/cron_tasks.lua -: code at
-lua/schedules/cron_times.lua Fixed: is minutes hours days months weekdays
-lua/schedules/cron_times.lua Unsaid: is why
+lua/schedules/cron_times.lua Fixed: discriminator minutes hours days months weekdays
+lua/schedules/cron_times.lua Unsaid: discriminator why
 lua/schedules/listed_services.lua ScopedServiceSource: scope source
 lua/schedules/listed_services.lua Options: event_loop sources
 lua/schedules/listed_services.lua Known: from row
@@ -3618,8 +3618,8 @@ lua/schedules/local_times.lua Zone: offset_seconds seconds
 lua/schedules/local_times.lua Change: at offset
 lua/schedules/runit_services.lua EventLoopWithUnixTime: unix_time
 lua/schedules/runit_services.lua Options: event_loop program folder
-lua/schedules/service.lua Counted: is count
-lua/schedules/service.lua Uncounted: is
+lua/schedules/service.lua Counted: discriminator count
+lua/schedules/service.lua Uncounted: discriminator
 lua/schedules/service.lua ServiceState: is_now why since_unix_seconds failures
 lua/schedules/service.lua AtStart: change
 lua/schedules/service.lua Service: name about find_state start stop restart follow
@@ -3638,12 +3638,12 @@ lua/schedules/task.lua Span: from_unix_seconds to_unix_seconds
 lua/schedules/task.lua Holding: is_held hold let_go
 lua/schedules/task.lua Task: name about times list_due holding
 lua/schedules/task.lua Tasks: list
-lua/schedules/task.lua WentWell: is last
-lua/schedules/task.lua Failed: is failures unknown
-lua/schedules/task.lua Unknown: is runs
-lua/schedules/task.lua NoneMissed: is
-lua/schedules/task.lua SomeMissed: is due unknown
-lua/schedules/task.lua MissedUnknown: is due
+lua/schedules/task.lua WentWell: discriminator last
+lua/schedules/task.lua Failed: discriminator failures unknown
+lua/schedules/task.lua Unknown: discriminator runs
+lua/schedules/task.lua NoneMissed: discriminator
+lua/schedules/task.lua SomeMissed: discriminator due unknown
+lua/schedules/task.lua MissedUnknown: discriminator due
 lua/screens/cable_lights.lua Cable: plug_name screen_name bus
 lua/screens/cable_lights.lua Level: now most
 lua/screens/capturing.lua ScreenRectangle: x y w h
@@ -3672,8 +3672,8 @@ lua/secrets/secrets.lua Note: name content
 lua/secrets/secrets.lua Secret: name remove
 lua/secrets/secrets.lua NewSecret: name notes password
 lua/secrets/secrets.lua OpenSecrets: list add lock
-lua/secrets/secrets.lua AreOpen: is
-lua/secrets/secrets.lua NeedsPassword: is is_first go_on
+lua/secrets/secrets.lua AreOpen: discriminator
+lua/secrets/secrets.lua NeedsPassword: discriminator is_first go_on
 lua/secrets/secrets.lua Secrets: open
 lua/services/bus_objects.lua Each: path
 lua/services/looked_again.lua -: running
@@ -3683,17 +3683,17 @@ lua/settings/git.lua Level: scope name option
 lua/settings/gsettings.lua Database: name environment is_own
 lua/settings/gsettings.lua Options: tools place environment writer
 lua/settings/knobs.lua Tree: list read can_write
-lua/settings/setting.lua YesOrNoValue: is yes
-lua/settings/setting.lua NumberValue: is number
-lua/settings/setting.lua TextValue: is text
-lua/settings/setting.lua TextsValue: is texts
-lua/settings/setting.lua OtherValue: is written
-lua/settings/setting.lua AllowedYesOrNo: is
-lua/settings/setting.lua AllowedNumber: is least most is_whole
-lua/settings/setting.lua AllowedChoice: is choices
-lua/settings/setting.lua AllowedText: is
-lua/settings/setting.lua AllowedTexts: is choices
-lua/settings/setting.lua AllowedAnything: is
+lua/settings/setting.lua YesOrNoValue: discriminator yes
+lua/settings/setting.lua NumberValue: discriminator number
+lua/settings/setting.lua TextValue: discriminator text
+lua/settings/setting.lua TextsValue: discriminator texts
+lua/settings/setting.lua OtherValue: discriminator written
+lua/settings/setting.lua AllowedYesOrNo: discriminator
+lua/settings/setting.lua AllowedNumber: discriminator least most is_whole
+lua/settings/setting.lua AllowedChoice: discriminator choices
+lua/settings/setting.lua AllowedText: discriminator
+lua/settings/setting.lua AllowedTexts: discriminator choices
+lua/settings/setting.lua AllowedAnything: discriminator
 lua/settings/setting.lua Place: name value change forget
 lua/settings/setting.lua State: default places waits_for
 lua/settings/setting.lua Setting: name about find_state change reset follow
@@ -3717,7 +3717,7 @@ lua/software/nix.lua Options: event_loop disk ask id name root store top environ
 lua/software/nix.lua Path: path size
 lua/software/nixos_configuration.lua Options: disk root
 lua/software/nixos_configuration.lua Names: system files
-lua/software/nixos_configuration.lua Token: is text
+lua/software/nixos_configuration.lua Token: discriminator text
 lua/software/nixos_configuration.lua Frame: sign prefix
 lua/software/nixos_configuration.lua Binding: path deep
 lua/software/pacman.lua Options: event_loop disk root database
@@ -3809,9 +3809,9 @@ lua/sounds/sound_graph.lua Keys: keys
 lua/sounds/sound_graph.lua Levels: follow
 lua/sounds/sound_graph.lua SoundGraph: follow connect disconnect levels
 lua/sounds/sound_line.lua SoundLineOptions: channels delay_ms
-lua/sounds/sound_line.lua Room: is samples
-lua/sounds/sound_line.lua Missed: is
-lua/sounds/sound_line.lua Recorded: is samples count
+lua/sounds/sound_line.lua Room: discriminator samples
+lua/sounds/sound_line.lua Missed: discriminator
+lua/sounds/sound_line.lua Recorded: discriminator samples count
 lua/sounds/sound_line.lua Line: samples_per_second channels follow write knows_delay close
 lua/sounds/sound_line.lua SoundLines: name open
 lua/sounds/sound_output.lua Sound: rate channels count read
@@ -3841,13 +3841,13 @@ lua/svg/scene.lua Pattern: is_box is_content_box transform x y w h view nodes
 lua/svg/scene.lua View: x y w h keep
 lua/svg/scene.lua Paint: r g b a pattern
 lua/svg/scene.lua Stroke: paint width cap join limit dashes offset is_fixed
-lua/svg/scene.lua Shape: is path box ink fill stroke
-lua/svg/scene.lua Image: is address x y w h box ink
+lua/svg/scene.lua Shape: discriminator path box ink fill stroke
+lua/svg/scene.lua Image: discriminator address x y w h box ink
 lua/svg/scene.lua Clip: is_box transform nodes clip
 lua/svg/scene.lua Mask: is_box is_content_box is_alpha x y w h nodes clip mask
 lua/svg/scene.lua Primitive: name attributes style parts
 lua/svg/scene.lua Filter: is_box is_content_box x y w h steps
-lua/svg/scene.lua Group: is transform nodes opacity blend clip mask filters frame box ink
+lua/svg/scene.lua Group: discriminator transform nodes opacity blend clip mask filters frame box ink
 lua/svg/scene.lua Scene: width height group texts pictures lacks
 lua/svg/scene.lua Corner: x y from_x from_y to_x to_y
 lua/svg/scene.lua Around: view fill stroke
@@ -3870,8 +3870,8 @@ lua/tables/changed.lua Options: event_loop tables table saved_state
 lua/tables/changed.lua Entry: was values others is_removed is_gone
 lua/tables/changed.lua New: key values
 lua/tables/changed.lua Group: before at rows
-lua/tables/changed.lua CellPart: is key column before after
-lua/tables/changed.lua RowPart: is key values at
+lua/tables/changed.lua CellPart: discriminator key column before after
+lua/tables/changed.lua RowPart: discriminator key values at
 lua/tables/changed.lua Step: what parts
 lua/tables/changed.lua Names: others moved removed
 lua/tables/copied_page.lua Cells: rows
@@ -3885,7 +3885,7 @@ lua/tables/csv.lua Held: piece file separator marks count at is_whole trouble en
 lua/tables/csv.lua Said: as
 lua/tables/csv.lua Seen: has_names reads
 lua/tables/csv.lua Work: cells is_removed before
-lua/tables/number_format.lua Part: is text
+lua/tables/number_format.lua Part: discriminator text
 lua/tables/number_format.lua Digits: whole after scale power
 lua/tables/number_format.lua Section: parts digits is_moment color is_known
 lua/tables/sqlite.lua Answer: next
@@ -3900,19 +3900,19 @@ lua/tables/sqlite_apart.lua Files: find_file_type realpath
 lua/tables/sqlite_apart.lua Options: event_loop start library files path
 lua/tables/sqlite_apart.lua Process: library used
 lua/tables/sqlite_apart.lua Lane: process
-lua/tables/table.lua Nothing: is
-lua/tables/table.lua Bytes: is bytes size
-lua/tables/table.lua Integer: is digits
-lua/tables/table.lua Moment: is text
-lua/tables/table.lua Null: is
-lua/tables/table.lua Nested: is text
-lua/tables/table.lua Formula: is source
+lua/tables/table.lua Nothing: discriminator
+lua/tables/table.lua Bytes: discriminator bytes size
+lua/tables/table.lua Integer: discriminator digits
+lua/tables/table.lua Moment: discriminator text
+lua/tables/table.lua Null: discriminator
+lua/tables/table.lua Nested: discriminator text
+lua/tables/table.lua Formula: discriminator source
 lua/tables/table.lua Column: id name letter is_fixed holds
 lua/tables/table.lua CellStyle: text fill ink is_bold is_slanted align is_wrapped format
-lua/tables/table.lua Unsaved: is columns
+lua/tables/table.lua Unsaved: discriminator columns
 lua/tables/table.lua Row: key number values is_hidden is_high_fixed unsaved
 lua/tables/table.lua RowPage: rows is_first is_last
-lua/tables/table.lua RowPosition: is key
+lua/tables/table.lua RowPosition: discriminator key
 lua/tables/table.lua Order: column
 lua/tables/table.lua RowsRequest: conditions order count from_column to_column
 lua/tables/table.lua MergedCellRange: from_column to_column
@@ -3952,15 +3952,15 @@ lua/tables/xlsx.lua Work: was new
 lua/tasks/kept.lua TaskListDependencies: unix_time random
 lua/tasks/kept.lua Options: dependencies format zones_of local_time_zone name poll_ms
 lua/tasks/kept.lua Read: card whole own uid part_of moments
-lua/tasks/task.lua DueDay: is day
-lua/tasks/task.lua DueTime: is unix_seconds zone_name
+lua/tasks/task.lua DueDay: discriminator day
+lua/tasks/task.lua DueTime: discriminator unix_seconds zone_name
 lua/tasks/task.lua Task: key title notes due priority labels is_done done_at_unix_seconds finish reopen change remove
 lua/tasks/task.lua TaskChanges: title notes due priority labels
 lua/tasks/task.lua NewTask: title notes due priority labels
 lua/tasks/task.lua ComesBack: unit every
-lua/tasks/task.lua TaskAdded: is task
-lua/tasks/task.lua TaskChanged: is task
-lua/tasks/task.lua TaskRemoved: is task
+lua/tasks/task.lua TaskAdded: discriminator task
+lua/tasks/task.lua TaskChanged: discriminator task
+lua/tasks/task.lua TaskRemoved: discriminator task
 lua/tasks/task.lua TaskList: name find_one follow_changes
 lua/tasks/todo_txt.lua Tools: unix_time
 lua/tasks/todo_txt.lua Options: tools folder name
@@ -3979,11 +3979,11 @@ lua/terminals/held.lua Listener: follower has_begun
 lua/terminals/kept.lua Options: start event_loop environment history_bytes decompress
 lua/terminals/looks.lua Style: look key turned
 lua/terminals/parser.lua Heard: text control escape
-lua/terminals/part.lua Ended: is
-lua/terminals/part.lua Waits: is waits_for
-lua/terminals/part.lua WantsToOpen: is address
-lua/terminals/part.lua WouldRunLines: is text
-lua/terminals/part.lua DidNotArrive: is error_message
+lua/terminals/part.lua Ended: discriminator
+lua/terminals/part.lua Waits: discriminator waits_for
+lua/terminals/part.lua WantsToOpen: discriminator address
+lua/terminals/part.lua WouldRunLines: discriminator text
+lua/terminals/part.lua DidNotArrive: discriminator error_message
 lua/terminals/part.lua Options: style colors ui_state picture on_event
 lua/terminals/part.lua State: title directory waits_for progress ending trouble
 lua/terminals/part.lua Place: row column
@@ -4005,7 +4005,7 @@ lua/terminals/reaching.lua Listener: follower has_begun
 lua/terminals/rows.lua Placed: picture column columns rows part shift_x shift_y order name
 lua/terminals/rows.lua Row: text styles used goes_on version marks pictures seen number
 lua/terminals/rows.lua Line: number stretches columns marks pictures
-lua/terminals/screen.lua Event: is text title state percent exit_code
+lua/terminals/screen.lua Event: discriminator text title state percent exit_code
 lua/terminals/screen.lua Colors: text back cursor palette is_dark
 lua/terminals/screen.lua Options: columns rows history_bytes answer tell decompress
 lua/terminals/screen.lua Input: pointer
@@ -4019,34 +4019,34 @@ lua/terminals/starting.lua Command: program_and_arguments directory environment
 lua/terminals/starting.lua ExitStatus: code signal
 lua/terminals/starting.lua TerminalProcessListener: output on_exit
 lua/terminals/starting.lua TerminalProcess: write resize is_typing_shown hang_up end_now
-lua/terminals/terminal.lua Numbered: is number
-lua/terminals/terminal.lua Exact: is red green blue
+lua/terminals/terminal.lua Numbered: discriminator number
+lua/terminals/terminal.lua Exact: discriminator red green blue
 lua/terminals/terminal.lua Look: is_bold is_italic underline is_hidden link
-lua/terminals/terminal.lua Mark: is column exit_code
+lua/terminals/terminal.lua Mark: discriminator column exit_code
 lua/terminals/terminal.lua Part: x y width height
 lua/terminals/terminal.lua Stretch: text column look
-lua/terminals/terminal.lua Character: is text
-lua/terminals/terminal.lua Named: is name
+lua/terminals/terminal.lua Character: discriminator text
+lua/terminals/terminal.lua Named: discriminator name
 lua/terminals/terminal.lua Press: key has_shift has_ctrl has_alt
-lua/terminals/terminal.lua Point: is button column row x y has_shift has_ctrl has_alt
+lua/terminals/terminal.lua Point: discriminator button column row x y has_shift has_ctrl has_alt
 lua/terminals/terminal.lua Size: columns rows
 lua/terminals/terminal.lua PictureData: kind width height bytes
 lua/terminals/terminal.lua Picture: column columns rows part data
 lua/terminals/terminal.lua Row: goes_on marks pictures
 lua/terminals/terminal.lua Line: columns marks
 lua/terminals/terminal.lua Cursor: column row shape
-lua/terminals/terminal.lua Returned: is exit_code
-lua/terminals/terminal.lua WasEnded: is signal
-lua/terminals/terminal.lua EndUnclear: is error_message
+lua/terminals/terminal.lua Returned: discriminator exit_code
+lua/terminals/terminal.lua WasEnded: discriminator signal
+lua/terminals/terminal.lua EndUnclear: discriminator error_message
 lua/terminals/terminal.lua PaletteColor: number
 lua/terminals/terminal.lua ChangedColors: text back cursor palette
 lua/terminals/terminal.lua Progress: state percent
 lua/terminals/terminal.lua Screen: columns rows cursor title directory takes_pointer colors waits_for progress ending
-lua/terminals/terminal.lua Seen: is screen
-lua/terminals/terminal.lua Rang: is
-lua/terminals/terminal.lua Notified: is title text
-lua/terminals/terminal.lua CommandEnded: is exit_code
-lua/terminals/terminal.lua WantsToCopy: is text
+lua/terminals/terminal.lua Seen: discriminator screen
+lua/terminals/terminal.lua Rang: discriminator
+lua/terminals/terminal.lua Notified: discriminator title text
+lua/terminals/terminal.lua CommandEnded: discriminator exit_code
+lua/terminals/terminal.lua WantsToCopy: discriminator text
 lua/terminals/terminal.lua Typed: text
 lua/terminals/terminal.lua Paste: text
 lua/terminals/terminal.lua History: list_lines forget
@@ -4100,8 +4100,8 @@ lua/text/editor.lua BaseChosen: from to first last unit selected stamp
 lua/text/editor.lua Pressed: unit first last others
 lua/text/editor.lua FoldMark: x y w h ascent at top
 lua/text/editor.lua Block: region sub y h
-lua/text/editor.lua RemovedLines: is base number y h
-lua/text/editor.lua FoldedLines: is y h lines from
+lua/text/editor.lua RemovedLines: discriminator base number y h
+lua/text/editor.lua FoldedLines: discriminator y h lines from
 lua/text/editor.lua Across: y h
 lua/text/editor.lua SameLine: number
 lua/text/editor.lua Changes: rows added
@@ -4123,11 +4123,11 @@ lua/text/font_names.lua Face: names
 lua/text/fontconfig.lua Element: name text
 lua/text/fontconfig.lua Item: expr test
 lua/text/fontconfig.lua Open: element texts
-lua/text/fontconfig.lua Text: type text
-lua/text/fontconfig.lua Num: type number
-lua/text/fontconfig.lua Truth: type truth
-lua/text/fontconfig.lua Langset: type tags
-lua/text/fontconfig.lua Matrix: type xx xy yx yy
+lua/text/fontconfig.lua Text: discriminator text
+lua/text/fontconfig.lua Num: discriminator number
+lua/text/fontconfig.lua Truth: discriminator truth
+lua/text/fontconfig.lua Langset: discriminator tags
+lua/text/fontconfig.lua Matrix: discriminator xx xy yx yy
 lua/text/fontconfig.lua Binary: op left right
 lua/text/fontconfig.lua Unary: op operand
 lua/text/fontconfig.lua Property: object target
@@ -4135,8 +4135,8 @@ lua/text/fontconfig.lua MatrixExpr: xx xy yx yy
 lua/text/fontconfig.lua Choice: condition rest
 lua/text/fontconfig.lua Expr: value property constant matrix choice binary list
 lua/text/fontconfig.lua Bound: value binding
-lua/text/fontconfig.lua Test: type kind object op exprs
-lua/text/fontconfig.lua Edit: type object mode binding exprs
+lua/text/fontconfig.lua Test: discriminator kind object op exprs
+lua/text/fontconfig.lua Edit: discriminator object mode binding exprs
 lua/text/fontconfig.lua Item: value unknown family choices edit pattern known
 lua/text/fontconfig.lua Files: read_file list find_file_type realpath is_link
 lua/text/fontconfig.lua Options: getenv files cwd
@@ -4166,18 +4166,18 @@ lua/text/harfbuzz.lua Color: r g b a fg
 lua/text/harfbuzz.lua Stop: offset color
 lua/text/harfbuzz.lua Stops: list extend
 lua/text/harfbuzz.lua Affine: a b c d e f
-lua/text/harfbuzz.lua PushTransform: kind by
-lua/text/harfbuzz.lua PopTransform: kind
-lua/text/harfbuzz.lua PushClipGlyph: kind gid
-lua/text/harfbuzz.lua PushClipBox: kind x0 y0 x1 y1
-lua/text/harfbuzz.lua PopClip: kind
-lua/text/harfbuzz.lua Solid: kind color
-lua/text/harfbuzz.lua Picture: kind data w h format extents
-lua/text/harfbuzz.lua Linear: kind stops x0 y0 x1 y1 x2 y2
-lua/text/harfbuzz.lua Radial: kind stops x0 y0 x1 y1
-lua/text/harfbuzz.lua Sweep: kind stops x y start finish
-lua/text/harfbuzz.lua PushGroup: kind
-lua/text/harfbuzz.lua PopGroup: kind mode
+lua/text/harfbuzz.lua PushTransform: discriminator by
+lua/text/harfbuzz.lua PopTransform: discriminator
+lua/text/harfbuzz.lua PushClipGlyph: discriminator gid
+lua/text/harfbuzz.lua PushClipBox: discriminator x0 y0 x1 y1
+lua/text/harfbuzz.lua PopClip: discriminator
+lua/text/harfbuzz.lua Solid: discriminator color
+lua/text/harfbuzz.lua Picture: discriminator data w h format extents
+lua/text/harfbuzz.lua Linear: discriminator stops x0 y0 x1 y1 x2 y2
+lua/text/harfbuzz.lua Radial: discriminator stops x0 y0 x1 y1
+lua/text/harfbuzz.lua Sweep: discriminator stops x y start finish
+lua/text/harfbuzz.lua PushGroup: discriminator
+lua/text/harfbuzz.lua PopGroup: discriminator mode
 lua/text/harfbuzz.lua Split: glyph tables shared
 lua/text/harfbuzz.lua Synthetic: bold
 lua/text/language.lua Tag: language script region rest
@@ -4228,13 +4228,13 @@ lua/text/paint.lua Group: px below
 lua/text/pattern.lua Span: start_byte end_byte
 lua/text/pattern.lua Match: groups
 lua/text/pattern.lua Range: from to
-lua/text/pattern.lua Set_: is ranges is_not
-lua/text/pattern.lua At: is what
-lua/text/pattern.lua Several: is of least most is_lazy
-lua/text/pattern.lua Group: is of number
-lua/text/pattern.lua Row: is all
-lua/text/pattern.lua Either: is all
-lua/text/pattern.lua Step: is set what x y
+lua/text/pattern.lua Set_: discriminator ranges is_not
+lua/text/pattern.lua At: discriminator what
+lua/text/pattern.lua Several: discriminator of least most is_lazy
+lua/text/pattern.lua Group: discriminator of number
+lua/text/pattern.lua Row: discriminator all
+lua/text/pattern.lua Either: discriminator all
+lua/text/pattern.lua Step: discriminator set what x y
 lua/text/pattern.lua Pattern: find needs groups
 lua/text/pieces.lua Base: text starts sums parts
 lua/text/pieces.lua PieceTree: bytes height piece base from left right
@@ -4284,8 +4284,8 @@ lua/things/packed.lua Address: thing field source item
 lua/things/places.lua Area: x y width height
 lua/things/places.lua Words: from to before after
 lua/things/places.lua Place: field area span words from to
-lua/things/rows.lua Value: is bytes
-lua/things/rows.lua Column: is digits
+lua/things/rows.lua Value: discriminator bytes
+lua/things/rows.lua Column: discriminator digits
 lua/things/sorted.lua Search: wanted shown left stale used
 lua/things/store.lua Author: program version
 lua/things/store.lua Word: thing field after
@@ -4355,7 +4355,7 @@ lua/ui/choice.lua Many: name count
 lua/ui/choice.lua Some: keys many but
 lua/ui/choice.lua Saved: keys many but active from
 lua/ui/chooser.lua Choice: is_destructive color id label secondary_text is_checked sign hint
-lua/ui/chooser.lua Group: label is choices
+lua/ui/chooser.lua Group: label discriminator choices
 lua/ui/chooser.lua Chooser: color id label is_kept clear field fill groups pick
 lua/ui/chooser.lua Most: w h
 lua/ui/chooser.lua Options: person colors press sign on_hint_changed room bar
@@ -4368,7 +4368,7 @@ lua/ui/control.lua Key: text is_repeat time
 lua/ui/control.lua PressEvent: x y w h count shift ctrl device
 lua/ui/control.lua Pointer: x y
 lua/ui/control.lua Drag: x y w h start is_end ctrl device
-lua/ui/control.lua Pointing: is button x y w h dx dy count shift ctrl device
+lua/ui/control.lua Pointing: discriminator button x y w h dx dy count shift ctrl device
 lua/ui/control.lua Chosen: many keys choose
 lua/ui/control.lua Level: level index count
 lua/ui/control.lua CellSaid: name is_chosen box
@@ -4404,15 +4404,15 @@ lua/ui/elements.lua Items: count
 lua/ui/elements.lua LayoutManager: measure_intrinsic_widths
 lua/ui/elements.lua ScrollingLayout: tail fill
 lua/ui/elements.lua Status: scale focused is_focused_by_keyboard hovered pressed
-lua/ui/elements.lua Text: kind shows key is text marks style color editor stamp colors colored numbers selection caret across wide halo
-lua/ui/elements.lua Drawing: kind key is draw args w h parted
+lua/ui/elements.lua Text: discriminator shows key is text marks style color editor stamp colors colored numbers selection caret across wide halo
+lua/ui/elements.lua Drawing: discriminator key is draw args w h parted
 lua/ui/elements.lua Under: draw args
 lua/ui/elements.lua As: under solid turned scaled blend cut
 lua/ui/elements.lua Clip: border corner_radius
-lua/ui/elements.lua Group: kind key is children arrange overlay felt least bare clip as last begins
-lua/ui/elements.lua View: kind grows ends holds key is bar waiting source item fill
+lua/ui/elements.lua Group: discriminator key is children arrange overlay felt least bare clip as last begins
+lua/ui/elements.lua View: discriminator grows ends holds key is bar waiting source item fill
 lua/ui/elements.lua NestedUiContext: stroke is_quiet place let_go state timers asking
-lua/ui/elements.lua Part: guest kind key is make given
+lua/ui/elements.lua Part: guest discriminator key is make given
 lua/ui/faded.lua Hole: x y w h fade
 lua/ui/field.lua SavedFieldState: content anchor caret affinity undo_stack redo_stack
 lua/ui/field.lua Options: text content password multiline can_change now_ms
@@ -4469,17 +4469,17 @@ lua/ui/input.lua Row: path x y w h
 lua/ui/kept.lua Focus: path is_focused_by_keyboard
 lua/ui/kept.lua UiStateSnapshot: choices fields focus planes
 lua/ui/kept.lua Store: planes waiting asking timers saved choices places fields focus states heard
-lua/ui/lays/across.lua Across: kind gap_rem
+lua/ui/lays/across.lua Across: discriminator gap_rem
 lua/ui/lays/across.lua Line: first last high
-lua/ui/lays/down.lua Down: kind gap_rem
-lua/ui/lays/places.lua Places: kind gap_rem columns lines
+lua/ui/lays/down.lua Down: discriminator gap_rem
+lua/ui/lays/places.lua Places: discriminator gap_rem columns lines
 lua/ui/lays/places.lua Span: from to top bottom
 lua/ui/lays/places.lua Need: first last a b
 lua/ui/lays/places.lua Track: fixed share
-lua/ui/lays/tiles.lua Tiles: kind gap_rem
-lua/ui/lays/types.lua Fixed: kind size
-lua/ui/lays/types.lua Fit: kind
-lua/ui/lays/types.lua Share: kind
+lua/ui/lays/tiles.lua Tiles: discriminator gap_rem
+lua/ui/lays/types.lua Fixed: discriminator size
+lua/ui/lays/types.lua Fit: discriminator
+lua/ui/lays/types.lua Share: discriminator
 lua/ui/lays/types.lua Room: w h
 lua/ui/lays/types.lua Kids: count names widths least height put
 lua/ui/lays/types.lua Limits: least most
@@ -4488,14 +4488,14 @@ lua/ui/list.lua Options: frames name source choice open key should_capture_key c
 lua/ui/looks.lua Color: name value
 lua/ui/looks.lua Halo: color width_em
 lua/ui/looks.lua Stop: at color
-lua/ui/looks.lua Linear: kind angle stops repeats
-lua/ui/looks.lua Radial: kind x y rx ry stops repeats
-lua/ui/looks.lua Conic: kind x y angle stops
-lua/ui/looks.lua Picture: kind picture mode scale size insets sides
+lua/ui/looks.lua Linear: discriminator angle stops repeats
+lua/ui/looks.lua Radial: discriminator x y rx ry stops repeats
+lua/ui/looks.lua Conic: discriminator x y angle stops
+lua/ui/looks.lua Picture: discriminator picture mode scale size insets sides
 lua/ui/looks.lua Shadow: x y blur spread color inside
-lua/ui/looks.lua Round: kind corner_radius_rem
-lua/ui/looks.lua Ellipse: kind
-lua/ui/looks.lua Points: kind points
+lua/ui/looks.lua Round: discriminator corner_radius_rem
+lua/ui/looks.lua Ellipse: discriminator
+lua/ui/looks.lua Points: discriminator points
 lua/ui/looks.lua Rule: name spread layout padding_inline_rem padding_block_rem padding_inline_start_rem padding_inline_end_rem top bottom min_width_rem max_width_rem min_height_rem max_height_rem size weight color text_halo selected selected_line align fill line corner_radius_rem ring background_layers front shadows solid turned scaled blend clip_shape
 lua/ui/looks.lua ConditionalStyle: hovered pressed active open is_disabled state above dark no_hover usual layout padding_inline_rem padding_block_rem padding_inline_start_rem padding_inline_end_rem top bottom min_width_rem max_width_rem min_height_rem max_height_rem size weight color text_halo selected selected_line align fill line corner_radius_rem ring background_layers front shadows solid turned scaled blend clip_shape
 lua/ui/looks.lua Shown: when at
@@ -4507,9 +4507,9 @@ lua/ui/marking.lua Options: person colors now_ms open
 lua/ui/marking.lua Box: x y w h
 lua/ui/marking.lua Shown: x y is_held slots chosen active since boxes w h from
 lua/ui/marks.lua Mark: size points
-lua/ui/markup.lua ElementOrigin: is page_element id_prefix item table id key dialog
-lua/ui/markup.lua Element: kind tag attributes children
-lua/ui/markup.lua Words: kind text
+lua/ui/markup.lua ElementOrigin: discriminator page_element id_prefix item table id key dialog
+lua/ui/markup.lua Element: discriminator tag attributes children
+lua/ui/markup.lua Words: discriminator text
 lua/ui/markup.lua MarkupOptions: prefix pictures documents is_drawn is_written rows is_unseen
 lua/ui/markup.lua Writing: look options asks before thing
 lua/ui/markup.lua Outline: wave shape
@@ -4573,33 +4573,33 @@ lua/ui/tab_strip.lua Tab: label is_active is_unsaved
 lua/ui/tab_strip.lua Options: label tabs person colors close drag hovered
 lua/ui/text_commands.lua Command: id label keys changes moves lines code compares swaps helps run
 lua/ui/text_commands.lua Needs: changes moves lines code compares swaps helps
-lua/ui/things.lua Heading: kind key style_rule states text
-lua/ui/things.lua Text: kind key style_rule states text letters live label done
-lua/ui/things.lua Picture: kind key style_rule states picture label
-lua/ui/things.lua Link: kind key style_rule states text label picture target_url
+lua/ui/things.lua Heading: discriminator key style_rule states text
+lua/ui/things.lua Text: discriminator key style_rule states text letters live label done
+lua/ui/things.lua Picture: discriminator key style_rule states picture label
+lua/ui/things.lua Link: discriminator key style_rule states text label picture target_url
 lua/ui/things.lua Item: states keys key text press is_disabled checked_state line items opens
-lua/ui/things.lua Button: kind key style_rule states text label picture press is_disabled keys menu opens closes
-lua/ui/things.lua Field: kind key style_rule states label field letters tab should_indent_wrapped_lines numbers colors search on_editing_ended
-lua/ui/things.lua Check: kind key style_rule states text label checked_state set off
-lua/ui/things.lua Choose: kind key style_rule states label source value set off
-lua/ui/things.lua Range: kind key style_rule states label value text set off live
-lua/ui/things.lua Meter: kind key style_rule states label value text
-lua/ui/things.lua Unfold: kind key style_rule states text open set inside
-lua/ui/things.lua Group: kind key style_rule states label children menu
+lua/ui/things.lua Button: discriminator key style_rule states text label picture press is_disabled keys menu opens closes
+lua/ui/things.lua Field: discriminator key style_rule states label field letters tab should_indent_wrapped_lines numbers colors search on_editing_ended
+lua/ui/things.lua Check: discriminator key style_rule states text label checked_state set off
+lua/ui/things.lua Choose: discriminator key style_rule states label source value set off
+lua/ui/things.lua Range: discriminator key style_rule states label value text set off live
+lua/ui/things.lua Meter: discriminator key style_rule states label value text
+lua/ui/things.lua Unfold: discriminator key style_rule states text open set inside
+lua/ui/things.lua Group: discriminator key style_rule states label children menu
 lua/ui/things.lua Cell: style_rule states text page_element
 lua/ui/things.lua Column: name
-lua/ui/things.lua Table: kind key style_rule states name columns source row can_drag list keys menu
-lua/ui/things.lua Plane: kind key style_rule states w h picture plane overlay
-lua/ui/things.lua Document: kind key style_rule states document label
-lua/ui/things.lua Dialog: kind key style_rule states name open close children
+lua/ui/things.lua Table: discriminator key style_rule states name columns source row can_drag list keys menu
+lua/ui/things.lua Plane: discriminator key style_rule states w h picture plane overlay
+lua/ui/things.lua Document: discriminator key style_rule states document label
+lua/ui/things.lua Dialog: discriminator key style_rule states name open close children
 lua/ui/things.lua Page: menu title top main
 lua/ui/timer.lua Timer: ms due at order place is_over run
 lua/ui/toolbar.lua Tip: text picture
 lua/ui/toolbar.lua Wave: pairs count share columns
-lua/ui/toolbar.lua Button: is id sign label min_toolbar_width_px
-lua/ui/toolbar.lua Slider: is id label width_px value text set on_pointer_leave min_toolbar_width_px peaks live
-lua/ui/toolbar.lua Text: is id text min_toolbar_width_px
-lua/ui/toolbar.lua Levels: is id label visualization_type width_px values min_toolbar_width_px action
+lua/ui/toolbar.lua Button: discriminator id sign label min_toolbar_width_px
+lua/ui/toolbar.lua Slider: discriminator id label width_px value text set on_pointer_leave min_toolbar_width_px peaks live
+lua/ui/toolbar.lua Text: discriminator id text min_toolbar_width_px
+lua/ui/toolbar.lua Levels: discriminator id label visualization_type width_px values min_toolbar_width_px action
 lua/ui/toolbar.lua Toolbar: id label
 lua/ui/toolbar.lua Options: person colors width_px run hint
 lua/ui/toolbar.lua Outline: long h count tops above below ends
@@ -4657,14 +4657,14 @@ lua/unicode/encodings.lua Pairs: of back several
 lua/unicode/names.lua Block: name
 lua/unicode/names.lua Names: blocks
 lua/waiting.lua WaitableEventLoop: schedule wait
-lua/watching.lua Kept: is text
-lua/watching.lua LeftOut: is size_bytes
+lua/watching.lua Kept: discriminator text
+lua/watching.lua LeftOut: discriminator size_bytes
 lua/watching.lua RedactedCredentials: user_name
 lua/watching.lua ObservedListPage: items losses has_more
-lua/watching.lua HeardStarted: is
-lua/watching.lua HeardOne: is value
-lua/watching.lua HeardInterrupted: is why
-lua/watching.lua HeardStopped: is
+lua/watching.lua HeardStarted: discriminator
+lua/watching.lua HeardOne: discriminator value
+lua/watching.lua HeardInterrupted: discriminator why
+lua/watching.lua HeardStopped: discriminator
 lua/watching.lua ReturnValue: value
 lua/watching.lua Entry: number now_ms call
 lua/watching.lua ValueWrapper: wrap
@@ -4737,49 +4737,49 @@ lua/web/calls.lua Waiting: ready progress
 lua/web/calls.lua Hearer: hear
 lua/web/calls.lua Call: key question running answer hearers waiting
 lua/web/calls.lua Options: reached now_ms random soon
-lua/web/carried.lua Written: is value sensitivity
-lua/web/carried.lua Bytes: is bytes sensitivity
-lua/web/carried.lua HeardOne: is value sensitivity
-lua/web/carried.lua Started: is can_have_missed_events
-lua/web/carried.lua Interrupted: is error_message
+lua/web/carried.lua Written: discriminator value sensitivity
+lua/web/carried.lua Bytes: discriminator bytes sensitivity
+lua/web/carried.lua HeardOne: discriminator value sensitivity
+lua/web/carried.lua Started: discriminator can_have_missed_events
+lua/web/carried.lua Interrupted: discriminator error_message
 lua/web/carried.lua RemoteMethod: side_effects destroys call follow
 lua/web/carried.lua Entry: address type_name text sensitivity calls
 lua/web/carried.lua CallRequest: address name side_effects version
-lua/web/carried.lua HeardDone: is value type_name
-lua/web/carried.lua HeardValue: is value
+lua/web/carried.lua HeardDone: discriminator value type_name
+lua/web/carried.lua HeardValue: discriminator value
 lua/web/carried.lua Endpoint: find_object ask follow
 lua/web/carried.lua JsonCodec: write read key version bytes
 lua/web/connecting.lua Options: invite copy timers memory
-lua/web/described.lua Text: is sensitivity
-lua/web/described.lua Just: is text
-lua/web/described.lua Number_: is
-lua/web/described.lua Boolean_: is
-lua/web/described.lua Nothing: is
-lua/web/described.lua Loss: is
-lua/web/described.lua Login: is
-lua/web/described.lua Optional_: is value_type
-lua/web/described.lua List_: is element_type
-lua/web/described.lua Part: is element_type
-lua/web/described.lua WithLosses: is value_type
-lua/web/described.lua Named: is name
+lua/web/described.lua Text: discriminator sensitivity
+lua/web/described.lua Just: discriminator text
+lua/web/described.lua Number_: discriminator
+lua/web/described.lua Boolean_: discriminator
+lua/web/described.lua Nothing: discriminator
+lua/web/described.lua Loss: discriminator
+lua/web/described.lua Login: discriminator
+lua/web/described.lua Optional_: discriminator value_type
+lua/web/described.lua List_: discriminator element_type
+lua/web/described.lua Part: discriminator element_type
+lua/web/described.lua WithLosses: discriminator value_type
+lua/web/described.lua Named: discriminator name
 lua/web/described.lua Field: name data_type
 lua/web/described.lua Can: name side_effects destroys is_optional
-lua/web/described.lua Record: is fields functions key
-lua/web/described.lua Choice: is
-lua/web/described.lua Cases: is field
+lua/web/described.lua Record: discriminator fields functions key
+lua/web/described.lua Choice: discriminator
+lua/web/described.lua Cases: discriminator field
 lua/web/devices.lua Device: id hash granted_access is_private
 lua/web/devices.lua Word: ends gives
 lua/web/devices.lua Options: random now_ms unix_time saved keep
 lua/web/devices.lua Listed: id since says granted_access is_private
-lua/web/frames.lua Got: is text data
+lua/web/frames.lua Got: discriminator text data
 lua/web/http.lua Request: method path query headers body rest
-lua/web/json.lua Null: is
-lua/web/json.lua Items: is items
-lua/web/json.lua Object: is fields order
+lua/web/json.lua Null: discriminator
+lua/web/json.lua Items: discriminator items
+lua/web/json.lua Object: discriminator fields order
 lua/web/json.lua How: is_any pause
-lua/web/line.lua Reading: kind prepare
-lua/web/line.lua Asking: kind prepare
-lua/web/line.lua Changing: kind prepare
+lua/web/line.lua Reading: discriminator prepare
+lua/web/line.lua Asking: discriminator prepare
+lua/web/line.lua Changing: discriminator prepare
 lua/web/line.lua Open: page since ended
 lua/web/line.lua Page: noted last known seen is_open answers
 lua/web/line.lua Records: pages begins put forget
@@ -4822,11 +4822,11 @@ lua/window/placed.lua ScreenPosition: screen x y
 lua/window/placed.lua Kind: desktop workspace floats is_sticky
 lua/window/places.lua Edges: top right bottom left
 lua/window/places.lua Gaps: top right bottom left
-lua/window/places.lua KeepsFree: is size
-lua/window/places.lua StaysOut: is
-lua/window/places.lua Ignores: is
-lua/window/places.lua Ordinary: is
-lua/window/places.lua Pinned: is level edges gaps width height room screen keyboard
+lua/window/places.lua KeepsFree: discriminator size
+lua/window/places.lua StaysOut: discriminator
+lua/window/places.lua Ignores: discriminator
+lua/window/places.lua Ordinary: discriminator
+lua/window/places.lua Pinned: discriminator level edges gaps width height room screen keyboard
 lua/window/placing.lua Line: from size at to off own low high
 lua/window/popup.lua Rect: x y w h
 lua/window/popup.lua RoundedRect: x y w h corner_radius_px
@@ -4843,32 +4843,32 @@ lua/window/stands.lua DesktopWindow: tag x y w h
 lua/window/stands.lua DesktopSnapshot: screens windows
 lua/window/stands.lua DesktopWindowService: subscribe_to_window_changes set_hidden pointer focus has_press_relative_pointer_positions popups_above
 lua/window/text_input.lua State: text cursor anchor rect multiline purpose
-lua/window/text_input.lua Event: type preedit commit delete
+lua/window/text_input.lua Event: discriminator preedit commit delete
 lua/window/window.lua Session: id
 lua/window/window.lua WindowOptions: title width height min_width min_height size fit session bare floats
 lua/window/window.lua Field: text cursor anchor rect multiline purpose popup
 lua/window/window.lua Icon: w h list
-lua/window/window.lua Dragged: type x y popup
-lua/window/window.lua TouchDownEvent: type id x y time shift ctrl alt is_super_pressed popup
-lua/window/window.lua TouchUpEvent: type id x y time shift ctrl alt is_super_pressed popup
-lua/window/window.lua Move: type id x y time popup
-lua/window/window.lua Cancel: type id popup
-lua/window/window.lua Resize: type w h popup
-lua/window/window.lua Scale: type scale popup
-lua/window/window.lua Frame: type popup
-lua/window/window.lua PopupDone: type popup
-lua/window/window.lua Close: type
-lua/window/window.lua Decoration: type csd
-lua/window/window.lua Focus: type focused
+lua/window/window.lua Dragged: discriminator x y popup
+lua/window/window.lua TouchDownEvent: discriminator id x y time shift ctrl alt is_super_pressed popup
+lua/window/window.lua TouchUpEvent: discriminator id x y time shift ctrl alt is_super_pressed popup
+lua/window/window.lua Move: discriminator id x y time popup
+lua/window/window.lua Cancel: discriminator id popup
+lua/window/window.lua Resize: discriminator w h popup
+lua/window/window.lua Scale: discriminator scale popup
+lua/window/window.lua Frame: discriminator popup
+lua/window/window.lua PopupDone: discriminator popup
+lua/window/window.lua Close: discriminator
+lua/window/window.lua Decoration: discriminator csd
+lua/window/window.lua Focus: discriminator focused
 lua/window/window.lua Origin: left top
-lua/window/window.lua PointerMove: type origin x y time popup
-lua/window/window.lua PointerLeave: type popup
-lua/window/window.lua MoveAnswered: type is_moving popup
-lua/window/window.lua PointerButton: type button x y time shift ctrl alt is_super_pressed popup
-lua/window/window.lua Scroll: type x y dx dy steps_x steps_y source stop_x stop_y time popup
-lua/window/window.lua Key: type key text time shift ctrl alt is_super_pressed repeat
-lua/window/window.lua Modifier: type key time
-lua/window/window.lua KeyUp: type key time
+lua/window/window.lua PointerMove: discriminator origin x y time popup
+lua/window/window.lua PointerLeave: discriminator popup
+lua/window/window.lua MoveAnswered: discriminator is_moving popup
+lua/window/window.lua PointerButton: discriminator button x y time shift ctrl alt is_super_pressed popup
+lua/window/window.lua Scroll: discriminator x y dx dy steps_x steps_y source stop_x stop_y time popup
+lua/window/window.lua Key: discriminator key text time shift ctrl alt is_super_pressed repeat
+lua/window/window.lua Modifier: discriminator key time
+lua/window/window.lua KeyUp: discriminator key time
 lua/window/window.lua PopupShown: grab list x y box
 lua/window/window.lua Window: move_and_resize tag shift switch_to_window w h scale csd constrained can_blur maximized blur where ready present_frame room forget request_activation resize set_title maximize offer modifiers deadline drag open_popup close
 lua/windows/commands.lua Options: c memory turns files random notes now_ms environment is_shut_in log
@@ -4980,12 +4980,12 @@ lua/pdog_tests/noted.lua Noted: records out
 lua/pdog_tests/page/plane.lua Model: area list plane turned turn w h
 lua/pdog_tests/page/things.lua Song: id title seconds
 lua/pdog_tests/page/things.lua Tree: name inside
-lua/pdog_tests/page/things.lua Got: is song
-lua/pdog_tests/page/things.lua Ids: is ids
-lua/pdog_tests/page/things.lua Found: is by first who
-lua/pdog_tests/page/things.lua Ended: is why
-lua/pdog_tests/page/things.lua Place: is tree song
-lua/pdog_tests/page/things.lua Count: is
+lua/pdog_tests/page/things.lua Got: discriminator song
+lua/pdog_tests/page/things.lua Ids: discriminator ids
+lua/pdog_tests/page/things.lua Found: discriminator by first who
+lua/pdog_tests/page/things.lua Ended: discriminator why
+lua/pdog_tests/page/things.lua Place: discriminator tree song
+lua/pdog_tests/page/things.lua Count: discriminator
 lua/pdog_tests/page/things.lua Titles: count
 lua/pdog_tests/page/things.lua Songs: get ids find rename move all titles
 lua/pdog_tests/page/things.lua Handed: songs

@@ -97,7 +97,7 @@ function M.create_connection_store(opts)
 		if is_closed or #all == 0 then return end
 		graph.read_graph(function(looked)
 			-- A server that isn't there is looked at again when the following starts anew.
-			if looked.is ~= "done" or is_closed then return end
+			if looked.discriminator ~= "done" or is_closed then return end
 			apply(looked.value)
 		end)
 	end
@@ -145,7 +145,7 @@ function M.create_connection_store(opts)
 	local keeper = { graph = graph, read_connections = function(told)
 		--: is(told, results.ResultCallback(Looked))
 		return graph.read_graph(function(looked)
-			if looked.is == "done" then return told(results.success(fitting(looked.value.endpoints))) end
+			if looked.discriminator == "done" then return told(results.success(fitting(looked.value.endpoints))) end
 			told(results.success(fitting({})))
 		end)
 	end, follow = function(follower)
@@ -156,7 +156,7 @@ function M.create_connection_store(opts)
 	end, remember = function(pair, told)
 		--: is(pair, sound_graph.Pair); is(told, results.ResultCallback(Remembering))
 		return graph.read_graph(function(looked)
-			if looked.is ~= "done" then return told(results.failed(results.error_message_from_result(looked))) end
+			if looked.discriminator ~= "done" then return told(results.failed(results.error_message_from_result(looked))) end
 			local from, to = nil, nil --: is(from, Optional(Thing)); is(to, Optional(Thing))
 			for _, thing in ipairs(looked.value.endpoints) do
 				if thing.key == pair.source_key then from = thing end

@@ -26,20 +26,20 @@ export function boolean(value) {
 
 /** @param {Json | undefined} value */
 export function is_nil(value) {
-	return value === undefined || typeof value === "object" && value.is === "null";
+	return value === undefined || typeof value === "object" && value.discriminator === "null";
 }
 
 /** @param {Json | undefined} value */
 export function is_list(value) {
-	return typeof value === "object" && value.is === "list";
+	return typeof value === "object" && value.discriminator === "list";
 }
 
 /** @param {Json | undefined} value */
 export function items(value) {
-	return typeof value === "object" && value.is === "list" ? value.items : wrong("a list");
+	return typeof value === "object" && value.discriminator === "list" ? value.items : wrong("a list");
 }
 
 /** @param {Json | undefined} value */
 export function fields(value) {
-	return typeof value === "object" && value.is === "object" ? value.fields : wrong("a record");
+	return typeof value === "object" && value.discriminator === "object" ? value.fields : wrong("a record");
 }

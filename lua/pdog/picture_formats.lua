@@ -63,7 +63,7 @@ function M.json_from_options(how)
 	if how.most_bytes then fields.most_bytes = how.most_bytes end
 	if how.number then fields.number = how.number end
 	if how.wanted_dimensions then fields.dimensions = resizing.json_from_dimensions(how.wanted_dimensions) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function M.is_of(how, format)
@@ -154,7 +154,7 @@ function M.need(is_png, has_alpha, others, size)
 					--: is(field, String); is(value, OneOf(String, Number)); is(label, String)
 					--: returns()
 					local fields = { format = format.id, [field] = value } --: is(fields, Map(String, json.Json))
-					out[#out + 1] = { value = { is = "object", fields = fields }, label = format.label .. label, secondary_text = lacks(format) }
+					out[#out + 1] = { value = { discriminator = "object", fields = fields }, label = format.label .. label, secondary_text = lacks(format) }
 				end
 				if most >= 1 and format.has_steps then add("most_bytes", most, ", at most " .. size_text(most)) end
 				if quality >= format.least and format.has_steps then add("number", quality, ", quality " .. quality .. "/100") end
@@ -195,7 +195,7 @@ function M.read(value)
 	--: returns(Optional(ImageFormatOptions))
 	-- values.fields gives an error for a text, which is one of the two forms, and for nothing.
 	local f = {} --: is(f, Map(String, json.Json))
-	if type(value) == "table" and value.is == "object" then f = value.fields else f = {} end
+	if type(value) == "table" and value.discriminator == "object" then f = value.fields else f = {} end
 	local id, step, most, quality = type(value) == "string" and value or f.format, f.step, f.most_bytes, f.number
 	for _, format in ipairs(FORMATS) do
 		if format.id == id then

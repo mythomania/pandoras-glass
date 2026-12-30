@@ -75,7 +75,7 @@ function M.read(box, parts, take_tag)
 		labels[#labels + 1] = taken
 		return tostring(name):sub(ends) == "" and "" or gap .. tostring(name):sub(ends)
 	end)
-	return { block = box.block, title = noted.plain_text_from_line(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { is = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
+	return { block = box.block, title = noted.plain_text_from_line(rest:gsub("%s+", " "):match("^ ?(.-) ?$") or "", parts), due = due and { discriminator = "day", day = due } or nil, priority = priority, labels = labels, is_done = box.is_done,
 		done_at_unix_seconds = done and days.number(done) * 86400 or nil, comes_back = again, can_finish = not again, from_source = box.from_source, to_source = box.to_source }
 end
 
@@ -89,15 +89,15 @@ function M.apply_task_change(content, task, doing, own, take_tag, clock)
 	local name = text:match("%s+%^[%w%-]+%s*$") or ""
 	text = text:sub(1, #text - #name)
 	local function finished(new) return content:sub(1, task.from_source) .. new .. content:sub(task.to_source + 1) end
-	if doing.is == "remove" then
+	if doing.discriminator == "remove" then
 		local from, to = task.from_source, task.to_source + #(content:match("^\r?\n", task.to_source + 1) or "")
 		return content:sub(1, from) .. content:sub(to + 1), nil
-	elseif doing.is == "finish" then
+	elseif doing.discriminator == "finish" then
 		if not task.is_done then
 			box = "x"
 			if uses_dates then text = text .. " ✅ " .. date_written((clock.local_time_from_unix_seconds(clock.now_unix_seconds()))) end
 		end
-	elseif doing.is == "reopen" then
+	elseif doing.discriminator == "reopen" then
 		box = " "
 		local _, without = take_date(text, "done")
 		text = without
@@ -105,7 +105,7 @@ function M.apply_task_change(content, task, doing, own, take_tag, clock)
 		local changes = doing.changes
 		local title, notes, due, priority, labels = changes.title, changes.notes, changes.due, changes.priority, changes.labels
 		if notes and notes ~= "" then return nil, "tasks there can't have notes" end
-		if due and due.is == "time" then return nil, "tasks there can only be due on a day, not at a time" end
+		if due and due.discriminator == "time" then return nil, "tasks there can only be due on a day, not at a time" end
 		-- What stands behind the text, in its order.
 		local signs = {}
 		--: is(signs, List(String))
@@ -133,7 +133,7 @@ function M.apply_task_change(content, task, doing, own, take_tag, clock)
 		if due or changes.is_without_due then
 			local _, without = take_date(tail, "due")
 			tail = without
-			if due and due.is == "day" then tail = tail .. " 📅 " .. date_written(due.day) end
+			if due and due.discriminator == "day" then tail = tail .. " 📅 " .. date_written(due.day) end
 		end
 		text = head .. tail
 	end

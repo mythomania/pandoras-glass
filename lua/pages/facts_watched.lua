@@ -38,7 +38,7 @@ end
 function texts.Said(value)
 	--: is(value, facts.Said)
 	--: returns(String)
-		if value.is == "text" then return texts.SaidText(value)
+		if value.discriminator == "text" then return texts.SaidText(value)
 		else return texts.SaidThing(value) end
 end
 

@@ -111,7 +111,7 @@ return function(o)
 			local out = {} --: is(out, views.Again)
 			around.read_again(function(now)
 				--: is(now, results.Result(String))
-				if now.is ~= "done" then out.read_error_message = results.error_message_from_result(now) return hear(out) end
+				if now.discriminator ~= "done" then out.read_error_message = results.error_message_from_result(now) return hear(out) end
 				if now.value == bytes and not is_anew then return hear(out) end
 				open(now.value, function(new)
 					-- A file that is still being written can't be opened yet. Its next change will be reported too.
@@ -157,9 +157,9 @@ return function(o)
 		--: is(told, Function({ Optional(views.OpenedImage) }, {}))
 		--: returns()
 		around.begins(function(begins)
-			if begins.is ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
+			if begins.discriminator ~= "done" or not recognized.is(begins.value, "picture") then return told(nil) end
 			around.read(function(content)
-				if content.is ~= "done" or content.value == "" then return told(nil) end
+				if content.discriminator ~= "done" or content.value == "" then return told(nil) end
 				of_content(content.value, function(opened, why)
 					if why then around.refuse("Can't show the image: " .. why .. ".") end
 					told(opened)
@@ -176,7 +176,7 @@ return function(o)
 		-- FFmpeg finds a picture in many files that aren't one, such as a texture in a model.
 		if not recognized.is(begins, "picture") then return told(nil) end
 		read(function(content)
-			if content.is ~= "done" or content.value == "" then return told(nil) end
+			if content.discriminator ~= "done" or content.value == "" then return told(nil) end
 			o.read({ bytes = content.value }, { fit = { width = side, height = side } }, function(image) told(image and { picture = image, is_shaped = is_shaped(image) } or nil) end)
 		end)
 	end

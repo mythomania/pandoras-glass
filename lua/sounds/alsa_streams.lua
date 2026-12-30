@@ -78,7 +78,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 		--: returns(results.Operation)
 		if not (ms > 0) then return results.deliver_later(tools, told, results.failed("a delay is more than 0 ms")) end
 		return alsa.ask("set_delay", { number, ms }, true, function(result)
-			if result.is == "done" then told(results.success_without_value) else told(result) end
+			if result.discriminator == "done" then told(results.success_without_value) else told(result) end
 		end)
 	end
 	local function follow(follower)
@@ -92,7 +92,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 			own.is_begun = true
 			state.hearing[#state.hearing + 1] = own
 			follower.started({ can_have_missed_events = false })
-			if state.room > 0 and not options.is_recording and not is_stopped then follower.on_event({ is = "room", samples = state.room }) end
+			if state.room > 0 and not options.is_recording and not is_stopped then follower.on_event({ discriminator = "room", samples = state.room }) end
 		end
 		local function stop()
 			if is_stopped then return end
@@ -106,7 +106,7 @@ local function line_of(options, state, hearer, about, channels, forget, end_it)
 		end
 		if options.is_recording and not state.is_over then
 			alsa.ask("begin", { number }, true, function(result)
-				if result.is == "done" then
+				if result.discriminator == "done" then
 					if not is_stopped and not state.is_recording_now then
 						state.is_recording_now, state.delay, state.at_ms = true, 0, tools.now_ms()
 						local recordings = options.recordings
@@ -190,7 +190,7 @@ return function(options)
 				local under_way = state.sent - number_of(list[5])
 				state.room, state.delay, state.at_ms = number_of(list[2]) - under_way, number_of(list[3]) + under_way, number_of(list[4])
 				state.knows_delay = list[6] == true
-				if state.room > 0 then tell(state, { is = "room", samples = state.room }) end
+				if state.room > 0 then tell(state, { discriminator = "room", samples = state.room }) end
 			elseif word == "samples" then
 				local bytes, count = list[2], number_of(list[3])
 				if type(bytes) ~= "string" or #bytes ~= count * channels * 4 then return end
@@ -201,10 +201,10 @@ return function(options)
 				end
 				room:bytes():write_string(0, bytes)
 				state.delay, state.at_ms, state.knows_delay = number_of(list[4]), number_of(list[5]), list[6] == true
-				tell(state, { is = "samples", samples = room, count = count })
+				tell(state, { discriminator = "samples", samples = room, count = count })
 			elseif word == "missed" then
 				local lost = list[2]
-				tell(state, { is = "missed", lost_samples = type(lost) == "number" and lost or nil })
+				tell(state, { discriminator = "missed", lost_samples = type(lost) == "number" and lost or nil })
 			elseif word == "over" then finish(state, tostring(list[2])) end
 		end)
 		opening = opening + 1
@@ -219,19 +219,19 @@ return function(options)
 		alsa.ask("open", { stream.name, stream.definition, options.is_recording, channels, wanted.delay_ms, hearer, stream.ports }, true, function(result)
 			opening, is_answered = opening - 1, true
 			tools.schedule(give_up, nil)
-			if result.is ~= "done" then
+			if result.discriminator ~= "done" then
 				if options.is_server then tools.schedule(end_process, tools.now_ms()) end
 				alsa.forget(hearer)
-				if is_stopped then return told({ is = "stopped" }) end
-				if is_too_late then return told({ is = "not now", error_message = "the sound server doesn't answer" }) end
-				if options.is_server and result.is == "failed" then return told({ is = "not now", error_message = result.error_message }) end
+				if is_stopped then return told({ discriminator = "stopped" }) end
+				if is_too_late then return told({ discriminator = "not now", error_message = "the sound server doesn't answer" }) end
+				if options.is_server and result.discriminator == "failed" then return told({ discriminator = "not now", error_message = result.error_message }) end
 				return told(result)
 			end
 			open[state] = true
 			local line = line_of(options, state, hearer, alsa_library.fields_of(result.value[1]), channels, function() forget(state) end, function() finish(state, "the recording was ended") end)
 			if is_stopped then
 				line.close()
-				return told({ is = "stopped" })
+				return told({ discriminator = "stopped" })
 			end
 			told(results.success(line))
 		end)

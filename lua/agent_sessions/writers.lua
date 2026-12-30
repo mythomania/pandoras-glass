@@ -76,20 +76,20 @@ function M.find(sessions, path, lines, told)
 		if not own then return finish() end
 		local function hear(result)
 			--: is(result, results.Result(results.ListPage(session.Entry)))
-			if result.is == "stopped" then return told(result) end
-			if result.is ~= "done" then
+			if result.discriminator == "stopped" then return told(result) end
+			if result.discriminator ~= "done" then
 				losses[#losses + 1] = { lost_item_description = "a session of " .. own.about.program_name, content = own.about.title, reason = results.error_message_from_result(result) }
 				return next_one()
 			end
 			for _, loss in ipairs(result.value.losses) do losses[#losses + 1] = loss end
 			for _, entry in ipairs(result.value.items) do
-				local action = entry.is == "action" and entry
+				local action = entry.discriminator == "action" and entry
 				local does = action and action.does
-				local delegated, changes = does and does.is == "delegates" and does.session, does and does.is == "changes" and does
+				local delegated, changes = does and does.discriminator == "delegates" and does.session, does and does.discriminator == "changes" and does
 				if delegated then left[#left + 1] = delegated end
 				if action and changes and (action.how == "done" or action.how == "unknown") then
 					for _, change in ipairs(changes.files) do
-						local written, edited = change.is == "written" and change, change.is == "edited" and change
+						local written, edited = change.discriminator == "written" and change, change.discriminator == "edited" and change
 						if written and is_in(path, written.path) then look(own, entry, written.content) end
 						if edited and is_in(path, edited.path) then for _, part in ipairs(edited.parts) do look(own, entry, part.new_text) end end
 					end

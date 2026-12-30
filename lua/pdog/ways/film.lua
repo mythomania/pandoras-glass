@@ -158,7 +158,7 @@ return function(o)
 		--: returns()
 		around.begins(function(begins)
 			-- Some picture formats use the containers of films.
-			if begins.is ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
+			if begins.discriminator ~= "done" or not recognized.is(begins.value, "film") or recognized.is(begins.value, "picture") then return told(nil) end
 			local noted, all, now_ms, last_kept = changes.new(), around.kept:timers(), around.now_ms, kept_of(around.saved_state)
 			-- Without it, the user has just opened the film, and it plays.
 			local volumes = o.volumes
@@ -190,7 +190,7 @@ return function(o)
 				local given = from() --: is(given, films.VideoSource)
 				if given.path then return o.open(given, done) end
 				around.read(function(content)
-					if content.is ~= "done" then return done(nil, results.error_message_from_result(content)) end
+					if content.discriminator ~= "done" then return done(nil, results.error_message_from_result(content)) end
 					o.open({ path = nil, bytes = content.value }, done)
 				end)
 			end
@@ -402,10 +402,10 @@ return function(o)
 				local planes = picture and one == picture and picture.planes or nil
 				local coming = planes and player and player:find_likely_next_frame() or nil
 				if planes then
-					list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
+					list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "planes", planes = planes, next_planes = coming and coming.planes, x = 0, y = 0, w = w, h = h })
 				elseif one then
 					if one.w == floor(w * scale + 0.5) and one.h == floor(h * scale + 0.5) then list:image(one, 0, 0, w, h, picture ~= nil and not picture.has_alpha)
-					else list:shape({ x = 0, y = 0, w = w, h = h }, { kind = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
+					else list:shape({ x = 0, y = 0, w = w, h = h }, { discriminator = "picture", image = one, x = 0, y = 0, w = w, h = h }) end
 				end
 				if one and one.px ~= drawn[#drawn] then drawn[#drawn + 1] = one.px end
 				local oldest = #drawn > DRAWN and table.remove(drawn, 1)
@@ -614,7 +614,7 @@ return function(o)
 			local function button(id, sign, least)
 				--: is(id, String); is(sign, String); is(least, Optional(Number))
 				--: returns(toolbars.Button)
-				local new = { is = "button", id = id, sign = sign, label = sign_label(id, label(id) or around.label(id)), min_toolbar_width_px = least } --: is(new, toolbars.Button)
+				local new = { discriminator = "button", id = id, sign = sign, label = sign_label(id, label(id) or around.label(id)), min_toolbar_width_px = least } --: is(new, toolbars.Button)
 				return new
 			end
 			-- As pdog.playing_here's share_now.
@@ -628,7 +628,7 @@ return function(o)
 				if now and now.is_playing and not is_dragging then next_frame(whole * 1000 / FINEST) end
 				return min(1, position() / whole)
 			end
-			local timeline = { is = "slider", id = "timeline", label = "Position", live = share_now, value = function() return length() > 0 and min(1, position() / length()) or 0 end, text = function() return clock(position()) end,
+			local timeline = { discriminator = "slider", id = "timeline", label = "Position", live = share_now, value = function() return length() > 0 and min(1, position() / length()) or 0 end, text = function() return clock(position()) end,
 				set = function(value, is_dragged)
 					local now = player
 					if not now or length() <= 0 then return end
@@ -641,7 +641,7 @@ return function(o)
 					local path = o.peaks and film and not film.pictures and o.path_of(around.get_address())
 					return path and o.peaks and o.peaks(path, length(), nil) or nil
 				end } --: is(timeline, toolbars.Slider)
-			local volume = { is = "slider", id = "volume", label = "Volume", width_px = 72, value = function() return state.is_muted and 0 or state.volume end, text = function() return percent(state.is_muted and 0 or state.volume) end,
+			local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, value = function() return state.is_muted and 0 or state.volume end, text = function() return percent(state.is_muted and 0 or state.volume) end,
 				set = function(value, is_dragged) set_volume(value, not is_dragged) end, tip = function(value) return { text = percent(value), picture = nil } end, min_toolbar_width_px = 330 } --: is(volume, toolbars.Slider)
 			local bar = { id = "player", label = "Player", is_idle_hidden = function() return player ~= nil and player.is_playing and film ~= nil and film.pictures ~= nil end, list_items = function()
 				noted:read("now")
@@ -651,7 +651,7 @@ return function(o)
 				if own.pictures then out[2], out[3] = button("previous_picture", "step_back", 440), button("next_picture", "step_forward", 440) end
 				out[#out + 1] = timeline
 				local whole = clock(length())
-				out[#out + 1] = { is = "text", id = "time", text = clock(position()) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") }
+				out[#out + 1] = { discriminator = "text", id = "time", text = clock(position()) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") }
 				if own.sounds[1] then
 					out[#out + 1] = button("mute", (state.is_muted or state.volume == 0) and "no_sound" or "sound")
 					out[#out + 1] = volume
@@ -663,7 +663,7 @@ return function(o)
 			local function chooser(id, says, choices, pick)
 				--: is(id, String); is(says, Optional(String)); is(choices, List(choosers.Choice)); is(pick, Function({ String }, {}))
 				--: returns(choosers.Chooser)
-				local new = { id = id, label = around.label(id), get_value_text = function() return says end, is_kept = function() return false end, clear = nil, field = nil, groups = function() return { { label = "", is = "one", choices = choices } } end, pick = pick } --: is(new, choosers.Chooser)
+				local new = { id = id, label = around.label(id), get_value_text = function() return says end, is_kept = function() return false end, clear = nil, field = nil, groups = function() return { { label = "", discriminator = "one", choices = choices } } end, pick = pick } --: is(new, choosers.Chooser)
 				return new
 			end
 			local function settings()
@@ -854,7 +854,7 @@ return function(o)
 				local view = { page = function()
 					noted:read("")
 					if has_picture() then return placed.page(wide, high, "nothing", nil) end
-					return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { kind = "text", key = "name", text = around.resource.name } }
+					return { title = around.resource.name, style_sheet = around.get_theme("unknown", around.resource).unknown, top = {}, main = { discriminator = "text", key = "name", text = around.resource.name } }
 				end, size = function(w, h)
 					noted:read("")
 					if not has_picture() then return PLAIN_W, PLAIN_H end
@@ -886,10 +886,10 @@ return function(o)
 					if state.text then fields.text = state.text end
 					-- Only for a view that goes on elsewhere (way.Around's goes_on): after a restart nothing plays by itself.
 					if player and player.is_playing then fields.is_playing = true end
-					return { is = "object", fields = fields }
+					return { discriminator = "object", fields = fields }
 				end, is_shaped = has_alpha, takes = function() return has_alpha() and {} or nil end, check_for_changes = function()
 					around.resource_client.find_resource(around.get_address(), function(found)
-						local now = found.is ~= "done" and results.error_message_from_result(found) or nil
+						local now = found.discriminator ~= "done" and results.error_message_from_result(found) or nil
 						if now == gone or is_closed then return end
 						gone = now
 						noted:record_change("")
@@ -961,7 +961,7 @@ return function(o)
 			end)
 		end
 		read(function(content)
-			if content.is ~= "done" then return told(nil) end
+			if content.discriminator ~= "done" then return told(nil) end
 			o.small({ path = nil, bytes = content.value }, side, got)
 		end)
 	end

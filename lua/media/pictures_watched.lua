@@ -11,23 +11,23 @@ local images_watched = require("media.images_watched")
 
 --: Place = OneOf("Font.content", "Image.values", "Svg.content", "Text.text")
 --: Font = { content = watching.Content }
---: Text = { is = "text", text = watching.Content, font = Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
---: Svg = { is = "SVG", content = watching.Content, width_px = Number, height_px = Number }
---: Framed = { is = "framed", picture = Picture, left_px = values.Value, top_px = values.Value, width_px = values.Value, height_px = values.Value }
---: Moved = { is = "moved", picture = Picture, right_px = values.Value, down_px = values.Value, mixing = Optional(pictures.Mixing) }
---: Flipped = { is = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }
---: Turned = { is = "turned", picture = Picture, degrees_clockwise = values.Value, mixing = Optional(pictures.Mixing) }
---: Resized = { is = "resized", picture = Picture, width_px = Number, height_px = Number, kernel = Optional(pictures.Kernel), mixing = Optional(pictures.Mixing) }
---: Blurred = { is = "blurred", picture = Picture, standard_deviation_px = values.Value, edges = Optional(OneOf("go on", "transparent")), mixing = Optional(pictures.Mixing) }
---: Sharpened = { is = "sharpened", picture = Picture, standard_deviation_px = values.Value, amount = values.Value, mixing = Optional(pictures.Mixing) }
---: Recolored = { is = "recolored", picture = Picture, brightness = values.Value, contrast = values.Value, saturation = values.Value, mixing = Optional(pictures.Mixing) }
---: Faded = { is = "faded", picture = Picture, opacity = values.Value }
---: InTime = { is = "in time", picture = Picture, from_seconds = Number, speed = Number }
---: Laid = { is = "laid", below = Picture, above = Picture, blend = Optional(pictures.Blend), mixing = Optional(pictures.Mixing) }
---: Mixed = { is = "mixed", from = Picture, to = Picture, share = values.Value, mask = Optional(Picture), mixing = Optional(pictures.Mixing) }
+--: Text = { discriminator = "text", text = watching.Content, font = Font, size_px = Number, color = images.Color, left_px = Number, baseline_px = Number }
+--: Svg = { discriminator = "SVG", content = watching.Content, width_px = Number, height_px = Number }
+--: Framed = { discriminator = "framed", picture = Picture, left_px = values.Value, top_px = values.Value, width_px = values.Value, height_px = values.Value }
+--: Moved = { discriminator = "moved", picture = Picture, right_px = values.Value, down_px = values.Value, mixing = Optional(pictures.Mixing) }
+--: Flipped = { discriminator = "flipped", picture = Picture, exchanged = OneOf("left and right", "top and bottom") }
+--: Turned = { discriminator = "turned", picture = Picture, degrees_clockwise = values.Value, mixing = Optional(pictures.Mixing) }
+--: Resized = { discriminator = "resized", picture = Picture, width_px = Number, height_px = Number, kernel = Optional(pictures.Kernel), mixing = Optional(pictures.Mixing) }
+--: Blurred = { discriminator = "blurred", picture = Picture, standard_deviation_px = values.Value, edges = Optional(OneOf("go on", "transparent")), mixing = Optional(pictures.Mixing) }
+--: Sharpened = { discriminator = "sharpened", picture = Picture, standard_deviation_px = values.Value, amount = values.Value, mixing = Optional(pictures.Mixing) }
+--: Recolored = { discriminator = "recolored", picture = Picture, brightness = values.Value, contrast = values.Value, saturation = values.Value, mixing = Optional(pictures.Mixing) }
+--: Faded = { discriminator = "faded", picture = Picture, opacity = values.Value }
+--: InTime = { discriminator = "in time", picture = Picture, from_seconds = Number, speed = Number }
+--: Laid = { discriminator = "laid", below = Picture, above = Picture, blend = Optional(pictures.Blend), mixing = Optional(pictures.Mixing) }
+--: Mixed = { discriminator = "mixed", from = Picture, to = Picture, share = values.Value, mask = Optional(Picture), mixing = Optional(pictures.Mixing) }
 --: Part = { picture = Picture, seconds = Optional(Number) }
---: Sequence = { is = "sequence", parts = List(Part) }
---: Calculated = { is = "calculated", pictures = List(Picture), red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = Optional(formulas.Formula), mixing = Optional(pictures.Mixing) }
+--: Sequence = { discriminator = "sequence", parts = List(Part) }
+--: Calculated = { discriminator = "calculated", pictures = List(Picture), red = formulas.Formula, green = formulas.Formula, blue = formulas.Formula, opacity = Optional(formulas.Formula), mixing = Optional(pictures.Mixing) }
 --: Picture = OneOf(pictures.Given, pictures.Plain, pictures.Gradient, pictures.Noise, Text, Svg, Framed, Moved, Flipped, Turned, Resized, Blurred, Sharpened, Recolored, Faded, InTime, Laid, Mixed, Sequence, Calculated)
 --: Call = { does = "pictures.PictureSource.read", on = pictures.PictureSource, given = Number, result = Optional(results.Result(images_watched.Image)) }
 --: Watcher = { began = watching.CallStartedCallback(Call), keeps_content = Optional(Function({ Place }, { Boolean })) }
@@ -195,13 +195,13 @@ function kinds.Given(watcher)
 	local function unwrap(value)
 		--: is(value, pictures.Given)
 		--: returns(pictures.Given)
-		return { is = "given", source = kinds.PictureSource(watcher).unwrap(value.source) }
+		return { discriminator = "given", source = kinds.PictureSource(watcher).unwrap(value.source) }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Given)
 		--: returns(pictures.Given)
 		return {
-			is = "given",
+			discriminator = "given",
 			source = kinds.PictureSource(watcher).wrap(value.source),
 		}
 	end
@@ -258,7 +258,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Text)
 		--: returns(Text)
-		local own = { is = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), font = kinds.Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
+		local own = { discriminator = "text", text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), font = kinds.Font(watcher).create_observed_value(value.font), size_px = value.size_px, color = value.color, left_px = value.left_px, baseline_px = value.baseline_px } --: is(own, Text)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -275,7 +275,7 @@ function kinds.Svg(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Svg)
 		--: returns(Svg)
-		local own = { is = "SVG", content = watching.content(keeps(watcher, "Svg.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
+		local own = { discriminator = "SVG", content = watching.content(keeps(watcher, "Svg.content")).create_observed_value(value.content), width_px = value.width_px, height_px = value.height_px } --: is(own, Svg)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -292,19 +292,19 @@ function kinds.Framed(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Framed)
 		--: returns(Framed)
-		local own = { is = "framed", picture = kinds.Picture(watcher).create_observed_value(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px } --: is(own, Framed)
+		local own = { discriminator = "framed", picture = kinds.Picture(watcher).create_observed_value(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px } --: is(own, Framed)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Framed)
 		--: returns(pictures.Framed)
-		return { is = "framed", picture = kinds.Picture(watcher).unwrap(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px }
+		return { discriminator = "framed", picture = kinds.Picture(watcher).unwrap(value.picture), left_px = value.left_px, top_px = value.top_px, width_px = value.width_px, height_px = value.height_px }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Framed)
 		--: returns(pictures.Framed)
 		return {
-			is = "framed",
+			discriminator = "framed",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			left_px = value.left_px,
 			top_px = value.top_px,
@@ -332,19 +332,19 @@ function kinds.Moved(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Moved)
 		--: returns(Moved)
-		local own = { is = "moved", picture = kinds.Picture(watcher).create_observed_value(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, Moved)
+		local own = { discriminator = "moved", picture = kinds.Picture(watcher).create_observed_value(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing } --: is(own, Moved)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Moved)
 		--: returns(pictures.Moved)
-		return { is = "moved", picture = kinds.Picture(watcher).unwrap(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing }
+		return { discriminator = "moved", picture = kinds.Picture(watcher).unwrap(value.picture), right_px = value.right_px, down_px = value.down_px, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Moved)
 		--: returns(pictures.Moved)
 		return {
-			is = "moved",
+			discriminator = "moved",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			right_px = value.right_px,
 			down_px = value.down_px,
@@ -371,19 +371,19 @@ function kinds.Flipped(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Flipped)
 		--: returns(Flipped)
-		local own = { is = "flipped", picture = kinds.Picture(watcher).create_observed_value(value.picture), exchanged = value.exchanged } --: is(own, Flipped)
+		local own = { discriminator = "flipped", picture = kinds.Picture(watcher).create_observed_value(value.picture), exchanged = value.exchanged } --: is(own, Flipped)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Flipped)
 		--: returns(pictures.Flipped)
-		return { is = "flipped", picture = kinds.Picture(watcher).unwrap(value.picture), exchanged = value.exchanged }
+		return { discriminator = "flipped", picture = kinds.Picture(watcher).unwrap(value.picture), exchanged = value.exchanged }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Flipped)
 		--: returns(pictures.Flipped)
 		return {
-			is = "flipped",
+			discriminator = "flipped",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			exchanged = value.exchanged,
 		}
@@ -408,19 +408,19 @@ function kinds.Turned(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Turned)
 		--: returns(Turned)
-		local own = { is = "turned", picture = kinds.Picture(watcher).create_observed_value(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing } --: is(own, Turned)
+		local own = { discriminator = "turned", picture = kinds.Picture(watcher).create_observed_value(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing } --: is(own, Turned)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Turned)
 		--: returns(pictures.Turned)
-		return { is = "turned", picture = kinds.Picture(watcher).unwrap(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing }
+		return { discriminator = "turned", picture = kinds.Picture(watcher).unwrap(value.picture), degrees_clockwise = value.degrees_clockwise, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Turned)
 		--: returns(pictures.Turned)
 		return {
-			is = "turned",
+			discriminator = "turned",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			degrees_clockwise = value.degrees_clockwise,
 			mixing = value.mixing,
@@ -446,19 +446,19 @@ function kinds.Resized(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Resized)
 		--: returns(Resized)
-		local own = { is = "resized", picture = kinds.Picture(watcher).create_observed_value(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing } --: is(own, Resized)
+		local own = { discriminator = "resized", picture = kinds.Picture(watcher).create_observed_value(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing } --: is(own, Resized)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Resized)
 		--: returns(pictures.Resized)
-		return { is = "resized", picture = kinds.Picture(watcher).unwrap(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing }
+		return { discriminator = "resized", picture = kinds.Picture(watcher).unwrap(value.picture), width_px = value.width_px, height_px = value.height_px, kernel = value.kernel, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Resized)
 		--: returns(pictures.Resized)
 		return {
-			is = "resized",
+			discriminator = "resized",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			width_px = value.width_px,
 			height_px = value.height_px,
@@ -486,19 +486,19 @@ function kinds.Blurred(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Blurred)
 		--: returns(Blurred)
-		local own = { is = "blurred", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing } --: is(own, Blurred)
+		local own = { discriminator = "blurred", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing } --: is(own, Blurred)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Blurred)
 		--: returns(pictures.Blurred)
-		return { is = "blurred", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing }
+		return { discriminator = "blurred", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, edges = value.edges, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Blurred)
 		--: returns(pictures.Blurred)
 		return {
-			is = "blurred",
+			discriminator = "blurred",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			standard_deviation_px = value.standard_deviation_px,
 			edges = value.edges,
@@ -525,19 +525,19 @@ function kinds.Sharpened(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Sharpened)
 		--: returns(Sharpened)
-		local own = { is = "sharpened", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing } --: is(own, Sharpened)
+		local own = { discriminator = "sharpened", picture = kinds.Picture(watcher).create_observed_value(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing } --: is(own, Sharpened)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Sharpened)
 		--: returns(pictures.Sharpened)
-		return { is = "sharpened", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing }
+		return { discriminator = "sharpened", picture = kinds.Picture(watcher).unwrap(value.picture), standard_deviation_px = value.standard_deviation_px, amount = value.amount, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Sharpened)
 		--: returns(pictures.Sharpened)
 		return {
-			is = "sharpened",
+			discriminator = "sharpened",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			standard_deviation_px = value.standard_deviation_px,
 			amount = value.amount,
@@ -564,19 +564,19 @@ function kinds.Recolored(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Recolored)
 		--: returns(Recolored)
-		local own = { is = "recolored", picture = kinds.Picture(watcher).create_observed_value(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing } --: is(own, Recolored)
+		local own = { discriminator = "recolored", picture = kinds.Picture(watcher).create_observed_value(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing } --: is(own, Recolored)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Recolored)
 		--: returns(pictures.Recolored)
-		return { is = "recolored", picture = kinds.Picture(watcher).unwrap(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing }
+		return { discriminator = "recolored", picture = kinds.Picture(watcher).unwrap(value.picture), brightness = value.brightness, contrast = value.contrast, saturation = value.saturation, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Recolored)
 		--: returns(pictures.Recolored)
 		return {
-			is = "recolored",
+			discriminator = "recolored",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			brightness = value.brightness,
 			contrast = value.contrast,
@@ -604,19 +604,19 @@ function kinds.Faded(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Faded)
 		--: returns(Faded)
-		local own = { is = "faded", picture = kinds.Picture(watcher).create_observed_value(value.picture), opacity = value.opacity } --: is(own, Faded)
+		local own = { discriminator = "faded", picture = kinds.Picture(watcher).create_observed_value(value.picture), opacity = value.opacity } --: is(own, Faded)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Faded)
 		--: returns(pictures.Faded)
-		return { is = "faded", picture = kinds.Picture(watcher).unwrap(value.picture), opacity = value.opacity }
+		return { discriminator = "faded", picture = kinds.Picture(watcher).unwrap(value.picture), opacity = value.opacity }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Faded)
 		--: returns(pictures.Faded)
 		return {
-			is = "faded",
+			discriminator = "faded",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			opacity = value.opacity,
 		}
@@ -641,19 +641,19 @@ function kinds.InTime(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.InTime)
 		--: returns(InTime)
-		local own = { is = "in time", picture = kinds.Picture(watcher).create_observed_value(value.picture), from_seconds = value.from_seconds, speed = value.speed } --: is(own, InTime)
+		local own = { discriminator = "in time", picture = kinds.Picture(watcher).create_observed_value(value.picture), from_seconds = value.from_seconds, speed = value.speed } --: is(own, InTime)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.InTime)
 		--: returns(pictures.InTime)
-		return { is = "in time", picture = kinds.Picture(watcher).unwrap(value.picture), from_seconds = value.from_seconds, speed = value.speed }
+		return { discriminator = "in time", picture = kinds.Picture(watcher).unwrap(value.picture), from_seconds = value.from_seconds, speed = value.speed }
 	end
 	local function wrap(value)
 		--: is(value, pictures.InTime)
 		--: returns(pictures.InTime)
 		return {
-			is = "in time",
+			discriminator = "in time",
 			picture = kinds.Picture(watcher).wrap(value.picture),
 			from_seconds = value.from_seconds,
 			speed = value.speed,
@@ -679,19 +679,19 @@ function kinds.Laid(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Laid)
 		--: returns(Laid)
-		local own = { is = "laid", below = kinds.Picture(watcher).create_observed_value(value.below), above = kinds.Picture(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, Laid)
+		local own = { discriminator = "laid", below = kinds.Picture(watcher).create_observed_value(value.below), above = kinds.Picture(watcher).create_observed_value(value.above), blend = value.blend, mixing = value.mixing } --: is(own, Laid)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Laid)
 		--: returns(pictures.Laid)
-		return { is = "laid", below = kinds.Picture(watcher).unwrap(value.below), above = kinds.Picture(watcher).unwrap(value.above), blend = value.blend, mixing = value.mixing }
+		return { discriminator = "laid", below = kinds.Picture(watcher).unwrap(value.below), above = kinds.Picture(watcher).unwrap(value.above), blend = value.blend, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Laid)
 		--: returns(pictures.Laid)
 		return {
-			is = "laid",
+			discriminator = "laid",
 			below = kinds.Picture(watcher).wrap(value.below),
 			above = kinds.Picture(watcher).wrap(value.above),
 			blend = value.blend,
@@ -719,19 +719,19 @@ function kinds.Mixed(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Mixed)
 		--: returns(Mixed)
-		local own = { is = "mixed", from = kinds.Picture(watcher).create_observed_value(value.from), to = kinds.Picture(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, Mixed)
+		local own = { discriminator = "mixed", from = kinds.Picture(watcher).create_observed_value(value.from), to = kinds.Picture(watcher).create_observed_value(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).create_observed_value(value.mask), mixing = value.mixing } --: is(own, Mixed)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Mixed)
 		--: returns(pictures.Mixed)
-		return { is = "mixed", from = kinds.Picture(watcher).unwrap(value.from), to = kinds.Picture(watcher).unwrap(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).unwrap(value.mask), mixing = value.mixing }
+		return { discriminator = "mixed", from = kinds.Picture(watcher).unwrap(value.from), to = kinds.Picture(watcher).unwrap(value.to), share = value.share, mask = watching.optional(kinds.Picture(watcher)).unwrap(value.mask), mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Mixed)
 		--: returns(pictures.Mixed)
 		return {
-			is = "mixed",
+			discriminator = "mixed",
 			from = kinds.Picture(watcher).wrap(value.from),
 			to = kinds.Picture(watcher).wrap(value.to),
 			share = value.share,
@@ -797,19 +797,19 @@ function kinds.Sequence(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Sequence)
 		--: returns(Sequence)
-		local own = { is = "sequence", parts = watching.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, Sequence)
+		local own = { discriminator = "sequence", parts = watching.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, Sequence)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Sequence)
 		--: returns(pictures.Sequence)
-		return { is = "sequence", parts = watching.list(kinds.Part(watcher)).unwrap(value.parts) }
+		return { discriminator = "sequence", parts = watching.list(kinds.Part(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Sequence)
 		--: returns(pictures.Sequence)
 		return {
-			is = "sequence",
+			discriminator = "sequence",
 			parts = watching.list(kinds.Part(watcher)).wrap(value.parts),
 		}
 	end
@@ -833,19 +833,19 @@ function kinds.Calculated(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Calculated)
 		--: returns(Calculated)
-		local own = { is = "calculated", pictures = watching.list(kinds.Picture(watcher)).create_observed_value(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
+		local own = { discriminator = "calculated", pictures = watching.list(kinds.Picture(watcher)).create_observed_value(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing } --: is(own, Calculated)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Calculated)
 		--: returns(pictures.Calculated)
-		return { is = "calculated", pictures = watching.list(kinds.Picture(watcher)).unwrap(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing }
+		return { discriminator = "calculated", pictures = watching.list(kinds.Picture(watcher)).unwrap(value.pictures), red = value.red, green = value.green, blue = value.blue, opacity = value.opacity, mixing = value.mixing }
 	end
 	local function wrap(value)
 		--: is(value, pictures.Calculated)
 		--: returns(pictures.Calculated)
 		return {
-			is = "calculated",
+			discriminator = "calculated",
 			pictures = watching.list(kinds.Picture(watcher)).wrap(value.pictures),
 			red = value.red,
 			green = value.green,
@@ -874,73 +874,73 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, pictures.Picture)
 		--: returns(Picture)
-		if value.is == "given" then return kinds.Given(watcher).create_observed_value(value)
-		elseif value.is == "color" then return kinds.Plain(watcher).create_observed_value(value)
-		elseif value.is == "gradient" then return kinds.Gradient(watcher).create_observed_value(value)
-		elseif value.is == "noise" then return kinds.Noise(watcher).create_observed_value(value)
-		elseif value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
-		elseif value.is == "SVG" then return kinds.Svg(watcher).create_observed_value(value)
-		elseif value.is == "framed" then return kinds.Framed(watcher).create_observed_value(value)
-		elseif value.is == "moved" then return kinds.Moved(watcher).create_observed_value(value)
-		elseif value.is == "flipped" then return kinds.Flipped(watcher).create_observed_value(value)
-		elseif value.is == "turned" then return kinds.Turned(watcher).create_observed_value(value)
-		elseif value.is == "resized" then return kinds.Resized(watcher).create_observed_value(value)
-		elseif value.is == "blurred" then return kinds.Blurred(watcher).create_observed_value(value)
-		elseif value.is == "sharpened" then return kinds.Sharpened(watcher).create_observed_value(value)
-		elseif value.is == "recolored" then return kinds.Recolored(watcher).create_observed_value(value)
-		elseif value.is == "faded" then return kinds.Faded(watcher).create_observed_value(value)
-		elseif value.is == "in time" then return kinds.InTime(watcher).create_observed_value(value)
-		elseif value.is == "laid" then return kinds.Laid(watcher).create_observed_value(value)
-		elseif value.is == "mixed" then return kinds.Mixed(watcher).create_observed_value(value)
-		elseif value.is == "sequence" then return kinds.Sequence(watcher).create_observed_value(value)
+		if value.discriminator == "given" then return kinds.Given(watcher).create_observed_value(value)
+		elseif value.discriminator == "color" then return kinds.Plain(watcher).create_observed_value(value)
+		elseif value.discriminator == "gradient" then return kinds.Gradient(watcher).create_observed_value(value)
+		elseif value.discriminator == "noise" then return kinds.Noise(watcher).create_observed_value(value)
+		elseif value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
+		elseif value.discriminator == "SVG" then return kinds.Svg(watcher).create_observed_value(value)
+		elseif value.discriminator == "framed" then return kinds.Framed(watcher).create_observed_value(value)
+		elseif value.discriminator == "moved" then return kinds.Moved(watcher).create_observed_value(value)
+		elseif value.discriminator == "flipped" then return kinds.Flipped(watcher).create_observed_value(value)
+		elseif value.discriminator == "turned" then return kinds.Turned(watcher).create_observed_value(value)
+		elseif value.discriminator == "resized" then return kinds.Resized(watcher).create_observed_value(value)
+		elseif value.discriminator == "blurred" then return kinds.Blurred(watcher).create_observed_value(value)
+		elseif value.discriminator == "sharpened" then return kinds.Sharpened(watcher).create_observed_value(value)
+		elseif value.discriminator == "recolored" then return kinds.Recolored(watcher).create_observed_value(value)
+		elseif value.discriminator == "faded" then return kinds.Faded(watcher).create_observed_value(value)
+		elseif value.discriminator == "in time" then return kinds.InTime(watcher).create_observed_value(value)
+		elseif value.discriminator == "laid" then return kinds.Laid(watcher).create_observed_value(value)
+		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).create_observed_value(value)
+		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).create_observed_value(value)
 		else return kinds.Calculated(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, pictures.Picture)
 		--: returns(pictures.Picture)
-		if value.is == "given" then return kinds.Given(watcher).unwrap(value)
-		elseif value.is == "color" then return kinds.Plain(watcher).unwrap(value)
-		elseif value.is == "gradient" then return kinds.Gradient(watcher).unwrap(value)
-		elseif value.is == "noise" then return kinds.Noise(watcher).unwrap(value)
-		elseif value.is == "text" then return kinds.Text(watcher).unwrap(value)
-		elseif value.is == "SVG" then return kinds.Svg(watcher).unwrap(value)
-		elseif value.is == "framed" then return kinds.Framed(watcher).unwrap(value)
-		elseif value.is == "moved" then return kinds.Moved(watcher).unwrap(value)
-		elseif value.is == "flipped" then return kinds.Flipped(watcher).unwrap(value)
-		elseif value.is == "turned" then return kinds.Turned(watcher).unwrap(value)
-		elseif value.is == "resized" then return kinds.Resized(watcher).unwrap(value)
-		elseif value.is == "blurred" then return kinds.Blurred(watcher).unwrap(value)
-		elseif value.is == "sharpened" then return kinds.Sharpened(watcher).unwrap(value)
-		elseif value.is == "recolored" then return kinds.Recolored(watcher).unwrap(value)
-		elseif value.is == "faded" then return kinds.Faded(watcher).unwrap(value)
-		elseif value.is == "in time" then return kinds.InTime(watcher).unwrap(value)
-		elseif value.is == "laid" then return kinds.Laid(watcher).unwrap(value)
-		elseif value.is == "mixed" then return kinds.Mixed(watcher).unwrap(value)
-		elseif value.is == "sequence" then return kinds.Sequence(watcher).unwrap(value)
+		if value.discriminator == "given" then return kinds.Given(watcher).unwrap(value)
+		elseif value.discriminator == "color" then return kinds.Plain(watcher).unwrap(value)
+		elseif value.discriminator == "gradient" then return kinds.Gradient(watcher).unwrap(value)
+		elseif value.discriminator == "noise" then return kinds.Noise(watcher).unwrap(value)
+		elseif value.discriminator == "text" then return kinds.Text(watcher).unwrap(value)
+		elseif value.discriminator == "SVG" then return kinds.Svg(watcher).unwrap(value)
+		elseif value.discriminator == "framed" then return kinds.Framed(watcher).unwrap(value)
+		elseif value.discriminator == "moved" then return kinds.Moved(watcher).unwrap(value)
+		elseif value.discriminator == "flipped" then return kinds.Flipped(watcher).unwrap(value)
+		elseif value.discriminator == "turned" then return kinds.Turned(watcher).unwrap(value)
+		elseif value.discriminator == "resized" then return kinds.Resized(watcher).unwrap(value)
+		elseif value.discriminator == "blurred" then return kinds.Blurred(watcher).unwrap(value)
+		elseif value.discriminator == "sharpened" then return kinds.Sharpened(watcher).unwrap(value)
+		elseif value.discriminator == "recolored" then return kinds.Recolored(watcher).unwrap(value)
+		elseif value.discriminator == "faded" then return kinds.Faded(watcher).unwrap(value)
+		elseif value.discriminator == "in time" then return kinds.InTime(watcher).unwrap(value)
+		elseif value.discriminator == "laid" then return kinds.Laid(watcher).unwrap(value)
+		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).unwrap(value)
+		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).unwrap(value)
 		else return kinds.Calculated(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, pictures.Picture)
 		--: returns(pictures.Picture)
-		if value.is == "given" then return kinds.Given(watcher).wrap(value)
-		elseif value.is == "color" then return kinds.Plain(watcher).wrap(value)
-		elseif value.is == "gradient" then return kinds.Gradient(watcher).wrap(value)
-		elseif value.is == "noise" then return kinds.Noise(watcher).wrap(value)
-		elseif value.is == "text" then return kinds.Text(watcher).wrap(value)
-		elseif value.is == "SVG" then return kinds.Svg(watcher).wrap(value)
-		elseif value.is == "framed" then return kinds.Framed(watcher).wrap(value)
-		elseif value.is == "moved" then return kinds.Moved(watcher).wrap(value)
-		elseif value.is == "flipped" then return kinds.Flipped(watcher).wrap(value)
-		elseif value.is == "turned" then return kinds.Turned(watcher).wrap(value)
-		elseif value.is == "resized" then return kinds.Resized(watcher).wrap(value)
-		elseif value.is == "blurred" then return kinds.Blurred(watcher).wrap(value)
-		elseif value.is == "sharpened" then return kinds.Sharpened(watcher).wrap(value)
-		elseif value.is == "recolored" then return kinds.Recolored(watcher).wrap(value)
-		elseif value.is == "faded" then return kinds.Faded(watcher).wrap(value)
-		elseif value.is == "in time" then return kinds.InTime(watcher).wrap(value)
-		elseif value.is == "laid" then return kinds.Laid(watcher).wrap(value)
-		elseif value.is == "mixed" then return kinds.Mixed(watcher).wrap(value)
-		elseif value.is == "sequence" then return kinds.Sequence(watcher).wrap(value)
+		if value.discriminator == "given" then return kinds.Given(watcher).wrap(value)
+		elseif value.discriminator == "color" then return kinds.Plain(watcher).wrap(value)
+		elseif value.discriminator == "gradient" then return kinds.Gradient(watcher).wrap(value)
+		elseif value.discriminator == "noise" then return kinds.Noise(watcher).wrap(value)
+		elseif value.discriminator == "text" then return kinds.Text(watcher).wrap(value)
+		elseif value.discriminator == "SVG" then return kinds.Svg(watcher).wrap(value)
+		elseif value.discriminator == "framed" then return kinds.Framed(watcher).wrap(value)
+		elseif value.discriminator == "moved" then return kinds.Moved(watcher).wrap(value)
+		elseif value.discriminator == "flipped" then return kinds.Flipped(watcher).wrap(value)
+		elseif value.discriminator == "turned" then return kinds.Turned(watcher).wrap(value)
+		elseif value.discriminator == "resized" then return kinds.Resized(watcher).wrap(value)
+		elseif value.discriminator == "blurred" then return kinds.Blurred(watcher).wrap(value)
+		elseif value.discriminator == "sharpened" then return kinds.Sharpened(watcher).wrap(value)
+		elseif value.discriminator == "recolored" then return kinds.Recolored(watcher).wrap(value)
+		elseif value.discriminator == "faded" then return kinds.Faded(watcher).wrap(value)
+		elseif value.discriminator == "in time" then return kinds.InTime(watcher).wrap(value)
+		elseif value.discriminator == "laid" then return kinds.Laid(watcher).wrap(value)
+		elseif value.discriminator == "mixed" then return kinds.Mixed(watcher).wrap(value)
+		elseif value.discriminator == "sequence" then return kinds.Sequence(watcher).wrap(value)
 		else return kinds.Calculated(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -948,50 +948,50 @@ end
 function texts.Picture(value)
 	--: is(value, Picture)
 	--: returns(String)
-		if value.is == "given" then return texts.Given(value)
-		elseif value.is == "color" then return texts.Plain(value)
-		elseif value.is == "gradient" then return texts.Gradient(value)
-		elseif value.is == "noise" then return texts.Noise(value)
-		elseif value.is == "text" then return texts.Text(value)
-		elseif value.is == "SVG" then return texts.Svg(value)
-		elseif value.is == "framed" then return texts.Framed(value)
-		elseif value.is == "moved" then return texts.Moved(value)
-		elseif value.is == "flipped" then return texts.Flipped(value)
-		elseif value.is == "turned" then return texts.Turned(value)
-		elseif value.is == "resized" then return texts.Resized(value)
-		elseif value.is == "blurred" then return texts.Blurred(value)
-		elseif value.is == "sharpened" then return texts.Sharpened(value)
-		elseif value.is == "recolored" then return texts.Recolored(value)
-		elseif value.is == "faded" then return texts.Faded(value)
-		elseif value.is == "in time" then return texts.InTime(value)
-		elseif value.is == "laid" then return texts.Laid(value)
-		elseif value.is == "mixed" then return texts.Mixed(value)
-		elseif value.is == "sequence" then return texts.Sequence(value)
+		if value.discriminator == "given" then return texts.Given(value)
+		elseif value.discriminator == "color" then return texts.Plain(value)
+		elseif value.discriminator == "gradient" then return texts.Gradient(value)
+		elseif value.discriminator == "noise" then return texts.Noise(value)
+		elseif value.discriminator == "text" then return texts.Text(value)
+		elseif value.discriminator == "SVG" then return texts.Svg(value)
+		elseif value.discriminator == "framed" then return texts.Framed(value)
+		elseif value.discriminator == "moved" then return texts.Moved(value)
+		elseif value.discriminator == "flipped" then return texts.Flipped(value)
+		elseif value.discriminator == "turned" then return texts.Turned(value)
+		elseif value.discriminator == "resized" then return texts.Resized(value)
+		elseif value.discriminator == "blurred" then return texts.Blurred(value)
+		elseif value.discriminator == "sharpened" then return texts.Sharpened(value)
+		elseif value.discriminator == "recolored" then return texts.Recolored(value)
+		elseif value.discriminator == "faded" then return texts.Faded(value)
+		elseif value.discriminator == "in time" then return texts.InTime(value)
+		elseif value.discriminator == "laid" then return texts.Laid(value)
+		elseif value.discriminator == "mixed" then return texts.Mixed(value)
+		elseif value.discriminator == "sequence" then return texts.Sequence(value)
 		else return texts.Calculated(value) end
 end
 function walks.Picture(value, visitor)
 	--: is(value, Picture)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "given" then walks.Given(value, visitor)
-		elseif value.is == "color" then return
-		elseif value.is == "gradient" then return
-		elseif value.is == "noise" then return
-		elseif value.is == "text" then return
-		elseif value.is == "SVG" then return
-		elseif value.is == "framed" then walks.Framed(value, visitor)
-		elseif value.is == "moved" then walks.Moved(value, visitor)
-		elseif value.is == "flipped" then walks.Flipped(value, visitor)
-		elseif value.is == "turned" then walks.Turned(value, visitor)
-		elseif value.is == "resized" then walks.Resized(value, visitor)
-		elseif value.is == "blurred" then walks.Blurred(value, visitor)
-		elseif value.is == "sharpened" then walks.Sharpened(value, visitor)
-		elseif value.is == "recolored" then walks.Recolored(value, visitor)
-		elseif value.is == "faded" then walks.Faded(value, visitor)
-		elseif value.is == "in time" then walks.InTime(value, visitor)
-		elseif value.is == "laid" then walks.Laid(value, visitor)
-		elseif value.is == "mixed" then walks.Mixed(value, visitor)
-		elseif value.is == "sequence" then walks.Sequence(value, visitor)
+		if value.discriminator == "given" then walks.Given(value, visitor)
+		elseif value.discriminator == "color" then return
+		elseif value.discriminator == "gradient" then return
+		elseif value.discriminator == "noise" then return
+		elseif value.discriminator == "text" then return
+		elseif value.discriminator == "SVG" then return
+		elseif value.discriminator == "framed" then walks.Framed(value, visitor)
+		elseif value.discriminator == "moved" then walks.Moved(value, visitor)
+		elseif value.discriminator == "flipped" then walks.Flipped(value, visitor)
+		elseif value.discriminator == "turned" then walks.Turned(value, visitor)
+		elseif value.discriminator == "resized" then walks.Resized(value, visitor)
+		elseif value.discriminator == "blurred" then walks.Blurred(value, visitor)
+		elseif value.discriminator == "sharpened" then walks.Sharpened(value, visitor)
+		elseif value.discriminator == "recolored" then walks.Recolored(value, visitor)
+		elseif value.discriminator == "faded" then walks.Faded(value, visitor)
+		elseif value.discriminator == "in time" then walks.InTime(value, visitor)
+		elseif value.discriminator == "laid" then walks.Laid(value, visitor)
+		elseif value.discriminator == "mixed" then walks.Mixed(value, visitor)
+		elseif value.discriminator == "sequence" then walks.Sequence(value, visitor)
 		else walks.Calculated(value, visitor) end
 end
 

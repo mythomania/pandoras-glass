@@ -58,7 +58,7 @@ function M.items_json(items)
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	for _, one in ipairs(items) do out[#out + 1] = saved(item_kind.write(one, "")) end
-	return { is = "list", items = out }
+	return { discriminator = "list", items = out }
 end
 function M.items_of(value)
 	--: is(value, Optional(Json))
@@ -72,7 +72,7 @@ function M.edits_json(edits)
 	--: returns(Json)
 	local out = {} --: is(out, List(Json))
 	for _, one in ipairs(edits) do out[#out + 1] = saved(edit_kind.write(one, "")) end
-	return { is = "list", items = out }
+	return { discriminator = "list", items = out }
 end
 function M.edits_of(value)
 	--: is(value, Optional(Json))
@@ -97,25 +97,25 @@ local function of_shape(value, measure)
 	local place, own = changing.boxed(points) --: is(place, boards.RotatedRectangle)
 	local what = nil --: is(what, Optional(boards.ItemContent))
 	local look = { color = looks.hex(values.number(f.stroke)), fill = nil, line_width = size, opacity = nil, text_size = nil, dash = nil, align = nil, is_rounded = false } --: is(look, boards.ItemStyle)
-	if is == "pen" then what = { is = "stroke", relative_points = own, is_free = false }
+	if is == "pen" then what = { discriminator = "stroke", relative_points = own, is_free = false }
 	elseif is == "rectangle" or is == "ellipse" then
 		local w, h = abs(first.x - last.x), abs(first.y - last.y)
 		-- Now the middle of the line is on the edge.
 		local inside = min(size, w, h) / 2
 		place = { x = min(first.x, last.x) + inside, y = min(first.y, last.y) + inside, width = max(0, w - 2 * inside), height = max(0, h - 2 * inside), turned_radians = 0 }
-		what = { is = "shape", shape = is == "ellipse" and "ellipse" or "rectangle", text = nil }
+		what = { discriminator = "shape", shape = is == "ellipse" and "ellipse" or "rectangle", text = nil }
 		look.fill = fill >= 2 ^ 24 and looks.hex(fill) or nil
 	elseif is == "arrow" and b then
-		what = { is = "line", relative_points = own, source_end = { connected_item_id = nil, has_arrow = false, is_aimed = false }, target_end = { connected_item_id = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
+		what = { discriminator = "line", relative_points = own, source_end = { connected_item_id = nil, has_arrow = false, is_aimed = false }, target_end = { connected_item_id = nil, has_arrow = true, is_aimed = false }, text = nil, is_square = false }
 	elseif is == "text" then
 		local letters = size * M.LETTERS
 		local w, h = measure(text, letters)
 		place = { x = first.x, y = first.y, width = w, height = h, turned_radians = 0 }
 		look.text_size, look.line_width = letters, nil
-		what = { is = "text", text = text, is_markdown = false, is_wrapped = false }
+		what = { discriminator = "text", text = text, is_markdown = false, is_wrapped = false }
 	end
 	if not what then values.wrong("a shape") end
-	return { id = ("shape %d"):format(values.number(f.id)), rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = what or { is = "unknown", name = is } }
+	return { id = ("shape %d"):format(values.number(f.id)), rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false }, content = what or { discriminator = "unknown", name = is } }
 end
 
 function M.of_shapes(value, measure)
@@ -143,12 +143,12 @@ function M.of_change(value, measure)
 			local item = of_shape(values.fields(one).shape, measure)
 			if had[item.id] then
 				had[item.id] = nil
-				out[#out + 1] = { is = "place", id = item.id, rectangle = item.rectangle }
-				out[#out + 1] = { is = "what", id = item.id, content = item.content }
-				out[#out + 1] = { is = "look", id = item.id, style = item.style }
-			else out[#out + 1] = { is = "add", item = item, above_item_id = nil } end
+				out[#out + 1] = { discriminator = "place", id = item.id, rectangle = item.rectangle }
+				out[#out + 1] = { discriminator = "what", id = item.id, content = item.content }
+				out[#out + 1] = { discriminator = "look", id = item.id, style = item.style }
+			else out[#out + 1] = { discriminator = "add", item = item, above_item_id = nil } end
 		end
-		for id in pairs(had) do out[#out + 1] = { is = "remove", id = id } end
+		for id in pairs(had) do out[#out + 1] = { discriminator = "remove", id = id } end
 		return out
 	end
 	return { redo_edits = edits(f.from, f.to), undo_edits = edits(f.to, f.from) }

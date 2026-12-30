@@ -305,7 +305,7 @@ return function(options)
 					if one.path == "." or one.path == "" then return go_on() end
 					files_of.find_entry(steps, folder, one.path, fail, function(entry)
 						local is_there, was = false, was_there[one.path] == true
-						if entry then if entry.is == "folder" then is_there = false else is_there = true end end
+						if entry then if entry.discriminator == "folder" then is_there = false else is_there = true end end
 						if one.what == "modified" or one.what == "conflicted" then was = is_there or was end
 						if is_there or was then all[#all + 1] = { path = one.path, was_there = was, is_there = is_there } end
 						-- Of a folder that is gone, only itself is told.
@@ -370,7 +370,7 @@ return function(options)
 		if not paths then arguments[#arguments + 1] = words.raw(".") end
 		run(steps, call("commit", arguments), fail, function()
 			is_merging = false
-			update(steps, function(trouble) fail({ is = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) }) end, next_)
+			update(steps, function(trouble) fail({ discriminator = "unclear", error_message = "it was saved, but: " .. results.error_message_from_result(trouble) }) end, next_)
 		end)
 	end
 	-- Only when nothing that somebody has made isn't saved: then all that is different comes from what is taken back.
@@ -661,7 +661,7 @@ return function(options)
 				local function back(trouble)
 					--: is(trouble, results.ErrorResult)
 					--: returns()
-					revert(steps, function(other) fail({ is = "unclear", error_message = results.error_message_from_result(trouble) .. "; and it can't be taken back: " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
+					revert(steps, function(other) fail({ discriminator = "unclear", error_message = results.error_message_from_result(trouble) .. "; and it can't be taken back: " .. results.error_message_from_result(other) }) end, function() fail(trouble) end)
 				end
 				run(steps, call("merge", { words.raw("--accept=postpone"), words.raw("--quiet"), words.raw(now.root .. (branch.newest or "")), words.raw(".") }), back, function() has_conflicts(steps, back, function(is_any, status)
 					if is_any then

@@ -1070,12 +1070,12 @@ local function said(self, thing, at)
 		local plain = value and packed.plain(value)
 		if plain == nil then return end
 		local name = self:text(field)
-		if type(plain) == "string" then all[#all + 1] = { is = "text", name = name, text = plain }
-		elseif type(plain) == "boolean" then all[#all + 1] = { is = "yes or no", name = name, is_true = plain }
+		if type(plain) == "string" then all[#all + 1] = { discriminator = "text", name = name, text = plain }
+		elseif type(plain) == "boolean" then all[#all + 1] = { discriminator = "yes or no", name = name, is_true = plain }
 		else
 			-- Nothing here says which of the two it is.
-			all[#all + 1] = { is = "number", name = name, number = plain }
-			all[#all + 1] = { is = "time", name = name, unix_seconds = plain }
+			all[#all + 1] = { discriminator = "number", name = name, number = plain }
+			all[#all + 1] = { discriminator = "time", name = name, unix_seconds = plain }
 		end
 	end
 	if at then

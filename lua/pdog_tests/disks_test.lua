@@ -16,7 +16,7 @@ function T.what_is_lost_when_a_disk_is_divided_anew()
 	local function planned(parts, is_divided, wanted)
 		local changes, losses = division.plan_parts(assert(division.calculate_division(100 * MB, parts, is_divided, wanted)), "made up")
 		local removed, lost = {}, {}
-		for _, one in ipairs(changes) do if one.is == "removes" then removed[#removed + 1] = "everything on " .. one.previous_value end end
+		for _, one in ipairs(changes) do if one.discriminator == "removes" then removed[#removed + 1] = "everything on " .. one.previous_value end end
 		for i, one in ipairs(losses) do lost[i] = one.lost_item_description end
 		-- Whatever goes is lost, whether or not anybody knows what is on it.
 		eq(table.concat(lost, "; "), table.concat(removed, "; "))

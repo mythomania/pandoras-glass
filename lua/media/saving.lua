@@ -31,9 +31,9 @@ local M = {}
 
 -- ending: of the names of such files. bits: for each color; exact is only as exact as that
 --: PictureFormat = { name = String, ending = String, bits = Number, has_opacity = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean }
---: Exact = { is = "exact" }
---: AtMost = { is = "at most", bytes = Number }
---: Alike = { is = "alike", similarity = Number }
+--: Exact = { discriminator = "exact" }
+--: AtMost = { discriminator = "at most", bytes = Number }
+--: Alike = { discriminator = "alike", similarity = Number }
 --: Quality = OneOf(Exact, AtMost, Alike)
 --: PictureToSave = { image = images.Image, format = PictureFormat, quality = Quality, about = films.About, exif = Optional(results.Content(String)), icc_profile = Optional(results.Content(String)) }
 --: PictureSaver = { name = String, formats = List(PictureFormat), save = results.ReadOnly(Function({ PictureToSave, results.ResultCallback(results.WithDataLosses(results.Content(String))) }, { results.Operation })) }
@@ -41,7 +41,7 @@ local M = {}
 
 -- most_sounds, has_...: what a file of this format can have. picture_bits, sample_bits: for each color and each sample; exact is only as exact as that. 0: it has none, or no whole number of them
 --: FilmFormat = { name = String, ending = String, has_picture = Boolean, has_opacity = Boolean, most_sounds = Number, has_subtitles = Boolean, has_chapters = Boolean, has_cover = Boolean, can_be_exact = Boolean, can_be_smaller = Boolean, picture_bits = Number, sample_bits = Number }
---: BitsPerSecond = { is = "bits per second", pictures = Number, each_sound = Number }
+--: BitsPerSecond = { discriminator = "bits per second", pictures = Number, each_sound = Number }
 --: FilmQuality = OneOf(Exact, AtMost, BitsPerSecond, Alike)
 --: FilmToSave = { film = films.Film, to = NewFile, format = FilmFormat, quality = FilmQuality, pictures_per_second = Optional(Number), samples_per_second = Optional(Number), channels = Optional(Number) }
 --: FilmSaver = { name = String, formats = List(FilmFormat), save = Function({ FilmToSave, results.ResultCallback(results.WithDataLosses(files.File)) }, { results.Operation }) }
@@ -64,7 +64,7 @@ function M.losses_of(how, kept)
 		for channel = 0, 3 do if values:get(i * 4 + channel) % 257 ~= 0 then is_fine = true end end
 	end
 	if is_clear and not how.format.has_opacity then losses[#losses + 1] = { lost_item_description = "what could be seen through it", reason = how.format.name .. " has no opacity. There's black behind it now" } end
-	if is_fine and how.quality.is == "exact" and how.format.bits < 16 then losses[#losses + 1] = { lost_item_description = "steps of its colors that are finer than " .. how.format.bits .. " bits", reason = how.format.name .. " has no more" } end
+	if is_fine and how.quality.discriminator == "exact" and how.format.bits < 16 then losses[#losses + 1] = { lost_item_description = "steps of its colors that are finer than " .. how.format.bits .. " bits", reason = how.format.name .. " has no more" } end
 	if how.exif and not kept["EXIF"] then losses[#losses + 1] = { lost_item_description = "its EXIF", reason = "it can't be written into " .. how.format.name .. " here" } end
 	if how.icc_profile and not kept["ICC profile"] then losses[#losses + 1] = { lost_item_description = "its ICC profile", reason = "it can't be written into " .. how.format.name .. " here. The colors are what they were, as numbers of sRGB" } end
 	for name in pairs(how.about) do if not kept[name] then losses[#losses + 1] = { lost_item_description = name, reason = "it can't be written into " .. how.format.name } end end
@@ -100,9 +100,9 @@ function M.problem_of_film(how, formats)
 	if problem then return problem end
 	for _, one in ipairs(formats) do if one.name == format.name then is_known = true end end
 	if not is_known then return "this saver doesn't write " .. format.name end
-	if quality.is == "exact" and not format.can_be_exact then return format.name .. " can't be exact" end
-	if quality.is == "bits per second" and not format.can_be_smaller then return format.name .. " is always exact" end
-	if quality.is == "alike" and not (film.picture and format.has_picture) then return "how alike two sounds are can't be measured here" end
+	if quality.discriminator == "exact" and not format.can_be_exact then return format.name .. " can't be exact" end
+	if quality.discriminator == "bits per second" and not format.can_be_smaller then return format.name .. " is always exact" end
+	if quality.discriminator == "alike" and not (film.picture and format.has_picture) then return "how alike two sounds are can't be measured here" end
 	if film.picture and format.has_picture and not (how.pictures_per_second or film.pictures_per_second) then return "its frame rate is missing" end
 	if not (film.picture and format.has_picture) and #film.sounds == 0 then return "there's nothing to save" end
 	return nil
@@ -120,22 +120,22 @@ function M.search(quality, encode, judge, told)
 	--: is(best, Optional(String))
 	local function go_on()
 		--: returns()
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		if low > high then
-			return told(best and results.success(best) or results.failed(quality.is == "at most" and "it can't be made as small as this" or "this format can't be as alike as this"))
+			return told(best and results.success(best) or results.failed(quality.discriminator == "at most" and "it can't be made as small as this" or "this format can't be as alike as this"))
 		end
 		local percent = math.floor((low + high) / 2)
 		steps.set_current_operation(encode(percent, function(encoded)
-			if encoded.is ~= "done" then return told(encoded) end
+			if encoded.discriminator ~= "done" then return told(encoded) end
 			local content = encoded.value
-			if quality.is == "at most" then
+			if quality.discriminator == "at most" then
 				if #content <= quality.bytes then best, low = content, percent + 1 else high = percent - 1 end
 				return go_on()
 			end
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			local least = quality.similarity
 			steps.set_current_operation(judge(content, function(judged)
-				if judged.is ~= "done" then return told(judged) end
+				if judged.discriminator ~= "done" then return told(judged) end
 				if judged.value >= least then best, high = content, percent - 1 else low = percent + 1 end
 				go_on()
 			end))

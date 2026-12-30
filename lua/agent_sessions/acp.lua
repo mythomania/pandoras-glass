@@ -62,7 +62,7 @@ local STOPPED_FOR = {
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 local nothing_heard = function() end --: is(nothing_heard, results.ResultCallback(results.NoValue))
 
@@ -175,11 +175,11 @@ function M.open(tools, known, options, told_agent)
 				is_busy = turn ~= nil
 				if is_busy then return nil, NONE, "" end
 				local content = { object({ type = "text", text = text }) } --: is(content, List(Json))
-				return "session/prompt", { sessionId = id, prompt = { is = "list", items = content } }, ""
+				return "session/prompt", { sessionId = id, prompt = { discriminator = "list", items = content } }, ""
 			end, function(result)
-				if not is_wanted then return settle(sent, { is = "stopped" }) end
-				if is_busy then return settle(sent, { is = "not now", error_message = "it's working, and hears nothing until it's done" }) end
-				if result.is ~= "done" then return settle(sent, result) end
+				if not is_wanted then return settle(sent, { discriminator = "stopped" }) end
+				if is_busy then return settle(sent, { discriminator = "not now", error_message = "it's working, and hears nothing until it's done" }) end
+				if result.discriminator ~= "done" then return settle(sent, result) end
 				-- If it isn't settled by now, the turn that runs is its own.
 				local own = turn
 				if sent.prompt_is_settled or not own then return end
@@ -377,7 +377,7 @@ function M.open(tools, known, options, told_agent)
 			if not has_introduced then return rpc_talking.request(number, "initialize", acp_abilities.introduction(options.version_said)) end
 			local can = abilities
 			if not can or has_begun then return nil end
-			local how = { cwd = directory, mcpServers = { is = "list", items = {} } } --: is(how, Fields)
+			local how = { cwd = directory, mcpServers = { discriminator = "list", items = {} } } --: is(how, Fields)
 			if not before then return rpc_talking.request(number, "session/new", how) end
 			how.sessionId = before.began_with_session
 			return rpc_talking.request(number, can.has_load and "session/load" or "session/resume", how)
@@ -456,7 +456,7 @@ function M.open(tools, known, options, told_agent)
 			if updates then updates.finish_tools("unknown") end
 			if live then live.end_it(kept.why_ended(ending)) end
 			local sent = own and own.turn_sent
-			if sent then settle(sent, { is = "unclear", error_message = "the program ended before it said whether it got that" }) end
+			if sent then settle(sent, { discriminator = "unclear", error_message = "the program ended before it said whether it got that" }) end
 			is_there = ending ~= nil
 			begin_if_it_can()
 			beginning.ends_early(ending)
@@ -493,12 +493,12 @@ function M.open(tools, known, options, told_agent)
 		if not id then return results.deliver_later(tools, told, results.failed("this isn't a session of " .. title)) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(running_ones.end_or_find(id, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local there = found.value
 			if there then return told(results.success(there)) end
 			if says_all_anew then return steps.set_current_operation(start({ began_with_session = id, last_entry_id = "" }, nil, session.about.title, told)) end
 			steps.set_current_operation(kept.until_now(tools, known, session, id, function(before, listed)
-				if before.is ~= "done" then return told(before) end
+				if before.discriminator ~= "done" then return told(before) end
 				steps.set_current_operation(start(before.value, listed, session.about.title, told))
 			end))
 		end))
@@ -506,7 +506,7 @@ function M.open(tools, known, options, told_agent)
 	end
 
 	return reading.read_abilities(function(result)
-		if result.is ~= "done" then return told_agent(result) end
+		if result.discriminator ~= "done" then return told_agent(result) end
 		local can = result.value
 		local goes_on = nil --: is(goes_on, Optional(Function({ sessions.Session, results.ResultCallback(sessions.Started) }, { Running })))
 		if can.has_load or can.has_resume then goes_on = function(session, told) return go_on(can.has_load, session, told) end end

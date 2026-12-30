@@ -64,7 +64,7 @@ function T.the_base_is_beside_the_text()
 	ed:set_visible_range(0, 2000)
 	local high, changes = ed.virtualized_layout.line_height, ed:visible(0, 2000).changes
 	local rows = {}
-	for i, one in ipairs(changes.rows) do rows[i] = ("%s %d %d"):format(one.is, math.floor(one.y / high + 0.5), math.floor(one.h / high + 0.5)) end
+	for i, one in ipairs(changes.rows) do rows[i] = ("%s %d %d"):format(one.discriminator, math.floor(one.y / high + 0.5), math.floor(one.h / high + 0.5)) end
 	eq(table.concat(rows, ","), "removed 1 3,removed 5 1,removed 7 3")
 	eq(#changes.added, 3) eq(math.floor(ed:height() / high + 0.5), 10)
 	eq(changes.unchanged_lines_by_index[1].number, 1) eq(changes.unchanged_lines_by_index[2], nil) eq(changes.unchanged_lines_by_index[3].number, 5) eq(changes.unchanged_lines_by_index[5].number, 7)
@@ -125,7 +125,7 @@ function T.unchanged_lines_are_folded()
 	local shown = ed:visible(0, 2000)
 	eq(#shown.changes.added, 1) eq(#shown.changes.rows, 3)
 	local first, removed = shown.changes.rows[1], shown.changes.rows[2]
-	eq(first.is, "fold") eq(first.lines, 16) eq(removed.is, "removed")
+	eq(first.discriminator, "fold") eq(first.lines, 16) eq(removed.discriminator, "removed")
 	assert(math.abs(removed.y + removed.h - shown.changes.added[1].y) < 1e-6, "right above the line")
 	-- Nothing is above the fold, so Up goes to the start of the text, which opens it.
 	ed:press(5, first.y + first.h + 2, "char") ed:move_lines(-1)

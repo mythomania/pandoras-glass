@@ -87,13 +87,13 @@ return function(o, of)
 		local function take(row, into)
 			--: is(row, json.Json); is(into, Map(String, Item))
 			--: returns()
-			if type(row) ~= "table" or row.is ~= "object" then return end
+			if type(row) ~= "table" or row.discriminator ~= "object" then return end
 			local fields = row.fields
 			local key, seen, path, origin, time, elsewhere = fields.key, fields.at, nil, nil, nil, nil
 			--: is(path, Optional(String)); is(origin, Optional(String)); is(time, Optional(Number)); is(elsewhere, Optional(String))
 			if type(key) ~= "string" then return end
 			for _, one in ipairs(values.is_list(fields.properties) and values.items(fields.properties) or {}) do
-				local own = type(one) == "table" and one.is == "object" and one.fields or nil
+				local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 				local name, text, number = own and own.name, own and own.text, own and own.unix_seconds
 				if name == trashed.PATH and type(text) == "string" then path = text
 				elseif name == of.origin and type(text) == "string" then origin = text
@@ -164,14 +164,14 @@ return function(o, of)
 		end, said = function(key, name) return name == "kind" and kind_of(key) or nil end, properties = function(key)
 			local item = items[key]
 			local all, i = number_of(item)
-			if item and item.is_elsewhere then return { property.title(item.called), { is = "text", name = "kind", text = "other" }, { is = "text", name = search_rows.AT, text = item.at } } end
+			if item and item.is_elsewhere then return { property.title(item.called), { discriminator = "text", name = "kind", text = "other" }, { discriminator = "text", name = search_rows.AT, text = item.at } } end
 			if not item or not all then return {} end
-			local out, size, changed, time = { property.title(item.called), { is = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i), item.trashed
+			local out, size, changed, time = { property.title(item.called), { discriminator = "text", name = "kind", text = kind_of(key) } }, all.size(i), all.changed_at(i), item.trashed
 			--: is(out, List(property.Property))
-			if of.origin then out[#out + 1] = { is = "text", name = trashed.ORIGIN, text = item.origin } end
-			if size then out[#out + 1] = { is = "number", name = "size_bytes", number = size } end
-			if changed then out[#out + 1] = { is = "time", name = "changed_at", unix_seconds = changed } end
-			if time then out[#out + 1] = { is = "time", name = "trashed_at", unix_seconds = time } end
+			if of.origin then out[#out + 1] = { discriminator = "text", name = trashed.ORIGIN, text = item.origin } end
+			if size then out[#out + 1] = { discriminator = "number", name = "size_bytes", number = size } end
+			if changed then out[#out + 1] = { discriminator = "time", name = "changed_at", unix_seconds = changed } end
+			if time then out[#out + 1] = { discriminator = "time", name = "trashed_at", unix_seconds = time } end
 			return out
 		end, text = function(key, part, count)
 			local all, i = number_of(items[key])
@@ -294,7 +294,7 @@ return function(o, of)
 				--: returns()
 				reach.call(from, name, nil, function(found)
 					if is_old() then return end
-					if found.is ~= "done" then
+					if found.discriminator ~= "done" then
 						came({}, {}, results.error_message_from_result(found))
 						return done()
 					end
@@ -312,8 +312,8 @@ return function(o, of)
 
 		local following = reach.follow(at, "follow_changes", function(event)
 			if shown.is_closed() then return end
-			if event.is == "heard" then pacing.ask()
-			elseif event.is == "started" then
+			if event.discriminator == "heard" then pacing.ask()
+			elseif event.discriminator == "started" then
 				if event.can_have_missed_events then pacing.ask() end
 			else return end
 		end)

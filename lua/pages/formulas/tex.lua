@@ -515,7 +515,7 @@ local function table_until(p, how, close)
 		if is_any or is_more then trees.append_child(element, line)
 		elseif is_lined then
 			local last = element.nodes[#element.nodes]
-			if last and last.is == "element" then
+			if last and last.discriminator == "element" then
 				for _, cell in ipairs(trees.list_elements_by_name(last, "mtd")) do
 					if cell.parent == last then
 						local style = cell.attributes.style
@@ -915,7 +915,7 @@ local NOT = { ["="] = "≠", ["∈"] = "∉", ["∋"] = "∌", ["≡"] = "≢", 
 COMMANDS["not"] = function(p, state)
 	local atom = argument_atom(p, state, "\\not")
 	local first = atom.node.nodes[1]
-	if first and first.is == "text" then first.text = NOT[first.text] or first.text .. "\204\184" else fail(p, "\\not") end
+	if first and first.discriminator == "text" then first.text = NOT[first.text] or first.text .. "\204\184" else fail(p, "\\not") end
 	return atom
 end
 

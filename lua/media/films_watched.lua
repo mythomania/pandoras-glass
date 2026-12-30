@@ -15,10 +15,10 @@ local sounds_watched = require("media.sounds_watched")
 
 --: Place = OneOf("About", "Font.content", "Image.values", "Line.text", "Samples.values", "Svg.content", "Text.text")
 --: Line = { at_seconds = Number, seconds = Optional(Number), text = watching.Content }
---: TextLines = { is = "lines", lines = List(Line) }
---: TextsInTime = { is = "in time", texts = Texts, from_seconds = Number }
+--: TextLines = { discriminator = "lines", lines = List(Line) }
+--: TextsInTime = { discriminator = "in time", texts = Texts, from_seconds = Number }
 --: TextsPart = { texts = Texts, seconds = Number }
---: TextSequence = { is = "sequence", parts = List(TextsPart) }
+--: TextSequence = { discriminator = "sequence", parts = List(TextsPart) }
 --: Texts = OneOf(TextLines, films.GivenTexts, TextsInTime, TextSequence)
 --: Subtitles = { texts = Texts, language = Optional(String), title = Optional(String) }
 --: About = Map(String, watching.Content)
@@ -125,7 +125,7 @@ function kinds.TextLines(watcher)
 	local function create_observed_value(value)
 		--: is(value, films.TextLines)
 		--: returns(TextLines)
-		local own = { is = "lines", lines = watching.list(kinds.Line(watcher)).create_observed_value(value.lines) } --: is(own, TextLines)
+		local own = { discriminator = "lines", lines = watching.list(kinds.Line(watcher)).create_observed_value(value.lines) } --: is(own, TextLines)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -162,7 +162,7 @@ function kinds.GivenTexts(watcher)
 		local kept = {} --: is(kept, List(films.GivenTexts))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "given",
+			discriminator = "given",
 			read = function(given, told)
 			local given_noted = kinds.Between(watcher).create_observed_value(given)
 			return watching.wrap_async_function(function(own_told) return own_read(kinds.Between(watcher).unwrap(given), own_told) end, watching.list(kinds.Line(watcher)), watcher.began, function(result)
@@ -196,19 +196,19 @@ function kinds.TextsInTime(watcher)
 	local function create_observed_value(value)
 		--: is(value, films.TextsInTime)
 		--: returns(TextsInTime)
-		local own = { is = "in time", texts = kinds.Texts(watcher).create_observed_value(value.texts), from_seconds = value.from_seconds } --: is(own, TextsInTime)
+		local own = { discriminator = "in time", texts = kinds.Texts(watcher).create_observed_value(value.texts), from_seconds = value.from_seconds } --: is(own, TextsInTime)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, films.TextsInTime)
 		--: returns(films.TextsInTime)
-		return { is = "in time", texts = kinds.Texts(watcher).unwrap(value.texts), from_seconds = value.from_seconds }
+		return { discriminator = "in time", texts = kinds.Texts(watcher).unwrap(value.texts), from_seconds = value.from_seconds }
 	end
 	local function wrap(value)
 		--: is(value, films.TextsInTime)
 		--: returns(films.TextsInTime)
 		return {
-			is = "in time",
+			discriminator = "in time",
 			texts = kinds.Texts(watcher).wrap(value.texts),
 			from_seconds = value.from_seconds,
 		}
@@ -269,19 +269,19 @@ function kinds.TextSequence(watcher)
 	local function create_observed_value(value)
 		--: is(value, films.TextSequence)
 		--: returns(TextSequence)
-		local own = { is = "sequence", parts = watching.list(kinds.TextsPart(watcher)).create_observed_value(value.parts) } --: is(own, TextSequence)
+		local own = { discriminator = "sequence", parts = watching.list(kinds.TextsPart(watcher)).create_observed_value(value.parts) } --: is(own, TextSequence)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, films.TextSequence)
 		--: returns(films.TextSequence)
-		return { is = "sequence", parts = watching.list(kinds.TextsPart(watcher)).unwrap(value.parts) }
+		return { discriminator = "sequence", parts = watching.list(kinds.TextsPart(watcher)).unwrap(value.parts) }
 	end
 	local function wrap(value)
 		--: is(value, films.TextSequence)
 		--: returns(films.TextSequence)
 		return {
-			is = "sequence",
+			discriminator = "sequence",
 			parts = watching.list(kinds.TextsPart(watcher)).wrap(value.parts),
 		}
 	end
@@ -305,25 +305,25 @@ function kinds.Texts(watcher)
 	local function create_observed_value(value)
 		--: is(value, films.Texts)
 		--: returns(Texts)
-		if value.is == "lines" then return kinds.TextLines(watcher).create_observed_value(value)
-		elseif value.is == "given" then return kinds.GivenTexts(watcher).create_observed_value(value)
-		elseif value.is == "in time" then return kinds.TextsInTime(watcher).create_observed_value(value)
+		if value.discriminator == "lines" then return kinds.TextLines(watcher).create_observed_value(value)
+		elseif value.discriminator == "given" then return kinds.GivenTexts(watcher).create_observed_value(value)
+		elseif value.discriminator == "in time" then return kinds.TextsInTime(watcher).create_observed_value(value)
 		else return kinds.TextSequence(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, films.Texts)
 		--: returns(films.Texts)
-		if value.is == "lines" then return kinds.TextLines(watcher).unwrap(value)
-		elseif value.is == "given" then return kinds.GivenTexts(watcher).unwrap(value)
-		elseif value.is == "in time" then return kinds.TextsInTime(watcher).unwrap(value)
+		if value.discriminator == "lines" then return kinds.TextLines(watcher).unwrap(value)
+		elseif value.discriminator == "given" then return kinds.GivenTexts(watcher).unwrap(value)
+		elseif value.discriminator == "in time" then return kinds.TextsInTime(watcher).unwrap(value)
 		else return kinds.TextSequence(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, films.Texts)
 		--: returns(films.Texts)
-		if value.is == "lines" then return kinds.TextLines(watcher).wrap(value)
-		elseif value.is == "given" then return kinds.GivenTexts(watcher).wrap(value)
-		elseif value.is == "in time" then return kinds.TextsInTime(watcher).wrap(value)
+		if value.discriminator == "lines" then return kinds.TextLines(watcher).wrap(value)
+		elseif value.discriminator == "given" then return kinds.GivenTexts(watcher).wrap(value)
+		elseif value.discriminator == "in time" then return kinds.TextsInTime(watcher).wrap(value)
 		else return kinds.TextSequence(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -331,18 +331,18 @@ end
 function texts.Texts(value)
 	--: is(value, Texts)
 	--: returns(String)
-		if value.is == "lines" then return texts.TextLines(value)
-		elseif value.is == "given" then return texts.GivenTexts(value)
-		elseif value.is == "in time" then return texts.TextsInTime(value)
+		if value.discriminator == "lines" then return texts.TextLines(value)
+		elseif value.discriminator == "given" then return texts.GivenTexts(value)
+		elseif value.discriminator == "in time" then return texts.TextsInTime(value)
 		else return texts.TextSequence(value) end
 end
 function walks.Texts(value, visitor)
 	--: is(value, Texts)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "lines" then return
-		elseif value.is == "given" then walks.GivenTexts(value, visitor)
-		elseif value.is == "in time" then walks.TextsInTime(value, visitor)
+		if value.discriminator == "lines" then return
+		elseif value.discriminator == "given" then walks.GivenTexts(value, visitor)
+		elseif value.discriminator == "in time" then walks.TextsInTime(value, visitor)
 		else walks.TextSequence(value, visitor) end
 end
 

@@ -55,8 +55,8 @@ function M.properties_of(about)
 	--: is(all, List(property.Property))
 	for _, one in ipairs(about.tags) do all[#all + 1] = property.tag(one) end
 	if about.description ~= "" then all[#all + 1] = property.create_note_property(about.description) end
-	if played then all[#all + 1] = { is = "number", name = "played_seconds", number = played } end
-	if last then all[#all + 1] = { is = "time", name = "last_played_at", unix_seconds = last } end
+	if played then all[#all + 1] = { discriminator = "number", name = "played_seconds", number = played } end
+	if last then all[#all + 1] = { discriminator = "time", name = "last_played_at", unix_seconds = last } end
 	return all
 end
 
@@ -65,7 +65,7 @@ local function listing(library)
 	--: returns(Function({ results.ResultCallback(results.ListPage(Entry)) }, { results.Operation }))
 	return function(told)
 		--: is(told, results.ResultCallback(results.ListPage(Entry)))
-		return library.list_games(function(listed) if listed.is == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
+		return library.list_games(function(listed) if listed.discriminator == "done" then told(results.list_page_result(listed.value.value, nil, listed.value.losses)) else told(listed) end end)
 	end
 end
 local function known_of(entry)

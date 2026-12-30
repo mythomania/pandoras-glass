@@ -62,10 +62,10 @@ local function in_file(options)
 			--: is(told, results.ResultCallback(marks.Mark(T)))
 			local new_text, why = form.write(note, new)
 			if not new_text then return results.deliver_later(tools, told, results.failed(why or "it can't be written")) end
-			return replace(text, new_text, function(result) if result.is == "done" then told(results.success(make(note, new, new_text))) else told(result) end end)
+			return replace(text, new_text, function(result) if result.discriminator == "done" then told(results.success(make(note, new, new_text))) else told(result) end end)
 		end, take_out = function(told)
 			--: is(told, results.ResultCallback(results.NoValue))
-			return replace(text, "", function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
+			return replace(text, "", function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end)
 		end } --: is(own, marks.Mark(T))
 		return own
 	end
@@ -74,7 +74,7 @@ local function in_file(options)
 		--: is(told, results.ResultCallback(results.WithDataLosses(List(marks.Mark(T)))))
 		--: returns(Running)
 		return file.read(function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local all = {}
 			--: is(all, List(marks.Mark(T)))
 			local own = read(result.value)
@@ -93,7 +93,7 @@ local function in_file(options)
 		return file.change(function(before)
 			if read(before).by_note[note] then return nil, "it already exists" end
 			return form.add(before, text), nil
-		end, function(result) if result.is == "done" then told(results.success(make(note, properties, text))) else told(result) end end)
+		end, function(result) if result.discriminator == "done" then told(results.success(make(note, properties, text))) else told(result) end end)
 	end, list_marks_of = function(thing, told)
 		--: is(thing, T)
 		--: is(told, results.ResultCallback(results.WithDataLosses(List(marks.Mark(T)))))
@@ -108,7 +108,7 @@ local function in_file(options)
 			--: is(fitting, List(Entry))
 			for _, one in ipairs(own.entries) do if property.fits(one.properties, conditions) then fitting[#fitting + 1] = one end end
 			return fitting
-		end, function(result) if result.is == "done" then told(results.list_page_result(result.value.value, nil, result.value.losses)) else told(result) end end)
+		end, function(result) if result.discriminator == "done" then told(results.list_page_result(result.value.value, nil, result.value.losses)) else told(result) end end)
 	end }
 end
 

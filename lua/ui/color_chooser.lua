@@ -40,7 +40,7 @@ function M.new(o)
 		if now and not is_known then all[#all + 1] = { id = looks.hex(now), label = looks.hex(now), color = now, is_checked = true } end
 		local more = { { id = "other", label = "Other…", is_checked = false } } --: is(more, List(choosers.Choice))
 		if o.pick_color then more[2] = { id = "pick", label = "Pick from screen", is_checked = false } end
-		return { { label = "", is = "one", choices = all }, { label = "", is = "do", choices = more } }
+		return { { label = "", discriminator = "one", choices = all }, { label = "", discriminator = "do", choices = more } }
 	end, pick = function(picked)
 		for _, one in ipairs(o.palette) do if looks.hex(one.color) == picked then return o.set(one.color) end end
 		local pick_color, dialog, now = o.pick_color, o.dialog, o.get_color()

@@ -79,7 +79,7 @@ local function read_seen(text)
 	for _, entry in ipairs((lines.read(text or ""))) do
 		local first, rest = entry.properties[1], {} --: is(rest, List(Property))
 		for i = 2, #entry.properties do rest[#rest + 1] = entry.properties[i] end
-		if first and first.is == "text" then if first.name == ADDRESS then seen[entry.reference] = { address = first.text, properties = rest } end else continue end
+		if first and first.discriminator == "text" then if first.name == ADDRESS then seen[entry.reference] = { address = first.text, properties = rest } end else continue end
 	end
 	return seen
 end
@@ -95,7 +95,7 @@ function M.new(o)
 		local record = store.named(KIND .. "\0" .. id)
 		local text_before = record.text("seen")
 		local seen = read_seen(text_before)
-		local flag = { is = "text", name = M.FLAG, text = said } --: is(flag, Property)
+		local flag = { discriminator = "text", name = M.FLAG, text = said } --: is(flag, Property)
 
 		-- A file can have the same address twice, in two folders: one bookmark with both.
 		local all, by_id = {}, {} --: is(all, List(sources.Bookmark)); is(by_id, Map(String, sources.Bookmark))
@@ -168,7 +168,7 @@ function M.new(o)
 					if is_changed then changed = changed + 1 end
 				end
 			end
-			local line = { { is = "text", name = ADDRESS, text = one.address } } --: is(line, List(Property))
+			local line = { { discriminator = "text", name = ADDRESS, text = one.address } } --: is(line, List(Property))
 			for _, each in ipairs(one.properties) do line[#line + 1] = each end
 			written[#written + 1] = lines.write(one.id, line) or ""
 		end
@@ -204,7 +204,7 @@ function M.new(o)
 				end
 				to[#to + 1] = { key = step.key, properties = list }
 			end
-			kept.put_all(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.is ~= "done" and results.error_message_from_result(done) or nil) end)
+			kept.put_all(to, is_back and "Take back a bookmark import" or "Import bookmarks", remember(is_back and text_before or text_after), function(done) hear(done.discriminator ~= "done" and results.error_message_from_result(done) or nil) end)
 		end
 
 		if #after == 0 and text_after == text_before then
@@ -213,7 +213,7 @@ function M.new(o)
 			return { cancel = function() end }
 		end
 		return kept.put_all(after, "Import bookmarks", remember(text_after), function(done)
-			if done.is ~= "done" then return told(done) end
+			if done.discriminator ~= "done" then return told(done) end
 			local step = #after > 0 and { undo = function(hear) walk(true, hear) end, redo = function(hear) walk(false, hear) end } or nil --: is(step, Optional(Step))
 			local imported = { added = added, changed_count = changed, undoable_change = step } --: is(imported, Imported)
 			told(results.success(imported))

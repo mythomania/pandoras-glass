@@ -9,72 +9,72 @@
 --   other programs send may be anything.
 local M = {}
 
---: Num = { type = "number", number = Number }
---: Text = { type = "text", text = String }
---: Flag = { type = "flag", flag = Boolean }
---: Items = { type = "items", items = List(Value) }
---: Variant = { type = "variant", signature = String, value = Value }
+--: Num = { discriminator = "number", number = Number }
+--: Text = { discriminator = "text", text = String }
+--: Flag = { discriminator = "flag", flag = Boolean }
+--: Items = { discriminator = "items", items = List(Value) }
+--: Variant = { discriminator = "variant", signature = String, value = Value }
 --: Value = OneOf(Num, Text, Flag, Items, Variant)
 
 function M.number(n)
 	--: is(n, Number)
 	--: returns(Num)
-	return { type = "number", number = n }
+	return { discriminator = "number", number = n }
 end
 
 function M.text(s)
 	--: is(s, String)
 	--: returns(Text)
-	return { type = "text", text = s }
+	return { discriminator = "text", text = s }
 end
 
 function M.flag(b)
 	--: is(b, Boolean)
 	--: returns(Flag)
-	return { type = "flag", flag = b }
+	return { discriminator = "flag", flag = b }
 end
 
 function M.items(list)
 	--: is(list, List(Value))
 	--: returns(Items)
-	return { type = "items", items = list }
+	return { discriminator = "items", items = list }
 end
 
 function M.variant(signature, v)
 	--: is(signature, String); is(v, Value)
 	--: returns(Variant)
-	return { type = "variant", signature = signature, value = v }
+	return { discriminator = "variant", signature = signature, value = v }
 end
 
 function M.as_number(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(Number))
-	return v and v.type == "number" and v.number or nil
+	return v and v.discriminator == "number" and v.number or nil
 end
 
 function M.as_text(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(String))
-	return v and v.type == "text" and v.text or nil
+	return v and v.discriminator == "text" and v.text or nil
 end
 
 function M.as_flag(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(Boolean))
-	if v and v.type == "flag" then return v.flag end
+	if v and v.discriminator == "flag" then return v.flag end
 	return nil
 end
 
 function M.as_items(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(List(Value)))
-	return v and v.type == "items" and v.items or nil
+	return v and v.discriminator == "items" and v.items or nil
 end
 
 function M.as_variant(v)
 	--: is(v, Optional(Value))
 	--: returns(Optional(Value))
-	return v and v.type == "variant" and v.value or nil
+	return v and v.discriminator == "variant" and v.value or nil
 end
 
 return M

@@ -23,7 +23,7 @@ local byte = string.byte
 
 local DEEPEST = 64
 local QUOTE, OPEN_OBJECT, OPEN_LIST = 34, 123, 91
-local NOTHING = { is = "null" } --: is(NOTHING, Json)
+local NOTHING = { discriminator = "null" } --: is(NOTHING, Json)
 -- Of all that is neither an object nor a list. Nothing is ever put in.
 local NO_FIELDS, NO_PLACES, NO_NAMES = {}, {}, {} --: is(NO_FIELDS, Map(String, Place)); is(NO_PLACES, List(Place)); is(NO_NAMES, List(String))
 
@@ -43,7 +43,7 @@ local function placed(text, at, own, pause)
 		space()
 		if pause then pause() end
 		local is_object, is_list = false, false
-		if type(own) == "table" then is_object, is_list = own.is == "object", own.is == "list" end
+		if type(own) == "table" then is_object, is_list = own.discriminator == "object", own.discriminator == "list" end
 		-- Most values have nothing in them, and share the empty ones.
 		local place = { from_byte = at, to_byte = at, value = own, is_open = true, fields = is_object and {} or NO_FIELDS, items = is_list and {} or NO_PLACES, names = is_object and {} or NO_NAMES, name_places = is_object and {} or NO_PLACES } --: is(place, Place)
 		local first = text:sub(at, at)
@@ -51,7 +51,7 @@ local function placed(text, at, own, pause)
 			at = at + 1
 			while text:sub(at, at) ~= '"' do at = at + (text:sub(at, at) == "\\" and 2 or 1) end
 			at = at + 1
-		elseif is_object and type(own) == "table" and own.is == "object" then
+		elseif is_object and type(own) == "table" and own.discriminator == "object" then
 			at = at + 1
 			space()
 			while text:sub(at, at) ~= "}" do
@@ -69,7 +69,7 @@ local function placed(text, at, own, pause)
 				space()
 			end
 			at = at + 1
-		elseif is_list and type(own) == "table" and own.is == "list" then
+		elseif is_list and type(own) == "table" and own.discriminator == "list" then
 			at = at + 1
 			space()
 			while text:sub(at, at) ~= "]" do

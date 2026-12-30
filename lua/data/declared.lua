@@ -74,13 +74,13 @@ end
 local function object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Fields))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return nil
 end
 
@@ -98,7 +98,7 @@ local function same_switch(value)
 	--: returns(Json)
 	return value
 end
-M.SWITCH = { data_type = { is = "boolean" }, read = switch_of, write = same_switch } --: is(M.SWITCH, ValueType(Boolean))
+M.SWITCH = { data_type = { discriminator = "boolean" }, read = switch_of, write = same_switch } --: is(M.SWITCH, ValueType(Boolean))
 
 function M.text(type_, fits, must)
 	--: is(type_, types.Type); is(fits, Function({ String }, { Boolean })); is(must, String)
@@ -114,12 +114,12 @@ local function any_text(_)
 	--: returns(Boolean)
 	return true
 end
-M.TEXT = M.text({ is = "text" }, any_text, "a string")
+M.TEXT = M.text({ discriminator = "text" }, any_text, "a string")
 
 function M.choice(choices)
 	--: is(choices, List(String))
 	--: returns(ValueType(String))
-	return M.text({ is = "text", choices = choices }, function(value)
+	return M.text({ discriminator = "text", choices = choices }, function(value)
 		for _, one in ipairs(choices) do if one == value then return true end end
 		return false
 	end, "one of: " .. table.concat(choices, ", "))
@@ -128,7 +128,7 @@ end
 local function amount(least, most, is_whole)
 	--: is(least, Number); is(most, Number); is(is_whole, Boolean)
 	--: returns(ValueType(Number))
-	return { data_type = { is = "number", is_integer = is_whole, min_value = least, max_value = most }, read = function(value, wrong)
+	return { data_type = { discriminator = "number", is_integer = is_whole, min_value = least, max_value = most }, read = function(value, wrong)
 		if type(value) == "number" and value >= least and value <= most and (not is_whole or value % 1 == 0) then return value end
 		wrong(("must be %s from %s to %s"):format(is_whole and "an integer" or "a number", least, most))
 		return nil
@@ -159,13 +159,13 @@ local function color_text(value)
 	return looks.hex(value % 2 ^ 24 + 0xff000000)
 end
 -- The pattern is data.description's SIX_DIGITS.
-M.COLOR = { data_type = { is = "text", format = "color", pattern = "^#[0-9a-fA-F]{6}$" }, read = color_of, write = color_text } --: is(M.COLOR, ValueType(Number))
+M.COLOR = { data_type = { discriminator = "text", format = "color", pattern = "^#[0-9a-fA-F]{6}$" }, read = color_of, write = color_text } --: is(M.COLOR, ValueType(Number))
 
 function M.list(kind, least, most)
 	--: is(kind, ValueType(T)); is(least, Optional(Number)); is(most, Optional(Number))
 	--: returns(ValueType(List(T)))
-	return { data_type = { is = "list", element_type = kind.data_type, min_items = least, max_items = most }, read = function(value, wrong)
-		if type(value) ~= "table" or value.is ~= "list" then
+	return { data_type = { discriminator = "list", element_type = kind.data_type, min_items = least, max_items = most }, read = function(value, wrong)
+		if type(value) ~= "table" or value.discriminator ~= "list" then
 			wrong("must be an array")
 			return nil
 		end
@@ -182,7 +182,7 @@ function M.list(kind, least, most)
 	end, write = function(all)
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(all) do items[i] = kind.write(one) end
-		return { is = "list", items = items }
+		return { discriminator = "list", items = items }
 	end }
 end
 
@@ -329,7 +329,7 @@ local function within(at, name, about, is_one, falls_back)
 	--: returns(TableContext)
 	local inner = inside(at, name, is_one, falls_back)
 	at.inner[#at.inner + 1] = inner
-	described(at, name, { is = "record", fields = inner.fields or {} }, about)
+	described(at, name, { discriminator = "record", fields = inner.fields or {} }, about)
 	return inner
 end
 function M.section(at, name, about)
@@ -360,7 +360,7 @@ function M.entries(at, name, kind, known, about, more)
 	if at.said then for key, one in pairs(value) do say(inner, key, kind.write(one), nil) end end
 	local fields = {} --: is(fields, List(types.Field))
 	for i, one in ipairs(known) do fields[i] = { name = one.name, data_type = kind.data_type, is_required = false, description = one.description } end
-	described(at, name, { is = "record", fields = fields, additional_fields_type = kind.data_type }, about)
+	described(at, name, { discriminator = "record", fields = fields, additional_fields_type = kind.data_type }, about)
 	return { value = value, create_change = function(key, new)
 		if new == nil then return { names = inner_names(inner, key), value = nil } end
 		return { names = inner_names(inner, key), value = kind.write(new) }
@@ -389,9 +389,9 @@ function M.named(at, name, read, known, about)
 	if at.fields then
 		local one, fields = inside(inner, "", false, false), {} --: is(fields, List(types.Field))
 		read(one)
-		local type_ = { is = "record", fields = one.fields or {} } --: is(type_, types.Type)
+		local type_ = { discriminator = "record", fields = one.fields or {} } --: is(type_, types.Type)
 		for i, each in ipairs(known) do fields[i] = { name = each.name, data_type = type_, is_required = false, description = each.description } end
-		described(at, name, { is = "record", fields = fields, additional_fields_type = type_ }, about)
+		described(at, name, { discriminator = "record", fields = fields, additional_fields_type = type_ }, about)
 	else at.declared[name] = true end
 	return { names = names, get_table = of, create_add_change = function(key) return { names = inner_names(inner, key), value = object({}) } end, create_remove_change = function(key) return { names = inner_names(inner, key), value = nil } end }
 end
@@ -412,7 +412,7 @@ function M.data_type_from_declaration(read, known)
 	--: returns(types.Type)
 	local fields = {} --: is(fields, List(types.Field))
 	read({ names = {}, layers = {}, is_wrong = false, falls_back = false, name_suggestions_by_list_name = known, declared = {}, inner = {}, fields = fields, wrong = nil, said = nil, rules = nil })
-	return { is = "record", fields = fields }
+	return { discriminator = "record", fields = fields }
 end
 
 function M.rules(read)

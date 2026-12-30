@@ -78,7 +78,7 @@ function M.new(o)
 	local function link_to(item, path)
 		--: is(item, Item); is(path, String)
 		--: returns(folders.Link)
-		return { is = "link", entity_tag = item.copy.id, name = item.name, link_target = path }
+		return { discriminator = "link", entity_tag = item.copy.id, name = item.name, link_target = path }
 	end
 	local function find(item, told)
 		--: is(item, Item); is(told, Function({ folders.Entry }, {}))
@@ -93,21 +93,21 @@ function M.new(o)
 		if at then return o.find(at, function() told(link_to(item, at)) end) end
 		if not path then
 			local copy = item.copy
-			return told({ is = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), is_same_place = is_same_place })
+			return told({ discriminator = "file", entity_tag = copy.id .. " " .. ("%.0f"):format(copy.copied_at_unix_seconds), name = item.name, file = history_folder.file(copy, tools), is_same_place = is_same_place })
 		end
 		local place, name = path:match("^(.*)/([^/]+)/*$")
 		if not place or not name then return told(link_to(item, path)) end
 		o.folder_at(place == "" and "/" or place).find_one(name, function(found)
-			local one = found.is == "done" and found.value or nil
+			local one = found.discriminator == "done" and found.value or nil
 			if not one then return told(link_to(item, path)) end
 			-- Without the functions that rename or move it: those go by its own address (pdog.shelf).
-			if one.is == "file" then return told({ is = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, is_same_place = is_same_place }) end
-			if one.is == "folder" then
+			if one.discriminator == "file" then return told({ discriminator = "file", entity_tag = one.entity_tag, name = item.name, file = one.file, is_same_place = is_same_place }) end
+			if one.discriminator == "folder" then
 				local folder = one
 				return told(folders.subfolder(item.name, folder, { changed_at_unix_seconds = folder.changed_at_unix_seconds, entity_tag = folder.entity_tag, is_same_as = folder.is_same_as, is_same_place = function(other) return other.name == item.name end }))
 			end
-			if one.is == "link" then return told({ is = "link", entity_tag = one.entity_tag, name = item.name, link_target = one.link_target:sub(1, 1) == "/" and one.link_target or place .. "/" .. one.link_target }) end
-			told({ is = "other", entity_tag = one.entity_tag, name = item.name })
+			if one.discriminator == "link" then return told({ discriminator = "link", entity_tag = one.entity_tag, name = item.name, link_target = one.link_target:sub(1, 1) == "/" and one.link_target or place .. "/" .. one.link_target }) end
+			told({ discriminator = "other", entity_tag = one.entity_tag, name = item.name })
 		end)
 	end
 
@@ -124,7 +124,7 @@ function M.new(o)
 		end
 		--: is(once, results.ResultCallback(T))
 		ask(once)
-		return { cancel = function() once({ is = "stopped" }) end }
+		return { cancel = function() once({ discriminator = "stopped" }) end }
 	end
 
 	local function follow(hear)

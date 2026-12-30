@@ -23,10 +23,10 @@ local function moving(o)
 		--: is(told, Function({ Optional(String) }, {}))
 		--: returns()
 		folder.find_seen(o.get_folder(paths.dirname(from)), name_of(from), seen, function(found)
-			if found.is ~= "done" then return told(results.error_message_from_result(found)) end
+			if found.discriminator ~= "done" then return told(results.error_message_from_result(found)) end
 			local one, place = found.value, { folder = o.get_folder(paths.dirname(to)), name = name_of(to) } --: is(place, folder.EntryDestination)
-			if one.is == "file" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.error_message_from_result(moved) or nil) end)
-			elseif one.is == "folder" and one.move_to then one.move_to(place, function(moved) told(moved.is ~= "done" and results.error_message_from_result(moved) or nil) end)
+			if one.discriminator == "file" and one.move_to then one.move_to(place, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
+			elseif one.discriminator == "folder" and one.move_to then one.move_to(place, function(moved) told(moved.discriminator ~= "done" and results.error_message_from_result(moved) or nil) end)
 			else
 				local ok, why = o.files.rename_to_free(from, to)
 				told(not ok and (why or "it can't be moved") or nil)

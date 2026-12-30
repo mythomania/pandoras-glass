@@ -59,9 +59,9 @@ return function(options)
 			--: is(next_, Function({ folders.Folder }, {}))
 			--: returns()
 			steps.set_current_operation(folders.get_entry(at, name, function(found)
-				if found.is == "done" and found.value.is == "folder" then return next_(found.value) end
+				if found.discriminator == "done" and found.value.discriminator == "folder" then return next_(found.value) end
 				-- Most have none.
-				if found.is == "done" or found.is == "failed" then return told(results.success(all)) end
+				if found.discriminator == "done" or found.discriminator == "failed" then return told(results.success(all)) end
 				told(found)
 			end))
 		end
@@ -70,11 +70,11 @@ return function(options)
 			--: returns()
 			steps.set_current_operation(results.list_all(at.list, function(result)
 				--: is(result, results.Result(List(folders.Entry)))
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local left = {}
 				--: is(left, List(folders.PlacedFile))
 				for _, one in ipairs(result.value) do
-					local file = one.is == "file" and one
+					local file = one.discriminator == "file" and one
 					if file and file.name:find("^agent%-.*%.meta%.json$") then left[#left + 1] = file end
 				end
 				local function next_one()
@@ -82,8 +82,8 @@ return function(options)
 					local one = table.remove(left)
 					if not one then return told(results.success(all)) end
 					steps.set_current_operation(one.file.read(function(content)
-						if content.is == "stopped" then return told(content) end
-						local about, name = content.is == "done" and read_json(content.value) or NONE, one.name:gsub("%.meta%.json$", "")
+						if content.discriminator == "stopped" then return told(content) end
+						local about, name = content.discriminator == "done" and read_json(content.value) or NONE, one.name:gsub("%.meta%.json$", "")
 						local tool_id = text_of(about.toolUseId)
 						if tool_id then
 							local side = { folder = at, name = name .. ".jsonl" } --: is(side, lines.Source)
@@ -113,7 +113,7 @@ return function(options)
 			--: is(next_, Function({ Delegated }, {}))
 			--: returns()
 			if delegated then return next_(delegated) end
-			steps.set_current_operation(find_delegated(source, id, function(result) if result.is == "done" then next_(result.value) else told(result) end end))
+			steps.set_current_operation(find_delegated(source, id, function(result) if result.discriminator == "done" then next_(result.value) else told(result) end end))
 		end
 
 		-- Adds what a line says to `all`, the last first.
@@ -141,7 +141,7 @@ return function(options)
 			local pieces = is_message and read(own, function(tool_id) return theirs[tool_id] end) or {}
 			local is_result, is_recent = false, false
 			for _, piece in ipairs(pieces) do
-				local ends, begins = piece.is == "ends" and piece, piece.is == "begins" and piece
+				local ends, begins = piece.discriminator == "ends" and piece, piece.discriminator == "begins" and piece
 				if ends then
 					is_result = true
 					state.ends[ends.tool_id], state.recent[ends.tool_id] = ends, true
@@ -159,10 +159,10 @@ return function(options)
 			state.is_after_result = is_result or is_recent
 			for i = #pieces, 1, -1 do
 				local piece = pieces[i]
-				local told, begins = piece and piece.is == "entry" and piece, piece and piece.is == "begins" and piece
+				local told, begins = piece and piece.discriminator == "entry" and piece, piece and piece.discriminator == "begins" and piece
 				if told then all[#all + 1] = told.entry end
 				if begins then
-					local nothing = { is = "ends", tool_id = begins.tool_id, how = "unknown", result = "" } --: is(nothing, claude_lines.Ends)
+					local nothing = { discriminator = "ends", tool_id = begins.tool_id, how = "unknown", result = "" } --: is(nothing, claude_lines.Ends)
 					all[#all + 1] = claude_lines.finished(known, begins.entry, state.ends[begins.tool_id] or nothing)
 				end
 			end
@@ -183,7 +183,7 @@ return function(options)
 				--: is(stop, Optional(Number))
 				--: returns()
 				steps.set_current_operation(lines.read_lines_before(source, stop, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					for _, line in ipairs(result.value.lines) do look(state, line, theirs, all) end
 					local more = result.value.more
 					if more and not state.is_over then
@@ -243,7 +243,7 @@ return function(options)
 				--: returns()
 				local one = table.remove(left)
 				if one then
-					steps.set_current_operation(lines.for_each_line_reversed(one, take, function(result) if result.is == "done" then next_one() else told(result) end end))
+					steps.set_current_operation(lines.for_each_line_reversed(one, take, function(result) if result.discriminator == "done" then next_one() else told(result) end end))
 					return
 				end
 				local usage = { input_tokens = 0, cached_input_tokens = 0, output_tokens = 0, estimated_us_dollars = cost } --: is(usage, sessions.Usage)
@@ -255,10 +255,10 @@ return function(options)
 			end
 			if is_side then next_one() else
 				steps.set_current_operation(folders.get_entry(source.folder, id, function(own)
-					local inner = own.is == "done" and own.value.is == "folder" and own.value
+					local inner = own.discriminator == "done" and own.value.discriminator == "folder" and own.value
 					if not inner then return next_one() end
 					steps.set_current_operation(listing.newest_first(inner, "^agent%-.*%.jsonl$", 1, function(result)
-						if result.is ~= "done" then return told(result) end
+						if result.discriminator ~= "done" then return told(result) end
 						for _, found in ipairs(result.value.value) do left[#left + 1] = found.source end
 						next_one()
 					end))
@@ -283,19 +283,19 @@ return function(options)
 				local kind = own and text_of(own.type)
 				if not own or kind ~= "user" and kind ~= "assistant" and kind ~= "system" then
 					look({ has_begun = false, is_after_result = false, is_over = false, ends = {}, recent = {} }, line, theirs, all)
-					for _, entry in ipairs(all) do follower.on_event({ is = "added", entry = entry }) end
+					for _, entry in ipairs(all) do follower.on_event({ discriminator = "added", entry = entry }) end
 					return
 				end
 				if own.isSidechain == true and not is_side then return end
 				for _, piece in ipairs(read(own, function(tool_id) return theirs[tool_id] end)) do
-					if piece.is == "entry" then follower.on_event({ is = "added", entry = piece.entry })
-					elseif piece.is == "begins" then
+					if piece.discriminator == "entry" then follower.on_event({ discriminator = "added", entry = piece.entry })
+					elseif piece.discriminator == "begins" then
 						running[piece.tool_id] = piece.entry
-						follower.on_event({ is = "added", entry = piece.entry })
+						follower.on_event({ discriminator = "added", entry = piece.entry })
 					else
 						local entry = running[piece.tool_id]
 						running[piece.tool_id] = nil
-						if entry then follower.on_event({ is = "changed", entry = claude_lines.finished(known, entry, piece) }) end
+						if entry then follower.on_event({ discriminator = "changed", entry = claude_lines.finished(known, entry, piece) }) end
 					end
 				end
 			end
@@ -304,11 +304,11 @@ return function(options)
 				if is_over then return end
 				local done = {}
 				--: is(done, Set(String))
-				for _, line in ipairs(result.is == "done" and result.value.lines or {}) do
+				for _, line in ipairs(result.discriminator == "done" and result.value.lines or {}) do
 					local own = read_json(line.text)
 					local kind = own and text_of(own.type)
 					for _, piece in ipairs(own and (kind == "user" or kind == "assistant") and read(own, function(tool_id) return theirs[tool_id] end) or {}) do
-						local ends, begins = piece.is == "ends" and piece, piece.is == "begins" and piece
+						local ends, begins = piece.discriminator == "ends" and piece, piece.discriminator == "begins" and piece
 						if ends then done[ends.tool_id] = true end
 						if begins and not done[begins.tool_id] then running[begins.tool_id] = begins.entry end
 					end
@@ -337,7 +337,7 @@ return function(options)
 		local given, made = nil, nil
 		--: is(given, Optional(String)); is(made, Optional(String))
 		steps.set_current_operation(lines.read_lines_before(source, nil, function(ending)
-			if ending.is ~= "done" then return told(ending) end
+			if ending.discriminator ~= "done" then return told(ending) end
 			for _, line in ipairs(ending.value.lines) do
 				local own = read_json(line.text) or NONE
 				given = given or text_of(own.customTitle)
@@ -346,7 +346,7 @@ return function(options)
 				if model ~= "<synthetic>" then about.model_name = about.model_name or model end
 			end
 			steps.set_current_operation(lines.beginning(source, BEGINNING, function(beginning)
-				if beginning.is ~= "done" then return told(beginning) end
+				if beginning.discriminator ~= "done" then return told(beginning) end
 				local first = nil --: is(first, Optional(String))
 				local read = claude_lines.new(known_ones.new(), "")
 				for _, line in ipairs(beginning.value) do
@@ -354,8 +354,8 @@ return function(options)
 					about.directory = about.directory or text_of(own.cwd)
 					about.started_at_unix_seconds = about.started_at_unix_seconds or claude_lines.time(text_of(own.timestamp))
 					for _, piece in ipairs(own.type == "user" and not first and read(own, function() return nil end) or {}) do
-						local entry = piece.is == "entry" and piece.entry
-						local text = entry and entry.is == "text" and entry
+						local entry = piece.discriminator == "entry" and piece.entry
+						local text = entry and entry.discriminator == "text" and entry
 						if text and text.by == "person" then first = first or text.text end
 					end
 				end
@@ -372,17 +372,17 @@ return function(options)
 		if not key:find("^%x+%-[%x%-]+$") then return results.deliver_later(tools, told, results.success(nil)) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(listing.find_one(folder, key .. ".jsonl", 1, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local one = found.value
 			if not one then return told(results.success(nil)) end
-			steps.set_current_operation(find_about(one, function(made) if made.is == "done" then told(results.success(made.value.item)) else told(made) end end))
+			steps.set_current_operation(find_about(one, function(made) if made.discriminator == "done" then told(results.success(made.value.item)) else told(made) end end))
 		end))
 		return steps.operation
 	end, list_sessions = function(told)
 		--: is(told, results.ResultCallback(results.ListPage(sessions.Session)))
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(listing.newest_first(folder, "^%x+%-[%x%-]+%.jsonl$", 1, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			steps.set_current_operation(listing.load_pages(result.value.value, AT_ONCE, result.value.losses, find_about, told))
 		end))
 		return steps.operation

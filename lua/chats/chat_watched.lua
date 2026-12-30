@@ -7,11 +7,11 @@ local watching = require("watching")
 --: Quoted = { sender_name = Optional(String), text = Optional(watching.Content) }
 --: NewFile = { name = String, content_type = String, content = watching.Content, text = Optional(watching.Content) }
 --: Message = { key = Optional(String), sender_name = String, text = watching.Content, said_at_unix_seconds = Number, is_mine = Boolean, answers = Optional(Quoted), file = Optional(chat.SentFile), is_same_as = Function({ chat.Message }, { Boolean }), reply = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), edit = Optional(Function({ results.Content(String), results.ResultCallback(chat.Message) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })), react = Optional(Function({ String, results.ResultCallback(chat.Reaction) }, { results.Operation })) }
---: Said = { is = "said", message = Message }
---: Edited = { is = "edited", message = Message }
---: Removed = { is = "removed", message = Message }
---: Reacted = { is = "reacted", message = Message, reaction = chat.Reaction }
---: TakenBack = { is = "reaction taken back", message = Message, reaction = chat.Reaction }
+--: Said = { discriminator = "said", message = Message }
+--: Edited = { discriminator = "edited", message = Message }
+--: Removed = { discriminator = "removed", message = Message }
+--: Reacted = { discriminator = "reacted", message = Message, reaction = chat.Reaction }
+--: TakenBack = { discriminator = "reaction taken back", message = Message, reaction = chat.Reaction }
 --: Happening = OneOf(Said, Edited, Removed, Reacted, TakenBack)
 --: Several = { sent = List(Message), unclear = Optional(String), not_sent = List(String), why = Optional(String) }
 --: SentFile_read = { does = "chat.SentFile.read", on = chat.SentFile, result = Optional(results.Result(watching.Content)) }
@@ -249,19 +249,19 @@ function kinds.Said(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Said)
 		--: returns(Said)
-		local own = { is = "said", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Said)
+		local own = { discriminator = "said", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Said)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, chat.Said)
 		--: returns(chat.Said)
-		return { is = "said", message = kinds.Message(watcher).unwrap(value.message) }
+		return { discriminator = "said", message = kinds.Message(watcher).unwrap(value.message) }
 	end
 	local function wrap(value)
 		--: is(value, chat.Said)
 		--: returns(chat.Said)
 		return {
-			is = "said",
+			discriminator = "said",
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
@@ -285,19 +285,19 @@ function kinds.Edited(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Edited)
 		--: returns(Edited)
-		local own = { is = "edited", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Edited)
+		local own = { discriminator = "edited", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Edited)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, chat.Edited)
 		--: returns(chat.Edited)
-		return { is = "edited", message = kinds.Message(watcher).unwrap(value.message) }
+		return { discriminator = "edited", message = kinds.Message(watcher).unwrap(value.message) }
 	end
 	local function wrap(value)
 		--: is(value, chat.Edited)
 		--: returns(chat.Edited)
 		return {
-			is = "edited",
+			discriminator = "edited",
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
@@ -321,19 +321,19 @@ function kinds.Removed(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Removed)
 		--: returns(Removed)
-		local own = { is = "removed", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Removed)
+		local own = { discriminator = "removed", message = kinds.Message(watcher).create_observed_value(value.message) } --: is(own, Removed)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, chat.Removed)
 		--: returns(chat.Removed)
-		return { is = "removed", message = kinds.Message(watcher).unwrap(value.message) }
+		return { discriminator = "removed", message = kinds.Message(watcher).unwrap(value.message) }
 	end
 	local function wrap(value)
 		--: is(value, chat.Removed)
 		--: returns(chat.Removed)
 		return {
-			is = "removed",
+			discriminator = "removed",
 			message = kinds.Message(watcher).wrap(value.message),
 		}
 	end
@@ -357,19 +357,19 @@ function kinds.Reacted(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Reacted)
 		--: returns(Reacted)
-		local own = { is = "reacted", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, Reacted)
+		local own = { discriminator = "reacted", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, Reacted)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, chat.Reacted)
 		--: returns(chat.Reacted)
-		return { is = "reacted", message = kinds.Message(watcher).unwrap(value.message), reaction = kinds.Reaction(watcher).unwrap(value.reaction) }
+		return { discriminator = "reacted", message = kinds.Message(watcher).unwrap(value.message), reaction = kinds.Reaction(watcher).unwrap(value.reaction) }
 	end
 	local function wrap(value)
 		--: is(value, chat.Reacted)
 		--: returns(chat.Reacted)
 		return {
-			is = "reacted",
+			discriminator = "reacted",
 			message = kinds.Message(watcher).wrap(value.message),
 			reaction = kinds.Reaction(watcher).wrap(value.reaction),
 		}
@@ -395,19 +395,19 @@ function kinds.TakenBack(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.TakenBack)
 		--: returns(TakenBack)
-		local own = { is = "reaction taken back", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, TakenBack)
+		local own = { discriminator = "reaction taken back", message = kinds.Message(watcher).create_observed_value(value.message), reaction = value.reaction } --: is(own, TakenBack)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, chat.TakenBack)
 		--: returns(chat.TakenBack)
-		return { is = "reaction taken back", message = kinds.Message(watcher).unwrap(value.message), reaction = kinds.Reaction(watcher).unwrap(value.reaction) }
+		return { discriminator = "reaction taken back", message = kinds.Message(watcher).unwrap(value.message), reaction = kinds.Reaction(watcher).unwrap(value.reaction) }
 	end
 	local function wrap(value)
 		--: is(value, chat.TakenBack)
 		--: returns(chat.TakenBack)
 		return {
-			is = "reaction taken back",
+			discriminator = "reaction taken back",
 			message = kinds.Message(watcher).wrap(value.message),
 			reaction = kinds.Reaction(watcher).wrap(value.reaction),
 		}
@@ -433,28 +433,28 @@ function kinds.Happening(watcher)
 	local function create_observed_value(value)
 		--: is(value, chat.Happening)
 		--: returns(Happening)
-		if value.is == "said" then return kinds.Said(watcher).create_observed_value(value)
-		elseif value.is == "edited" then return kinds.Edited(watcher).create_observed_value(value)
-		elseif value.is == "removed" then return kinds.Removed(watcher).create_observed_value(value)
-		elseif value.is == "reacted" then return kinds.Reacted(watcher).create_observed_value(value)
+		if value.discriminator == "said" then return kinds.Said(watcher).create_observed_value(value)
+		elseif value.discriminator == "edited" then return kinds.Edited(watcher).create_observed_value(value)
+		elseif value.discriminator == "removed" then return kinds.Removed(watcher).create_observed_value(value)
+		elseif value.discriminator == "reacted" then return kinds.Reacted(watcher).create_observed_value(value)
 		else return kinds.TakenBack(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, chat.Happening)
 		--: returns(chat.Happening)
-		if value.is == "said" then return kinds.Said(watcher).unwrap(value)
-		elseif value.is == "edited" then return kinds.Edited(watcher).unwrap(value)
-		elseif value.is == "removed" then return kinds.Removed(watcher).unwrap(value)
-		elseif value.is == "reacted" then return kinds.Reacted(watcher).unwrap(value)
+		if value.discriminator == "said" then return kinds.Said(watcher).unwrap(value)
+		elseif value.discriminator == "edited" then return kinds.Edited(watcher).unwrap(value)
+		elseif value.discriminator == "removed" then return kinds.Removed(watcher).unwrap(value)
+		elseif value.discriminator == "reacted" then return kinds.Reacted(watcher).unwrap(value)
 		else return kinds.TakenBack(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, chat.Happening)
 		--: returns(chat.Happening)
-		if value.is == "said" then return kinds.Said(watcher).wrap(value)
-		elseif value.is == "edited" then return kinds.Edited(watcher).wrap(value)
-		elseif value.is == "removed" then return kinds.Removed(watcher).wrap(value)
-		elseif value.is == "reacted" then return kinds.Reacted(watcher).wrap(value)
+		if value.discriminator == "said" then return kinds.Said(watcher).wrap(value)
+		elseif value.discriminator == "edited" then return kinds.Edited(watcher).wrap(value)
+		elseif value.discriminator == "removed" then return kinds.Removed(watcher).wrap(value)
+		elseif value.discriminator == "reacted" then return kinds.Reacted(watcher).wrap(value)
 		else return kinds.TakenBack(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -462,20 +462,20 @@ end
 function texts.Happening(value)
 	--: is(value, Happening)
 	--: returns(String)
-		if value.is == "said" then return texts.Said(value)
-		elseif value.is == "edited" then return texts.Edited(value)
-		elseif value.is == "removed" then return texts.Removed(value)
-		elseif value.is == "reacted" then return texts.Reacted(value)
+		if value.discriminator == "said" then return texts.Said(value)
+		elseif value.discriminator == "edited" then return texts.Edited(value)
+		elseif value.discriminator == "removed" then return texts.Removed(value)
+		elseif value.discriminator == "reacted" then return texts.Reacted(value)
 		else return texts.TakenBack(value) end
 end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "said" then walks.Said(value, visitor)
-		elseif value.is == "edited" then walks.Edited(value, visitor)
-		elseif value.is == "removed" then walks.Removed(value, visitor)
-		elseif value.is == "reacted" then walks.Reacted(value, visitor)
+		if value.discriminator == "said" then walks.Said(value, visitor)
+		elseif value.discriminator == "edited" then walks.Edited(value, visitor)
+		elseif value.discriminator == "removed" then walks.Removed(value, visitor)
+		elseif value.discriminator == "reacted" then walks.Reacted(value, visitor)
 		else walks.TakenBack(value, visitor) end
 end
 

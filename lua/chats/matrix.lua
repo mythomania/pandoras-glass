@@ -57,7 +57,7 @@ end
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 return function(options)
@@ -260,7 +260,7 @@ return function(options)
 		--: returns()
 		steps.set_current_operation(matrix.getOneRoomEvent(connection, { roomId = room, eventId = id }, function(answer, outcome)
 			if answer then return next_({ type = answer.type, event_id = answer.event_id, sender = answer.sender, origin_server_ts = answer.origin_server_ts, content = answer.content }) end
-			if outcome.is == "refused" then return next_(nil) end
+			if outcome.discriminator == "refused" then return next_(nil) end
 			fail(outcomes.error_result_from_outcome(outcome, false))
 		end))
 	end
@@ -325,10 +325,10 @@ return function(options)
 				local before = { type = "m.room.message", event_id = replaced, sender = event.sender, origin_server_ts = message.said_at_unix_seconds * 1000, content = new }
 				--: is(before, Event)
 				local now = message_of(before, new, message.answers)
-				if now then next_({ is = "edited", message = now }) else next_(nil) end
+				if now then next_({ discriminator = "edited", message = now }) else next_(nil) end
 			end)
 		elseif kind == "m.room.message" then
-			return said(steps, event, content, fail, function(message) if message then next_({ is = "said", message = message }) else next_(nil) end end)
+			return said(steps, event, content, fail, function(message) if message then next_({ discriminator = "said", message = message }) else next_(nil) end end)
 		elseif kind == "m.reaction" then
 			local relation = schema.fields(content["m.relates_to"])
 			local id, text = schema.text(relation and relation.event_id), schema.text(relation and relation.key)
@@ -338,18 +338,18 @@ return function(options)
 				local reaction = reaction_of(event.event_id, text, event.sender)
 				reactions[event.event_id] = { message = message, reaction = reaction }
 				keep(event.event_id)
-				next_({ is = "reacted", message = message, reaction = reaction })
+				next_({ discriminator = "reacted", message = message, reaction = reaction })
 			end)
 		elseif kind == "m.room.redaction" then
 			local id = schema.text(content.redacts) or ""
 			local taken, message = reactions[id], known[id]
-			if taken then return next_({ is = "reaction taken back", message = taken.message, reaction = taken.reaction }) end
+			if taken then return next_({ discriminator = "reaction taken back", message = taken.message, reaction = taken.reaction }) end
 			if edits[id] then return next_(nil) end
 			removed[id] = true
-			if message then return next_({ is = "removed", message = message }) end
+			if message then return next_({ discriminator = "removed", message = message }) end
 			return fetch(steps, id, fail, function(own)
 				local gone = own and message_of(own, { body = "" }, nil)
-				if gone then next_({ is = "removed", message = gone }) else next_(nil) end
+				if gone then next_({ discriminator = "removed", message = gone }) else next_(nil) end
 			end)
 		end
 		next_(nil)

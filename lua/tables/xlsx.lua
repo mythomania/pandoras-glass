@@ -61,7 +61,7 @@ local function moment_of(serial, starts_1904)
 	local days, rest = math.floor(seconds / DAY), seconds % DAY
 	local first = starts_1904 and tables.unix_days_from_date(1904, 1, 1) or tables.unix_days_from_date(1899, 12, 30) + (days < 60 and 1 or 0)
 	local year, month, day = tables.date_of(first + days)
-	return { is = "moment", text = ("%04d-%02d-%02dT%02d:%02d:%02d"):format(year, month, day, math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60) }
+	return { discriminator = "moment", text = ("%04d-%02d-%02dT%02d:%02d:%02d"):format(year, month, day, math.floor(rest / 3600), math.floor(rest / 60) % 60, rest % 60) }
 end
 local function serial_of(text, starts_1904)
 	--: is(text, String); is(starts_1904, Boolean)
@@ -180,7 +180,7 @@ local function cells_of(book, text, line)
 					if not shared.list[index] then wanted = index end
 				elseif kind == "b" then value = raw == "1"
 				elseif kind == "d" then
-					local moment = { is = "moment", text = #raw == 10 and raw .. "T00:00:00" or raw:sub(1, 19) } --: is(moment, Value)
+					local moment = { discriminator = "moment", text = #raw == 10 and raw .. "T00:00:00" or raw:sub(1, 19) } --: is(moment, Value)
 					value = moment
 				elseif kind == "n" then
 					local number = tonumber(raw) or 0
@@ -194,7 +194,7 @@ local function cells_of(book, text, line)
 				if formula:sub(-1) == "/" then source = "" end
 				local result = nil --: is(result, Optional(Value))
 				if raw then result = value end
-				local made = { is = "formula", source = source ~= "" and plain(source) or ELSEWHERE, cached_value = result } --: is(made, Value)
+				local made = { discriminator = "formula", source = source ~= "" and plain(source) or ELSEWHERE, cached_value = result } --: is(made, Value)
 				value = made
 			end
 		end
@@ -213,7 +213,7 @@ local function look_of(book, cell)
 	local code, seen = own.code, own.seen
 	if not code then return seen end
 	local value = cell.value
-	if type(value) == "table" then if value.is == "formula" then value = tables.value_or_nothing(value.cached_value) else code = own.code end end
+	if type(value) == "table" then if value.discriminator == "formula" then value = tables.value_or_nothing(value.cached_value) else code = own.code end end
 	local text, ink = number_format.write(code or "", value)
 	return { text = text, format = code, fill = seen.fill, ink = ink or seen.ink, is_bold = seen.is_bold, is_slanted = seen.is_slanted, align = seen.align, upright = seen.upright, is_wrapped = seen.is_wrapped }
 end
@@ -326,7 +326,7 @@ local function share(tools, file)
 			return next_()
 		end
 		file.read_part({ from_byte = at, count_bytes = PIECE }, function(part)
-			if part.is ~= "done" then
+			if part.discriminator ~= "done" then
 				own.trouble, own.is_over = part, true
 				return next_()
 			end
@@ -375,10 +375,10 @@ local function open(options, steps, fail, next_)
 	--: is(options, Options); is(steps, results.OperationSequence); is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ Book }, {}))
 	--: returns()
 	steps.set_current_operation(options.get_current_file(function(found)
-		if found.is ~= "done" then return fail(found) end
+		if found.discriminator ~= "done" then return fail(found) end
 		local file = found.value
 		steps.set_current_operation(archives.open_file(options.dependencies, file, function(opened)
-			if opened.is ~= "done" then return fail(opened) end
+			if opened.discriminator ~= "done" then return fail(opened) end
 			local archive = opened.value
 			local parts = {}
 			--: is(parts, Map(String, String))
@@ -387,7 +387,7 @@ local function open(options, steps, fail, next_)
 				--: returns()
 				if not archive.files[path] then return go_on(nil) end
 				steps.set_current_operation(archive.read(path, function(text)
-					if text.is ~= "done" then return fail(text) end
+					if text.discriminator ~= "done" then return fail(text) end
 					parts[path] = text.value
 					go_on(top_of(text.value))
 				end))
@@ -451,7 +451,7 @@ local function hold(tools, file)
 		local own = held
 		if not own then return end
 		file.read_part({ from_byte = at, count_bytes = PIECE }, function(part)
-			if part.is ~= "done" then
+			if part.discriminator ~= "done" then
 				own.trouble = part
 				return next_()
 			end
@@ -684,11 +684,11 @@ local function cell_written(book, column, number, look, value)
 	if type(value) == "string" then return start .. ' t="inlineStr"><is><t xml:space="preserve">' .. tags.escaped((value:gsub("_(x%x%x%x%x_)", "_x005F_%1"):gsub("[%z\1-\8\11-\31]", function(sign) return ("_x%04X_"):format(sign:byte() or 0) end))) .. "</t></is></c>", nil
 	elseif type(value) == "number" then return start .. "><v>" .. ("%.17g"):format(value) .. "</v></c>", nil
 	elseif type(value) == "boolean" then return start .. ' t="b"><v>' .. (value and 1 or 0) .. "</v></c>", nil
-	elseif value.is == "nothing" then return start .. "/>", nil
-	elseif value.is == "formula" then
+	elseif value.discriminator == "nothing" then return start .. "/>", nil
+	elseif value.discriminator == "formula" then
 		if value.source == "shared formula" then return nil, "this cell shares another cell's formula" end
 		return start .. "><f>" .. tags.escaped(value.source) .. "</f></c>", nil
-	elseif value.is == "moment" then
+	elseif value.discriminator == "moment" then
 		local serial = serial_of(value.text, book.starts_1904)
 		if not serial then return nil, "Excel can't store this date" end
 		if not is_for_moments(book, tonumber(look) or 0) then
@@ -746,7 +746,7 @@ local function add_looks(book, texts, steps, fail, next_)
 	local folder, main = (book.parts.main or ""):match("^(.-)([^/]*)$")
 	local links, path, types = (folder or "") .. "_rels/" .. (main or "") .. ".rels", (folder or "") .. "styles.xml", "[Content_Types].xml"
 	steps.set_current_operation(book.archive.read(types, function(read)
-		if read.is ~= "done" then return fail(read) end
+		if read.discriminator ~= "done" then return fail(read) end
 		local own, linked = book.parts[links] or "", 0
 		texts[types] = read.value:gsub("</([%w_]*:?)Types>", '<%1Override PartName="/' .. path .. '" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></%1Types>', 1)
 		texts[links], linked = own:gsub("</([%w_]*:?)Relationships>", '<%1Relationship Id="looks" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></%1Relationships>', 1)
@@ -774,7 +774,7 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 		local chain = (path:match("^(.*/)") or "") .. "calcChain.xml"
 		if not next(gone) or not book.archive.files[chain] then return next_() end
 		steps.set_current_operation(book.archive.read(chain, function(read)
-			if read.is ~= "done" then return fail(read) end
+			if read.discriminator ~= "done" then return fail(read) end
 			local sheet = nil
 			--: is(sheet, Optional(String))
 			-- Those without a number of the sheet have that of the one before.
@@ -804,7 +804,7 @@ local function forget_results(book, texts, gone, steps, fail, next_)
 		local known = texts[sheet.path]
 		if known then return strip(known) end
 		steps.set_current_operation(book.archive.read(sheet.path, function(read)
-			if read.is ~= "done" then return fail(read) end
+			if read.discriminator ~= "done" then return fail(read) end
 			strip(read.value)
 		end))
 	end
@@ -950,7 +950,7 @@ local function change_sheet(tools, steps, book, sheet, text, changes, fail, next
 			end
 			return i + 1
 		end, function()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			done()
 		end)
 	end
@@ -1045,7 +1045,7 @@ function M.tables(options)
 				if not sheet or not file then return told(results.failed("there is no table " .. name)) end
 				local held = hold(tools, file)
 				steps.set_current_operation(read_between(tools, book, held, 1, GUESSED_BY, function(rows)
-					if rows.is ~= "done" then return told(rows) end
+					if rows.discriminator ~= "done" then return told(rows) end
 					told(results.success(table_of(tools, book, sheet, held, rows.value or {}, options.has_names)))
 				end))
 			end)
@@ -1068,9 +1068,9 @@ function M.tables(options)
 					return add_looks(book, texts, steps, told, function()
 						forget_results(book, texts, gone, steps, told, function()
 							steps.set_current_operation(book.archive.write(texts, function(content)
-								if content.is ~= "done" then return told(content) end
+								if content.discriminator ~= "done" then return told(content) end
 								steps.set_current_operation(replace(content.value, function(replaced)
-									if replaced.is ~= "done" then return told(replaced) end
+									if replaced.discriminator ~= "done" then return told(replaced) end
 									told(results.success(called))
 								end))
 							end))
@@ -1080,7 +1080,7 @@ function M.tables(options)
 				local sheet = sheet_of(book, changes.table_name)
 				if not sheet then return told(results.failed("the table " .. changes.table_name .. " no longer exists")) end
 				steps.set_current_operation(book.archive.read(sheet.path, function(read)
-					if read.is ~= "done" then return told(read) end
+					if read.discriminator ~= "done" then return told(read) end
 					change_sheet(tools, steps, book, sheet, read.value, changes, told, function(text, no_formulas, added)
 						texts[sheet.path], called[i] = text, { added = added, moved = {}, others = {} }
 						if next(no_formulas) then gone[sheet.number] = no_formulas end
@@ -1115,10 +1115,10 @@ function M.tables(options)
 						return told(results.success(losses))
 					end
 					steps.set_current_operation(book.archive.read(sheet.path, function(read)
-						if read.is ~= "done" then
+						if read.discriminator ~= "done" then
 							-- Somebody has written the file since it was opened.
 							known = nil
-							if read.is == "stopped" or is_again then return told(read) end
+							if read.discriminator == "stopped" or is_again then return told(read) end
 							return ask(true)
 						end
 						local _, found = read.value:gsub("<[%w_]*:?f[%s/>]", "")

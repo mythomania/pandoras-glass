@@ -16,7 +16,7 @@ const bridge = {
 	addressed: (/** @type {unknown} */ pictures) => pictures,
 	document_in: (/** @type {any} */ view, /** @type {string} */ name) => view.documents?.(name),
 	difference: (/** @type {import("../ui/field.js").Field} */ field) => field.difference(),
-	read_only: (/** @type {any} */ { key, style_rule, letters, field }) => ({ kind: "text", key, style_rule, letters, text: field.text(), coloring: field.coloring }),
+	read_only: (/** @type {any} */ { key, style_rule, letters, field }) => ({ discriminator: "text", key, style_rule, letters, text: field.text(), coloring: field.coloring }),
 	is_text: (/** @type {EventTarget | undefined} */ node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement,
 	is_read_only: (/** @type {EventTarget | undefined} */ node) => (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) && node.readOnly,
 	show_line(/** @type {HTMLTextAreaElement} */ node, /** @type {number} */ line) {

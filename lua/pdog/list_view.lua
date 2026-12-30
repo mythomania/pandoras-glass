@@ -171,7 +171,7 @@ function M.new(o, around, feed)
 		return { sort = own and own.sort or kind.sort, filter = own and own.filter or {}, layout = own and own.layout or kind.layout }
 	end
 	local saved = around.saved_state
-	local was, scale = type(saved) == "table" and saved.is == "object" and saved.fields.scale or nil, 1
+	local was, scale = type(saved) == "table" and saved.discriminator == "object" and saved.fields.scale or nil, 1
 	if type(was) == "number" then scale = was end
 	-- has: all that is in the list. order: what of it is shown, and where. version: another one whenever `has` has something else.
 	local has, order, version, trouble, is_closed = NOTHING, arranged.new(), 0, nil, false
@@ -202,8 +202,8 @@ function M.new(o, around, feed)
 	-- sort, midnight: what the order was made with.
 	local sort, filing, midnight = {}, nil, 0 --: is(sort, Map(String, String)); is(filing, Optional(arranged.Filing))
 	local filter = {} --: is(filter, Map(String, String))
-	local saved_filter = type(saved) == "table" and saved.is == "object" and saved.fields.filter or nil
-	if type(saved_filter) == "table" and saved_filter.is == "object" then
+	local saved_filter = type(saved) == "table" and saved.discriminator == "object" and saved.fields.filter or nil
+	if type(saved_filter) == "table" and saved_filter.discriminator == "object" then
 		for key, one in pairs(saved_filter.fields) do if type(one) == "string" then filter[key] = one end end
 	else filter = copy_of(said_now().filter) end
 	-- held: what is dragged over it, as an item that isn't there yet. held_key: its name, and a number if there is one of that name.
@@ -366,7 +366,7 @@ function M.new(o, around, feed)
 		local now, areas, by = squared, measured, nil --: is(by, Optional(arranging.Part))
 		for _, one in ipairs(kind.parts) do if one.id == kind.squares_by then by = one end end
 		if now or not areas or not by then return now end
-		local root, written, name = type(saved) == "table" and saved.is == "object" and saved.fields.squares_root or nil, around.written, by.name
+		local root, written, name = type(saved) == "table" and saved.discriminator == "object" and saved.fields.squares_root or nil, around.written, by.name
 		local new = nil --: is(new, Optional(squares.Squares))
 		new = squares.new({ areas = areas, plane = kept:plane("squares"), choice = choice, list = made, rule = rule, label = around.resource.name, root = type(root) == "string" and root or nil,
 			written = function(size) return written and written(name, size) or tostring(size) end, letter = SQUARE_LETTER * around.person.style(16).size,
@@ -428,7 +428,7 @@ function M.new(o, around, feed)
 		--: returns(Optional(things.PageElement), Boolean)
 		local control = feed.control and feed.control(key)
 		if not control then return nil, false end
-		local button = { kind = "button", key = "control", style_rule = rule(look or "control"), states = control.is_going and GOING or control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.PageElement)
+		local button = { discriminator = "button", key = "control", style_rule = rule(look or "control"), states = control.is_going and GOING or control.is_on and ON or nil, text = SIGNS[control.sign] or control.sign, label = control.label, press = control.press } --: is(button, things.PageElement)
 		return button, control.is_going
 	end
 	local function progress_of(key)
@@ -436,7 +436,7 @@ function M.new(o, around, feed)
 		--: returns(Optional(things.PageElement))
 		local progress = feed.progress and feed.progress(key)
 		if not progress then return nil end
-		local bar = { kind = "range", key = "progress", style_rule = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek, waveform = progress.wave, live = progress.live } --: is(bar, things.PageElement)
+		local bar = { discriminator = "range", key = "progress", style_rule = rule("progress"), label = "Progress", value = progress.share, text = math.floor(progress.share * 100 + 0.5) .. "%", set = progress.seek, waveform = progress.wave, live = progress.live } --: is(bar, things.PageElement)
 		return bar
 	end
 	-- The name of a thing as its cell, with the sign of the feed before it, if it has one. to: where the name leads as a link; nil: it's no link.
@@ -447,13 +447,13 @@ function M.new(o, around, feed)
 		local sign = ask and is_there(key) and ask(key) or nil
 		if not sign then
 			local plain = { style_rule = rule("title"), text = name_of(key) } --: is(plain, things.Cell)
-			if to then plain = { style_rule = rule("title"), page_element = { kind = "link", key = "open", text = has.supply.name(key), target_url = to } } end
+			if to then plain = { style_rule = rule("title"), page_element = { discriminator = "link", key = "open", text = has.supply.name(key), target_url = to } } end
 			return plain
 		end
-		local mark = { kind = "text", key = "sign", style_rule = rule("sign"), states = { sign.state }, text = sign.text, label = sign.label } --: is(mark, things.PageElement)
-		local named = { kind = "text", key = "name", style_rule = rule("signed_name"), text = name_of(key) } --: is(named, things.PageElement)
-		if to then named = { kind = "link", key = "open", style_rule = rule("signed_link"), text = has.supply.name(key), target_url = to } end
-		local signed = { style_rule = rule("title"), page_element = { kind = "group", key = "signed", style_rule = rule("signed"), children = { mark, named } } } --: is(signed, things.Cell)
+		local mark = { discriminator = "text", key = "sign", style_rule = rule("sign"), states = { sign.state }, text = sign.text, label = sign.label } --: is(mark, things.PageElement)
+		local named = { discriminator = "text", key = "name", style_rule = rule("signed_name"), text = name_of(key) } --: is(named, things.PageElement)
+		if to then named = { discriminator = "link", key = "open", style_rule = rule("signed_link"), text = has.supply.name(key), target_url = to } end
+		local signed = { style_rule = rule("title"), page_element = { discriminator = "group", key = "signed", style_rule = rule("signed"), children = { mark, named } } } --: is(signed, things.Cell)
 		return signed
 	end
 	-- What a tile shows of a thing: its picture, or what stands for one. look(name): the rule of that name in the sheet of the tiles; size: theirs, as that sheet was made for.
@@ -464,9 +464,9 @@ function M.new(o, around, feed)
 		if small and small.picture then
 			local whose = small.way
 			local rounded = not small.is_shaped and whose and one and around.get_theme(whose, one).seen_in(size) or nil --: is(rounded, Optional(looks.Rule))
-			return { style_rule = look("small"), page_element = { kind = "group", key = "middle", style_rule = look(rounded and "middle_rounded" or "middle"), children = { { kind = "picture", key = "picture", style_rule = rounded or look("seen"), picture = key, label = "" } } } }
+			return { style_rule = look("small"), page_element = { discriminator = "group", key = "middle", style_rule = look(rounded and "middle_rounded" or "middle"), children = { { discriminator = "picture", key = "picture", style_rule = rounded or look("seen"), picture = key, label = "" } } } }
 		elseif one and thing.find_part_of_type(types, one, "folders.folder.Folder") then return { style_rule = look("place"), text = small and small.text or "" }
-		elseif small and (small.table and o.draw_table or small.create_renderer) then return { style_rule = look("card"), page_element = { kind = "document", key = "cells", document = key, label = "" } }
+		elseif small and (small.table and o.draw_table or small.create_renderer) then return { style_rule = look("card"), page_element = { discriminator = "document", key = "cells", document = key, label = "" } }
 		elseif small and small.text then return { style_rule = look("words"), text = small.text } end
 		return { style_rule = look("other"), text = key:match("%.(%w+)$") or "" }
 	end
@@ -492,7 +492,7 @@ function M.new(o, around, feed)
 		if control then
 			local extras, progress = { control }, progress_of(key) --: is(extras, List(things.PageElement))
 			if progress then extras[2] = progress end
-			cells[#cells + 1] = { style_rule = rule("extras"), page_element = { kind = "group", key = "extras", style_rule = rule("extras_group"), children = extras } }
+			cells[#cells + 1] = { style_rule = rule("extras"), page_element = { discriminator = "group", key = "extras", style_rule = rule("extras_group"), children = extras } }
 		end
 		return cells
 	end
@@ -500,32 +500,32 @@ function M.new(o, around, feed)
 		--: is(key, String); is(is_unseen, Boolean)
 		--: returns(List(things.Cell))
 		noted:read("entry " .. key)
-		local one, icon = thing_at(key), { kind = "group", key = "box", style_rule = rule("icon_other"), children = {} } --: is(icon, things.PageElement)
+		local one, icon = thing_at(key), { discriminator = "group", key = "box", style_rule = rule("icon_other"), children = {} } --: is(icon, things.PageElement)
 		local small = nil --: is(small, Optional(way.Thumbnail))
 		if not is_unseen then small = small_of(key) end
 		local pictured, progress = small ~= nil and small.picture ~= nil, progress_of(key)
 		local control, is_going = control_of(key, pictured and "icon_over" or nil)
 		if pictured then
 			-- The control is over the picture, where the arrangement of icon_middle has it, and so is the mark, below the control.
-			local layers = { { kind = "picture", key = "picture", style_rule = rule("icon_seen"), picture = key, label = "" } } --: is(layers, List(things.PageElement))
-			if is_going then layers[2] = { kind = "group", key = "going", style_rule = rule("icon_going"), children = { { kind = "group", key = "sign", style_rule = rule("icon_going_sign"), children = {
-				{ kind = "group", key = "low", style_rule = rule("icon_going_low"), children = {} }, { kind = "group", key = "high", style_rule = rule("icon_going_high"), children = {} }, { kind = "group", key = "middle", style_rule = rule("icon_going_middle"), children = {} } } } } } end
+			local layers = { { discriminator = "picture", key = "picture", style_rule = rule("icon_seen"), picture = key, label = "" } } --: is(layers, List(things.PageElement))
+			if is_going then layers[2] = { discriminator = "group", key = "going", style_rule = rule("icon_going"), children = { { discriminator = "group", key = "sign", style_rule = rule("icon_going_sign"), children = {
+				{ discriminator = "group", key = "low", style_rule = rule("icon_going_low"), children = {} }, { discriminator = "group", key = "high", style_rule = rule("icon_going_high"), children = {} }, { discriminator = "group", key = "middle", style_rule = rule("icon_going_middle"), children = {} } } } } } end
 			if control then layers[#layers + 1] = control end
-			icon = { kind = "group", key = "middle", style_rule = rule("icon_middle"), children = layers }
-		elseif control then icon = { kind = "group", key = "box", style_rule = rule("icon_control"), children = { control } }
-		elseif one and thing.find_part_of_type(types, one, "folders.folder.Folder") then icon = { kind = "group", key = "box", style_rule = rule("icon_place"), children = {} } end
+			icon = { discriminator = "group", key = "middle", style_rule = rule("icon_middle"), children = layers }
+		elseif control then icon = { discriminator = "group", key = "box", style_rule = rule("icon_control"), children = { control } }
+		elseif one and thing.find_part_of_type(types, one, "folders.folder.Folder") then icon = { discriminator = "group", key = "box", style_rule = rule("icon_place"), children = {} } end
 		local link_to = around.link_to
 		local title = title_of(key, link_to and one and link_to(one) or nil) --: is(title, things.Cell)
 		if progress then
-			local name = link_to and one and { kind = "link", key = "open", text = has.supply.name(key), target_url = link_to(one) } or { kind = "text", key = "name", text = has.supply.name(key) } --: is(name, things.PageElement)
-			title = { style_rule = rule("title"), page_element = { kind = "group", key = "going", style_rule = rule("title_group"), children = { name, progress } } }
+			local name = link_to and one and { discriminator = "link", key = "open", text = has.supply.name(key), target_url = link_to(one) } or { discriminator = "text", key = "name", text = has.supply.name(key) } --: is(name, things.PageElement)
+			title = { style_rule = rule("title"), page_element = { discriminator = "group", key = "going", style_rule = rule("title_group"), children = { name, progress } } }
 		end
 		local cells = { { style_rule = rule("icon"), page_element = icon }, title } --: is(cells, List(things.Cell))
 		for i, part in ipairs(parts) do
 			-- A share of something is a bar that nobody can move, and says the share as text to who can't see it.
 			local share = part.bar and is_there(key) and has.supply.value(key, part.id) or nil
 			if type(share) == "number" then
-				cells[#cells + 1] = { style_rule = rule("part_" .. i), page_element = { kind = "meter", key = "bar_" .. part.id, label = part.label, value = math.max(0, math.min(1, share)), text = text_of(part, key, small) } }
+				cells[#cells + 1] = { style_rule = rule("part_" .. i), page_element = { discriminator = "meter", key = "bar_" .. part.id, label = part.label, value = math.max(0, math.min(1, share)), text = text_of(part, key, small) } }
 			else cells[#cells + 1] = { style_rule = rule("part_" .. i), text = text_of(part, key, small) } end
 		end
 		if parts[1] and is_missing(key) then cells[3] = { style_rule = rule("part_1"), text = "Missing" } end
@@ -748,9 +748,9 @@ function M.new(o, around, feed)
 	end
 	-- Finding in files ---------------------------------------------------------------------------------------------
 
-	local searching, search_was = nil, type(saved) == "table" and saved.is == "object" and saved.fields.search or nil
+	local searching, search_was = nil, type(saved) == "table" and saved.discriminator == "object" and saved.fields.search or nil
 	--: is(searching, Optional(way.Searching)); is(search_was, Optional(Json))
-	local was_searching = type(saved) == "table" and saved.is == "object" and saved.fields.is_searching == true
+	local was_searching = type(saved) == "table" and saved.discriminator == "object" and saved.fields.is_searching == true
 	local give_back = function() end --: is_function(give_back, {}, {})
 	local function end_search()
 		local now = searching
@@ -862,8 +862,8 @@ function M.new(o, around, feed)
 		if measured and kind.squares_by then views[3] = { id = "layout_squares", label = "Squares", is_checked = is_squares() } end
 		for _, one in ipairs(views) do one.sign, one.hint = around.sign(one.id), around.key(one.id) end
 		if is_squares() then choices = {} end
-		return { { label = "View", is = "one", is_segmented = true, choices = views },
-			{ label = wides and "Columns" or "Below the name", is = "any", choices = choices }, { label = "", is = "any", choices = beside }, { label = "", is = "do", choices = arrange_all and { { id = "layout_for_all", label = around.label("layout_for_all"), is_checked = false } } or {} } }
+		return { { label = "View", discriminator = "one", is_segmented = true, choices = views },
+			{ label = wides and "Columns" or "Below the name", discriminator = "any", choices = choices }, { label = "", discriminator = "any", choices = beside }, { label = "", discriminator = "do", choices = arrange_all and { { id = "layout_for_all", label = around.label("layout_for_all"), is_checked = false } } or {} } }
 	end, pick = layout_do } --: is(laying, choosers.Chooser)
 	local SAYS = { sort_ascending = { "direction", "ascending" }, sort_descending = { "direction", "descending" }, names_natural = { "names", "natural" }, names_plain = { "names", "plain" },
 		folders_first = { "folders", "first" }, folders_mixed = { "folders", "mixed" } } --: is(SAYS, Map(String, List(String)))
@@ -899,10 +899,10 @@ function M.new(o, around, feed)
 		noted:read("all")
 		local by = {} --: is(by, List(choosers.Choice))
 		for i, id in ipairs(arranging.list_sort_keys(kind, has.supply)) do by[i] = { id = "sort_by_" .. id, label = around.label("sort_by_" .. id), is_checked = said("by") == id } end
-		local out = { { label = "", is = "one", choices = by }, { label = "", is = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
-			{ label = "", is = "one", choices = choices_of({ "names_natural", "names_plain" }) } } --: is(out, List(choosers.Group))
-		if kind.has_folders then out[#out + 1] = { label = "", is = "one", choices = choices_of({ "folders_mixed", "folders_first" }) } end
-		if arrange_all then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "sort_for_all" }) } end
+		local out = { { label = "", discriminator = "one", choices = by }, { label = "", discriminator = "one", choices = choices_of({ "sort_ascending", "sort_descending" }) },
+			{ label = "", discriminator = "one", choices = choices_of({ "names_natural", "names_plain" }) } } --: is(out, List(choosers.Group))
+		if kind.has_folders then out[#out + 1] = { label = "", discriminator = "one", choices = choices_of({ "folders_mixed", "folders_first" }) } end
+		if arrange_all then out[#out + 1] = { label = "", discriminator = "do", choices = choices_of({ "sort_for_all" }) } end
 		return out
 	end, pick = sort_do } --: is(sorting, choosers.Chooser)
 	local function toggled(all, id)
@@ -956,7 +956,7 @@ function M.new(o, around, feed)
 				local reading = has.supply.reading
 				local counts = (not reading or reading.left(inside) == 0) and arranging.counts(group, has.supply) or nil
 				for i, one in ipairs(group.choices) do choices[i] = { id = group.id .. " " .. one.id, label = one.label, secondary_text = counts and tostring(counts[one.id] or 0) or nil, is_checked = filter[group.id] == one.id } end
-			elseif group.is == "text" then
+			elseif group.discriminator == "text" then
 				local counts, wanted = {}, {} --: is(counts, Map(String, Number)); is(wanted, Set(String))
 				for _, key in ipairs(has.supply.keys()) do
 					local text = has.supply.said(key, group.name)
@@ -967,11 +967,11 @@ function M.new(o, around, feed)
 					local count, is_on = counts[one.id] or 0, wanted[one.id] == true
 					if count > 0 or is_on then choices[#choices + 1] = { id = group.id .. " " .. one.id, label = one.label, secondary_text = tostring(count), is_checked = is_on } end
 				end
-			elseif group.is == "time" and not around.clock then continue
+			elseif group.discriminator == "time" and not around.clock then continue
 			else for i, one in ipairs(group.choices) do choices[i] = { id = group.id .. " " .. one.id, label = one.label, is_checked = filter[group.id] == one.id } end end
-			out[#out + 1] = { label = group.label, is = "any", choices = choices }
+			out[#out + 1] = { label = group.label, discriminator = "any", choices = choices }
 		end
-		if arrange_all and not is_usual() then out[#out + 1] = { label = "", is = "do", choices = choices_of({ "filter_always" }) } end
+		if arrange_all and not is_usual() then out[#out + 1] = { label = "", discriminator = "do", choices = choices_of({ "filter_always" }) } end
 		return out
 	end, pick = function(id)
 		local what, one = id:match("^(%S+) (.*)$")
@@ -979,7 +979,7 @@ function M.new(o, around, feed)
 		for _, each in ipairs(kind.groups) do if each.id == what then group = each end end
 		if not group or not one then return around.run(id, { around.resource }) end
 		local new = copy_of(filter)
-		if group.is == "text" then new[group.id] = toggled(new[group.id] or "", one)
+		if group.discriminator == "text" then new[group.id] = toggled(new[group.id] or "", one)
 		else new[group.id] = new[group.id] ~= one and one or nil end
 		filter_by(new)
 	end } --: is(filtering, choosers.Chooser)
@@ -1051,11 +1051,11 @@ function M.new(o, around, feed)
 			--: is(name, String); is(id, String); is(label, String)
 			--: returns(things.PageElement)
 			local is_by = said("by") == id
-			return { kind = "button", key = name, style_rule = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = arrange_here and function() order_by(id) end or nil }
+			return { discriminator = "button", key = name, style_rule = rule(name), text = label .. (is_by and (said("direction") == "descending" and " ↓" or " ↑") or ""), label = around.label("sort_by_" .. id), press = arrange_here and function() order_by(id) end or nil }
 		end
 		local all = { named("head_title", "name", "Name") } --: is(all, List(things.PageElement))
 		for i, one in ipairs(parts) do all[#all + 1] = named("head_" .. i, one.id, one.label) end
-		return { kind = "group", key = "head", style_rule = rule("head"), label = "Columns", children = all }
+		return { discriminator = "group", key = "head", style_rule = rule("head"), label = "Columns", children = all }
 	end
 	local function picture_of(name)
 		--: is(name, String)
@@ -1111,7 +1111,7 @@ function M.new(o, around, feed)
 		end
 		local supply, source = has.supply, tiled
 		local own = { count = #keys, look = around.get_theme(kind.id, around.resource).folder(BESIDE, nil, true), pictures = picture_of, documents = document_of, tiles = function()
-			return { kind = "table", key = "chosen", style_rule = beside_rule("table"), row_look = beside_rule("row"), name = "Selected items", columns = { { name = "Preview" } }, content_key = "tiles", source = source, row = beside_row }
+			return { discriminator = "table", key = "chosen", style_rule = beside_rule("table"), row_look = beside_rule("row"), name = "Selected items", columns = { { name = "Preview" } }, content_key = "tiles", source = source, row = beside_row }
 		end, summed = function() return arranging.summed(kind, supply, keys, around.written) end, read = function(unread)
 			local want = supply.want
 			if not want then return end
@@ -1139,16 +1139,16 @@ function M.new(o, around, feed)
 		end
 		local now_squares, areas = is_squares() and squares_now() or nil, measured
 		if now_squares and areas then
-			local main = { kind = "text", key = "nothing", style_rule = rule("nothing"), text = trouble or areas.says() or areas.notes() or "", live = "status" } --: is(main, things.PageElement)
+			local main = { discriminator = "text", key = "nothing", style_rule = rule("nothing"), text = trouble or areas.says() or areas.notes() or "", live = "status" } --: is(main, things.PageElement)
 			if not trouble and areas.area("") then main = now_squares.thing() end
 			return { title = around.resource.name, style_sheet = sheet(), top = {}, main = main }
 		end
 		if squared then squared.leave() end
 		local columns = { { name = "Preview" }, { name = "Name" } } --: is(columns, List(things.Column))
 		if wides then for _, one in ipairs(parts) do columns[#columns + 1] = { name = one.label } end elseif #parts > 0 then columns[3] = { name = "Properties" } end
-		local main = { kind = "table", key = "all", style_rule = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.resource.name, columns = columns, content_key = wides and "list" or "tiles",
+		local main = { discriminator = "table", key = "all", style_rule = rule("table"), row_look = rule("row"), states = over == "" and OVER or nil, name = around.resource.name, columns = columns, content_key = wides and "list" or "tiles",
 			source = source, row = wides and list_row or row, row_states = states_of, list = made, can_drag = true } --: is(main, things.PageElement)
-		if order.count() == 0 then main = { kind = "text", key = "nothing", style_rule = rule("nothing"), text = trouble or order.total() > 0 and "No items match the filter" or around.empty_text or "Empty folder", live = "status" } end
+		if order.count() == 0 then main = { discriminator = "text", key = "nothing", style_rule = rule("nothing"), text = trouble or order.total() > 0 and "No items match the filter" or around.empty_text or "Empty folder", live = "status" } end
 		return { title = around.resource.name, style_sheet = sheet(), top = wides and order.count() > 0 and { head() } or {}, main = main }
 	end, set_automatic_movement_paused = function(now)
 		if now == is_still then return end
@@ -1182,12 +1182,12 @@ function M.new(o, around, feed)
 	end, cancel = end_search, serialize_state = function()
 		local own = {} --: is(own, Map(String, Json))
 		for key, one in pairs(filter) do own[key] = one end
-		local fields = { scale = scale, filter = { is = "object", fields = own } } --: is(fields, Map(String, Json))
+		local fields = { scale = scale, filter = { discriminator = "object", fields = own } } --: is(fields, Map(String, Json))
 		if squared then fields.squares_root = squared.root() end
 		local now = searching
 		if now then search_was, fields.is_searching = now.out(), true end
 		if search_was ~= nil then fields.search = search_was end
-		return { is = "object", fields = fields }
+		return { discriminator = "object", fields = fields }
 	end,
 		actions = actions, choosers = function()
 			noted:read("page")

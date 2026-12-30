@@ -54,10 +54,10 @@ local LOOK = { text = "#202124", faint = "#5f6368", background_color = "#ffffff"
 	removed = "#fbe0e0", comment_highlight_color = "#fff2b8" }
 
 local KINDS = {
-	page = function(_, text) return { is = "page", html = text or HTML } end,
+	page = function(_, text) return { discriminator = "page", html = text or HTML } end,
 	document = function(world, text)
 		local own = samples.FORMATS.markdown(world)
-		return { is = "document", document = world.value(function(told) return own.reader.read({ content = text or MARKDOWN, format = assert(documents.format(own.reader.formats, own.format)) }, told) end).value }
+		return { discriminator = "document", document = world.value(function(told) return own.reader.read({ content = text or MARKDOWN, format = assert(documents.format(own.reader.formats, own.format)) }, told) end).value }
 	end,
 }
 
@@ -101,7 +101,7 @@ function CHECKS.what_there_is(world, source, eq)
 	eq(own.viewing:missing(), nil, "nothing is missing")
 	local wanted = {}
 	for i, one in ipairs(own.viewing:unloaded()) do wanted[i] = one.what .. " " .. one.address end
-	eq(table.concat(wanted, "\n"), source.is == "page" and "picture bulbs.png\npicture https://example.org/seen.gif" or "picture bulbs.png", "not loaded")
+	eq(table.concat(wanted, "\n"), source.discriminator == "page" and "picture bulbs.png\npicture https://example.org/seen.gif" or "picture bulbs.png", "not loaded")
 end
 
 function CHECKS.links(world, source, eq)
@@ -194,15 +194,15 @@ function CHECKS.staying(world, source, eq)
 	local y = before.sy
 	own.viewing:select(own.viewing:point(own.viewing:key_with(1), 0, 0), { text = 2, byte = 5 })
 	local selected = own.viewing:selected()
-	local text = source.is == "page" and HTML:gsub("<li>dahlia</li>", "<li>dahlia</li><li>tulip</li><li>crocus<p>and<p>more</li>") or MARKDOWN:gsub("%- dahlia\n", "- dahlia\n- tulip\n- crocus\n")
-	own.viewing:set_source(KINDS[source.is](world, text))
+	local text = source.discriminator == "page" and HTML:gsub("<li>dahlia</li>", "<li>dahlia</li><li>tulip</li><li>crocus<p>and<p>more</li>") or MARKDOWN:gsub("%- dahlia\n", "- dahlia\n- tulip\n- crocus\n")
+	own.viewing:set_source(KINDS[source.discriminator](world, text))
 	own.trial:settle()
 	local now = own.trial:need("cell", "120")
 	eq(math.abs(now.sy - y) < 1.01, true, ("it stays where it was: %s, %s"):format(y, now.sy))
 	eq(own.viewing:selected(), selected, "and so does what is selected")
 	-- What was read is itself changed: what follows is where it was, more or less.
 	text = text:gsub("Begonia", "Begonias"):gsub("How long", "How many")
-	own.viewing:set_source(KINDS[source.is](world, text))
+	own.viewing:set_source(KINDS[source.discriminator](world, text))
 	own.trial:settle()
 	now = own.trial:need("cell", "120")
 	eq(math.abs(now.sy - y) < 60, true, ("still near: %s, %s"):format(y, now.sy))
@@ -228,7 +228,7 @@ end
 function CHECKS.as_a_web_page(world, source, eq)
 	local PNG = "\137PNG\r\n\26\n and so on"
 	local own = shown(world, source, { load = function(wanted, told)
-		if wanted.address == "bulbs.png" then world.tools.schedule(function() told({ is = "done", value = PNG }) end, 1) else world.tools.schedule(function() told({ is = "failed", why = "no" }) end, 1) end
+		if wanted.address == "bulbs.png" then world.tools.schedule(function() told({ discriminator = "done", value = PNG }) end, 1) else world.tools.schedule(function() told({ discriminator = "failed", why = "no" }) end, 1) end
 		return { stop = function() end }
 	end })
 	own.viewing:html()
@@ -258,13 +258,13 @@ function CHECKS.with_an_engine(world, source, eq)
 	eq(opened.runs_scripts, false, "no scripts")
 	local spoken = { role = "document", name = "", is_focused = false, nodes = { { role = "heading", name = "From the engine", is_focused = false, box = { x = 10, y = 10, w = 200, h = 30 }, nodes = {} } } }
 	local place = 0
-	local view = { resize = function() end, point = function(one) points[#points + 1] = one end, key = function(e) points[#points + 1] = { does = "key " .. e.key } end, copy = function(told) told({ is = "done", value = "copied from it" }) return { stop = function() end } end, select_all = function() end,
-		read = function(told) told({ is = "done", value = spoken }) return { stop = function() end } end, press = function() end, show = function() end, place = function() return place end, go = function(to) place = to end, close = function() closed = closed + 1 end }
+	local view = { resize = function() end, point = function(one) points[#points + 1] = one end, key = function(e) points[#points + 1] = { does = "key " .. e.key } end, copy = function(told) told({ discriminator = "done", value = "copied from it" }) return { stop = function() end } end, select_all = function() end,
+		read = function(told) told({ discriminator = "done", value = spoken }) return { stop = function() end } end, press = function() end, show = function() end, place = function() return place end, go = function(to) place = to end, close = function() closed = closed + 1 end }
 	local size = opened.size
 	local px = support.memory.UInt32s(size.w * size.h)
 	for i = 0, size.w * size.h - 1 do px:set(i, 0xFF00FF00) end
 	hearing.drew({ px = px, w = size.w, h = size.h })
-	done({ is = "done", value = view })
+	done({ discriminator = "done", value = view })
 	own.trial:settle()
 	eq(pixels(own)[1000], 0xFF00FF00, "its picture")
 	own.trial:press("heading", "From the engine")
@@ -281,7 +281,7 @@ function CHECKS.with_an_engine(world, source, eq)
 	opened = nil
 	own = shown(world, source, { engine = engine, when = "if needed" })
 	eq(opened, nil, "it isn't started")
-	own.viewing:set_source({ is = "page", html = "<div style='display: grid'>a</div>" })
+	own.viewing:set_source({ discriminator = "page", html = "<div style='display: grid'>a</div>" })
 	own.trial:settle()
 	eq(opened ~= nil, true, "now it is")
 	eq(own.viewing:missing(), "Not fully supported on this page: display: grid", "what is missing")
@@ -290,8 +290,8 @@ end
 -- What is wider than its room is moved from side to side by itself.
 function CHECKS.wide(world, source, eq)
 	local long = ("long "):rep(60) .. "end"
-	local text = source.is == "page" and "<h1>Top</h1><pre>" .. long .. "</pre><p>below</p>" or "# Top\n\n    " .. long .. "\n\nbelow\n"
-	local own = shown(world, KINDS[source.is](world, text), {})
+	local text = source.discriminator == "page" and "<h1>Top</h1><pre>" .. long .. "</pre><p>below</p>" or "# Top\n\n    " .. long .. "\n\nbelow\n"
+	local own = shown(world, KINDS[source.discriminator](world, text), {})
 	local code, below = own.trial:need("code", long), own.trial:need("paragraph", "below")
 	local before, y = pixels(own), code.sy + 25
 	own.trial:wheel(100, y, 0, 4000)
@@ -313,8 +313,8 @@ function CHECKS.searched(world, source, eq)
 	local by_name = { bulbs = ours.part, long = long.part }
 	local all = support.fonts("C")
 	local person, kept = persons.new(all.list({ assert(all.face(support.BUNDLED)) }), 1, false), keeping.new(nil)
-	local page = { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = {}, main = { kind = "group", key = "all", children = {
-		{ kind = "document", key = "one", document = "bulbs", label = "Bulbs" }, { kind = "document", key = "two", document = "long", label = "The UI" } } } }
+	local page = { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = {}, main = { discriminator = "group", key = "all", children = {
+		{ discriminator = "document", key = "one", document = "bulbs", label = "Bulbs" }, { discriminator = "document", key = "two", document = "long", label = "The UI" } } } }
 	ours.part.options.ui_state, long.part.options.ui_state = kept, kept:get_scoped_state("long")
 	local trial = trials.new({ person = person, glyphs = support.glyphs(), memory = support.memory, kept = kept, w = 700, h = 600, clock = { now = 0 },
 		root = require("ui.shown").new({ person = person, ui_state = kept, page = function() return page end, documents = function(name) return by_name[name] end }) })
@@ -341,7 +341,7 @@ function CHECKS.searched(world, source, eq)
 	eq(status(), "2 of 3: Dahlia")
 	eq(trial:need("textbox", "Find in Bulbs").path, trial.ui.hub.focus, "it keeps the focus")
 	trial:press("button", "Next")
-	eq(status(), "3 of 3: " .. (source.is == "page" and "The note says dahlia, too. ↩" or "The note says dahlia, too. ↩"))
+	eq(status(), "3 of 3: " .. (source.discriminator == "page" and "The note says dahlia, too. ↩" or "The note says dahlia, too. ↩"))
 	trial:key("f3")
 	eq(status(), "1 of 3: dahlia", "round the end")
 	trial:key("f3", "shift")
@@ -354,7 +354,7 @@ function CHECKS.searched(world, source, eq)
 	trial:type("longest")
 	eq(status():match("^1 of 1") ~= nil, true, status())
 	-- What is written there changes: nobody is moved, and it's counted again.
-	local changed = source.is == "page" and { is = "page", html = "<h1>Longest</h1><p>one</p>" .. HTML } or KINDS.document(world, "# Longest\n\none\n\n" .. MARKDOWN)
+	local changed = source.discriminator == "page" and { discriminator = "page", html = "<h1>Longest</h1><p>one</p>" .. HTML } or KINDS.document(world, "# Longest\n\none\n\n" .. MARKDOWN)
 	ours.viewing:set_source(changed, true)
 	trial:wait(10)
 	trial:wait(10)
@@ -389,9 +389,9 @@ end
 function CHECKS.in_a_page_of_ours(world, source, eq)
 	local names = {}
 	local function page_of(is_main)
-		local text = { kind = "text", key = "text", text = "Beside it" }
-		local document = { kind = "document", key = "text of it", document = "bulbs", label = "Bulbs" }
-		return { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = { text }, main = is_main and document or { kind = "group", key = "all", children = { document } } }
+		local text = { discriminator = "text", key = "text", text = "Beside it" }
+		local document = { discriminator = "document", key = "text of it", document = "bulbs", label = "Bulbs" }
+		return { title = "Notes", style_sheet = require("ui.looks").sheet({}), top = { text }, main = is_main and document or { discriminator = "group", key = "all", children = { document } } }
 	end
 	for _, is_main in ipairs({ true, false }) do
 		-- Where one is in it is kept, so each gets its own.

@@ -193,7 +193,7 @@ local function moved(mark, by)
 	--: is(mark, Mark)
 	--: is(by, Number)
 	--: returns(Mark)
-	return { is = mark.is, column = mark.column + by, exit_code = mark.exit_code }
+	return { discriminator = mark.discriminator, column = mark.column + by, exit_code = mark.exit_code }
 end
 local function moved_picture(one, by)
 	--: is(one, Placed)
@@ -390,7 +390,7 @@ function M.rows_of(line, width, style)
 	for _, mark in ipairs(line.marks) do
 		local index, column = place(mark.column)
 		local own = list[index]
-		if own then own.marks[#own.marks + 1] = { is = mark.is, column = column, exit_code = mark.exit_code } end
+		if own then own.marks[#own.marks + 1] = { discriminator = mark.discriminator, column = column, exit_code = mark.exit_code } end
 	end
 	for _, one in ipairs(line.pictures) do
 		local index, column = place(one.column)

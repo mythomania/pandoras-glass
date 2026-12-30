@@ -22,7 +22,7 @@
 --   to_text(call) -> a line for people. It has the beginnings of the content that was kept
 --
 --   Content: "left out": only how many bytes. In an interface, results.Content and results.Password say what is content
---   SubscriptionEvent.is: "started", "heard", "interrupted", "stopped": what a Follower is told, and that it was stopped
+--   SubscriptionEvent.discriminator: "started", "heard", "interrupted", "stopped": what a Follower is told, and that it was stopped
 --   watching.entries(tools, changed) -> what a Watcher has as `began`: changed(entry) at each beginning and each time it goes on: { number, began_at_ms, now_ms,
 --     call }: with the number that this call had before
 --
@@ -33,15 +33,15 @@ local results = require("results")
 
 local M = {}
 
---: Kept = { is = "kept", text = String }
---: LeftOut = { is = "left out", size_bytes = Number }
+--: Kept = { discriminator = "kept", text = String }
+--: LeftOut = { discriminator = "left out", size_bytes = Number }
 --: Content = OneOf(Kept, LeftOut)
 --: RedactedCredentials = { user_name = String }
 --: function ObservedListPage(T) return { items = List(T), losses = List(SeenLoss), has_more = Boolean } end
---: HeardStarted = { is = "started", can_have_missed_some = Boolean }
---: function HeardOne(T) return { is = "heard", value = T } end
---: HeardInterrupted = { is = "interrupted", why = String }
---: HeardStopped = { is = "stopped" }
+--: HeardStarted = { discriminator = "started", can_have_missed_some = Boolean }
+--: function HeardOne(T) return { discriminator = "heard", value = T } end
+--: HeardInterrupted = { discriminator = "interrupted", why = String }
+--: HeardStopped = { discriminator = "stopped" }
 --: function SubscriptionEvent(T) return OneOf(HeardStarted, HeardOne(T), HeardInterrupted, HeardStopped) end
 -- value: nil if that is what it returned
 --: function ReturnValue(T) return { value = T } end
@@ -70,8 +70,8 @@ function M.content(is_kept)
 	--: is(is_kept, Boolean)
 	--: returns(ValueWrapper(String, Content))
 	return { wrap = same, unwrap = same, create_observed_value = function(text)
-		if is_kept then return { is = "kept", text = text } end
-		return { is = "left out", size_bytes = #text }
+		if is_kept then return { discriminator = "kept", text = text } end
+		return { discriminator = "left out", size_bytes = #text }
 	end }
 end
 -- Content that isn't text, such as pixels: its bytes, as they are in memory.
@@ -82,8 +82,8 @@ function M.content_in_memory(is_kept, bytes_of)
 	return { wrap = same, unwrap = same, create_observed_value = function(value)
 		local bytes = bytes_of(value)
 		local size = bytes:size()
-		if is_kept then return { is = "kept", text = bytes:text(0, size) } end
-		return { is = "left out", size_bytes = size }
+		if is_kept then return { discriminator = "kept", text = bytes:text(0, size) } end
+		return { discriminator = "left out", size_bytes = size }
 	end }
 end
 
@@ -140,7 +140,7 @@ local function seen_losses(losses)
 	for i, loss in ipairs(losses) do
 		local content = loss.content
 		local seen = nil --: is(seen, Optional(Content))
-		if content then seen = { is = "left out", size_bytes = #content } end
+		if content then seen = { discriminator = "left out", size_bytes = #content } end
 		all[i] = { what = loss.lost_item_description, content = seen, why = loss.reason }
 	end
 	return all
@@ -163,7 +163,7 @@ function M.wrap_async_function(call, kind, began, make)
 		local went_on = began(make(nil))
 		return call(function(result)
 			-- Whoever watches first, as what is told can begin the next.
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				local wrapped = kind.wrap(result.value)
 				went_on(make(results.success(kind.create_observed_value(wrapped))))
 				return told(results.success(wrapped))
@@ -201,20 +201,20 @@ function M.followed_in_part(follow, kind, began, make, is_watched)
 	return function(follower)
 		local went_on, is_over = began(make(nil)), false
 		local running = follow({ started = function(gap)
-			went_on(make({ is = "started", can_have_missed_some = gap.can_have_missed_events }))
+			went_on(make({ discriminator = "started", can_have_missed_some = gap.can_have_missed_events }))
 			follower.started(gap)
 		end, on_event = function(value)
 			local wrapped = kind.wrap(value)
-			if is_watched(value) then went_on(make({ is = "heard", value = kind.create_observed_value(wrapped) })) end
+			if is_watched(value) then went_on(make({ discriminator = "heard", value = kind.create_observed_value(wrapped) })) end
 			follower.on_event(wrapped)
 		end, interrupted = function(why)
-			went_on(make({ is = "interrupted", why = why }))
+			went_on(make({ discriminator = "interrupted", why = why }))
 			follower.interrupted(why)
 		end })
 		return { cancel = function()
 			if not is_over then
 				is_over = true
-				went_on(make({ is = "stopped" }))
+				went_on(make({ discriminator = "stopped" }))
 			end
 			running.cancel()
 		end }
@@ -297,14 +297,14 @@ function M.walk_result(walk)
 	--: is(walk, Function({ N, V }, {}))
 	--: returns(Function({ Optional(results.Result(N)), V }, {}))
 	return function(value, visitor)
-	if value == nil or value.is ~= "done" then return end
+	if value == nil or value.discriminator ~= "done" then return end
 	walk(value.value, visitor)
 end end
 function M.walk_heard(walk)
 	--: is(walk, Function({ N, V }, {}))
 	--: returns(Function({ Optional(SubscriptionEvent(N)), V }, {}))
 	return function(value, visitor)
-	if value == nil or value.is ~= "heard" then return end
+	if value == nil or value.discriminator ~= "heard" then return end
 	walk(value.value, visitor)
 end end
 
@@ -341,7 +341,7 @@ end
 function M.content_text(value)
 	--: is(value, Content)
 	--: returns(String)
-	if value.is == "left out" then return ("(%d bytes)"):format(value.size_bytes) end
+	if value.discriminator == "left out" then return ("(%d bytes)"):format(value.size_bytes) end
 	local text = value.text
 	return M.quoted(text:sub(1, BEGINNING)) .. (#text > BEGINNING and ("... (%d bytes)"):format(#text) or "")
 end
@@ -422,7 +422,7 @@ function M.result_text(to_text)
 	--: returns(Function({ Optional(results.Result(N)) }, { String }))
 	return function(value)
 	if value == nil then return "" end
-	if value.is ~= "done" then return " -> " .. value.is .. ": " .. results.error_message_from_result(value) end
+	if value.discriminator ~= "done" then return " -> " .. value.discriminator .. ": " .. results.error_message_from_result(value) end
 	local text = to_text(value.value)
 	return " -> done" .. (text ~= "" and ": " .. text or "")
 end end
@@ -431,9 +431,9 @@ function M.heard_text(to_text)
 	--: returns(Function({ Optional(SubscriptionEvent(N)) }, { String }))
 	return function(value)
 	if value == nil then return "" end
-	if value.is == "started" then return " -> started" .. (value.can_have_missed_some and ", and can have missed some" or "") end
-	if value.is == "heard" then return " -> heard " .. to_text(value.value) end
-	if value.is == "interrupted" then return " -> interrupted: " .. value.why end
+	if value.discriminator == "started" then return " -> started" .. (value.can_have_missed_some and ", and can have missed some" or "") end
+	if value.discriminator == "heard" then return " -> heard " .. to_text(value.value) end
+	if value.discriminator == "interrupted" then return " -> interrupted: " .. value.why end
 	return " -> stopped"
 end end
 

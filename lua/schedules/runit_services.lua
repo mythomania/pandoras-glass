@@ -46,10 +46,10 @@ local function new(options)
 			{ directory = options.service_folder_location, environment = { "SVDIR=" .. options.service_folder_location.path }, input = nil, network = nil, notes_files = nil }, { output = hear, on_stderr = hear, on_exit = function(ending)
 				local text = table.concat(said):gsub("%s+$", "")
 				if ending.code == 0 then return next_(text) end
-				if is_change and (not ending.code or text:find("^timeout:")) then return fail({ is = "unclear", error_message = "it was told to, but hasn't yet" }) end
-				if ending.stopped then return fail({ is = "stopped" }) end
+				if is_change and (not ending.code or text:find("^timeout:")) then return fail({ discriminator = "unclear", error_message = "it was told to, but hasn't yet" }) end
+				if ending.stopped then return fail({ discriminator = "stopped" }) end
 				-- What nobody looks after now can be looked after later.
-				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ is = "not now", error_message = "runsv doesn't look after it", again_in_ms = nil }) end
+				if text:find("runsv not running", 1, true) or text:find("unable to open supervise", 1, true) then return fail({ discriminator = "not now", error_message = "runsv doesn't look after it", again_in_ms = nil }) end
 				fail(results.failed(text ~= "" and text or "sv returned no message"))
 			end })
 		if not own then return fail(results.failed(why or "sv can't be started")) end
@@ -71,7 +71,7 @@ local function new(options)
 			elseif what == "finish" then now = "ending"
 			elseif own:find("want up", 1, true) then now = "waits to try again"
 			elseif what ~= "down" then return fail(results.failed(text)) end
-			next_({ is_now = now, why = now == "waits to try again" and "it ended, and runit doesn't say why" or nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = { is = "nobody counts" } })
+			next_({ is_now = now, why = now == "waits to try again" and "it ended, and runit doesn't say why" or nil, since_unix_seconds = seconds and tools.unix_time() - (tonumber(seconds) or 0), failures = { discriminator = "nobody counts" } })
 		end)
 	end
 
@@ -110,7 +110,7 @@ local function new(options)
 			return { cancel = function()
 				if is_over then return end
 				steps.operation.cancel()
-				finish({ is = "unclear", error_message = "it was told to, and nobody waits for it any more" })
+				finish({ discriminator = "unclear", error_message = "it was told to, and nobody waits for it any more" })
 			end }
 		end
 		local function find_down(steps, fail, next_)
@@ -120,7 +120,7 @@ local function new(options)
 			--: returns()
 			steps.set_current_operation(results.list_all(own_folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then return fail(listed) end
+				if listed.discriminator ~= "done" then return fail(listed) end
 				for _, one in ipairs(listed.value) do if one.name == DOWN then return next_(one) end end
 				next_(nil)
 			end))
@@ -143,10 +143,10 @@ local function new(options)
 					local add_file = own_folder.add_file
 					if not add_file then return told(results.failed("nothing can be written there")) end
 					return steps.set_current_operation(add_file({ name = DOWN, content = "" }, function(added)
-						if added.is == "done" then told(results.success_without_value) else told(added) end
+						if added.discriminator == "done" then told(results.success_without_value) else told(added) end
 					end))
 				end
-				if down.is == "folder" then return told(results.failed("`down` is a folder here")) end
+				if down.discriminator == "folder" then return told(results.failed("`down` is a folder here")) end
 				local remove = down.remove
 				if not remove then return told(results.failed("nothing can be removed there")) end
 				steps.set_current_operation(remove(told))
@@ -191,8 +191,8 @@ local function new(options)
 			local following = nil --: is(following, Optional(results.Operation))
 			steps.set_current_operation(own_folder.find_one(SUPERVISE, function(found)
 				if is_stopped then return end
-				local entry = found.is == "done" and found.value or nil
-				local follow_changes = entry and entry.is == "folder" and entry.follow_changes or nil
+				local entry = found.discriminator == "done" and found.value or nil
+				local follow_changes = entry and entry.discriminator == "folder" and entry.follow_changes or nil
 				if not follow_changes then return steady.interrupted("runsv doesn't look after it") end
 				following = follow_changes({ started = function() ask() end, interrupted = function(why) steady.interrupted(why) end, on_event = function(changed)
 					-- Asking opens files there too, which must not make it ask again.
@@ -214,11 +214,11 @@ local function new(options)
 		--: is(told, results.ResultCallback(List(schedules.Service)))
 		return results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {} --: is(all, List(schedules.Service))
 			-- runsvdir(8) leaves out what begins with a dot.
 			for _, one in ipairs(listed.value) do
-				if one.is == "folder" then
+				if one.discriminator == "folder" then
 					if not one.name:find("^%.") then all[#all + 1] = service_of(one.name, one) end
 				else end
 			end

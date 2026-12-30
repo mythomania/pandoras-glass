@@ -4,41 +4,41 @@ local results = require("results")
 local watching = require("watching")
 
 --: Place = OneOf("Cited.key", "Cited.prefix", "Cited.suffix", "Code.text", "Comment.author_name", "Comment.text", "Deletion.by", "Document.author_names", "Document.content", "Document.read_picture", "Document.title", "Embedded.address", "Formula.source", "Group.group_role", "Heading.text", "Insertion.by", "Link.address", "Link.title", "New.title", "NewText.text", "Original.content", "Paragraph.text", "Picture.address", "Picture.title", "Substituted.placeholder", "Tag.name", "Unknown.description", "UnknownMark.description", "Writer.write")
---: Link = { is = "link", from_byte = Number, to_byte = Number, address = watching.Content, title = Optional(watching.Content) }
---: Picture = { is = "picture", from_byte = Number, to_byte = Number, address = watching.Content, title = Optional(watching.Content) }
---: Formula = { is = "formula", from_byte = Number, to_byte = Number, notation = document.Notation, source = watching.Content, is_display = Boolean }
---: Note = { is = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
+--: Link = { discriminator = "link", from_byte = Number, to_byte = Number, address = watching.Content, title = Optional(watching.Content) }
+--: Picture = { discriminator = "picture", from_byte = Number, to_byte = Number, address = watching.Content, title = Optional(watching.Content) }
+--: Formula = { discriminator = "formula", from_byte = Number, to_byte = Number, notation = document.Notation, source = watching.Content, is_display = Boolean }
+--: Note = { discriminator = "note", from_byte = Number, to_byte = Number, blocks = List(Block) }
 --: Cited = { key = watching.Content, prefix = watching.Content, suffix = watching.Content }
---: Citation = { is = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
---: Insertion = { is = "insertion", from_byte = Number, to_byte = Number, by = Optional(watching.Content), at_unix_seconds = Optional(Number) }
---: Deletion = { is = "deletion", from_byte = Number, to_byte = Number, by = Optional(watching.Content), at_unix_seconds = Optional(Number) }
---: Comment = { is = "comment", from_byte = Number, to_byte = Number, author_name = Optional(watching.Content), text = watching.Content }
---: Tag = { is = "tag", from_byte = Number, to_byte = Number, name = watching.Content }
---: Embedded = { is = "embedded", from_byte = Number, to_byte = Number, address = watching.Content }
---: Substituted = { is = "substituted", from_byte = Number, to_byte = Number, placeholder = watching.Content }
---: UnknownMark = { is = "unknown", from_byte = Number, to_byte = Number, description = watching.Content }
+--: Citation = { discriminator = "citation", from_byte = Number, to_byte = Number, cited = List(Cited) }
+--: Insertion = { discriminator = "insertion", from_byte = Number, to_byte = Number, by = Optional(watching.Content), at_unix_seconds = Optional(Number) }
+--: Deletion = { discriminator = "deletion", from_byte = Number, to_byte = Number, by = Optional(watching.Content), at_unix_seconds = Optional(Number) }
+--: Comment = { discriminator = "comment", from_byte = Number, to_byte = Number, author_name = Optional(watching.Content), text = watching.Content }
+--: Tag = { discriminator = "tag", from_byte = Number, to_byte = Number, name = watching.Content }
+--: Embedded = { discriminator = "embedded", from_byte = Number, to_byte = Number, address = watching.Content }
+--: Substituted = { discriminator = "substituted", from_byte = Number, to_byte = Number, placeholder = watching.Content }
+--: UnknownMark = { discriminator = "unknown", from_byte = Number, to_byte = Number, description = watching.Content }
 --: Mark = OneOf(document.Look, document.InlineCode, Link, Picture, Formula, Note, Citation, Insertion, Deletion, Comment, Tag, Embedded, Substituted, UnknownMark)
---: Paragraph = { is = "paragraph", text = watching.Content, marks = List(Mark) }
---: Heading = { is = "heading", text = watching.Content, marks = List(Mark), level = Number, name = Optional(String) }
---: Code = { is = "code", text = watching.Content, marks = List(Mark), language = Optional(String) }
+--: Paragraph = { discriminator = "paragraph", text = watching.Content, marks = List(Mark) }
+--: Heading = { discriminator = "heading", text = watching.Content, marks = List(Mark), level = Number, name = Optional(String) }
+--: Code = { discriminator = "code", text = watching.Content, marks = List(Mark), language = Optional(String) }
 --: TextBlock = OneOf(Paragraph, Heading, Code)
 --: Item = { blocks = List(Block), is_checked = Optional(Boolean) }
---: ListBlock = { is = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
---: Quote = { is = "quote", blocks = List(Block) }
---: Group = { is = "group", group_role = watching.Content, blocks = List(Block) }
+--: ListBlock = { discriminator = "list", items = List(Item), is_numbered = Boolean, first_number = Number }
+--: Quote = { discriminator = "quote", blocks = List(Block) }
+--: Group = { discriminator = "group", group_role = watching.Content, blocks = List(Block) }
 --: Cell = { blocks = List(Block), is_heading = Boolean, align = Optional(String), columns = Number, rows = Number }
---: TableBlock = { is = "table", rows = List(List(Cell)) }
---: Unknown = { is = "unknown", description = watching.Content }
+--: TableBlock = { discriminator = "table", rows = List(List(Cell)) }
+--: Unknown = { discriminator = "unknown", description = watching.Content }
 --: Block = OneOf(Paragraph, Heading, Code, ListBlock, Quote, Group, TableBlock, document.Line, Unknown)
 --: Passage = { block = TextBlock, from_byte = Number, to_byte = Number }
 --: Lead = { link = Link, block = TextBlock }
---: NewText = { is = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = watching.Content }
---: Marking = { is = "marking", block = TextBlock, mark = Mark }
---: Unmarking = { is = "unmarking", block = TextBlock, mark = Mark }
---: Removal = { is = "removal", block = Block }
---: Addition = { is = "addition", after = Optional(Block), blocks = List(Block) }
---: Acceptance = { is = "acceptance", block = TextBlock, mark = Mark }
---: Rejection = { is = "rejection", block = TextBlock, mark = Mark }
+--: NewText = { discriminator = "new text", block = TextBlock, from_byte = Number, to_byte = Number, text = watching.Content }
+--: Marking = { discriminator = "marking", block = TextBlock, mark = Mark }
+--: Unmarking = { discriminator = "unmarking", block = TextBlock, mark = Mark }
+--: Removal = { discriminator = "removal", block = Block }
+--: Addition = { discriminator = "addition", after = Optional(Block), blocks = List(Block) }
+--: Acceptance = { discriminator = "acceptance", block = TextBlock, mark = Mark }
+--: Rejection = { discriminator = "rejection", block = TextBlock, mark = Mark }
 --: Change = OneOf(NewText, Marking, Unmarking, Removal, Addition, Acceptance, Rejection)
 --: Suggestion = { by = String, at_unix_seconds = Optional(Number), texts = List(NewText) }
 --: Document = { format = document.Format, content = watching.Content, title = Optional(watching.Content), author_names = List(watching.Content), blocks = List(Block), change = Optional(Function({ List(document.Change), results.ResultCallback(results.WithDataLosses(document.Document)) }, { results.Operation })), suggest = Optional(Function({ document.Suggestion, results.ResultCallback(results.WithDataLosses(document.Document)) }, { results.Operation })), read_picture = Optional(Function({ document.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })), find_in_source = Optional(Function({ document.Passage, results.ResultCallback(document.Span) }, { results.Operation })), link_targets = Optional(List(Lead)) }
@@ -130,7 +130,7 @@ function kinds.Link(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Link)
 		--: returns(Link)
-		local own = { is = "link", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Link.address")).create_observed_value(value.address), title = watching.optional(watching.content(keeps(watcher, "Link.title"))).create_observed_value(value.title) } --: is(own, Link)
+		local own = { discriminator = "link", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Link.address")).create_observed_value(value.address), title = watching.optional(watching.content(keeps(watcher, "Link.title"))).create_observed_value(value.title) } --: is(own, Link)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -147,7 +147,7 @@ function kinds.Picture(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Picture)
 		--: returns(Picture)
-		local own = { is = "picture", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Picture.address")).create_observed_value(value.address), title = watching.optional(watching.content(keeps(watcher, "Picture.title"))).create_observed_value(value.title) } --: is(own, Picture)
+		local own = { discriminator = "picture", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Picture.address")).create_observed_value(value.address), title = watching.optional(watching.content(keeps(watcher, "Picture.title"))).create_observed_value(value.title) } --: is(own, Picture)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -164,7 +164,7 @@ function kinds.Formula(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Formula)
 		--: returns(Formula)
-		local own = { is = "formula", from_byte = value.from_byte, to_byte = value.to_byte, notation = value.notation, source = watching.content(keeps(watcher, "Formula.source")).create_observed_value(value.source), is_display = value.is_display } --: is(own, Formula)
+		local own = { discriminator = "formula", from_byte = value.from_byte, to_byte = value.to_byte, notation = value.notation, source = watching.content(keeps(watcher, "Formula.source")).create_observed_value(value.source), is_display = value.is_display } --: is(own, Formula)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -181,7 +181,7 @@ function kinds.Note(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Note)
 		--: returns(Note)
-		local own = { is = "note", from_byte = value.from_byte, to_byte = value.to_byte, blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Note)
+		local own = { discriminator = "note", from_byte = value.from_byte, to_byte = value.to_byte, blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Note)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -215,7 +215,7 @@ function kinds.Citation(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Citation)
 		--: returns(Citation)
-		local own = { is = "citation", from_byte = value.from_byte, to_byte = value.to_byte, cited = watching.list(kinds.Cited(watcher)).create_observed_value(value.cited) } --: is(own, Citation)
+		local own = { discriminator = "citation", from_byte = value.from_byte, to_byte = value.to_byte, cited = watching.list(kinds.Cited(watcher)).create_observed_value(value.cited) } --: is(own, Citation)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -232,7 +232,7 @@ function kinds.Insertion(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Insertion)
 		--: returns(Insertion)
-		local own = { is = "insertion", from_byte = value.from_byte, to_byte = value.to_byte, by = watching.optional(watching.content(keeps(watcher, "Insertion.by"))).create_observed_value(value.by), at_unix_seconds = value.at_unix_seconds } --: is(own, Insertion)
+		local own = { discriminator = "insertion", from_byte = value.from_byte, to_byte = value.to_byte, by = watching.optional(watching.content(keeps(watcher, "Insertion.by"))).create_observed_value(value.by), at_unix_seconds = value.at_unix_seconds } --: is(own, Insertion)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -249,7 +249,7 @@ function kinds.Deletion(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Deletion)
 		--: returns(Deletion)
-		local own = { is = "deletion", from_byte = value.from_byte, to_byte = value.to_byte, by = watching.optional(watching.content(keeps(watcher, "Deletion.by"))).create_observed_value(value.by), at_unix_seconds = value.at_unix_seconds } --: is(own, Deletion)
+		local own = { discriminator = "deletion", from_byte = value.from_byte, to_byte = value.to_byte, by = watching.optional(watching.content(keeps(watcher, "Deletion.by"))).create_observed_value(value.by), at_unix_seconds = value.at_unix_seconds } --: is(own, Deletion)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -266,7 +266,7 @@ function kinds.Comment(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Comment)
 		--: returns(Comment)
-		local own = { is = "comment", from_byte = value.from_byte, to_byte = value.to_byte, author_name = watching.optional(watching.content(keeps(watcher, "Comment.author_name"))).create_observed_value(value.author_name), text = watching.content(keeps(watcher, "Comment.text")).create_observed_value(value.text) } --: is(own, Comment)
+		local own = { discriminator = "comment", from_byte = value.from_byte, to_byte = value.to_byte, author_name = watching.optional(watching.content(keeps(watcher, "Comment.author_name"))).create_observed_value(value.author_name), text = watching.content(keeps(watcher, "Comment.text")).create_observed_value(value.text) } --: is(own, Comment)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -283,7 +283,7 @@ function kinds.Tag(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Tag)
 		--: returns(Tag)
-		local own = { is = "tag", from_byte = value.from_byte, to_byte = value.to_byte, name = watching.content(keeps(watcher, "Tag.name")).create_observed_value(value.name) } --: is(own, Tag)
+		local own = { discriminator = "tag", from_byte = value.from_byte, to_byte = value.to_byte, name = watching.content(keeps(watcher, "Tag.name")).create_observed_value(value.name) } --: is(own, Tag)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -300,7 +300,7 @@ function kinds.Embedded(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Embedded)
 		--: returns(Embedded)
-		local own = { is = "embedded", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Embedded.address")).create_observed_value(value.address) } --: is(own, Embedded)
+		local own = { discriminator = "embedded", from_byte = value.from_byte, to_byte = value.to_byte, address = watching.content(keeps(watcher, "Embedded.address")).create_observed_value(value.address) } --: is(own, Embedded)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -317,7 +317,7 @@ function kinds.Substituted(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Substituted)
 		--: returns(Substituted)
-		local own = { is = "substituted", from_byte = value.from_byte, to_byte = value.to_byte, placeholder = watching.content(keeps(watcher, "Substituted.placeholder")).create_observed_value(value.placeholder) } --: is(own, Substituted)
+		local own = { discriminator = "substituted", from_byte = value.from_byte, to_byte = value.to_byte, placeholder = watching.content(keeps(watcher, "Substituted.placeholder")).create_observed_value(value.placeholder) } --: is(own, Substituted)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -334,7 +334,7 @@ function kinds.UnknownMark(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.UnknownMark)
 		--: returns(UnknownMark)
-		local own = { is = "unknown", from_byte = value.from_byte, to_byte = value.to_byte, description = watching.content(keeps(watcher, "UnknownMark.description")).create_observed_value(value.description) } --: is(own, UnknownMark)
+		local own = { discriminator = "unknown", from_byte = value.from_byte, to_byte = value.to_byte, description = watching.content(keeps(watcher, "UnknownMark.description")).create_observed_value(value.description) } --: is(own, UnknownMark)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -351,19 +351,19 @@ function kinds.Mark(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Mark)
 		--: returns(Mark)
-		if value.is == "look" then return kinds.Look(watcher).create_observed_value(value)
-		elseif value.is == "code" then return kinds.InlineCode(watcher).create_observed_value(value)
-		elseif value.is == "link" then return kinds.Link(watcher).create_observed_value(value)
-		elseif value.is == "picture" then return kinds.Picture(watcher).create_observed_value(value)
-		elseif value.is == "formula" then return kinds.Formula(watcher).create_observed_value(value)
-		elseif value.is == "note" then return kinds.Note(watcher).create_observed_value(value)
-		elseif value.is == "citation" then return kinds.Citation(watcher).create_observed_value(value)
-		elseif value.is == "insertion" then return kinds.Insertion(watcher).create_observed_value(value)
-		elseif value.is == "deletion" then return kinds.Deletion(watcher).create_observed_value(value)
-		elseif value.is == "comment" then return kinds.Comment(watcher).create_observed_value(value)
-		elseif value.is == "tag" then return kinds.Tag(watcher).create_observed_value(value)
-		elseif value.is == "embedded" then return kinds.Embedded(watcher).create_observed_value(value)
-		elseif value.is == "substituted" then return kinds.Substituted(watcher).create_observed_value(value)
+		if value.discriminator == "look" then return kinds.Look(watcher).create_observed_value(value)
+		elseif value.discriminator == "code" then return kinds.InlineCode(watcher).create_observed_value(value)
+		elseif value.discriminator == "link" then return kinds.Link(watcher).create_observed_value(value)
+		elseif value.discriminator == "picture" then return kinds.Picture(watcher).create_observed_value(value)
+		elseif value.discriminator == "formula" then return kinds.Formula(watcher).create_observed_value(value)
+		elseif value.discriminator == "note" then return kinds.Note(watcher).create_observed_value(value)
+		elseif value.discriminator == "citation" then return kinds.Citation(watcher).create_observed_value(value)
+		elseif value.discriminator == "insertion" then return kinds.Insertion(watcher).create_observed_value(value)
+		elseif value.discriminator == "deletion" then return kinds.Deletion(watcher).create_observed_value(value)
+		elseif value.discriminator == "comment" then return kinds.Comment(watcher).create_observed_value(value)
+		elseif value.discriminator == "tag" then return kinds.Tag(watcher).create_observed_value(value)
+		elseif value.discriminator == "embedded" then return kinds.Embedded(watcher).create_observed_value(value)
+		elseif value.discriminator == "substituted" then return kinds.Substituted(watcher).create_observed_value(value)
 		else return kinds.UnknownMark(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -371,19 +371,19 @@ end
 function texts.Mark(value)
 	--: is(value, Mark)
 	--: returns(String)
-		if value.is == "look" then return texts.Look(value)
-		elseif value.is == "code" then return texts.InlineCode(value)
-		elseif value.is == "link" then return texts.Link(value)
-		elseif value.is == "picture" then return texts.Picture(value)
-		elseif value.is == "formula" then return texts.Formula(value)
-		elseif value.is == "note" then return texts.Note(value)
-		elseif value.is == "citation" then return texts.Citation(value)
-		elseif value.is == "insertion" then return texts.Insertion(value)
-		elseif value.is == "deletion" then return texts.Deletion(value)
-		elseif value.is == "comment" then return texts.Comment(value)
-		elseif value.is == "tag" then return texts.Tag(value)
-		elseif value.is == "embedded" then return texts.Embedded(value)
-		elseif value.is == "substituted" then return texts.Substituted(value)
+		if value.discriminator == "look" then return texts.Look(value)
+		elseif value.discriminator == "code" then return texts.InlineCode(value)
+		elseif value.discriminator == "link" then return texts.Link(value)
+		elseif value.discriminator == "picture" then return texts.Picture(value)
+		elseif value.discriminator == "formula" then return texts.Formula(value)
+		elseif value.discriminator == "note" then return texts.Note(value)
+		elseif value.discriminator == "citation" then return texts.Citation(value)
+		elseif value.discriminator == "insertion" then return texts.Insertion(value)
+		elseif value.discriminator == "deletion" then return texts.Deletion(value)
+		elseif value.discriminator == "comment" then return texts.Comment(value)
+		elseif value.discriminator == "tag" then return texts.Tag(value)
+		elseif value.discriminator == "embedded" then return texts.Embedded(value)
+		elseif value.discriminator == "substituted" then return texts.Substituted(value)
 		else return texts.UnknownMark(value) end
 end
 
@@ -393,7 +393,7 @@ function kinds.Paragraph(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Paragraph)
 		--: returns(Paragraph)
-		local own = { is = "paragraph", text = watching.content(keeps(watcher, "Paragraph.text")).create_observed_value(value.text), marks = watching.list(kinds.Mark(watcher)).create_observed_value(value.marks) } --: is(own, Paragraph)
+		local own = { discriminator = "paragraph", text = watching.content(keeps(watcher, "Paragraph.text")).create_observed_value(value.text), marks = watching.list(kinds.Mark(watcher)).create_observed_value(value.marks) } --: is(own, Paragraph)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -410,7 +410,7 @@ function kinds.Heading(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Heading)
 		--: returns(Heading)
-		local own = { is = "heading", text = watching.content(keeps(watcher, "Heading.text")).create_observed_value(value.text), marks = watching.list(kinds.Mark(watcher)).create_observed_value(value.marks), level = value.level, name = value.name } --: is(own, Heading)
+		local own = { discriminator = "heading", text = watching.content(keeps(watcher, "Heading.text")).create_observed_value(value.text), marks = watching.list(kinds.Mark(watcher)).create_observed_value(value.marks), level = value.level, name = value.name } --: is(own, Heading)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -427,7 +427,7 @@ function kinds.Code(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Code)
 		--: returns(Code)
-		local own = { is = "code", text = watching.content(keeps(watcher, "Code.text")).create_observed_value(value.text), marks = watching.list(kinds.Mark(watcher)).create_observed_value(value.marks), language = value.language } --: is(own, Code)
+		local own = { discriminator = "code", text = watching.content(keeps(watcher, "Code.text")).create_observed_value(value.text), marks = watching.list(kinds.Mark(watcher)).create_observed_value(value.marks), language = value.language } --: is(own, Code)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -444,8 +444,8 @@ function kinds.TextBlock(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.TextBlock)
 		--: returns(TextBlock)
-		if value.is == "paragraph" then return kinds.Paragraph(watcher).create_observed_value(value)
-		elseif value.is == "heading" then return kinds.Heading(watcher).create_observed_value(value)
+		if value.discriminator == "paragraph" then return kinds.Paragraph(watcher).create_observed_value(value)
+		elseif value.discriminator == "heading" then return kinds.Heading(watcher).create_observed_value(value)
 		else return kinds.Code(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -453,8 +453,8 @@ end
 function texts.TextBlock(value)
 	--: is(value, TextBlock)
 	--: returns(String)
-		if value.is == "paragraph" then return texts.Paragraph(value)
-		elseif value.is == "heading" then return texts.Heading(value)
+		if value.discriminator == "paragraph" then return texts.Paragraph(value)
+		elseif value.discriminator == "heading" then return texts.Heading(value)
 		else return texts.Code(value) end
 end
 
@@ -481,7 +481,7 @@ function kinds.ListBlock(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.ListBlock)
 		--: returns(ListBlock)
-		local own = { is = "list", items = watching.list(kinds.Item(watcher)).create_observed_value(value.items), is_numbered = value.is_numbered, first_number = value.first_number } --: is(own, ListBlock)
+		local own = { discriminator = "list", items = watching.list(kinds.Item(watcher)).create_observed_value(value.items), is_numbered = value.is_numbered, first_number = value.first_number } --: is(own, ListBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -498,7 +498,7 @@ function kinds.Quote(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Quote)
 		--: returns(Quote)
-		local own = { is = "quote", blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Quote)
+		local own = { discriminator = "quote", blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Quote)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -515,7 +515,7 @@ function kinds.Group(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Group)
 		--: returns(Group)
-		local own = { is = "group", group_role = watching.content(keeps(watcher, "Group.group_role")).create_observed_value(value.group_role), blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Group)
+		local own = { discriminator = "group", group_role = watching.content(keeps(watcher, "Group.group_role")).create_observed_value(value.group_role), blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Group)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -549,7 +549,7 @@ function kinds.TableBlock(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.TableBlock)
 		--: returns(TableBlock)
-		local own = { is = "table", rows = watching.list(watching.list(kinds.Cell(watcher))).create_observed_value(value.rows) } --: is(own, TableBlock)
+		local own = { discriminator = "table", rows = watching.list(watching.list(kinds.Cell(watcher))).create_observed_value(value.rows) } --: is(own, TableBlock)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -577,7 +577,7 @@ function kinds.Unknown(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Unknown)
 		--: returns(Unknown)
-		local own = { is = "unknown", description = watching.content(keeps(watcher, "Unknown.description")).create_observed_value(value.description) } --: is(own, Unknown)
+		local own = { discriminator = "unknown", description = watching.content(keeps(watcher, "Unknown.description")).create_observed_value(value.description) } --: is(own, Unknown)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -594,14 +594,14 @@ function kinds.Block(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Block)
 		--: returns(Block)
-		if value.is == "paragraph" then return kinds.Paragraph(watcher).create_observed_value(value)
-		elseif value.is == "heading" then return kinds.Heading(watcher).create_observed_value(value)
-		elseif value.is == "code" then return kinds.Code(watcher).create_observed_value(value)
-		elseif value.is == "list" then return kinds.ListBlock(watcher).create_observed_value(value)
-		elseif value.is == "quote" then return kinds.Quote(watcher).create_observed_value(value)
-		elseif value.is == "group" then return kinds.Group(watcher).create_observed_value(value)
-		elseif value.is == "table" then return kinds.TableBlock(watcher).create_observed_value(value)
-		elseif value.is == "line" then return kinds.Line(watcher).create_observed_value(value)
+		if value.discriminator == "paragraph" then return kinds.Paragraph(watcher).create_observed_value(value)
+		elseif value.discriminator == "heading" then return kinds.Heading(watcher).create_observed_value(value)
+		elseif value.discriminator == "code" then return kinds.Code(watcher).create_observed_value(value)
+		elseif value.discriminator == "list" then return kinds.ListBlock(watcher).create_observed_value(value)
+		elseif value.discriminator == "quote" then return kinds.Quote(watcher).create_observed_value(value)
+		elseif value.discriminator == "group" then return kinds.Group(watcher).create_observed_value(value)
+		elseif value.discriminator == "table" then return kinds.TableBlock(watcher).create_observed_value(value)
+		elseif value.discriminator == "line" then return kinds.Line(watcher).create_observed_value(value)
 		else return kinds.Unknown(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -609,14 +609,14 @@ end
 function texts.Block(value)
 	--: is(value, Block)
 	--: returns(String)
-		if value.is == "paragraph" then return texts.Paragraph(value)
-		elseif value.is == "heading" then return texts.Heading(value)
-		elseif value.is == "code" then return texts.Code(value)
-		elseif value.is == "list" then return texts.ListBlock(value)
-		elseif value.is == "quote" then return texts.Quote(value)
-		elseif value.is == "group" then return texts.Group(value)
-		elseif value.is == "table" then return texts.TableBlock(value)
-		elseif value.is == "line" then return texts.Line(value)
+		if value.discriminator == "paragraph" then return texts.Paragraph(value)
+		elseif value.discriminator == "heading" then return texts.Heading(value)
+		elseif value.discriminator == "code" then return texts.Code(value)
+		elseif value.discriminator == "list" then return texts.ListBlock(value)
+		elseif value.discriminator == "quote" then return texts.Quote(value)
+		elseif value.discriminator == "group" then return texts.Group(value)
+		elseif value.discriminator == "table" then return texts.TableBlock(value)
+		elseif value.discriminator == "line" then return texts.Line(value)
 		else return texts.Unknown(value) end
 end
 
@@ -671,7 +671,7 @@ function kinds.NewText(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.NewText)
 		--: returns(NewText)
-		local own = { is = "new text", block = kinds.TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "NewText.text")).create_observed_value(value.text) } --: is(own, NewText)
+		local own = { discriminator = "new text", block = kinds.TextBlock(watcher).create_observed_value(value.block), from_byte = value.from_byte, to_byte = value.to_byte, text = watching.content(keeps(watcher, "NewText.text")).create_observed_value(value.text) } --: is(own, NewText)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -688,7 +688,7 @@ function kinds.Marking(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Marking)
 		--: returns(Marking)
-		local own = { is = "marking", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Marking)
+		local own = { discriminator = "marking", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Marking)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -705,7 +705,7 @@ function kinds.Unmarking(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Unmarking)
 		--: returns(Unmarking)
-		local own = { is = "unmarking", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Unmarking)
+		local own = { discriminator = "unmarking", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Unmarking)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -722,7 +722,7 @@ function kinds.Removal(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Removal)
 		--: returns(Removal)
-		local own = { is = "removal", block = kinds.Block(watcher).create_observed_value(value.block) } --: is(own, Removal)
+		local own = { discriminator = "removal", block = kinds.Block(watcher).create_observed_value(value.block) } --: is(own, Removal)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -739,7 +739,7 @@ function kinds.Addition(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Addition)
 		--: returns(Addition)
-		local own = { is = "addition", after = watching.optional(kinds.Block(watcher)).create_observed_value(value.after), blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Addition)
+		local own = { discriminator = "addition", after = watching.optional(kinds.Block(watcher)).create_observed_value(value.after), blocks = watching.list(kinds.Block(watcher)).create_observed_value(value.blocks) } --: is(own, Addition)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -756,7 +756,7 @@ function kinds.Acceptance(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Acceptance)
 		--: returns(Acceptance)
-		local own = { is = "acceptance", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Acceptance)
+		local own = { discriminator = "acceptance", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Acceptance)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -773,7 +773,7 @@ function kinds.Rejection(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Rejection)
 		--: returns(Rejection)
-		local own = { is = "rejection", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Rejection)
+		local own = { discriminator = "rejection", block = kinds.TextBlock(watcher).create_observed_value(value.block), mark = kinds.Mark(watcher).create_observed_value(value.mark) } --: is(own, Rejection)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -790,12 +790,12 @@ function kinds.Change(watcher)
 	local function create_observed_value(value)
 		--: is(value, document.Change)
 		--: returns(Change)
-		if value.is == "new text" then return kinds.NewText(watcher).create_observed_value(value)
-		elseif value.is == "marking" then return kinds.Marking(watcher).create_observed_value(value)
-		elseif value.is == "unmarking" then return kinds.Unmarking(watcher).create_observed_value(value)
-		elseif value.is == "removal" then return kinds.Removal(watcher).create_observed_value(value)
-		elseif value.is == "addition" then return kinds.Addition(watcher).create_observed_value(value)
-		elseif value.is == "acceptance" then return kinds.Acceptance(watcher).create_observed_value(value)
+		if value.discriminator == "new text" then return kinds.NewText(watcher).create_observed_value(value)
+		elseif value.discriminator == "marking" then return kinds.Marking(watcher).create_observed_value(value)
+		elseif value.discriminator == "unmarking" then return kinds.Unmarking(watcher).create_observed_value(value)
+		elseif value.discriminator == "removal" then return kinds.Removal(watcher).create_observed_value(value)
+		elseif value.discriminator == "addition" then return kinds.Addition(watcher).create_observed_value(value)
+		elseif value.discriminator == "acceptance" then return kinds.Acceptance(watcher).create_observed_value(value)
 		else return kinds.Rejection(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -803,12 +803,12 @@ end
 function texts.Change(value)
 	--: is(value, Change)
 	--: returns(String)
-		if value.is == "new text" then return texts.NewText(value)
-		elseif value.is == "marking" then return texts.Marking(value)
-		elseif value.is == "unmarking" then return texts.Unmarking(value)
-		elseif value.is == "removal" then return texts.Removal(value)
-		elseif value.is == "addition" then return texts.Addition(value)
-		elseif value.is == "acceptance" then return texts.Acceptance(value)
+		if value.discriminator == "new text" then return texts.NewText(value)
+		elseif value.discriminator == "marking" then return texts.Marking(value)
+		elseif value.discriminator == "unmarking" then return texts.Unmarking(value)
+		elseif value.discriminator == "removal" then return texts.Removal(value)
+		elseif value.discriminator == "addition" then return texts.Addition(value)
+		elseif value.discriminator == "acceptance" then return texts.Acceptance(value)
 		else return texts.Rejection(value) end
 end
 

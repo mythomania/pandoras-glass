@@ -64,12 +64,12 @@ local WHOLE_FILE_VARIANT = { press_segment = WHOLE_FILE, release_segment = nil }
 local function fields_from_json(json_value)
 	--: is(json_value, Optional(Json))
 	--: returns(Optional(Map(String, Json)))
-	return type(json_value) == "table" and json_value.is == "object" and json_value.fields or nil
+	return type(json_value) == "table" and json_value.discriminator == "object" and json_value.fields or nil
 end
 local function items_from_json(json_value)
 	--: is(json_value, Optional(Json))
 	--: returns(Optional(List(Json)))
-	return type(json_value) == "table" and json_value.is == "list" and json_value.items or nil
+	return type(json_value) == "table" and json_value.discriminator == "list" and json_value.items or nil
 end
 local function line_from_json(json_value, max_bytes)
 	--: is(json_value, Optional(Json)); is(max_bytes, Number)
@@ -178,7 +178,7 @@ function M.read(config_text)
 			local key = iohook_code and key_places.by_iohook_code[iohook_code]
 			-- A leading zero marks the sound for releasing the key.
 			local is_release = #key_name > 1 and key_name:sub(1, 1) == "0"
-			local is_silent = definition == nil or definition == "" or definition == "null" or type(definition) == "table" and definition.is == "null"
+			local is_silent = definition == nil or definition == "" or definition == "null" or type(definition) == "table" and definition.discriminator == "null"
 			if is_silent then continue end
 			if not key then
 				add_key_error(key_name, "unknown key code")

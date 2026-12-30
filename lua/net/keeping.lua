@@ -53,7 +53,7 @@ function M.create_reconnecting_session(tools, open)
 		for _, one in ipairs(list) do one.fail(why, again_ms, outcome) end
 		if is_closed then return end
 		if next(hearers) ~= nil and not outcome then tools.schedule(begin, next_try) end
-		tell({ is = "away", error_message = why, again_ms = not outcome and again_ms or nil })
+		tell({ discriminator = "away", error_message = why, again_ms = not outcome and again_ms or nil })
 	end
 
 	function begin()
@@ -68,7 +68,7 @@ function M.create_reconnecting_session(tools, open)
 			local list = waiting
 			waiting = {}
 			for _, one in ipairs(list) do one.use(made) end
-			tell({ is = "there" })
+			tell({ discriminator = "there" })
 		end, function(why)
 			--: is(why, String)
 			if session or is_opening then away(why) end
@@ -94,7 +94,7 @@ function M.create_reconnecting_session(tools, open)
 			--: is(hear, Function({ services.ServiceEvent }, {}))
 			hearers[hear] = true
 			if session then
-				tools.schedule(function() if session and hearers[hear] then hear({ is = "there" }) end end, tools.now_ms())
+				tools.schedule(function() if session and hearers[hear] then hear({ discriminator = "there" }) end end, tools.now_ms())
 			else tools.schedule(begin, math.max(next_try, tools.now_ms())) end
 			return function()
 				hearers[hear] = nil

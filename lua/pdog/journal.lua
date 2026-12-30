@@ -27,10 +27,10 @@ local M = {}
 --: local Writer = savings.Writer
 --: Disk = { read = Function({ String }, { Optional(String) }), is_behind = Optional(Function({}, { Boolean })), replace = Function({ String, String, savings.SaveCallback }, {}), begin = Function({ String, Function({ String }, {}) }, { Writer }), remove = Function({ String }, {}), part = Optional(Function({ String, Number, Number }, { Optional(String) })), freed = Optional(Function({}, {})), list = Function({}, { List(String) }) }
 -- "new": a new undo step. "more": replaces the last step, which it extends. "undo" and "redo": of the last step.
---: New = { is = "new", edit = edits.Edit }
---: More = { is = "more", edit = edits.Edit }
---: Undo = { is = "undo" }
---: Redo = { is = "redo" }
+--: New = { discriminator = "new", edit = edits.Edit }
+--: More = { discriminator = "more", edit = edits.Edit }
+--: Undo = { discriminator = "undo" }
+--: Redo = { discriminator = "redo" }
 --: Step = OneOf(New, More, Undo, Redo)
 --: Written = { of = String, name = String, saved = edits.SavedTextState }
 --: Other = { of = String, name = String, number = Number }
@@ -69,7 +69,7 @@ end
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 function Journal:load()
@@ -77,7 +77,7 @@ function Journal:load()
 	local text = self.disk.read(self.name)
 	if not text then return nil end
 	local state = json.read_any(text)
-	if type(state) == "table" and state.is == "object" then return state end
+	if type(state) == "table" and state.discriminator == "object" then return state end
 	-- Don't overwrite it, as its content may still be needed.
 	local new = "open.new.json"
 	if self.name ~= new and self.disk.read(new) then
@@ -204,10 +204,10 @@ function Journal:add(number, step)
 	--: returns(Boolean, Optional(String))
 	local writer = self.writers[number]
 	if not writer then return false, "the journal file isn't open" end
-	local fields = { is = step.is } --: is(fields, Map(String, Json))
+	local fields = { is = step.discriminator } --: is(fields, Map(String, Json))
 	local held = {} --: is(held, List(edits.TextSource))
-	if step.is == "new" then fields.edit = kept_json.write_edits({ step.edit }, held)
-	elseif step.is == "more" then fields.edit = kept_json.write_edits({ step.edit }, held)
+	if step.discriminator == "new" then fields.edit = kept_json.write_edits({ step.edit }, held)
+	elseif step.discriminator == "more" then fields.edit = kept_json.write_edits({ step.edit }, held)
 	else fields.edit = nil end
 	local worked, line = pcall(function() return json.write_any(object(fields)) .. "\n" end)
 	if not worked then line = nil end
@@ -236,21 +236,21 @@ local function read_step(line, take)
 	--: returns(Step)
 	local f = values.fields(json.read_any(line))
 	local kind = values.text(f.is)
-	if kind == "undo" then return { is = "undo" } elseif kind == "redo" then return { is = "redo" } end
+	if kind == "undo" then return { discriminator = "undo" } elseif kind == "redo" then return { discriminator = "redo" } end
 	local edit = kept_json.read_edits(f.edit, take)[1]
 	if not edit then error("no edit", 0) end
-	if kind == "more" then return { is = "more", edit = edit } end
-	return { is = "new", edit = edit }
+	if kind == "more" then return { discriminator = "more", edit = edit } end
+	return { discriminator = "new", edit = edit }
 end
 
 local function do_again(on, step)
 	--: is(on, edits.Text); is(step, Step)
 	--: returns()
-	if step.is == "new" then on:replay_edit(step.edit)
-	elseif step.is == "more" then
+	if step.discriminator == "new" then on:replay_edit(step.edit)
+	elseif step.discriminator == "more" then
 		on:undo()
 		on:replay_edit(step.edit)
-	elseif step.is == "undo" then on:undo()
+	elseif step.discriminator == "undo" then on:undo()
 	else on:redo() end
 end
 

@@ -35,7 +35,7 @@ return function(workshop, memory)
 				if at >= total then return give(nil) end
 				local count = min(total - at, math.floor(PIECE * rate))
 				bench.steps.set_current_operation(source.read({ first = at, count = count }, function(result)
-					if result.is ~= "done" then return bench.tell(result) end
+					if result.discriminator ~= "done" then return bench.tell(result) end
 					at = at + count
 					progress.report_progress({ completed_count = at / rate, total = seconds, unit = "seconds" })
 					give(result.value.values:bytes():text(0, count * source.channels * 4))
@@ -64,7 +64,7 @@ return function(workshop, memory)
 		-- Just above, as it wants samples below it. And it doesn't tell a piece that is exactly as long as wanted.
 		return listen(source, ("silencedetect=noise=%.12g:duration=%.6f"):format(wanted.quieter_than * (1 + 1e-6) + 1e-12, math.max(0, wanted.at_least_seconds - 1 / rate)), function(result)
 			--: is(result, results.Result(String))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local found, from = {}, nil
 			--: is(found, List(finding.Silence))
 			--: is(from, Optional(Number))
@@ -90,7 +90,7 @@ return function(workshop, memory)
 		if problem then return results.deliver_later(tools, told, results.failed(problem)) end
 		return listen(source, "astats=measure_perchannel=none:measure_overall=Peak_level,ebur128=framelog=quiet:metadata=1,ametadata=print:key=lavfi.r128.I:file=/dev/stderr", function(result)
 			--: is(result, results.Result(String))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			-- What it is for all until then, again and again. Its summary has only one digit after the point.
 			local lufs = nil
 			--: is(lufs, Optional(Number))
@@ -121,7 +121,7 @@ return function(workshop, memory)
 				command.vf("scale=in_range=pc:out_range=pc,format=yuv444p16le,tblend=c0_mode=difference:c1_mode=normal:c2_mode=normal,signalstats,metadata=print:key=lavfi.signalstats.YAVG:file=-"), command.f("null"), command.raw("-") }), function(give)
 				if number >= total then return give(nil) end
 				bench.steps.set_current_operation(source.read(number / wanted.pictures_per_second, function(result)
-					if result.is ~= "done" then return bench.tell(result) end
+					if result.discriminator ~= "done" then return bench.tell(result) end
 					local brightness, values = images.brightness(memory, result.value), memory.UInt16s(count)
 					for i = 0, count - 1 do values:set(i, math.floor(brightness:get(i) * 65535 + 0.5)) end
 					number = number + 1

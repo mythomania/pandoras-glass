@@ -91,7 +91,7 @@ function M.over_http(tools, reach, path, headers)
 					if stop then stops[stop] = nil end
 					if is_over then return end
 					local whole = table.concat(parts)
-					if ending.is ~= "whole" and method == "POST" then return lost(ending.error_message) end
+					if ending.discriminator ~= "whole" and method == "POST" then return lost(ending.error_message) end
 					if whole:find("%S") and is_wanted then got(whole) end
 				end,
 			})
@@ -142,7 +142,7 @@ local function describe(info, instructions, all)
 			local function rename(own)
 				--: is(own, types.Type)
 				--: returns(types.Type)
-				if own.is == "named" then return { is = "named", name = name .. "." .. own.name } end
+				if own.discriminator == "named" then return { discriminator = "named", name = name .. "." .. own.name } end
 				return own
 			end
 			for inner, each in pairs(reader.names) do names[name .. "." .. inner] = each end
@@ -153,24 +153,24 @@ local function describe(info, instructions, all)
 			end
 			return renamed
 		end
-		local input = types.as_record(types.flat(read(tool.inputSchema or { is = "object", fields = NONE }), names))
+		local input = types.as_record(types.flat(read(tool.inputSchema or { discriminator = "object", fields = NONE }), names))
 		local marks = fields_of(tool.annotations) or NONE
-		local content = { is = "list", element_type = types.anything("what a tool gives has no other type") }
+		local content = { discriminator = "list", element_type = types.anything("what a tool gives has no other type") }
 		--: is(content, types.Type)
 		local gives = { { name = "content", data_type = content, is_required = true } }
 		--: is(gives, List(types.Field))
 		if tool.outputSchema ~= nil then gives[2] = { name = "structuredContent", data_type = read(tool.outputSchema or false), is_required = true }
 		else gaps[#gaps + 1] = { place = name, what = "it doesn't say what it gives" } end
-		operations[#operations + 1] = { name = name, about = text_of(tool.description) or text_of(tool.title) or "", takes = input or { is = "record", fields = {}, additional_fields_type = types.anything("it doesn't say") },
-			gives = { is = "record", fields = gives, additional_fields_type = types.anything("") },
+		operations[#operations + 1] = { name = name, about = text_of(tool.description) or text_of(tool.title) or "", takes = input or { discriminator = "record", fields = {}, additional_fields_type = types.anything("it doesn't say") },
+			gives = { discriminator = "record", fields = gives, additional_fields_type = types.anything("") },
 			effect = marks.readOnlyHint == true and "none" or marks.idempotentHint == true and "once" or marks.readOnlyHint == false and "each" or "unknown", is_in_parts = false, is_old = false }
 	end
 	if all.resources or all.templates then
 		local uris = {}
 		--: is(uris, List(String))
 		for _, one in ipairs(all.resources or {}) do uris[#uris + 1] = text_of((fields_of(one) or NONE).uri) end
-		names.resource = { is = "text", format = "uri", choices = #uris > 0 and uris or nil }
-		operations[#operations + 1] = { name = "read resource", about = "", takes = { is = "record", fields = { { name = "uri", data_type = { is = "text", format = "uri" }, is_required = true } } },
+		names.resource = { discriminator = "text", format = "uri", choices = #uris > 0 and uris or nil }
+		operations[#operations + 1] = { name = "read resource", about = "", takes = { discriminator = "record", fields = { { name = "uri", data_type = { discriminator = "text", format = "uri" }, is_required = true } } },
 			gives = types.anything("contents: a list of { uri, mimeType, text or blob }"), effect = "none", is_in_parts = false, is_old = false }
 	end
 	for _, one in ipairs(all.prompts or {}) do
@@ -181,7 +181,7 @@ local function describe(info, instructions, all)
 			local own = fields_of(each) or NONE
 			fields[#fields + 1] = { name = text_of(own.name) or "?", data_type = types.text(), is_required = own.required == true, description = text_of(own.description) }
 		end
-		operations[#operations + 1] = { name = "prompt " .. (text_of(prompt.name) or "?"), about = text_of(prompt.description) or "", takes = { is = "record", fields = fields },
+		operations[#operations + 1] = { name = "prompt " .. (text_of(prompt.name) or "?"), about = text_of(prompt.description) or "", takes = { discriminator = "record", fields = fields },
 			gives = types.anything("messages: a list of { role, content }"), effect = "none", is_in_parts = false, is_old = false }
 	end
 	return { name = text_of(info.title) or text_of(info.name) or "", description = instructions, operations = operations, names = names, gaps = gaps }
@@ -202,7 +202,7 @@ function M.connect(tools, carrier, done)
 		--: is(what, String)
 		--: is(value, Json)
 		--: returns()
-		if tell then tell({ is = "changed", event_name = what, value = value }) end
+		if tell then tell({ discriminator = "changed", event_name = what, value = value }) end
 	end
 
 	local function open(opened, lost)
@@ -273,17 +273,17 @@ function M.connect(tools, carrier, done)
 					local same = peer
 					if same and session then look(same, function(service_description)
 						if connection then connection.service_description = service_description end
-						changed("operations", { is = "null" })
+						changed("operations", { discriminator = "null" })
 					end) end
-				else changed((method:gsub("^notifications/", "")), { is = "object", fields = params }) end
+				else changed((method:gsub("^notifications/", "")), { discriminator = "object", fields = params }) end
 			end, function(method)
-				if method == "ping" then return { is = "object", fields = {} } end
+				if method == "ping" then return { discriminator = "object", fields = {} } end
 				return nil
 			end)
 			peer = own
-			local client = { is = "object", fields = { name = "pdog", version = "0" } }
+			local client = { discriminator = "object", fields = { name = "pdog", version = "0" } }
 			--: is(client, Json)
-			own.ask("initialize", { protocolVersion = VERSION, capabilities = { is = "object", fields = {} }, clientInfo = client }, function(result, failure)
+			own.ask("initialize", { protocolVersion = VERSION, capabilities = { discriminator = "object", fields = {} }, clientInfo = client }, function(result, failure)
 				if failure then return fail(failure.message) end
 				local fields = fields_of(result)
 				if not fields then return fail("no answer to the first message") end
@@ -322,14 +322,14 @@ function M.connect(tools, carrier, done)
 			hearing.on_ended(outcome)
 		end
 		local problems = connection and services.check_arguments(connection.service_description, name, arguments)
-		if problems then tools.schedule(function() finish({ is = "wrong", problems = problems }) end, tools.now_ms())
+		if problems then tools.schedule(function() finish({ discriminator = "wrong", problems = problems }) end, tools.now_ms())
 		else keeper.with(function(session)
 			--: is(session, Session)
 			if is_over then return end
 			hearings[token] = hearing
-			local given = { is = "object", fields = arguments }
+			local given = { discriminator = "object", fields = arguments }
 			--: is(given, Json)
-			local mark = { is = "object", fields = { progressToken = token } }
+			local mark = { discriminator = "object", fields = { progressToken = token } }
 			--: is(mark, Json)
 			local method, params = "tools/call", { name = name, arguments = given, _meta = mark }
 			--: is(params, Fields)
@@ -338,26 +338,26 @@ function M.connect(tools, carrier, done)
 			elseif prompt then method, params = "prompts/get", { name = prompt, arguments = given, _meta = mark } end
 			local operation = services.operation(session.service_description, name)
 			local id = session.peer.ask(method, params, function(result, failure)
-				if failure then return finish({ is = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data }) end
-				if result == nil then return finish({ is = "unclear", error_message = "the server went away" }) end
+				if failure then return finish({ discriminator = "refused", code = ("%d"):format(failure.code), error_message = failure.message, value = failure.data }) end
+				if result == nil then return finish({ discriminator = "unclear", error_message = "the server went away" }) end
 				local fields = fields_of(result) or NONE
 				if fields.isError == true then
 					local texts = {}
 					--: is(texts, List(String))
 					for _, one in ipairs(items_of(fields.content) or {}) do texts[#texts + 1] = text_of((fields_of(one) or NONE).text) end
-					return finish({ is = "refused", code = "isError", error_message = table.concat(texts, "\n"), value = result })
+					return finish({ discriminator = "refused", code = "isError", error_message = table.concat(texts, "\n"), value = result })
 				end
-				finish({ is = "answer", value = result, notes = operation and types.validate_value(result, operation.gives, session.service_description.names) or {} })
+				finish({ discriminator = "answer", value = result, notes = operation and types.validate_value(result, operation.gives, session.service_description.names) or {} })
 			end)
 			stop_it = function()
 				session.peer.forget(id)
 				session.peer.send_notification("notifications/cancelled", { requestId = id })
 			end
-		end, function(why, again_ms) finish({ is = "not now", error_message = why, after_ms = again_ms }) end) end
+		end, function(why, again_ms) finish({ discriminator = "not now", error_message = why, after_ms = again_ms }) end) end
 		return { cancel = function()
 			if is_over then return end
 			if stop_it then stop_it() end
-			finish({ is = "stopped", was_sent = stop_it ~= nil })
+			finish({ discriminator = "stopped", was_sent = stop_it ~= nil })
 		end }
 	end
 

@@ -106,7 +106,7 @@ function M.find(page, sheets, options)
 				if own.frame then add('<table frame="' .. own.frame .. '">', "", here(element), element, false) end
 			elseif name == "picture" then
 				for _, node in ipairs(element.nodes) do
-					if node.is == "element" and node.name == "source" then add("<source> in <picture>", "", here(node), node, false) else end
+					if node.discriminator == "element" and node.name == "source" then add("<source> in <picture>", "", here(node), node, false) else end
 				end
 			elseif name == "link" and (own.rel or ""):lower():find("stylesheet", 1, true) then want(own.href, "style") end
 		end

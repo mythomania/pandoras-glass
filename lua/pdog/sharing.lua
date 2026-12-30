@@ -45,7 +45,7 @@ function M.serialize_share_grant(path, can_change)
 	--: is(path, String); is(can_change, Boolean)
 	--: returns(String)
 	local fields = { path = path, can_change = can_change or nil } --: is(fields, Map(String, Json))
-	return json.write_any({ is = "object", fields = fields })
+	return json.write_any({ discriminator = "object", fields = fields })
 end
 function M.path_from_share_grant(gives)
 	--: is(gives, String)
@@ -90,9 +90,9 @@ local function devices_text(all)
 	local items = {} --: is(items, List(Json))
 	for i, one in ipairs(all) do
 		local fields = { id = one.id, since = one.connected_at_unix_seconds, says = one.user_agent, hash = one.hash, gives = one.granted_access or "", is_private = one.is_private == true } --: is(fields, Map(String, Json))
-		items[i] = { is = "object", fields = fields }
+		items[i] = { discriminator = "object", fields = fields }
 	end
-	return json.write_any({ is = "list", items = items })
+	return json.write_any({ discriminator = "list", items = items })
 end
 
 local function same(one, other)

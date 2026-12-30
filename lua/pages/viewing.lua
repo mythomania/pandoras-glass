@@ -15,7 +15,7 @@
 --     options.follow(address): somebody pressed a link that leads out of the document. Only http:, https:, mailto: and addresses without a scheme get there
 --   viewing:show(source, is_newer): something else, or if is_newer, the same after it has changed. What was seen stays where it was, as long as it's still there, and so does what is
 --     selected; in a newer one also what was unfolded, and the pictures, until they have been read again
---     source: { is = "page", html } or { is = "document", document }
+--     source: { discriminator = "page", html } or { discriminator = "document", document }
 --   viewing:fit(w, h, screen_w, screen_h, density): how much room there is. Whoever shows it says so before it asks for anything
 --   viewing:keys() -> the pieces that it consists of, one below the other, each with a name that it keeps as long as it says the same. viewing:index_of(key) -> index, is_there
 --   viewing:piece(key) -> Piece, laid out for the room that there is; its y begins at the end of the piece before
@@ -67,8 +67,8 @@ local floor, max, min, huge = math.floor, math.max, math.min, math.huge
 
 --: local Element = tree.Element
 --: local Placed = placed.Placed
---: PageSource = { is = "page", html = results.Content(String) }
---: DocumentSource = { is = "document", document = documents.Document }
+--: PageSource = { discriminator = "page", html = results.Content(String) }
+--: DocumentSource = { discriminator = "document", document = documents.Document }
 --: Source = OneOf(PageSource, DocumentSource)
 --: Loaded = { content = results.Content(String) }
 --: Load = Function({ outside.Wanted, results.ResultCallback(results.Content(String)) }, { results.Operation })
@@ -142,7 +142,7 @@ local function ask(self, address, what, heard)
 	local function told(result)
 		--: is(result, results.Result(results.Content(String)))
 		-- What was asked for by something that isn't shown any more is nobody's.
-		if result.is == "done" then if self.source == source then heard(result.value) end else end
+		if result.discriminator == "done" then if self.source == source then heard(result.value) end else end
 	end
 	--: is(told, results.ResultCallback(results.Content(String)))
 	local wish = { address = address, what = what }
@@ -150,13 +150,13 @@ local function ask(self, address, what, heard)
 	if source and what == "picture" then
 		local read = nil
 		--: is(read, Optional(Function({ documents.Picture, results.ResultCallback(results.Content(String)) }, { results.Operation })))
-		if source.is == "document" then read = source.document.read_picture else end
+		if source.discriminator == "document" then read = source.document.read_picture else end
 		if read then
-			local picture = { is = "picture", from_byte = 0, to_byte = 0, address = address, title = nil }
+			local picture = { discriminator = "picture", from_byte = 0, to_byte = 0, address = address, title = nil }
 			--: is(picture, documents.Picture)
 			self.pending_operations[#self.pending_operations + 1] = read(picture, function(result)
 				--: is(result, results.Result(results.Content(String)))
-				if result.is == "done" then told(result) else
+				if result.discriminator == "done" then told(result) else
 					if load and self.source == source then self.pending_operations[#self.pending_operations + 1] = load(wish, told) end
 				end
 			end)
@@ -189,7 +189,7 @@ local function image_of(self, element)
 	if direct and address ~= "" and not address:find("^%s*[dD][aA][tT][aA]:") then
 		self.pending_operations[#self.pending_operations + 1] = direct(address, function(result)
 			--: is(result, results.Result(paints.Image))
-			if result.is == "done" then shows(result.value) else end
+			if result.discriminator == "done" then shows(result.value) else end
 		end)
 	elseif address ~= "" then
 		ask(self, address, "picture", function(bytes)
@@ -198,7 +198,7 @@ local function image_of(self, element)
 			if not read then return wrote(self) end
 			self.pending_operations[#self.pending_operations + 1] = read(bytes, function(result)
 				--: is(result, results.Result(paints.Image))
-				if result.is == "done" then shows(result.value) else end
+				if result.discriminator == "done" then shows(result.value) else end
 			end)
 		end)
 	end
@@ -312,7 +312,7 @@ local function lay(self)
 		-- As it's written, which is there without looking at how lines can be broken.
 		for number = leaf.from, leaf.to do
 			local text = boxed.texts[number]
-			for _, piece in ipairs(text and text.lines.pieces or {}) do if piece.is == "text" then parts[#parts + 1] = piece.text else end end
+			for _, piece in ipairs(text and text.lines.pieces or {}) do if piece.discriminator == "text" then parts[#parts + 1] = piece.text else end end
 			parts[#parts + 1] = "\n"
 		end
 		local name = sum_of(table.concat(parts))
@@ -385,7 +385,7 @@ function Viewing:set_source(source, is_newer)
 	if is_same or is_newer then for i, one in ipairs(unfolding(self)) do opened[i] = self.opened[one] end end
 	self.opened = {}
 	local sources = {} --: is(sources, Map(Element, documents.Block))
-	if source.is == "page" then self.page, self.sheet = html.read(source.html), ""
+	if source.discriminator == "page" then self.page, self.sheet = html.read(source.html), ""
 	else
 		self.page, sources = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead })
 		self.sheet = from_document.sheet(self.options.get_document_style())
@@ -470,7 +470,7 @@ local function shown_in(one, x, y, out, is_whole)
 	--: returns()
 	x, y = x + one.x, y + one.y
 	local content = one.content
-	if content and content.is == "lines" then
+	if content and content.discriminator == "lines" then
 		local cx, cy = x + one.content_x, y + one.content_y
 		if content.number > 0 or is_whole then out[#out + 1] = { number = content.number, laid = content.laid, x = cx, y = cy, w = max(one.content_w, content.laid.w), h = content.laid.h } end
 		for bit, inner in pairs(content.atoms) do shown_in(inner, cx + bit.x, cy + bit.y, out, is_whole) end
@@ -487,7 +487,7 @@ local function extent(one, x)
 	local scrolls = one.is_cut and style ~= nil and style.overflow_x == "auto"
 	if one.is_cut and not scrolls then return right end
 	local reach = 0
-	if content and content.is == "lines" then reach = x + one.content_x + content.laid.w else end
+	if content and content.discriminator == "lines" then reach = x + one.content_x + content.laid.w else end
 	for _, child in ipairs(one.children) do reach = max(reach, extent(child, x)) end
 	if not scrolls or not style then return max(right, reach) end
 	local after = placed.resolve_length(style.padding_right, one.w) + placed.get_used_border_width(style.border_right)
@@ -523,12 +523,12 @@ local function readable(self, number, from, to, has_pictures)
 	--: is(labels, List(String))
 	if own and text:find(OBJECT, 1, true) then
 		for _, piece in ipairs(own.lines.pieces) do
-			if piece.is == "atom" then
+			if piece.discriminator == "atom" then
 				local what, label = piece.box.what, ""
 				local element = piece.element
 				local written = element and element.attributes["data-written"]
 				-- A placeholder is copied as it is written.
-				if written then label = written elseif what.is == "replaced" then if what.kind == "formula" or has_pictures and what.kind == "picture" then label = what.label end else end
+				if written then label = written elseif what.discriminator == "replaced" then if what.kind == "formula" or has_pictures and what.kind == "picture" then label = what.label end else end
 				labels[#labels + 1] = label
 			else end
 		end
@@ -610,7 +610,7 @@ function Viewing:get_block_layout(key)
 	for one = leaf.from, leaf.to do parts[#parts + 1] = readable(self, one, 0, #text_of(self, one), true) end
 	if #parts == 0 then
 		local content = body.content
-		if content and content.is == "thing" then parts[1] = content.label else end
+		if content and content.discriminator == "thing" then parts[1] = content.label else end
 	end
 	local said = { role = role, name = table.concat(parts, "\n") }
 	--: is(said, Said)
@@ -658,7 +658,7 @@ local function tints_of(self, number)
 	while at and at.name ~= "pre" do at = at.parent end
 	local block = at and self.sources[at]
 	if not block then return nil end
-	if block.is ~= "code" then return nil else end
+	if block.discriminator ~= "code" then return nil else end
 	local code, known = block, self.tints[block]
 	if known then return known end
 	self.tints[code] = {}
@@ -834,7 +834,7 @@ function Viewing:find_more()
 	if self.wanted == "" or self.looked >= #all then return true end
 	local last, before = min(self.looked + TEXTS, #all), #self.found
 	for number = self.looked + 1, last do
-		local block = { is = "paragraph", text = text_of(self, number), marks = {} }
+		local block = { discriminator = "paragraph", text = text_of(self, number), marks = {} }
 		--: is(block, documents.Paragraph)
 		blocks[#blocks + 1], numbers[block] = block, number
 	end
@@ -1033,7 +1033,7 @@ function Viewing:go(name)
 			for _, piece in ipairs(text and text.lines.pieces or {}) do
 				local element = nil
 				--: is(element, Optional(Element))
-				if piece.is == "text" then element = piece.element elseif piece.is == "open" then element = piece.element elseif piece.is == "atom" then element = piece.element else end
+				if piece.discriminator == "text" then element = piece.element elseif piece.discriminator == "open" then element = piece.element elseif piece.discriminator == "atom" then element = piece.element else end
 				last = max(last, element and order[element] or 0)
 			end
 		end
@@ -1063,7 +1063,7 @@ function Viewing:block_at(key)
 		local at = leaf and (leaf.element or first and leaf.to >= leaf.from and first.box.element) or nil
 		while at do
 			local block = self.sources[at]
-			if block and (block.is == "paragraph" or block.is == "heading" or block.is == "code") then return block else end
+			if block and (block.discriminator == "paragraph" or block.discriminator == "heading" or block.discriminator == "code") then return block else end
 			at = at.parent
 		end
 	end
@@ -1142,7 +1142,7 @@ function Viewing:html()
 	local own, source = { root = tree.element("html", {}, -1), quirks = "no" }, self.source
 	--: is(own, tree.Page)
 	if source then
-		if source.is == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
+		if source.discriminator == "page" then own = html.read(source.html) else own = from_document.page(source.document, { colored = self.options.colored, instead = self.options.instead }) end
 	end
 	local head = nil
 	--: is(head, Optional(Element))

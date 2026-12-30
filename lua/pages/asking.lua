@@ -30,12 +30,12 @@ local MOST_SAID = 2000
 function M.object(fields)
 	--: is(fields, Fields)
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 
 function M.find_nested_value(value, ...)
@@ -44,7 +44,7 @@ function M.find_nested_value(value, ...)
 	--: returns(Optional(Json))
 	local now = value
 	for _, name in ipairs({ ... }) do
-		if type(now) ~= "table" or now.is ~= "object" then return nil end
+		if type(now) ~= "table" or now.discriminator ~= "object" then return nil end
 		now = now.fields[name]
 	end
 	return now
@@ -65,7 +65,7 @@ function M.items(value, ...)
 	--: is(value, Optional(Json)); is(..., String)
 	--: returns(List(Json))
 	local found = M.find_nested_value(value, ...)
-	if type(found) == "table" and found.is == "list" then return found.items end
+	if type(found) == "table" and found.discriminator == "list" then return found.items end
 	return {}
 end
 

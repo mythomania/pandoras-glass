@@ -112,7 +112,7 @@ return function(card, memory, now_ms, is_software)
 		if ticket:wait(LONGEST_MS) ~= "done" then return nil, "the card is gone, or hangs" end
 		return now_ms() - since, nil
 	end
-	local uploaded, trouble = timed({ { kind = "upload", from = texels, into = texture, parts = { { at = 0, x = 0, y = 0, w = TEXTURE, h = TEXTURE } } } })
+	local uploaded, trouble = timed({ { discriminator = "upload", from = texels, into = texture, parts = { { at = 0, x = 0, y = 0, w = TEXTURE, h = TEXTURE } } } })
 	if not uploaded then return nil, trouble end
 
 	local bits = memory.UInt32s(solid.CONSTANTS)
@@ -128,7 +128,7 @@ return function(card, memory, now_ms, is_software)
 		--: is(list, List(gpu.SolidDraw))
 		-- Every other one reads the texture, so that each needs other pictures than the one before.
 		for i = 1, how_many do list[i] = { records = records, count = count, picture = i % 2 == 1 and texture or nil, blends = true, x = 0, y = 0, w = SIZE, h = SIZE, pixels = math.huge, index_at = 0, index_size = 0, constants = constants } end
-		return { { kind = "solid", into = into, clear = true, draws = list } }
+		return { { discriminator = "solid", into = into, clear = true, draws = list } }
 	end
 	-- For one of what steps_of(n) has n of.
 	local function cost(few, many, steps_of)

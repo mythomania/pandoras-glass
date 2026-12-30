@@ -59,7 +59,7 @@ In the terms of settled.md: reading is a projection `File => Picture`, writing i
 What is added:
 
 1. **The app's own writers become `PictureSaver`s,** and the list of savers is given to the app in `start.lua`, in an order that can be changed: first one that can write a format does (`first_of`, as for painters). So ImageMagick, the installed FFmpeg and a library of our own are implementations of one interface, and none is named by the action.
-2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { is = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
+2. **One action, `convert`,** for one thing or many, with one need: the target. It is offered for things whose value has a saver. The target is plain data, `{ format = "WebP", quality = { discriminator = "alike", similarity = 0.95 } }`, so it can be stored, named and passed on (section 6).
 3. **One change for all copies.** Many conversions don't go through `Doing.add_all`, as this page said before: it takes contents that are all in memory, and a thousand pictures must not be. Each copy is written where it's made, in another process, and `Doing.note_files_written` then makes one change of the names that were written. What is built is for pictures only (section 9).
 
 No "converter" type, no registry of pairs of formats: n readers and m writers give n × m conversions.

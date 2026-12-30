@@ -34,7 +34,7 @@ function M.a_disk_whose_process_ends()
 		return running
 	end) end
 	local result = while_it_ends(function(told) return file.replace(("x"):rep(50000000), told) end)
-	assert(result.is == "unclear" or result.is == "not now", result.is)
+	assert(result.discriminator == "unclear" or result.discriminator == "not now", result.discriminator)
 	eq(world.value(find().read), "1")
 	world.close()
 end

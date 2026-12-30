@@ -35,9 +35,9 @@ function M.properties_of(offer)
 	--: is(all, List(property.Property))
 	if offer.text ~= "" then all[#all + 1] = property.create_note_property(offer.text) end
 	for _, one in ipairs(offer.makers) do all[#all + 1] = property.person(one) end
-	if price then all[#all + 1] = { is = "number", name = "price " .. price.amount.currency, number = price.amount.units / 10 ^ price.amount.digits } end
+	if price then all[#all + 1] = { discriminator = "number", name = "price " .. price.amount.currency, number = price.amount.units / 10 ^ price.amount.digits } end
 	local text = { name = property.names.text, read = function(told)
-		return offer.look(function(looked) if looked.is == "done" then told(results.success(looked.value.text)) else told(looked) end end)
+		return offer.look(function(looked) if looked.discriminator == "done" then told(results.success(looked.value.text)) else told(looked) end end)
 	end }
 	--: is(text, property.UnreadText)
 	return all, { text }
@@ -54,10 +54,10 @@ function M.findable(tools, store)
 		--: is(words, List(String)); is(rest, List(property.Condition))
 		for _, one in ipairs(conditions) do
 			local is_all_asked = false
-			if one.is == "text has" or one.is == "text is" then
+			if one.discriminator == "text has" or one.discriminator == "text is" then
 				words[#words + 1] = one.text
 				-- Conditions without a property name are left to the store, because it searches more data than it returns.
-				is_all_asked = one.is == "text has" and not one.name
+				is_all_asked = one.discriminator == "text has" and not one.name
 			else is_all_asked = false end
 			if not is_all_asked then rest[#rest + 1] = one end
 		end

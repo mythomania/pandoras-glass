@@ -49,8 +49,8 @@ local function trouble(outcome, or_else)
 	--: is(outcome, Outcome)
 	--: is(or_else, results.Failed)
 	--: returns(results.ErrorResult)
-	if outcome.is == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return or_else end
-	if outcome.is == "refused" and outcome.code == "ConditionalRequestConflict" then return { is = "not now", error_message = outcome.error_message, again_in_ms = nil } end
+	if outcome.discriminator == "refused" and (outcome.code == "PreconditionFailed" or outcome.code == "NoSuchKey" or outcome.code == "412") then return or_else end
+	if outcome.discriminator == "refused" and outcome.code == "ConditionalRequestConflict" then return { discriminator = "not now", error_message = outcome.error_message, again_in_ms = nil } end
 	return outcomes.error_result_from_outcome(outcome, true)
 end
 
@@ -89,10 +89,10 @@ function S.new(options)
 		steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(head, outcome)
 			local changed = results.failed(found.name .. " has changed since it was loaded")
 			-- Responses to HEAD have no body, so there is no error code beyond the status.
-			if not head then return fail(outcome.is == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or outcomes.error_result_from_outcome(outcome, false)) end
+			if not head then return fail(outcome.discriminator == "refused" and (outcome.code == "404" or outcome.code == "NotFound" or outcome.code == "NoSuchKey") and changed or outcomes.error_result_from_outcome(outcome, false)) end
 			if head.ETag ~= found.tag then return fail(changed) end
 			steps.set_current_operation(s3.GetObjectTagging(connection, { Bucket = bucket, Key = key }, function(answer, why)
-				if not answer then return fail(why.is == "refused" and why.code == "NoSuchKey" and changed or outcomes.error_result_from_outcome(why, false)) end
+				if not answer then return fail(why.discriminator == "refused" and why.code == "NoSuchKey" and changed or outcomes.error_result_from_outcome(why, false)) end
 				next_({ tags = answer.TagSet, metadata = head.Metadata or {}, content_type = head.ContentType })
 			end))
 		end))
@@ -103,9 +103,9 @@ function S.new(options)
 		--: is(about, S3ObjectProperties)
 		--: returns(List(property.Property))
 		local properties = {} --: is(properties, List(property.Property))
-		if key_property then properties[1] = { is = "text", name = key_property, text = key } end
-		if about.content_type then properties[#properties + 1] = { is = "text", name = CONTENT_TYPE, text = about.content_type } end
-		for name, text in pairs(about.metadata) do properties[#properties + 1] = { is = "text", name = METADATA .. name, text = text } end
+		if key_property then properties[1] = { discriminator = "text", name = key_property, text = key } end
+		if about.content_type then properties[#properties + 1] = { discriminator = "text", name = CONTENT_TYPE, text = about.content_type } end
+		for name, text in pairs(about.metadata) do properties[#properties + 1] = { discriminator = "text", name = METADATA .. name, text = text } end
 		for _, one in ipairs(about.tags) do if not is_fixed(one.Key) then properties[#properties + 1] = named_texts.read({ name = one.Key, text = one.Value }) end end
 		return properties
 	end
@@ -155,7 +155,7 @@ function S.new(options)
 		--: returns(Running)
 		local steps = results.create_operation_sequence()
 		local function begin()
-			if steps.is_stopped() then return tools.schedule(function() next_turn(key) told({ is = "stopped" }) end, tools.now_ms()) end
+			if steps.is_stopped() then return tools.schedule(function() next_turn(key) told({ discriminator = "stopped" }) end, tools.now_ms()) end
 			start(steps, function(result)
 				next_turn(key)
 				told(result)
@@ -273,7 +273,7 @@ function S.new(options)
 			-- Checked at once, so that nobody spends hours writing something that will be refused. The decisive check is the server's at the end.
 			steps.set_current_operation(s3.HeadObject(connection, { Bucket = bucket, Key = key }, function(answer, outcome)
 				local tag = answer and answer.ETag
-				if not answer and outcome.is ~= "refused" then return told(outcomes.error_result_from_outcome(outcome, false)) end
+				if not answer and outcome.discriminator ~= "refused" then return told(outcomes.error_result_from_outcome(outcome, false)) end
 				if before and tag ~= before.tag or not before and answer then return told(or_else) end
 				told(results.success(writing))
 			end))
@@ -350,7 +350,7 @@ function S.new(options)
 				if count <= 0 then return results.deliver_later(tools, told, results.success("")) end
 				return s3.GetObject(connection, { Bucket = bucket, Key = key, IfMatch = found.tag, Range = ("bytes=%.0f-%.0f"):format(from, from + count - 1) }, function(answer, outcome)
 					local changed = results.failed(found.name .. " has changed since it was loaded")
-					if not answer then return told(outcome.is == "refused" and trouble(outcome, changed) or outcomes.error_result_from_outcome(outcome, false)) end
+					if not answer then return told(outcome.discriminator == "refused" and trouble(outcome, changed) or outcomes.error_result_from_outcome(outcome, false)) end
 					local content = answer.Body or ""
 					if #content ~= count then return told(changed) end
 					told(results.success(content))

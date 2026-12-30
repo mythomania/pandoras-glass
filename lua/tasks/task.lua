@@ -7,7 +7,7 @@
 --     add_task(task, told). follow_changes(follower): from now on, wherever it was done
 --   Task: as it was when it was told
 --     key: the same after a change, except where a task is nothing but its text
---     due: until when, or nil. Due.is: "day": all of it is left; "time"
+--     due: until when, or nil. Due.discriminator: "day": all of it is left; "time"
 --     priority: nil: nobody said
 --     comes_back: finish tells the Task as it is then: of one that comes back, that is the next one, which isn't done
 --     parts: tasks of which it consists. That all are done doesn't make it done. add_part: nil where there can be none
@@ -31,8 +31,8 @@ local M = {}
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
 --: local Day = days.Day
---: DueDay = { is = "day", day = Day }
---: DueTime = { is = "time", unix_seconds = Number, zone_name = Optional(String) }
+--: DueDay = { discriminator = "day", day = Day }
+--: DueTime = { discriminator = "time", unix_seconds = Number, zone_name = Optional(String) }
 --: DueDateOrTime = OneOf(DueDay, DueTime)
 --: Priority = OneOf("high", "normal", "low")
 --: Task = { key = results.Key(String), title = results.Content(String), notes = results.Content(String), due = Optional(DueDateOrTime), priority = Optional(Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), is_recurring = Boolean, subtasks = List(Task), finish = Optional(Function({ results.ResultCallback(Task) }, { Running })), reopen = Optional(results.Idempotent(Function({ results.ResultCallback(Task) }, { Running }))), change = Optional(results.Idempotent(Function({ TaskChanges, results.ResultCallback(Task) }, { Running }))), add_part = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), remove = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
@@ -40,9 +40,9 @@ local M = {}
 --: NewTask = { title = results.Content(String), notes = results.Content(String), due = Optional(DueDateOrTime), priority = Optional(Priority), labels = List(String), comes_back_after = Optional(ComesBack) }
 --: TimeUnit = OneOf("day", "week", "month", "year")
 --: ComesBack = { unit = TimeUnit, every = Number }
---: TaskAdded = { is = "added", task = Task }
---: TaskChanged = { is = "changed", task = Task }
---: TaskRemoved = { is = "removed", task = Task }
+--: TaskAdded = { discriminator = "added", task = Task }
+--: TaskChanged = { discriminator = "changed", task = Task }
+--: TaskRemoved = { discriminator = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
 --: TaskList = { name = String, list_tasks = results.ReadOnly(Function({ results.ResultCallback(results.WithDataLosses(List(Task))) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Task)) }, { Running })), add_task = Optional(Function({ NewTask, results.ResultCallback(Task) }, { Running })), follow_changes = Optional(results.ReadOnly(Function({ results.Follower(TaskHappening) }, { Running }))), remove_with_all_tasks = Optional(results.Idempotent(results.Destructive(Function({ results.ResultCallback(Nothing) }, { Running })))) }
 --: TaskAccount = { list_task_lists = results.ReadOnly(Function({ results.ResultCallback(List(TaskList)) }, { Running })), add_task_list = Optional(Function({ String, results.ResultCallback(TaskList) }, { Running })) }
@@ -58,14 +58,14 @@ function M.properties_of(task, unix_of)
 	--: is(task, Task)
 	--: is(unix_of, Function({ Number }, { Number }))
 	--: returns(List(property.Property))
-	local all = { property.title(task.title), { is = "yes or no", name = "is_done", is_true = task.is_done } }
+	local all = { property.title(task.title), { discriminator = "yes or no", name = "is_done", is_true = task.is_done } }
 	--: is(all, List(property.Property))
 	local due, priority, done_at = task.due, task.priority, task.done_at_unix_seconds
 	if task.notes ~= "" then all[#all + 1] = property.create_note_property(task.notes) end
 	for _, one in ipairs(task.labels) do all[#all + 1] = property.tag(one) end
-	if priority then all[#all + 1] = { is = "text", name = "priority", text = priority } end
-	if done_at then all[#all + 1] = { is = "time", name = "done_at", unix_seconds = done_at } end
-	if due then all[#all + 1] = { is = "time", name = "due_at", unix_seconds = due.is == "day" and unix_of(days.clock(due.day, 24, 0, 0)) or due.is == "time" and due.unix_seconds or 0 } end
+	if priority then all[#all + 1] = { discriminator = "text", name = "priority", text = priority } end
+	if done_at then all[#all + 1] = { discriminator = "time", name = "done_at", unix_seconds = done_at } end
+	if due then all[#all + 1] = { discriminator = "time", name = "due_at", unix_seconds = due.discriminator == "day" and unix_of(days.clock(due.day, 24, 0, 0)) or due.discriminator == "time" and due.unix_seconds or 0 } end
 	return all
 end
 
@@ -85,7 +85,7 @@ local function listing(list)
 	return function(told)
 		--: is(told, results.ResultCallback(results.ListPage(Task)))
 		return list.list_tasks(function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all = {}
 			--: is(all, List(Task))
 			add_with_parts(all, listed.value.value)

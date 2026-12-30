@@ -64,7 +64,7 @@ function tests.calls_by_the_headers_alone()
 	local library = harfbuzz({ "hb.h" }, { ROOT .. "/data/c/harfbuzz" })
 	eq(call(library, "hb_version_string")[1]:match("^%d+%.%d+%.%d+$") ~= nil, true)
 	local buffer = call(library, "hb_buffer_create")[1]
-	eq(buffer.kind, "thing")
+	eq(buffer.discriminator, "thing")
 	assert(call(library, "hb_buffer_add_utf8", buffer, "hello", 0, 5))
 	eq(call(library, "hb_buffer_get_length", buffer)[1], 5)
 	library:close()
@@ -155,7 +155,7 @@ end
 function tests.a_place_for_a_result_can_be_left_out()
 	with_lies(function(library)
 		local results = assert(call(library, "clock_gettime", 0))
-		eq(results[#results].kind, "fields")
+		eq(results[#results].discriminator, "fields")
 		eq(results[#results].fields.seconds ~= nil, true)
 	end)
 end

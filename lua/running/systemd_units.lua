@@ -215,7 +215,7 @@ function M.new(tools, service)
 			local result = ended[path]
 			if begun then begun() end
 			if result then return finish(result) end
-			steps.set_current_operation({ cancel = function() if not is_over then lost({ is = "unclear", error_message = "it goes on, and nobody waits for it any more" }) end end })
+			steps.set_current_operation({ cancel = function() if not is_over then lost({ discriminator = "unclear", error_message = "it goes on, and nobody waits for it any more" }) end end })
 		end
 		if how == "start" then own.call(steps, function(to, options, done) return manager.call.StartUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end)
 		elseif how == "stop" then own.call(steps, function(to, options, done) return manager.call.StopUnit(to, name, "replace", options, done) end, lost, function(answer) took(answer.job) end)

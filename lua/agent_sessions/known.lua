@@ -43,19 +43,19 @@ function M.new()
 		session_id = function(value) return session_ids[value] end,
 		entry_id = function(entry) return entry_ids[entry] end,
 		text = function(id, by, text)
-			return keep(id, { is = "text", by = by, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "text", by = by, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		thought = function(id, text)
-			return keep(id, { is = "thought", text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "thought", text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		action = function(id, does, how, result)
-			return keep(id, { is = "action", does = does, how = how, result = result, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "action", does = does, how = how, result = result, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		notice = function(id, text, is_trouble)
-			return keep(id, { is = "notice", text = text, is_trouble = is_trouble, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "notice", text = text, is_trouble = is_trouble, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		unknown = function(id, called, text)
-			return keep(id, { is = "unknown", called = called, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
+			return keep(id, { discriminator = "unknown", called = called, text = text, at_unix_seconds = id.at_unix_seconds, can_go_on_from = id.point ~= nil, is_same_as = same(id) })
 		end,
 		with_point = function(entry) return entry end,
 	} --: is(known, Known)
@@ -63,10 +63,10 @@ function M.new()
 		local old = entry_ids[entry]
 		if not old then return entry end
 		local id = { session = old.session, id = old.id, point = point, at_unix_seconds = old.at_unix_seconds } --: is(id, Id)
-		if entry.is == "text" then return known.text(id, entry.by, entry.text) end
-		if entry.is == "thought" then return known.thought(id, entry.text) end
-		if entry.is == "action" then return known.action(id, entry.does, entry.how, entry.result) end
-		if entry.is == "notice" then return known.notice(id, entry.text, entry.is_trouble) end
+		if entry.discriminator == "text" then return known.text(id, entry.by, entry.text) end
+		if entry.discriminator == "thought" then return known.thought(id, entry.text) end
+		if entry.discriminator == "action" then return known.action(id, entry.does, entry.how, entry.result) end
+		if entry.discriminator == "notice" then return known.notice(id, entry.text, entry.is_trouble) end
 		return known.unknown(id, entry.called, entry.text)
 	end
 	return known

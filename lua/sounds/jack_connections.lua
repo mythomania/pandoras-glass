@@ -28,7 +28,7 @@ return function(tools, bus)
 		--: is(next_, Function({ connecting.Graph }, {}))
 		--: returns()
 		bus_outcomes.ask(steps, false, function(done) return control.call.IsStarted(object, OPTIONS, done) end, fail, function(answer)
-			if not answer.started then return fail({ is = "not now", error_message = "JACK isn't running", again_in_ms = nil }) end
+			if not answer.started then return fail({ discriminator = "not now", error_message = "JACK isn't running", again_in_ms = nil }) end
 			bus_outcomes.ask(steps, false, function(done) return patchbay.call.GetGraph(object, 0, OPTIONS, done) end, fail, function(found)
 				local graph = { ports = {}, links = {} } --: is(graph, connecting.Graph)
 				for _, client in ipairs(found.clients_and_ports) do

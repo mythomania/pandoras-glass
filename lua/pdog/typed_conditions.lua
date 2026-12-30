@@ -75,11 +75,11 @@ local function values_of(o, name)
 	end
 	local is_known = o.knows_metadata and name:find("^%a+$") ~= nil and typed_names.is_known(key)
 	local kind = not is_known and o.kind_of(name) or nil
-	if is_known and key == "taken" or kind and kind.is == "date" then return today and days_from(today()) or out end
+	if is_known and key == "taken" or kind and kind.discriminator == "date" then return today and days_from(today()) or out end
 	if is_known then return out end
-	if kind and kind.is == "one of" then
+	if kind and kind.discriminator == "one of" then
 		for i, one in ipairs(kind.choices) do out[i] = { value = one, note = nil } end
-	elseif kind and kind.is == "yes or no" then out = { { value = "yes", note = nil }, { value = "no", note = nil } }
+	elseif kind and kind.discriminator == "yes or no" then out = { { value = "yes", note = nil }, { value = "no", note = nil } }
 	else
 		local has = {} --: is(has, Set(String))
 		for _, one in ipairs(o.recent()) do

@@ -46,7 +46,7 @@ local values = require("apart.values")
 
 -- fields: a map of values, or nil. fd: goes with it, or nil
 local function say(word, id, text, fields, fd)
-	local bytes = values.write({ word = word, id = id, name = text or "", values = { fields and { kind = "fields", fields = fields } } })
+	local bytes = values.write({ word = word, id = id, name = text or "", values = { fields and { discriminator = "fields", fields = fields } } })
 	local sent = 0
 	if fd then
 		local part = ffi.new("CardPart[1]", { { ffi.cast("void *", ffi.cast("const char *", bytes)), #bytes } })
@@ -144,9 +144,9 @@ local ok, card, memory, about, costs = pcall(open, hear().values[1].fields)
 if not ok then return say("cannot", 0, tostring(card)) end
 local orders, there = require("gpu.orders"), { pictures = {}, records = {}, before = {} }
 local nodes = {}
-for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { kind = "items", items = { node[1], node[2] } } end
-say("ready", 0, about.name, { shares = card.shares, nodes = { kind = "items", items = nodes },
-	costs = costs and { kind = "items", items = { costs.fragment, costs.vertex, costs.draw, costs.longest } } })
+for _, node in ipairs(about.nodes) do nodes[#nodes + 1] = { discriminator = "items", items = { node[1], node[2] } } end
+say("ready", 0, about.name, { shares = card.shares, nodes = { discriminator = "items", items = nodes },
+	costs = costs and { discriminator = "items", items = { costs.fragment, costs.vertex, costs.draw, costs.longest } } })
 
 -- Descriptors of the pictures that the compositor shows.
 local exported = {}

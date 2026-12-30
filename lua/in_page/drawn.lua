@@ -63,7 +63,7 @@ function M.new(o)
 		--: returns(Boolean)
 		local box, point = one.node.getBoundingClientRect(), one.surface.is().on_pointer_input
 		local x, y, before = e.x - box.left, e.y - box.top, held
-		local takes = point ~= nil and point({ is = is, button = button, x = x, y = y, w = box.width, h = box.height, dx = before and x - before.x or 0, dy = before and y - before.y or 0, count = e.count, shift = e.shift, ctrl = e.ctrl, device = e.device })
+		local takes = point ~= nil and point({ discriminator = is, button = button, x = x, y = y, w = box.width, h = box.height, dx = before and x - before.x or 0, dy = before and y - before.y or 0, count = e.count, shift = e.shift, ctrl = e.ctrl, device = e.device })
 		if is == "press" and takes then held = { one = one, x = x, y = y } elseif is == "release" then held = nil elseif before then before.x, before.y = x, y end
 		if is ~= "move" or takes then settle() end
 		return takes
@@ -150,7 +150,7 @@ function M.new(o)
 		if e.ctrlKey then
 			if zoom then zoom(dy, x, y) end
 		-- Without a use for it, the page scrolls.
-		elseif not point or not point({ is = "wheel", button = nil, x = x, y = y, w = box.width, h = box.height, dx = dx, dy = dy, count = 1, shift = e.shiftKey, ctrl = e.metaKey, device = "mouse" }) then return end
+		elseif not point or not point({ discriminator = "wheel", button = nil, x = x, y = y, w = box.width, h = box.height, dx = dx, dy = dy, count = 1, shift = e.shiftKey, ctrl = e.metaKey, device = "mouse" }) then return end
 		e.preventDefault()
 		settle()
 	end, { capture = true, passive = false, signal = signal })
@@ -169,9 +169,9 @@ function M.new(o)
 			local origin = node and o.matcher.origin(node)
 			local from = origin and origin.from
 			local surface = nil --: is(surface, Optional(Surface))
-			if from and from.is == "thing" then
+			if from and from.discriminator == "thing" then
 				local thing = from.page_element
-				if thing.kind == "document" then surface = o.find(thing.document) else end
+				if thing.discriminator == "document" then surface = o.find(thing.document) else end
 			else end
 			if node and surface then
 				local known = nil --: is(known, Optional(One))

@@ -7,7 +7,7 @@ local weak = require("web.weak")
 local file_carried = require("files.file_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "b00e0b6b"
+local VERSION = "fe8df4c4"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local FontViews_of = weak.create() --: is(FontViews_of, weak.WeakTable(carried.Entry, font_views.FontViews))

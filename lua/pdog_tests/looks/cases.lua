@@ -81,7 +81,7 @@ return function(display, pictures, text)
 	end
 	local function linear(angle, stops, repeats)
 		local x0, y0, x1, y1 = display.line(30, 30, 100, 100, angle)
-		return { kind = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, stops = stops, repeats = repeats }
+		return { discriminator = "linear", x0 = x0, y0 = y0, x1 = x1, y1 = y1, color_stops = stops, is_repeating = repeats }
 	end
 	gradient("linear-gradient(#d03020,#3060c0)", linear(math.pi, { { 0, RED }, { 1, BLUE } }))
 	gradient("linear-gradient(30deg,#d03020,#20a050 30%,#3060c0)", linear(math.pi / 6, { { 0, RED }, { 0.3, GREEN }, { 1, BLUE } }))
@@ -93,39 +93,39 @@ return function(display, pictures, text)
 		return l
 	end)
 	gradient("radial-gradient(50px 30px at 40px 50px,#fff,#d03020 60%,#20242b)",
-		{ kind = "radial", x = 70, y = 80, rx = 50, ry = 30, stops = { { 0, 0xffffffff }, { 0.6, RED }, { 1, INK } } })
+		{ discriminator = "radial", x = 70, y = 80, rx = 50, ry = 30, color_stops = { { 0, 0xffffffff }, { 0.6, RED }, { 1, INK } } })
 	gradient("repeating-radial-gradient(circle 20px at 50px 50px,#fff,#3060c0)",
-		{ kind = "radial", x = 80, y = 80, rx = 20, ry = 20, stops = { { 0, 0xffffffff }, { 1, BLUE } }, repeats = true })
+		{ discriminator = "radial", x = 80, y = 80, rx = 20, ry = 20, color_stops = { { 0, 0xffffffff }, { 1, BLUE } }, is_repeating = true })
 	gradient("conic-gradient(from 45deg at 50px 60px,#d03020,#20a050,#3060c0,#d03020)",
-		{ kind = "conic", x = 80, y = 90, angle = math.pi / 4, stops = { { 0, RED }, { 1 / 3, GREEN }, { 2 / 3, BLUE }, { 1, RED } } })
+		{ discriminator = "conic", x = 80, y = 90, angle = math.pi / 4, color_stops = { { 0, RED }, { 1 / 3, GREEN }, { 2 / 3, BLUE }, { 1, RED } } })
 	-- Pictures
 	local photo, tile, frame = pictures.photo, pictures.tile, pictures.frame
 	case("a picture larger", box("background:url(photo.png) 0 0/100px 100px"), function(l)
-		l:shape(rect(), { kind = "picture", image = photo, x = 30, y = 30, w = 100, h = 100 })
+		l:shape(rect(), { discriminator = "picture", image = photo, x = 30, y = 30, w = 100, h = 100 })
 	end)
 	case("a picture smaller", box("background:url(photo.png) 0 0/21px 14px no-repeat"), function(l)
-		l:shape({ x = 30, y = 30, w = 21, h = 14 }, { kind = "picture", image = photo, x = 30, y = 30, w = 21, h = 14 })
+		l:shape({ x = 30, y = 30, w = 21, h = 14 }, { discriminator = "picture", image = photo, x = 30, y = 30, w = 21, h = 14 })
 	end)
 	case("a picture a little smaller", box("background:url(photo.png) 0 0/45px 30px no-repeat"), function(l)
-		l:shape({ x = 30, y = 30, w = 45, h = 30 }, { kind = "picture", image = photo, x = 30, y = 30, w = 45, h = 30 })
+		l:shape({ x = 30, y = 30, w = 45, h = 30 }, { discriminator = "picture", image = photo, x = 30, y = 30, w = 45, h = 30 })
 	end)
 	case("a picture that fills", box("background:url(photo.png) center/cover;border-radius:20px"), function(l)
-		l:shape(rect({ round = 20 }), { kind = "picture", image = photo, x = 5, y = 30, w = 150, h = 100 })
+		l:shape(rect({ round = 20 }), { discriminator = "picture", image = photo, x = 5, y = 30, w = 150, h = 100 })
 	end)
 	case("tiles", box("background:url(tile.png) 5px 7px #20a050"), function(l)
 		l:shape(rect(), GREEN)
-		l:shape(rect(), { kind = "picture", image = tile, x = 35, y = 37, w = 16, h = 16, tiled = true })
+		l:shape(rect(), { discriminator = "picture", image = tile, x = 35, y = 37, w = 16, h = 16, tiled = true })
 	end)
 	case("larger tiles", box("background:url(tile.png) 0 0/25px 25px"), function(l)
-		l:shape(rect(), { kind = "picture", image = tile, x = 30, y = 30, w = 25, h = 25, tiled = true })
+		l:shape(rect(), { discriminator = "picture", image = tile, x = 30, y = 30, w = 25, h = 25, tiled = true })
 	end)
 	case("a frame of nine", box("border:20px solid transparent;border-image:url(frame.png) 10 fill/20px"), function(l)
-		l:shape(rect(), { kind = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, cut = { 10, 10, 10, 10 },
-			sides = { 20, 20, 20, 20 } })
+		l:shape(rect(), { discriminator = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, nine_slice_insets = { 10, 10, 10, 10 },
+			nine_slice_border_widths = { 20, 20, 20, 20 } })
 	end)
 	case("a frame of nine, round", box("border:10px solid transparent;border-image:url(frame.png) 10 fill/10px round"), function(l)
-		l:shape(rect(), { kind = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, cut = { 10, 10, 10, 10 },
-			sides = { 10, 10, 10, 10 }, tiled = true })
+		l:shape(rect(), { discriminator = "picture", image = frame, x = 30, y = 30, w = 100, h = 100, nine_slice_insets = { 10, 10, 10, 10 },
+			nine_slice_border_widths = { 10, 10, 10, 10 }, tiled = true })
 	end)
 	-- Turned, scaled, moved
 	local function moved(name, css, inner_css, map, draw)
@@ -150,7 +150,7 @@ return function(display, pictures, text)
 	moved("skewed", "matrix(1,.2,-.3,.8,0,0)", "background:linear-gradient(90deg,#d03020,#3060c0)",
 		{ 1, 0.2, -0.3, 0.8, 80 - 80 + 0.3 * 80, 80 - 0.2 * 80 - 0.8 * 80 }, function(l) l:shape(rect(), linear(math.pi / 2, { { 0, RED }, { 1, BLUE } })) end)
 	moved("a turned picture", "rotate(20deg)", "background:url(photo.png) 0 0/100px 100px", about(80, 80, math.rad(20), 1, 1), function(l)
-		l:shape(rect(), { kind = "picture", image = photo, x = 30, y = 30, w = 100, h = 100 })
+		l:shape(rect(), { discriminator = "picture", image = photo, x = 30, y = 30, w = 100, h = 100 })
 	end)
 	-- Text
 	local function written(name, css, map)
@@ -174,17 +174,17 @@ return function(display, pictures, text)
 		l:group(new(function(m) m:group(new(two), { solid = 0.5 }) end), { solid = 0.5 })
 	end)
 	case("cut to an ellipse", box("clip-path:ellipse(50px 35px)", TWO), function(l)
-		l:group(new(two), { cut = { x = 30, y = 45, w = 100, h = 70, corners = { 50, 35, 50, 35, 50, 35, 50, 35 } } })
+		l:group(new(two), { clip_shape = { x = 30, y = 45, w = 100, h = 70, corners = { 50, 35, 50, 35, 50, 35, 50, 35 } } })
 	end)
-	case("cut to round corners", box("overflow:hidden;border-radius:24px", TWO), function(l) l:group(new(two), { cut = rect({ round = 24 }) }) end)
+	case("cut to round corners", box("overflow:hidden;border-radius:24px", TWO), function(l) l:group(new(two), { clip_shape = rect({ round = 24 }) }) end)
 	for _, mode in ipairs({ "multiply", "screen", "overlay", "darken", "lighten", "color-dodge", "color-burn", "hard-light", "soft-light",
 		"difference", "exclusion", "hue", "saturation", "color", "luminosity" }) do
 		case(mode, box("background:linear-gradient(90deg,#d03020,#20a050,#3060c0)")
 			.. at(20, 50, 120, 60, "mix-blend-mode:" .. mode .. ";background:linear-gradient(rgba(240,200,40,1),rgba(20,60,120,.4))"), function(l)
 			l:shape(rect(), linear(math.pi / 2, { { 0, RED }, { 0.5, GREEN }, { 1, BLUE } }))
 			l:group(new(function(m)
-				m:shape({ x = 20, y = 50, w = 120, h = 60 }, { kind = "linear", x0 = 0, y0 = 50, x1 = 0, y1 = 110,
-					stops = { { 0, 0xfff0c828 }, { 1, 0x66143c78 } } })
+				m:shape({ x = 20, y = 50, w = 120, h = 60 }, { discriminator = "linear", x0 = 0, y0 = 50, x1 = 0, y1 = 110,
+					color_stops = { { 0, 0xfff0c828 }, { 1, 0x66143c78 } } })
 			end), { blend = (mode:gsub("-", "_")) })
 		end)
 	end

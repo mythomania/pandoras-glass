@@ -207,7 +207,7 @@ end
 local function result_of(value)
 	--: is(value, Optional(tables.Value))
 	--: returns(Optional(tables.Value))
-	if type(value) == "table" then if value.is == "formula" then return value.cached_value else return value end end
+	if type(value) == "table" then if value.discriminator == "formula" then return value.cached_value else return value end end
 	return value
 end
 -- Whether a shortened version would look like a different value: numbers and dates.
@@ -286,7 +286,7 @@ local function draw_value(list, known, m, colors, value, look, column, text, x, 
 	local at = side == "end" and x + w - m.gap - layout.width or side == "middle" and x + (w - layout.width) / 2 or x + m.gap
 	if type(value) == "table" then
 		-- A formula without a known result shows its source.
-		if value.is == "formula" then if value.cached_value == nil then color = thin(color, 0.55) end elseif value.is == "null" or value.is == "nested" then color = thin(color, 0.6) else at = at end
+		if value.discriminator == "formula" then if value.cached_value == nil then color = thin(color, 0.55) end elseif value.discriminator == "null" or value.discriminator == "nested" then color = thin(color, 0.6) else at = at end
 	end
 	local is_old = look ~= nil and look.is_outdated == true
 	if is_old then color = thin(color, 0.6) end
@@ -562,7 +562,7 @@ local function draw_cells(self, list, region, is_focused)
 		end
 		local mark, unsaved = mark_of(line.row, colors), line.row.unsaved
 		if unsaved and mark then
-			if unsaved.is == "removed" then list:fill(0, y + floor(high / 2), region.w, 1, thin(colors.ink, 0.6)) end
+			if unsaved.discriminator == "removed" then list:fill(0, y + floor(high / 2), region.w, 1, thin(colors.ink, 0.6)) end
 			-- Without row numbers, the mark is at the edge.
 			if self.gutter == 0 and region.dx == 0 then list:fill(self.is_rtl and region.w - 3 or 0, y, 3, high - 1, mark) end
 		end
@@ -823,18 +823,18 @@ local function typed_of(self)
 		-- While a cell is edited, undo and redo apply to its text.
 		return e.ctrl and (e.key == "z" or e.key == "y")
 	end
-	local text = { kind = "text", key = "field", text = on:text(), style = m.style, color = colors.ink, editor = ed, stamp = field:get_edit_revision(), colored = field:colored(), selection = thin(colors.accent, 0.35), caret = colors.ink, is = is }
+	local text = { discriminator = "text", key = "field", text = on:text(), style = m.style, color = colors.ink, editor = ed, stamp = field:get_edit_revision(), colored = field:colored(), selection = thin(colors.accent, 0.35), caret = colors.ink, is = is }
 	--: is(text, elements.Element)
-	local children = { { kind = "group", key = "cell", arrange = self.padded, clip = { border = 0, corner_radius = 0 }, children = { { kind = "drawing", w = 0, h = 0, draw = draw_typed, args = { colors.solid, colors.accent } }, text } } }
+	local children = { { discriminator = "group", key = "cell", arrange = self.padded, clip = { border = 0, corner_radius = 0 }, children = { { discriminator = "drawing", w = 0, h = 0, draw = draw_typed, args = { colors.solid, colors.accent } }, text } } }
 	--: is(children, List(elements.Element))
 	local problem = typed.problem
 	if problem then
-		children[2] = { kind = "group", key = "problem", arrange = PADDED, clip = { border = 0, corner_radius = 0 }, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } }, { kind = "text", text = problem, style = m.style, color = colors.solid, wide = true } } }
+		children[2] = { discriminator = "group", key = "problem", arrange = PADDED, clip = { border = 0, corner_radius = 0 }, children = { { discriminator = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } }, { discriminator = "text", text = problem, style = m.style, color = colors.solid, wide = true } } }
 	end
 	local now = ("%g %g %g %g %g %g %d"):format(box.x, box.y, box.w, box.h, box.wanted, box.most, #children)
 	local arrange = now == self.typed_place and self.typed_arrange or over_cell(self, box)
 	self.typed_place, self.typed_arrange = now, arrange
-	return { kind = "group", key = "typed", arrange = arrange, children = children }
+	return { discriminator = "group", key = "typed", arrange = arrange, children = children }
 end
 
 local function draw_back(list, w, h, args) list:fill(0, 0, w, h, args[1] or 0) end
@@ -916,7 +916,7 @@ local function point(self, p)
 	--: is(self, Shown); is(p, controls.Pointing)
 	--: returns(Boolean)
 	local grid, m = self.grid, self.measures
-	if p.is == "wheel" then
+	if p.discriminator == "wheel" then
 		local dx, dy = p.dx, p.dy
 		if p.shift and dx == 0 then dx, dy = dy, 0 end
 		return grid:move(dy / m.line, (self.is_rtl and -dx or dx) / m.letter)
@@ -924,20 +924,20 @@ local function point(self, p)
 	self.pointer_x, self.pointer_y = p.x, p.y
 	if p.device == "touch" then
 		local before = self.finger
-		if p.is == "press" then
+		if p.discriminator == "press" then
 			self.finger, self.has_moved = p, false
 			return true
-		elseif p.is == "move" and before then
+		elseif p.discriminator == "move" and before then
 			if not self.has_moved and math.abs(p.y - before.y) < 10 and math.abs(p.x - before.x) < 10 then return true end
 			self.has_moved, self.finger = true, p
 			grid:move((before.y - p.y) / m.line, (before.x - p.x) * (self.is_rtl and -1 or 1) / m.letter)
 			return true
-		elseif p.is == "release" and before then
+		elseif p.discriminator == "release" and before then
 			self.finger = nil
 			if self.has_moved then return true end
 		end
 	end
-	if p.is == "press" or p.device == "touch" and p.is == "release" then
+	if p.discriminator == "press" or p.device == "touch" and p.discriminator == "release" then
 		local row, column, edge = under(self, p.x, p.y)
 		if p.button == "right" or p.button == "middle" then return false end
 		if edge then
@@ -965,7 +965,7 @@ local function point(self, p)
 		grid:press(row, column, how)
 		self.is_dragged = p.device ~= "touch"
 		return true
-	elseif p.is == "release" then
+	elseif p.discriminator == "release" then
 		stop_drag(self)
 		self.resizing, self.is_dragged = nil, false
 		return true
@@ -1010,7 +1010,7 @@ local function cells_of(self)
 		--: is(box, Optional(controls.Box))
 		if unsaved then
 			local other = unsaved.conflicting_values_by_column[column]
-			if other ~= nil then text = text .. ", changed elsewhere to: " .. tables.text(other) elseif unsaved.is == "removed" then text = text .. ", this row will be deleted" end
+			if other ~= nil then text = text .. ", changed elsewhere to: " .. tables.text(other) elseif unsaved.discriminator == "removed" then text = text .. ", this row will be deleted" end
 		end
 		local seen, m = self.seen, self.measures
 		for _, region in ipairs(seen and self.regions or {}) do
@@ -1060,7 +1060,7 @@ local function offered_of(self, cut)
 	end
 	grid:values(function(read)
 		values = read
-		if read.is == "done" then is_read = true elseif read.is == "failed" then grid:tell_hint(read.error_message) else grid:tell_hint("Not copied.") end
+		if read.discriminator == "done" then is_read = true elseif read.discriminator == "failed" then grid:tell_hint(read.error_message) else grid:tell_hint("Not copied.") end
 		if not is_read then grid:end_cut(id) end
 		for _, go_on in ipairs(waiting) do go_on() end
 	end)
@@ -1075,7 +1075,7 @@ local function offered_of(self, cut)
 	end or nil, write = function(type_, give)
 		local function go_on()
 			local read = values
-			if not read or read.is ~= "done" then return give(nil) end
+			if not read or read.discriminator ~= "done" then return give(nil) end
 			if type_ == copied.OWN then return give(copied.write(read.value, id)) elseif type_ == "text/html" then return give(copied.html(read.value)) end
 			selections.text(grids.text_of_values(read.value)).write(type_, give)
 		end
@@ -1192,16 +1192,16 @@ local function make(self)
 	--: is(children, List(elements.Element))
 	for i, _ in ipairs(self.regions) do
 		-- A drawing right in a group isn't cut off by it.
-		local inner = { kind = "group", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = draw_region(self, i), args = { grid.changes.version, colors.ink, colors.solid, colors.accent, colors.selection_highlight and colors.selection_highlight.fill or 0, m.letter } } } }
+		local inner = { discriminator = "group", arrange = WHOLE, children = { { discriminator = "drawing", w = 0, h = 0, draw = draw_region(self, i), args = { grid.changes.version, colors.ink, colors.solid, colors.accent, colors.selection_highlight and colors.selection_highlight.fill or 0, m.letter } } } }
 		--: is(inner, elements.Element)
-		children[i] = { kind = "group", arrange = WHOLE, clip = { border = 0, corner_radius = 0 }, children = { inner } }
+		children[i] = { discriminator = "group", arrange = WHOLE, clip = { border = 0, corner_radius = 0 }, children = { inner } }
 	end
 	local typed = typed_of(self)
 	if typed then children[#children + 1] = typed end
 	local said = seen and (seen.trouble or seen.is_empty and (#grid.conditions > 0 and "No matching rows" or "Empty table")) or nil
 	if not said and #grid.lines == 0 and grid.is_busy and not self.options.thumbnail_options then said = "Loading…" end
-	if said then children[#children + 1] = { kind = "text", key = "said", text = said, style = m.style, color = thin(colors.ink, 0.6), wide = true } end
-	children[#children + 1] = { kind = "drawing", key = "across", w = 0, h = dresses.BAR, draw = draw_across, args = { from, self.options.thumbnail_options and from + 1 or to, colors.ink }, is = to - from < 1 and not self.options.thumbnail_options and behaviors.scroll_bar({ name = self.options.name, bar = across, least = THUMB, across = true, track = function(at)
+	if said then children[#children + 1] = { discriminator = "text", key = "said", text = said, style = m.style, color = thin(colors.ink, 0.6), wide = true } end
+	children[#children + 1] = { discriminator = "drawing", key = "across", w = 0, h = dresses.BAR, draw = draw_across, args = { from, self.options.thumbnail_options and from + 1 or to, colors.ink }, is = to - from < 1 and not self.options.thumbnail_options and behaviors.scroll_bar({ name = self.options.name, bar = across, least = THUMB, across = true, track = function(at)
 		across:scroll_to(at)
 		return true
 	end }) or nil }
@@ -1225,22 +1225,22 @@ local function make(self)
 	is.cursor = self.is_near_edge and "col_resize" or nil
 	local about = grid:get_status()
 	is.value = about.column ~= "" and about.column .. (about.number and " " .. about.number or "") .. ": " .. about.text or nil
-	local back = { kind = "drawing", w = 0, h = 0, args = { colors.background_color }, draw = draw_back }
+	local back = { discriminator = "drawing", w = 0, h = 0, args = { colors.background_color }, draw = draw_back }
 	--: is(back, elements.Element)
-	local inner = { { kind = "group", key = "cells", arrange = arrange, children = children } } --: is(inner, List(elements.Element))
+	local inner = { { discriminator = "group", key = "cells", arrange = arrange, children = children } } --: is(inner, List(elements.Element))
 	local waiting, part = grid:waiting()
 	if waiting then
 		local text = waiting .. (part and " " .. part .. "%" or "")
-		local cancel = { kind = "group", key = "cancel", arrange = PADDED, clip = { border = 0, corner_radius = 0 }, is = behaviors.button({ name = "Cancel", press = function() grid:cancel() end }), children = { { kind = "drawing", w = 0, h = 0, draw = draw_chip, args = { colors.solid } }, { kind = "text", text = "Cancel (Esc)", style = m.style, color = colors.solid } } }
+		local cancel = { discriminator = "group", key = "cancel", arrange = PADDED, clip = { border = 0, corner_radius = 0 }, is = behaviors.button({ name = "Cancel", press = function() grid:cancel() end }), children = { { discriminator = "drawing", w = 0, h = 0, draw = draw_chip, args = { colors.solid } }, { discriminator = "text", text = "Cancel (Esc)", style = m.style, color = colors.solid } } }
 		--: is(cancel, elements.Element)
-		local told = { kind = "group", key = "waiting", arrange = AT_BOTTOM, children = { { kind = "group", arrange = PADDED, clip = { border = 0, corner_radius = 0 }, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } },
-			{ kind = "group", arrange = SIDE_BY_SIDE, children = { { kind = "group", arrange = PADDED, children = { { kind = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } }, { kind = "text", key = "how far", text = text, style = m.style, color = colors.solid } } }, cancel } } } } } }
+		local told = { discriminator = "group", key = "waiting", arrange = AT_BOTTOM, children = { { discriminator = "group", arrange = PADDED, clip = { border = 0, corner_radius = 0 }, children = { { discriminator = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } },
+			{ discriminator = "group", arrange = SIDE_BY_SIDE, children = { { discriminator = "group", arrange = PADDED, children = { { discriminator = "drawing", w = 0, h = 0, draw = draw_problem, args = { colors.ink } }, { discriminator = "text", key = "how far", text = text, style = m.style, color = colors.solid } } }, cancel } } } } } }
 		--: is(told, elements.Element)
 		inner[2] = told
 	end
-	local cells = { kind = "group", key = "grid", is = not self.options.thumbnail_options and is or nil, arrange = WHOLE, clip = { border = 0, corner_radius = self.options.thumbnail_options and self.options.thumbnail_options.corner_radius_px or 0 }, children = inner }
+	local cells = { discriminator = "group", key = "grid", is = not self.options.thumbnail_options and is or nil, arrange = WHOLE, clip = { border = 0, corner_radius = self.options.thumbnail_options and self.options.thumbnail_options.corner_radius_px or 0 }, children = inner }
 	--: is(cells, elements.Element)
-	return { kind = "group", key = "table", arrange = WHOLE, children = { back, cells } }
+	return { discriminator = "group", key = "table", arrange = WHOLE, children = { back, cells } }
 end
 
 function Shown:element(own_key, grows)

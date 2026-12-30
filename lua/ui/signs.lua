@@ -195,7 +195,7 @@ function M.create_icon_element(name, color, outline)
 	--: returns(Optional(elements.Element))
 	local draw = draw_of(name)
 	if not draw then return nil end
-	return { kind = "drawing", w = SIDE, h = SIDE, draw = draw, args = { color, outline } }
+	return { discriminator = "drawing", w = SIDE, h = SIDE, draw = draw, args = { color, outline } }
 end
 
 local function path_of(lines, closes)

@@ -749,8 +749,8 @@ function Editor:show_removed(parts, top, bottom)
 end
 
 -- base: where its text begins in the base; number: of its first line there.
---: RemovedLines = { is = "removed", base = Number, number = Number, y = Number, h = Number, removed_text_layout = long.Long, removed_word_rects = List(layout.Rect), first_line_index = Number, last_line_index = Number }
---: FoldedLines = { is = "fold", y = Number, h = Number, lines = Number, from = Number }
+--: RemovedLines = { discriminator = "removed", base = Number, number = Number, y = Number, h = Number, removed_text_layout = long.Long, removed_word_rects = List(layout.Rect), first_line_index = Number, last_line_index = Number }
+--: FoldedLines = { discriminator = "fold", y = Number, h = Number, lines = Number, from = Number }
 --: ShownRow = OneOf(RemovedLines, FoldedLines)
 --: Across = { y = Number, h = Number }
 -- same: the lines that both texts have, by index, with the number of each in the base and how much further its bytes are there; only if that is shown beside the text.
@@ -832,11 +832,11 @@ function Editor:changes(top, bottom, first, last)
 		end
 		local above, below = layout_lines[from], layout_lines[to]
 		if above and below then base_from, base_to = min(base_from, base + above.start), max(base_to, base + below.finish) end
-		out.rows[#out.rows + 1] = { is = "removed", base = base, number = line_in(comparison.base, base), y = y, h = h, removed_text_layout = sub, removed_word_rects = words, first_line_index = from, last_line_index = to }
+		out.rows[#out.rows + 1] = { discriminator = "removed", base = base, number = line_in(comparison.base, base), y = y, h = h, removed_text_layout = sub, removed_word_rects = words, first_line_index = from, last_line_index = to }
 	end
 	for _, placed in ipairs(parts:rows_between(top, bottom)) do
 		local count = placed.row.name:match("^fold (%d+)")
-		if count then out.rows[#out.rows + 1] = { is = "fold", y = placed.y, h = placed.row.height, lines = tonumber(count) or 0, from = placed.row.start_byte } end
+		if count then out.rows[#out.rows + 1] = { discriminator = "fold", y = placed.y, h = placed.row.height, lines = tonumber(count) or 0, from = placed.row.start_byte } end
 	end
 	table.sort(out.rows, function(a, b) return a.y < b.y end)
 	local coloring = comparison.coloring

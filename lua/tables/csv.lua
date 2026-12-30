@@ -210,7 +210,7 @@ local function hold(tools, file, separator)
 		local begins = own.at
 		-- What was left over of the last piece belongs to a row that goes on in this one.
 		file.read_part({ from_byte = begins + #left, count_bytes = PIECE }, function(part)
-			if part.is ~= "done" then
+			if part.discriminator ~= "done" then
 				own.trouble = part
 				return next_()
 			end
@@ -265,7 +265,7 @@ local function read_block(tools, held, i, told)
 			local function is_there() return from >= held.piece.from_byte and to <= held.piece.from_byte + #held.piece.content end
 			if is_there() then return tell() end
 			steps.set_current_operation(held.file.read_part({ from_byte = from, count_bytes = math.max(to - from, AHEAD) }, function(part)
-				if part.is ~= "done" then return told(part) end
+				if part.discriminator ~= "done" then return told(part) end
 				held.piece = { from_byte = from, content = part.value }
 				if not is_there() then return told(results.failed("the file has become shorter")) end
 				tell()
@@ -303,7 +303,7 @@ local function make(tools, held, name, first, seen)
 		--: returns(results.Operation)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(read_block(tools, held, i, function(own)
-			if own.is ~= "done" then return told(own) end
+			if own.discriminator ~= "done" then return told(own) end
 			local lines = own.value
 			if not lines then return told(results.success(nil)) end
 			local function tell(following)
@@ -330,7 +330,7 @@ local function make(tools, held, name, first, seen)
 			end
 			if skipped == 0 or #lines < BLOCK then return tell(nil) end
 			steps.set_current_operation(read_block(tools, held, i + 1, function(others)
-				if others.is ~= "done" then return told(others) end
+				if others.discriminator ~= "done" then return told(others) end
 				tell(others.value)
 			end))
 		end))
@@ -384,10 +384,10 @@ local function open(tools, look, options, told)
 	if given and (#given ~= 1 or given:find('[\r\n"]')) then return results.deliver_later(tools, told, results.failed("invalid separator")) end
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(look(function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local file = found.value
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = 65536 }, function(begins)
-			if begins.is ~= "done" then return told(begins) end
+			if begins.discriminator ~= "done" then return told(begins) end
 			local guess = M.guess(begins.value)
 			local held = hold(tools, file, given or guess.separator)
 			local first = {}
@@ -396,7 +396,7 @@ local function open(tools, look, options, told)
 				--: is(i, Number)
 				--: returns()
 				steps.set_current_operation(read_block(tools, held, i, function(read_now)
-					if read_now.is ~= "done" then return told(read_now) end
+					if read_now.discriminator ~= "done" then return told(read_now) end
 					for _, values in ipairs(read_now.value or {}) do first[#first + 1] = values end
 					if read_now.value and #first < GUESSED_BY then return go(i + 1) end
 					local has_names = options.has_names
@@ -525,7 +525,7 @@ function M.calculate_text_edits(tools, content, options, changes, told)
 	end
 	local function go()
 		--: returns()
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		local slice = at + PIECE
 		while at <= #content and at < slice do
 			local following = next_row(content, separator, at, true)
@@ -553,17 +553,17 @@ local function change(tools, look, options, changes, told)
 	--: returns(results.Operation)
 	local steps = results.create_operation_sequence()
 	steps.set_current_operation(look(function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local replace = found.value.replace
 		if not replace then return told(results.failed("this file can't be changed here")) end
 		steps.set_current_operation(found.value.read(function(whole)
-			if whole.is ~= "done" then return told(whole) end
+			if whole.discriminator ~= "done" then return told(whole) end
 			steps.set_current_operation(M.calculate_text_edits(tools, whole.value, options, changes, function(made)
 				--: is(made, results.Result(Edits))
-				if made.is ~= "done" then return told(made) end
+				if made.discriminator ~= "done" then return told(made) end
 				local called = made.value.called
 				steps.set_current_operation(replace(M.apply_text_edits(whole.value, made.value.parts), function(replaced)
-					if replaced.is ~= "done" then return told(replaced) end
+					if replaced.discriminator ~= "done" then return told(replaced) end
 					told(results.success(called))
 				end))
 			end))
@@ -584,7 +584,7 @@ function M.file(tools, look, options)
 		local first = all[1]
 		if not first or #all > 1 then return results.deliver_later(tools, told, results.failed("there is one table in this file")) end
 		return change(tools, look, options, first, function(changed)
-			if changed.is ~= "done" then return told(changed) end
+			if changed.discriminator ~= "done" then return told(changed) end
 			told(results.success({ changed.value }))
 		end)
 	end } --: is(result, tables.Tables)
@@ -606,9 +606,9 @@ function M.tables(tools, folder, options)
 		return function(heard)
 			--: is(heard, results.ResultCallback(files.File))
 			return folders.get_entry(folder, name, function(found)
-				if found.is ~= "done" then return heard(found) end
+				if found.discriminator ~= "done" then return heard(found) end
 				local entry = found.value
-				if entry.is == "file" then return heard(results.success(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
+				if entry.discriminator == "file" then return heard(results.success(entry.file)) else return heard(results.failed(name .. " isn't a file")) end
 			end)
 		end
 	end
@@ -622,7 +622,7 @@ function M.tables(tools, folder, options)
 		--: is(told, results.ResultCallback(tables.Listing))
 		return results.list_all(folder.list, function(listed)
 			--: is(listed, results.Result(List(folders.Entry)))
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local names, all = {}, {}
 			--: is(names, List(String)); is(all, List(tables.Named))
 			-- "a.csv.csv" keeps all of it, so that it isn't taken for "a.csv".
@@ -632,7 +632,7 @@ function M.tables(tools, folder, options)
 				local short = name:gsub("%.csv$", "")
 				names[#names + 1] = is_named(short) and name or short
 			end
-			for _, entry in ipairs(listed.value) do if entry.is == "file" then if is_named(entry.name) then add(entry.name) end else continue end end
+			for _, entry in ipairs(listed.value) do if entry.discriminator == "file" then if is_named(entry.name) then add(entry.name) end else continue end end
 			table.sort(names)
 			for i, name in ipairs(names) do all[i] = { name = name, is_hidden = false } end
 			local listing = { tables = all, active_table_name = nil } --: is(listing, tables.Listing)
@@ -643,7 +643,7 @@ function M.tables(tools, folder, options)
 		local first = all[1]
 		if not first or #all > 1 then return results.deliver_later(tools, told, results.failed("only one table can be changed at a time: each is a separate file")) end
 		return change(tools, look_for(first.table_name), { name = first.table_name, separator = options.separator, has_names = options.has_names }, first, function(changed)
-			if changed.is ~= "done" then return told(changed) end
+			if changed.discriminator ~= "done" then return told(changed) end
 			told(results.success({ changed.value }))
 		end)
 	end, add_table = options.has_names and add_file and function(new, told)
@@ -654,7 +654,7 @@ function M.tables(tools, folder, options)
 		for i, name in ipairs(new.column_names) do values[i] = name end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(add_file({ name = new.name .. ".csv", content = line_of(values, options.separator or ",") .. "\r\n" }, function(added)
-			if added.is ~= "done" then return told(added) end
+			if added.discriminator ~= "done" then return told(added) end
 			steps.set_current_operation(open_table(new.name, told))
 		end))
 		return steps.operation

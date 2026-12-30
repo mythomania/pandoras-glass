@@ -62,7 +62,7 @@ end
 function texts.Failures(value)
 	--: is(value, service.Failures)
 	--: returns(String)
-		if value.is == "counted" then return texts.Counted(value)
+		if value.discriminator == "counted" then return texts.Counted(value)
 		else return texts.Uncounted(value) end
 end
 

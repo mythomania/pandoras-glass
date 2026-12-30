@@ -62,14 +62,14 @@ local NONE = {}
 local function fields_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(Map(String, Json)))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return nil
 end
 
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Optional(List(Json)))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return nil
 end
 
@@ -907,12 +907,12 @@ local function build(root, source, bin, most_made)
 				far = number_of(perspective.zfar)
 				if not far or far <= near then return nil end
 			end
-			return { kind = "perspective", name = name, vertical_field_of_view = field, aspect = aspect, near = near, far = far }
+			return { discriminator = "perspective", name = name, vertical_field_of_view = field, aspect = aspect, near = near, far = far }
 		elseif fields.type == "orthographic" and orthographic then
 			local half_width, half_height = number_of(orthographic.xmag), number_of(orthographic.ymag)
 			local near, far = number_of(orthographic.znear), number_of(orthographic.zfar)
 			if not half_width or not half_height or not near or not far or half_width == 0 or half_height == 0 or near < 0 or far <= near then return nil end
-			return { kind = "orthographic", name = name, half_width = math.abs(half_width), half_height = math.abs(half_height), near = near, far = far }
+			return { discriminator = "orthographic", name = name, half_width = math.abs(half_width), half_height = math.abs(half_height), near = near, far = far }
 		end
 		return nil
 	end

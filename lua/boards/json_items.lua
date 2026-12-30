@@ -46,7 +46,7 @@ function M.write(text, root, name, wanted, dropped, pause)
 			if not new then return nil, "another text" end
 			changes.put(place, new)
 		else
-			local own = { is = "object", fields = one.set } --: is(own, json.Table)
+			local own = { discriminator = "object", fields = one.set } --: is(own, json.Table)
 			new[#new + 1], added[#added + 1] = own, i
 		end
 	end
@@ -62,7 +62,7 @@ function M.write(text, root, name, wanted, dropped, pause)
 	end
 	if list then for _, one in ipairs(new) do changes.add(list, one) end
 	elseif #new > 0 then
-		local all = { is = "list", items = new } --: is(all, json.Table)
+		local all = { discriminator = "list", items = new } --: is(all, json.Table)
 		changes.set(root, name, all)
 	end
 	local out = changes.text(pause)

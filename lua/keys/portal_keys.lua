@@ -41,7 +41,7 @@ end
 local function variant_of(value)
 	--: is(value, values.Value)
 	--: returns(Optional(values.Variant))
-	if value.type == "variant" then return value else return nil end
+	if value.discriminator == "variant" then return value else return nil end
 end
 
 return function(tools, service, app_id)
@@ -98,7 +98,7 @@ return function(tools, service, app_id)
 				local how = nil --: is(how, Optional(String))
 				for _, one in ipairs(list) do if one.item1 == wish.name then how = values.as_text(values.find_value(one.item2, "trigger_description")) end end
 				if how == "" then how = nil end
-				steady.on_event({ is = "assigned", shortcut_request = wish, trigger_description = how })
+				steady.on_event({ discriminator = "assigned", shortcut_request = wish, trigger_description = how })
 			end
 		end
 		local function why(problem)
@@ -118,7 +118,7 @@ return function(tools, service, app_id)
 			end
 			stops[#stops + 1] = shortcuts_made.hear.Activated(object, function(got)
 				local wish = got and got.session_handle == path and by_name(got.shortcut_id)
-				if wish then steady.on_event({ is = "pressed", shortcut_request = wish, time = nil }) end
+				if wish then steady.on_event({ discriminator = "pressed", shortcut_request = wish, time = nil }) end
 			end)
 			stops[#stops + 1] = shortcuts_made.hear.ShortcutsChanged(object, function(got)
 				if got and got.session_handle == path then assigned(got.shortcuts) end

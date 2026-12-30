@@ -89,7 +89,7 @@ local function one(kind, value, others)
 	--: returns(String)
 	local size, other = SIZES[kind], others[kind]
 	if size then return number(type(value) == "number" and value or 0, size) end
-	if other then return other.write(value == nil and { is = "object", fields = NONE } or value) end
+	if other then return other.write(value == nil and { discriminator = "object", fields = NONE } or value) end
 	if kind == "boolean" then return value == true and "\1" or "\0" end
 	local text = type(value) == "string" and value or ""
 	return number(#text, 4) .. text
@@ -147,9 +147,9 @@ function M.decode_fields(fields, bytes, others)
 				if value == nil then return nil end
 				own[field.name], at = value, stop
 			end
-			items[#items + 1] = { is = "object", fields = own }
+			items[#items + 1] = { discriminator = "object", fields = own }
 		end
-		values.each = { is = "list", items = items }
+		values.each = { discriminator = "list", items = items }
 	end
 	return values
 end
@@ -162,12 +162,12 @@ function M.record_type_from_fields(fields, others)
 	--: is(list, List(types.Field))
 	for _, field in ipairs(fields) do
 		local other = others[field.type]
-		local own = { is = "bytes" }
+		local own = { discriminator = "bytes" }
 		--: is(own, types.Type)
-		if other then own = other.type elseif SIZES[field.type] then own = { is = "number", is_integer = true, min_value = 0, max_value = 256 ^ (SIZES[field.type] or 4) - 1 } elseif field.type == "boolean" then own = { is = "boolean" } end
+		if other then own = other.type elseif SIZES[field.type] then own = { discriminator = "number", is_integer = true, min_value = 0, max_value = 256 ^ (SIZES[field.type] or 4) - 1 } elseif field.type == "boolean" then own = { discriminator = "boolean" } end
 		list[#list + 1] = { name = field.name, data_type = own, is_required = not other and not field.flag }
 	end
-	return { is = "record", fields = list, additional_fields_type = nil }
+	return { discriminator = "record", fields = list, additional_fields_type = nil }
 end
 
 return M

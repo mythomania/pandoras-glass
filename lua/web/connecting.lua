@@ -140,31 +140,31 @@ function Connecting:create_elements(look)
 	local connected, link = o.hosted_site.devices:list(), current(self)
 	noted:read("copied")
 	local scan = {
-		{ kind = "text", key = "how", text = self.code and "Scan the code or open the link on the other device. The link works once and expires after 5 minutes."
+		{ discriminator = "text", key = "how", text = self.code and "Scan the code or open the link on the other device. The link works once and expires after 5 minutes."
 			or "Open this link in a browser on this computer. It works once and expires after 5 minutes. Other devices can't reach this address." },
-		{ kind = "text", key = "address", style_rule = look.address, text = link },
-		{ kind = "group", key = "actions", style_rule = look.actions, children = { { kind = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
+		{ discriminator = "text", key = "address", style_rule = look.address, text = link },
+		{ discriminator = "group", key = "actions", style_rule = look.actions, children = { { discriminator = "button", key = "copy", text = self.copied == link and "Copied" or "Copy link", press = function()
 			o.copy(link)
 			self.copied = link
 			noted:record_change("copied")
 		end } } },
 	}
 	--: is(scan, List(things.PageElement))
-	if self.code then table.insert(scan, 1, { kind = "picture", key = "code", style_rule = look.code, picture = "code", label = "QR code of the link" }) end
+	if self.code then table.insert(scan, 1, { discriminator = "picture", key = "code", style_rule = look.code, picture = "code", label = "QR code of the link" }) end
 	local all = {
-		{ kind = "heading", key = "title", text = "Connect a device" },
-		{ kind = "text", key = "gives", text = o.access_description },
-		{ kind = "group", key = "scan", style_rule = look.scan, children = scan },
-		{ kind = "heading", key = "devices", text = #connected == 0 and "No devices connected" or #connected == 1 and "1 device" or ("%d devices"):format(#connected) },
+		{ discriminator = "heading", key = "title", text = "Connect a device" },
+		{ discriminator = "text", key = "gives", text = o.access_description },
+		{ discriminator = "group", key = "scan", style_rule = look.scan, children = scan },
+		{ discriminator = "heading", key = "devices", text = #connected == 0 and "No devices connected" or #connected == 1 and "1 device" or ("%d devices"):format(#connected) },
 	}
 	--: is(all, List(things.PageElement))
 	for _, device in ipairs(connected) do
 		local name, pages = name_of(device.says), o.hosted_site:pages(device.id)
 		local reaches = o.describe_access and o.describe_access(device) .. ", " or ""
-		all[#all + 1] = { kind = "group", key = device.id, style_rule = look.device, label = name, children = {
-			{ kind = "text", key = "name", text = name },
-			{ kind = "text", key = "about", style_rule = look.about, text = reaches .. (reaches == "" and "Connected " or "connected ") .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
-			{ kind = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() o.hosted_site:finish(device.id) end },
+		all[#all + 1] = { discriminator = "group", key = device.id, style_rule = look.device, label = name, children = {
+			{ discriminator = "text", key = "name", text = name },
+			{ discriminator = "text", key = "about", style_rule = look.about, text = reaches .. (reaches == "" and "Connected " or "connected ") .. ago(now(self) - device.since) .. (pages > 0 and ", open now" or "") },
+			{ discriminator = "button", key = "end", text = "Disconnect", label = "Disconnect " .. name, press = function() o.hosted_site:finish(device.id) end },
 		} }
 	end
 	return all

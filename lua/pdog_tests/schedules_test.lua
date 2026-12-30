@@ -56,8 +56,8 @@ tests.failures_and_what_nobody_knows = in_a_world(function(world, eq)
 	local function verdict(...)
 		local runs = { ... }
 		local told = world.value(function(hear) return tasks.find_failures(world.tools, task_with(world, runs), hear) end)
-		if told.is == "went well" then return told.is .. " " .. told.last.began_at_unix_seconds end
-		return told.is .. (told.failures and ": " .. join(told.failures, "began_at_unix_seconds") or "") .. "; " .. join(told.unknown or told.runs, "began_at_unix_seconds")
+		if told.discriminator == "went well" then return told.discriminator .. " " .. told.last.began_at_unix_seconds end
+		return told.discriminator .. (told.failures and ": " .. join(told.failures, "began_at_unix_seconds") or "") .. "; " .. join(told.unknown or told.runs, "began_at_unix_seconds")
 	end
 	eq(verdict({ 9, "went well" }, { 8, "failed" }), "went well 9")
 	eq(verdict({ 9, "running" }, { 8, "went well" }), "went well 8")
@@ -66,13 +66,13 @@ tests.failures_and_what_nobody_knows = in_a_world(function(world, eq)
 	eq(verdict({ 9, "failed" }, { 8, "unknown" }, { 7, "cut short" }, { 6, "went well" }, { 5, "failed" }), "failed: 9 7; 8")
 	eq(verdict({ 9, "running" }), "unknown; 9")
 	eq(verdict(), "unknown; ")
-	eq(world.ask(function(told) return tasks.find_failures(world.tools, {}, told) end).is, "failed")
+	eq(world.ask(function(told) return tasks.find_failures(world.tools, {}, told) end).discriminator, "failed")
 end)
 
 tests.missed_times_and_what_nobody_knows = in_a_world(function(world, eq)
 	local function verdict(runs, since, due, to)
 		local told = world.value(function(hear) return tasks.find_missed(task_with(world, runs, since, due), { from_unix_seconds = 0, to_unix_seconds = to }, 5, hear) end)
-		return told.is .. " " .. (told.count_due or join(told.due) .. (told.unknown and "; " .. join(told.unknown) or ""))
+		return told.discriminator .. " " .. (told.count_due or join(told.due) .. (told.unknown and "; " .. join(told.unknown) or ""))
 	end
 	local due = { 100, 200, 300 }
 	eq(verdict({ { 301, "failed" }, { 205, "unknown" }, { 100, "went well" } }, 50, due, 400), "none missed 3")
@@ -120,7 +120,7 @@ tests.what_a_log_of_cron_says = in_a_world(function(world, eq)
 	task, history = look("* * * * * a\n", { { 0, "CROND[1]: (me) CMD (a)" }, { 1, "CROND[2]: (me) CMDEND (a)" }, { 60, "CROND[3]: (me) CMD (a)" }, { 90, "crond[9]: (CRON) STARTUP (1.7.2)" }, { 120, "CROND[4]: (me) CMD (a)" } })
 	eq(shown(history), "120- running; 60- unknown: cron was started again before it said that it ended; 0-1 unknown: cron doesn't say how it ended; since 0")
 	local verdict = world.value(function(told) return tasks.find_failures(world.tools, task, told) end)
-	eq(verdict.is .. " " .. #verdict.runs, "unknown 2")
+	eq(verdict.discriminator .. " " .. #verdict.runs, "unknown 2")
 
 	task, history = look("* * * * * a\n", { { 0, "CRON[1]: (me) CMD (a)" }, { 60, "CRON[3]: (you) CMDEND (a)" } })
 	eq(shown(history), "0- unknown: this cron doesn't say when something ends; since 0")
@@ -128,7 +128,7 @@ tests.what_a_log_of_cron_says = in_a_world(function(world, eq)
 	task, history = look("* * * * * a\n", { { 0, "CRON[1]: (you) CMD (a)" } })
 	eq(shown(history), "; since ")
 	verdict = world.value(function(told) return tasks.find_missed(task, { from_unix_seconds = now, to_unix_seconds = now + 600 }, 30, told) end)
-	eq(verdict.is .. " " .. #verdict.due, "unknown 10")
+	eq(verdict.discriminator .. " " .. #verdict.due, "unknown 10")
 
 	-- Noting it from now on keeps the runs before, and they are found with those after it.
 	task, history = look("0 3 * * * a\n", { { 0, "CRON[1]: (me) CMD (a)" }, { 60, "CRON[3]: (me) CMD (" .. report .. "a)" }, { 61, "cron-ended[4]: 3 0" } })
@@ -137,7 +137,7 @@ tests.what_a_log_of_cron_says = in_a_world(function(world, eq)
 	-- cron doesn't log it, so that it isn't there says nothing.
 	task = look("-* * * * * a\n", { { 0, "CRON[1]: (me) CMD (other)" } })
 	eq(task.list_runs, nil)
-	eq(world.ask(function(told) return tasks.find_failures(world.tools, task, told) end).is, "failed")
+	eq(world.ask(function(told) return tasks.find_failures(world.tools, task, told) end).discriminator, "failed")
 end)
 
 function tests.lines_of_a_crontab()
@@ -148,14 +148,14 @@ function tests.lines_of_a_crontab()
 		local shown = {}
 		for i, one in ipairs(list) do shown[i] = one.name .. "|" .. one.times .. "|" .. (one.about or "") .. "|" .. tostring(one.holding.is_held) end
 		support.eq(table.concat(shown, "; "), "a 100% sure|5 1 * * *||true; b|@daily|above|false; c|1~5 2 * * *||false; d|@reboot||false; a|1 1 * * *||false; a|1 1 * * *||false")
-		for i = 3, 5 do support.eq(world.ask(function(told) return list[i].list_due({ from_unix_seconds = 0, to_unix_seconds = 1e9 }, told) end).is, "failed") end
+		for i = 3, 5 do support.eq(world.ask(function(told) return list[i].list_due({ from_unix_seconds = 0, to_unix_seconds = 1e9 }, told) end).discriminator, "failed") end
 		support.eq(list[1].list_runs, nil)
 		-- Of two that are the same, only the one that was asked for.
 		world.value(list[6].holding.hold)
 		world.value(list[1].holding.let_go)
 		support.eq(support.files.read_file(own.path .. "/tab"), "SHELL=/bin/sh\n5 1 * * * a 100\\% sure\n\n# above\n@daily b\n-1~5 2 * * * c\n@reboot d\nCRON_TZ=Nowhere\n1 1 * * * a\n#held# 1 1 * * * a\nnonsense\n")
 		own.write("tab", "1 1 * * * other\n")
-		support.eq(world.ask(list[2].holding.hold).is, "failed")
+		support.eq(world.ask(list[2].holding.hold).discriminator, "failed")
 	end, support.traceback)
 	world.close()
 	if not ok then error(why, 0) end
@@ -179,13 +179,13 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 	eq(tostring(list[1].noting_ends.is_noted) .. " " .. tostring(list[3].noting_ends), "false nil")
 
 	local shown = plan(list[1], true)
-	eq(#shown.changes .. " " .. #shown.losses .. " " .. #shown.unknowns .. " " .. shown.changes[1].is, "1 0 1 changes")
+	eq(#shown.changes .. " " .. #shown.losses .. " " .. #shown.unknowns .. " " .. shown.changes[1].discriminator, "1 0 1 changes")
 	eq(shown.changes[1].previous_value, "0 3 * * *   a 1\\%%b")
 	eq(shown.changes[1].new_value, "0 3 * * *   " .. report .. "a 1\\%%b")
 	eq(read("tab"), before)
 	world.value(shown.carry_out)
 	eq(read("tab"), "# above\n0 3 * * *   " .. report .. "a 1\\%%b\n#held# 0 4 * * * exec b\n-0 5 * * * c\n")
-	eq(world.ask(shown.carry_out).is, "failed")
+	eq(world.ask(shown.carry_out).discriminator, "failed")
 	local noted = world.value(tasks_of.list)[1]
 	eq(noted.name .. " " .. tostring(noted.noting_ends.is_noted), list[1].name .. " true")
 	eq(#plan(noted, true).changes, 0)
@@ -198,7 +198,7 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 	-- Held or let go since it was shown: it isn't the line that was shown any more.
 	local late = plan(noted, false)
 	world.value(noted.holding.hold)
-	eq(world.ask(late.carry_out).is, "failed")
+	eq(world.ask(late.carry_out).discriminator, "failed")
 	world.value(noted.holding.let_go)
 	for i = 1, 2 do world.value(plan(world.value(tasks_of.list)[i], false).carry_out) end
 	eq(read("tab"), before)
@@ -216,7 +216,7 @@ tests.noting_how_runs_end = in_a_world(function(world, eq)
 	local only_read = options("tab", true, false)
 	only_read.folder = { find_one = function(name, told)
 		return folder.find_one(name, function(result)
-			if result.is == "done" and result.value and result.value.is == "file" then result.value.file.replace = nil end
+			if result.discriminator == "done" and result.value and result.value.discriminator == "file" then result.value.file.replace = nil end
 			told(result)
 		end)
 	end }

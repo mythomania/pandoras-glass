@@ -60,7 +60,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 		local function go_on()
 			--: returns()
 			if is_over then return told(results.success("")) end
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			if packed_at < #packed then
 				local some = packed:sub(packed_at + 1, packed_at + M.PACKED_IN_A_ROW)
 				packed_at = packed_at + #some
@@ -78,7 +78,7 @@ function M.inflating(tools, file, from_byte, count_bytes, head, tail)
 			local count = math.min(PIECE, count_bytes and count_bytes - read or PIECE)
 			local function got(part)
 				--: is(part, results.Result(String))
-				if part.is ~= "done" then return told(part) end
+				if part.discriminator ~= "done" then return told(part) end
 				packed, packed_at, read = part.value, 0, read + #part.value
 				is_all = #part.value < count or read == count_bytes
 				if is_all then packed = packed .. tail end
@@ -132,7 +132,7 @@ function M.reader(tools, start, size)
 		end
 		local function go_on()
 			--: returns()
-			if steps.is_stopped() then return fail({ is = "stopped" }) end
+			if steps.is_stopped() then return fail({ discriminator = "stopped" }) end
 			-- Skips what precedes the range.
 			if at < from then
 				local skipped = math.min(from - at, #rest)
@@ -148,7 +148,7 @@ function M.reader(tools, start, size)
 			local own = stream or start()
 			stream = own
 			steps.set_current_operation(own.read(function(result)
-				if result.is ~= "done" then return fail(result) end
+				if result.discriminator ~= "done" then return fail(result) end
 				came = came + #result.value
 				if size and came > size then return fail(results.failed(("it's damaged: it unpacks to more than the expected %.0f bytes"):format(size))) end
 				if result.value == "" then

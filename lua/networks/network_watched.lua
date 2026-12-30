@@ -71,7 +71,7 @@ function kinds.NeedsPassword(watcher)
 		local kept = {} --: is(kept, List(network.NeedsPassword))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "needs password",
+			discriminator = "needs password",
 			is_first = value.is_first,
 			go_on = function(given, told)
 			local given_noted = watching.login.create_observed_value(given)
@@ -106,13 +106,13 @@ function kinds.Joined(watcher)
 	local function unwrap(value)
 		--: is(value, network.Joined)
 		--: returns(network.Joined)
-		if value.is == "joined" then return kinds.InIt(watcher).unwrap(value)
+		if value.discriminator == "joined" then return kinds.InIt(watcher).unwrap(value)
 		else return kinds.NeedsPassword(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, network.Joined)
 		--: returns(network.Joined)
-		if value.is == "joined" then return kinds.InIt(watcher).wrap(value)
+		if value.discriminator == "joined" then return kinds.InIt(watcher).wrap(value)
 		else return kinds.NeedsPassword(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -120,14 +120,14 @@ end
 function texts.Joined(value)
 	--: is(value, network.Joined)
 	--: returns(String)
-		if value.is == "joined" then return texts.InIt(value)
+		if value.discriminator == "joined" then return texts.InIt(value)
 		else return texts.NeedsPassword(value) end
 end
 function walks.Joined(value, visitor)
 	--: is(value, network.Joined)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "joined" then return
+		if value.discriminator == "joined" then return
 		else walks.NeedsPassword(value, visitor) end
 end
 

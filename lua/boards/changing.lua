@@ -36,14 +36,14 @@ function M.get_absolute_points(item)
 	--: is(item, Item)
 	--: returns(List(Point))
 	local what, place, out = item.content, item.rectangle, {} --: is(out, List(Point))
-	for i, one in ipairs((what.is == "line" or what.is == "stroke") and what.relative_points or {}) do out[i] = { x = place.x + one.x, y = place.y + one.y } end
+	for i, one in ipairs((what.discriminator == "line" or what.discriminator == "stroke") and what.relative_points or {}) do out[i] = { x = place.x + one.x, y = place.y + one.y } end
 	return out
 end
 
 function M.middle(item)
 	--: is(item, Item)
 	--: returns(Number, Number)
-	local points, place = item.content.is == "line" and M.get_absolute_points(item) or {}, item.rectangle
+	local points, place = item.content.discriminator == "line" and M.get_absolute_points(item) or {}, item.rectangle
 	local half = math.floor(#points / 2)
 	local middle, before = points[half + 1], #points % 2 == 0 and points[half] or nil
 	if not middle then return place.x + place.width / 2, place.y + place.height / 2 end
@@ -99,13 +99,13 @@ function M.reshaped(item, points, from, to)
 	--: returns(List(Edit))
 	local what, place, own = item.content, M.boxed(points)
 	local new = nil --: is(new, Optional(boards.ItemContent))
-	if what.is == "line" then new = { is = "line", relative_points = own, source_end = from or what.source_end, target_end = to or what.target_end, text = what.text, is_square = what.is_square }
-	elseif what.is == "stroke" then
+	if what.discriminator == "line" then new = { discriminator = "line", relative_points = own, source_end = from or what.source_end, target_end = to or what.target_end, text = what.text, is_square = what.is_square }
+	elseif what.discriminator == "stroke" then
 		place.turned_radians = item.rectangle.turned_radians
-		new = { is = "stroke", relative_points = own, is_free = what.is_free }
+		new = { discriminator = "stroke", relative_points = own, is_free = what.is_free }
 	else return {} end
 	if not new then return {} end
-	return { { is = "place", id = item.id, rectangle = place }, { is = "what", id = item.id, content = new } }
+	return { { discriminator = "place", id = item.id, rectangle = place }, { discriminator = "what", id = item.id, content = new } }
 end
 
 local function set_last(points, new)
@@ -126,7 +126,7 @@ function M.create_transform_edits(board, places)
 	end
 	for _, item in ipairs(board.items) do
 		local what, was, now = item.content, item.rectangle, places[item.id]
-		if what.is == "line" then
+		if what.discriminator == "line" then
 			local before, points = M.get_absolute_points(item), {} --: is(points, List(Point))
 			for i, one in ipairs(before) do points[i] = now and carried(one, was, now) or { x = one.x, y = one.y } end
 			local from_item, to_item = item_at(what.source_end.connected_item_id), item_at(what.target_end.connected_item_id)
@@ -152,7 +152,7 @@ function M.create_transform_edits(board, places)
 			if from_item then goes_along(from_item.rectangle, from_now) end
 			if to_item then goes_along(to_item.rectangle, to_now) end
 			if is_same and dx and dy and from == what.source_end and to == what.target_end then
-				out[#out + 1] = { is = "place", id = item.id, rectangle = { x = was.x + dx, y = was.y + dy, width = was.width, height = was.height, turned_radians = was.turned_radians } }
+				out[#out + 1] = { discriminator = "place", id = item.id, rectangle = { x = was.x + dx, y = was.y + dy, width = was.width, height = was.height, turned_radians = was.turned_radians } }
 				continue
 			end
 			-- With both ends its bends go along, as far as they moved together.
@@ -172,17 +172,17 @@ function M.create_transform_edits(board, places)
 			continue
 		end
 		if not now then continue end
-		out[#out + 1] = { is = "place", id = item.id, rectangle = now }
+		out[#out + 1] = { discriminator = "place", id = item.id, rectangle = now }
 		if now.width == was.width and now.height == was.height then continue end
 		local across, down = was.width > 0 and now.width / was.width or 1, was.height > 0 and now.height / was.height or 1
-		if what.is == "stroke" then
+		if what.discriminator == "stroke" then
 			local points = {} --: is(points, List(Point))
 			for i, one in ipairs(what.relative_points) do points[i] = { x = one.x * across, y = one.y * down } end
-			out[#out + 1] = { is = "what", id = item.id, content = { is = "stroke", relative_points = points, is_free = what.is_free } }
-		elseif what.is == "text" then
+			out[#out + 1] = { discriminator = "what", id = item.id, content = { discriminator = "stroke", relative_points = points, is_free = what.is_free } }
+		elseif what.discriminator == "text" then
 			local look, size = item.style, item.style.text_size
 			if size and not what.is_wrapped and boards.supports_feature(board, "text_size") then
-				out[#out + 1] = { is = "look", id = item.id, style = { color = look.color, fill = look.fill, line_width = look.line_width, opacity = look.opacity, text_size = size * down, dash = look.dash, align = look.align, is_rounded = look.is_rounded } }
+				out[#out + 1] = { discriminator = "look", id = item.id, style = { color = look.color, fill = look.fill, line_width = look.line_width, opacity = look.opacity, text_size = size * down, dash = look.dash, align = look.align, is_rounded = look.is_rounded } }
 			end
 		else continue end
 	end
@@ -196,20 +196,20 @@ function M.removed(board, ids)
 	for _, id in ipairs(ids) do gone[id] = true end
 	for _, item in ipairs(board.items) do
 		local what, frame = item.content, item.metadata.frame
-		if gone[item.id] then out[#out + 1] = { is = "remove", id = item.id } continue end
-		local line = what.is == "line" and what or nil
+		if gone[item.id] then out[#out + 1] = { discriminator = "remove", id = item.id } continue end
+		local line = what.discriminator == "line" and what or nil
 		if line then
 			local from, to = line.source_end, line.target_end
 			local lets_from, lets_to = from.connected_item_id ~= nil and gone[from.connected_item_id] == true, to.connected_item_id ~= nil and gone[to.connected_item_id] == true
 			if lets_from or lets_to then
-				if not boards.supports_feature(board, "free ends") then out[#out + 1] = { is = "remove", id = item.id } continue end
-				local new = { is = "line", relative_points = line.relative_points, source_end = lets_from and end_of(from, nil) or from, target_end = lets_to and end_of(to, nil) or to, text = line.text, is_square = line.is_square } --: is(new, Line)
-				out[#out + 1] = { is = "what", id = item.id, content = new }
+				if not boards.supports_feature(board, "free ends") then out[#out + 1] = { discriminator = "remove", id = item.id } continue end
+				local new = { discriminator = "line", relative_points = line.relative_points, source_end = lets_from and end_of(from, nil) or from, target_end = lets_to and end_of(to, nil) or to, text = line.text, is_square = line.is_square } --: is(new, Line)
+				out[#out + 1] = { discriminator = "what", id = item.id, content = new }
 			end
 		end
 		if frame and gone[frame] then
 			local own = item.metadata
-			out[#out + 1] = { is = "belongs", id = item.id, metadata = { groups = own.groups, frame = nil, link = own.link, is_locked = own.is_locked } }
+			out[#out + 1] = { discriminator = "belongs", id = item.id, metadata = { groups = own.groups, frame = nil, link = own.link, is_locked = own.is_locked } }
 		end
 	end
 	return out
@@ -224,7 +224,7 @@ function M.list_ids_with_descendants(board, ids)
 		--: returns()
 		if has[item.id] then return end
 		has[item.id], out[#out + 1] = true, item.id
-		local is_group = item.content.is == "group"
+		local is_group = item.content.discriminator == "group"
 		if is_group then frames[#frames + 1] = item end
 	end
 	local numbers, has_frames = boards.numbers(board), boards.supports_feature(board, "frames")
@@ -241,7 +241,7 @@ function M.list_ids_with_descendants(board, ids)
 		for _, item in ipairs(board.items) do
 			local own = item.rectangle
 			-- A line goes along with what it holds on to.
-			local is_inside = item.metadata.frame == frame.id or not has_frames and item.content.is ~= "line" and own.x >= around.x and own.y >= around.y and own.x + own.width <= around.x + around.width and own.y + own.height <= around.y + around.height
+			local is_inside = item.metadata.frame == frame.id or not has_frames and item.content.discriminator ~= "line" and own.x >= around.x and own.y >= around.y and own.x + own.width <= around.x + around.width and own.y + own.height <= around.y + around.height
 			if is_inside then add(item) end
 		end
 	end
@@ -254,7 +254,7 @@ function M.frame_at(board, place, places)
 	if not boards.supports_feature(board, "frames") then return nil end
 	local x, y, frame = place.x + place.width / 2, place.y + place.height / 2, nil --: is(frame, Optional(String))
 	for _, one in ipairs(board.items) do
-		local is_frame = one.content.is == "group"
+		local is_frame = one.content.discriminator == "group"
 		if not is_frame then continue end
 		local at = places and places[one.id] or one.rectangle
 		if x >= at.x and y >= at.y and x <= at.x + at.width and y <= at.y + at.height then frame = one.id end
@@ -269,14 +269,14 @@ function M.copies(board, ids, new_id, dx, dy)
 	for _, id in ipairs(ids) do copied[id] = new_id() end
 	for _, item in ipairs(board.items) do
 		local id, place, what, own, own_groups = copied[item.id], item.rectangle, item.content, item.metadata, {} --: is(own_groups, List(String))
-		local is_unknown = what.is == "unknown"
+		local is_unknown = what.discriminator == "unknown"
 		if not id or is_unknown then continue end
-		local line, new_what = what.is == "line" and what or nil, what --: is(new_what, boards.ItemContent)
+		local line, new_what = what.discriminator == "line" and what or nil, what --: is(new_what, boards.ItemContent)
 		if line then
 			local from, to = line.source_end.connected_item_id, line.target_end.connected_item_id
 			local new_from, new_to = from and copied[from], to and copied[to]
 			if (not new_from or not new_to) and not boards.supports_feature(board, "free ends") then continue end
-			local copy = { is = "line", relative_points = line.relative_points, source_end = end_of(line.source_end, new_from), target_end = end_of(line.target_end, new_to), text = line.text, is_square = line.is_square } --: is(copy, Line)
+			local copy = { discriminator = "line", relative_points = line.relative_points, source_end = end_of(line.source_end, new_from), target_end = end_of(line.target_end, new_to), text = line.text, is_square = line.is_square } --: is(copy, Line)
 			new_what = copy
 		end
 		for _, group in ipairs(own.groups) do
@@ -284,7 +284,7 @@ function M.copies(board, ids, new_id, dx, dy)
 			groups[group] = known
 			own_groups[#own_groups + 1] = known
 		end
-		out[#out + 1] = { is = "add", above_item_id = nil, item = { id = id, rectangle = { x = place.x + dx, y = place.y + dy, width = place.width, height = place.height, turned_radians = place.turned_radians }, style = item.style, content = new_what,
+		out[#out + 1] = { discriminator = "add", above_item_id = nil, item = { id = id, rectangle = { x = place.x + dx, y = place.y + dy, width = place.width, height = place.height, turned_radians = place.turned_radians }, style = item.style, content = new_what,
 			metadata = { groups = own_groups, frame = own.frame and (copied[own.frame] or own.frame), link = own.link, is_locked = own.is_locked } } }
 		new[#new + 1] = id
 	end
@@ -297,7 +297,7 @@ function M.line(id, from, to, look, text)
 	local start, stop = boards.get_line_endpoints(from.rectangle, to.rectangle)
 	local place, points = M.boxed({ start, stop })
 	return { id = id, rectangle = place, style = look, metadata = { groups = {}, frame = nil, link = nil, is_locked = false },
-		content = { is = "line", relative_points = points, source_end = { connected_item_id = from.id, has_arrow = false, is_aimed = true }, target_end = { connected_item_id = to.id, has_arrow = true, is_aimed = true }, text = text, is_square = false } }
+		content = { discriminator = "line", relative_points = points, source_end = { connected_item_id = from.id, has_arrow = false, is_aimed = true }, target_end = { connected_item_id = to.id, has_arrow = true, is_aimed = true }, text = text, is_square = false } }
 end
 
 return M

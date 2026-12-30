@@ -58,7 +58,7 @@ local function new(tools, document, o)
 	--: is(image, viewings.ReadPicture)
 	local viewing = viewings.new({ fonts = page_fonts.of_lists(function(families) return style_of(families[1] or GENERAL).fonts end), math_families = { FORMULAS }, get_document_style = look, is_dark = function() return false end, image = image, is_clear = true,
 		colored = function() return nil end, instead = function() return nil end, follow = function() end, get_text_halo = halo })
-	viewing:set_source({ is = "document", document = document }, false)
+	viewing:set_source({ discriminator = "document", document = document }, false)
 	local around = o.size * AROUND
 	local fitted = { measure_intrinsic_widths = function() return 0, 600 end, place_children = function(children, room)
 		--: is(children, elements.Items); is(room, elements.AvailableSpace)
@@ -94,9 +94,9 @@ local function new(tools, document, o)
 	local function make()
 		--: returns(elements.Element)
 		local pieces = {} --: is(pieces, List(elements.Element))
-		for i, draw in ipairs(draws) do pieces[i] = { kind = "drawing", key = "piece " .. i, w = 0, h = 0, draw = draw, args = {} } end
+		for i, draw in ipairs(draws) do pieces[i] = { discriminator = "drawing", key = "piece " .. i, w = 0, h = 0, draw = draw, args = {} } end
 		-- Drawings right in a group aren't cut off by it.
-		return { kind = "group", key = "preview", arrange = whole, clip = { border = 0, corner_radius = o.get_theme().corner_radii_px.control * 0.5 }, children = { { kind = "group", key = "pieces", arrange = fitted, children = pieces } } }
+		return { discriminator = "group", key = "preview", arrange = whole, clip = { border = 0, corner_radius = o.get_theme().corner_radii_px.control * 0.5 }, children = { { discriminator = "group", key = "pieces", arrange = fitted, children = pieces } } }
 	end
 	return setmetatable({ bar = bars.new(), has_fixed_size = true, make = make }, Preview)
 end

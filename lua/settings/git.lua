@@ -61,8 +61,8 @@ return function(options)
 		--: returns(Optional(settings.Value))
 		local first = all[1]
 		if not first then return nil end
-		if #all == 1 then return { is = "text", text = first } end
-		return { is = "texts", texts = all }
+		if #all == 1 then return { discriminator = "text", text = first } end
+		return { discriminator = "texts", texts = all }
 	end
 	local function find_all(all, scope, name)
 		--: is(all, List(Entry))
@@ -77,10 +77,10 @@ return function(options)
 	local function written(value)
 		--: is(value, settings.Value)
 		--: returns(List(String))
-		if value.is == "texts" then return value.texts
-		elseif value.is == "text" then return { value.text }
-		elseif value.is == "yes or no" then return { value.yes and "true" or "false" }
-		elseif value.is == "number" then return { ("%.17g"):format(value.number) }
+		if value.discriminator == "texts" then return value.texts
+		elseif value.discriminator == "text" then return { value.text }
+		elseif value.discriminator == "yes or no" then return { value.yes and "true" or "false" }
+		elseif value.discriminator == "number" then return { ("%.17g"):format(value.number) }
 		else return { value.written } end
 	end
 
@@ -132,7 +132,7 @@ return function(options)
 							if not text then return told_(told_of(level, all)) end
 							local call = at == 1 and git.config.call({ level.option(), git.config.replace_all(), git.config.text(called), git.config.raw(text) }) or git.config.call({ level.option(), git.config.add(called, text) })
 							running.run(runner, steps, call, function(trouble)
-								if at > 1 and trouble.is == "failed" then return told_(results.failed(("only the first %d were set: %s"):format(at - 1, trouble.error_message))) end
+								if at > 1 and trouble.discriminator == "failed" then return told_(results.failed(("only the first %d were set: %s"):format(at - 1, trouble.error_message))) end
 								told_(trouble)
 							end, function() next_text() end)
 						end
@@ -141,7 +141,7 @@ return function(options)
 				end, told)
 			end
 		end
-		return { name = called, about = nil, allowed = { is = "anything" }, find_state = function(told)
+		return { name = called, about = nil, allowed = { discriminator = "anything" }, find_state = function(told)
 			--: is(told, results.ResultCallback(settings.State))
 			return running.queued(runner, function(steps, told_)
 				read(steps, told_, function(all)
@@ -162,7 +162,7 @@ return function(options)
 					for _, one in ipairs(all) do if one.name == name then everywhere[#everywhere + 1] = one.content end end
 					local in_effect = nil
 					--: is(in_effect, Optional(settings.Value))
-					if is_several then in_effect = value_of(everywhere) elseif last then in_effect = { is = "text", text = last } end
+					if is_several then in_effect = value_of(everywhere) elseif last then in_effect = { discriminator = "text", text = last } end
 					local state = { in_effect = in_effect, default = nil, places = own, comes_from = first, waits_for = nil } --: is(state, settings.State)
 					told_(results.success(state))
 				end)

@@ -81,7 +81,7 @@ local function open(inside, kind, own)
 			cursor = part == "rim" and "grab" or part == "inside" and "default" or "pointer"
 			if is_out then return nil end
 			is_out = true
-			return { type = "pointer_leave" }
+			return { discriminator = "pointer_leave" }
 		end
 		is_out, cursor = false, nil
 		if is_seen_through(part) then e.x, e.y = content_at(e.x, e.y) end
@@ -131,29 +131,29 @@ local function open(inside, kind, own)
 
 	local overlay = { uses_pointer = true, on_unhandled_key = function() return false end, cursor = function(wanted) return cursor or wanted end, event = function(e)
 		--: is(e, windows.Event)
-		if e.type == "key" then
+		if e.discriminator == "key" then
 			if not lenses.is_closed_by(e, win) then return e end
 			close()
 			return nil
-		elseif e.type == "pointer_move" then
+		elseif e.discriminator == "pointer_move" then
 			if e.popup then return e end
 			return move(e)
-		elseif e.type == "pointer_button" then
+		elseif e.discriminator == "pointer_button" then
 			if e.popup then return e end
 			return button(e)
-		elseif e.type == "scroll" then
+		elseif e.discriminator == "scroll" then
 			if e.popup then return e end
 			return scroll(e)
-		elseif e.type == "drag" then
+		elseif e.discriminator == "drag" then
 			if not e.popup and e.drag_phase ~= "leave" and kind.clicks == "shown" and lens:part_at(e.x / win.scale, e.y / win.scale) == "inside" then e.x, e.y = content_at(e.x, e.y) end
 			return e
-		elseif e.type == "pointer_leave" then
+		elseif e.discriminator == "pointer_leave" then
 			if e.popup then return e end
 			from_x, held, cursor = nil, 0, nil
 			lens:hold(false)
 			if is_out then return nil end
 			return e
-		elseif e.type == "resize" then
+		elseif e.discriminator == "resize" then
 			local w, h = size()
 			lens:move(min(w, lens.x), min(h, lens.y))
 			return e

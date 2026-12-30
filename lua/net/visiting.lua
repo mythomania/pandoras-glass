@@ -155,17 +155,17 @@ return function(options)
 				if is_over then return end
 				local go_on = next_
 				if go_on then return go_on() end
-				if ending.is == "whole" then return finish(nil) end
-				if ending.is == "odd" then return finish(results.failed("the answer isn't HTTP: " .. ending.error_message)) end
-				if ending.is == "cut" and method ~= "GET" and method ~= "HEAD" then return finish({ is = "unclear", error_message = ending.error_message }) end
-				finish({ is = "not now", error_message = ending.error_message })
+				if ending.discriminator == "whole" then return finish(nil) end
+				if ending.discriminator == "odd" then return finish(results.failed("the answer isn't HTTP: " .. ending.error_message)) end
+				if ending.discriminator == "cut" and method ~= "GET" and method ~= "HEAD" then return finish({ discriminator = "unclear", error_message = ending.error_message }) end
+				finish({ discriminator = "not now", error_message = ending.error_message })
 			end })
 		end
 		go(request.method, request.address, request.body, 1)
 		return { cancel = function()
 			local own = stop
 			if own then own() end
-			tools.schedule(function() finish({ is = "stopped" }) end, tools.now_ms())
+			tools.schedule(function() finish({ discriminator = "stopped" }) end, tools.now_ms())
 		end }
 	end
 	local visitor = { ask = ask, fetch = function(address, most_bytes, told)
@@ -184,7 +184,7 @@ return function(options)
 			from, kind = at, head.headers["content-type"] or ""
 			if head.status < 200 or head.status > 299 then
 				local after = http.after_ms(head.headers, tools.unix_time())
-				problem = (head.status == 429 or head.status == 503) and { is = "not now", error_message = head.reason, again_in_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
+				problem = (head.status == 429 or head.status == 503) and { discriminator = "not now", error_message = head.reason, again_in_ms = after } or results.failed(("%d %s"):format(head.status, head.reason))
 			end
 		end, body = function(bytes)
 			heard_ms = tools.now_ms()

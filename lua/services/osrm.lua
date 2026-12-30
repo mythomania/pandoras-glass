@@ -18,7 +18,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -60,7 +60,7 @@ function M.write_List_of_number(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_number(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_number(value)
 	--: is(value, Optional(Json))
@@ -82,7 +82,7 @@ function M.write_List_of_List_of_number(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_List_of_number(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_List_of_number(value)
 	--: is(value, Optional(Json))
@@ -104,7 +104,7 @@ function M.write_Route_gives_routes_item_geometry(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.coordinates = M.write_List_of_List_of_number(value.coordinates)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Route_gives_routes_item_geometry(value)
 	--: is(value, Optional(Json))
@@ -124,7 +124,7 @@ function M.write_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
 	fields.location = M.write_List_of_number(value.location)
 	local v2 = value.type
 	if v2 ~= nil then fields.type = M.write_text(v2) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Route_gives_routes_item_legs_item_steps_item_maneuver(value)
 	--: is(value, Optional(Json))
@@ -148,7 +148,7 @@ function M.write_Route_gives_routes_item_legs_item_steps_item(value)
 	fields.maneuver = M.write_Route_gives_routes_item_legs_item_steps_item_maneuver(value.maneuver)
 	local v4 = value.name
 	if v4 ~= nil then fields.name = M.write_text(v4) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Route_gives_routes_item_legs_item_steps_item(value)
 	--: is(value, Optional(Json))
@@ -172,7 +172,7 @@ function M.write_List_of_Route_gives_routes_item_legs_item_steps_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item_legs_item_steps_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Route_gives_routes_item_legs_item_steps_item(value)
 	--: is(value, Optional(Json))
@@ -194,7 +194,7 @@ function M.write_Route_gives_routes_item_legs_item(value)
 	local fields = {}
 	--: is(fields, schema.Fields)
 	fields.steps = M.write_List_of_Route_gives_routes_item_legs_item_steps_item(value.steps)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Route_gives_routes_item_legs_item(value)
 	--: is(value, Optional(Json))
@@ -212,7 +212,7 @@ function M.write_List_of_Route_gives_routes_item_legs_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item_legs_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Route_gives_routes_item_legs_item(value)
 	--: is(value, Optional(Json))
@@ -237,7 +237,7 @@ function M.write_Route_gives_routes_item(value)
 	fields.duration = M.write_number(value.duration)
 	fields.geometry = M.write_Route_gives_routes_item_geometry(value.geometry)
 	fields.legs = M.write_List_of_Route_gives_routes_item_legs_item(value.legs)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Route_gives_routes_item(value)
 	--: is(value, Optional(Json))
@@ -261,7 +261,7 @@ function M.write_List_of_Route_gives_routes_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Route_gives_routes_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Route_gives_routes_item(value)
 	--: is(value, Optional(Json))
@@ -287,7 +287,7 @@ function M.write_Route_gives(value)
 	if v2 ~= nil then fields.message = M.write_text(v2) end
 	local v3 = value.routes
 	if v3 ~= nil then fields.routes = M.write_List_of_Route_gives_routes_item(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Route_gives(value)
 	--: is(value, Optional(Json))
@@ -322,7 +322,7 @@ function M.route(connection, arguments, done, hearing)
 	local v6 = arguments.alternatives
 	if v6 ~= nil then own.alternatives = M.write_boolean(v6) end
 	return connection.call("route", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_Route_gives(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_Route_gives(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

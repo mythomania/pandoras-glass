@@ -153,7 +153,7 @@ return function(options)
 			local trouble = begin()
 			if trouble then tell(results.failed(trouble)) end
 		end, tools.now_ms())
-		return { cancel = function() tell({ is = "unclear", error_message = "it was asked to end, and may still do so" }) end }
+		return { cancel = function() tell({ discriminator = "unclear", error_message = "it was asked to end, and may still do so" }) end }
 	end
 
 	local function kilobytes(text, key)
@@ -211,7 +211,7 @@ return function(options)
 				stop_all(known, steps, function(why)
 					if steps.is_stopped() then
 						go_on_all(known)
-						return told({ is = "stopped" })
+						return told({ discriminator = "stopped" })
 					end
 					if why then
 						go_on_all(known)
@@ -303,7 +303,7 @@ return function(options)
 			if is_over then return end
 			is_over = true
 			tools.schedule(go_on, nil)
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end }
 end

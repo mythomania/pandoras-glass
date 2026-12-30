@@ -68,9 +68,9 @@ local function folder_below(outer, names)
 			local name = names[i]
 			if not name then return use(at) end
 			steps.set_current_operation(at.find_one(name, function(found)
-				if found.is ~= "done" then return fail(found) end
+				if found.discriminator ~= "done" then return fail(found) end
 				local there = found.value
-				if not there or there.is ~= "folder" then return fail(results.failed("“" .. name .. "” isn't there anymore.")) end
+				if not there or there.discriminator ~= "folder" then return fail(results.failed("“" .. name .. "” isn't there anymore.")) end
 				go(there, i + 1)
 			end))
 		end

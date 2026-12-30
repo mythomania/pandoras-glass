@@ -22,9 +22,9 @@ local page = require("pages.page")
 local page_watched = require("pages.page_watched")
 
 --: Place = OneOf("Answer.values", "Attachment.read", "Chat.send_text", "File.read", "File.read_part", "File.replace", "Mail.subject", "MailContent.html", "MailContent.text", "Message.edit", "Message.reply", "Message.text", "NewAttachment.content", "NewFile.content", "NewFile.text", "NewFileWriting.write", "NewMail.html", "NewMail.subject", "NewMail.text", "NewPerson.notes", "Page.text", "Person.notes", "PersonChanges.notes", "Picture.content", "Quoted.text", "SentFile.read", "Text.text", "TextContains.text", "TextEquals.text", "UnreadText.read", "Writing.write")
---: Page = { is = "page", page = page_watched.Page }
---: Mail = { is = "mail", mail = mail_watched.Mail }
---: Message = { is = "message", chat_name = String, message = chat_watched.Message }
+--: Page = { discriminator = "page", page = page_watched.Page }
+--: Mail = { discriminator = "mail", mail = mail_watched.Mail }
+--: Message = { discriminator = "message", chat_name = String, message = chat_watched.Message }
 --: Thing = OneOf(Page, things.Game, Mail, Message, things.File)
 --: NewMark = { thing = Thing, properties = List(property_watched.Property) }
 --: Mark = { properties = List(property_watched.Property), open = Function({ results.ResultCallback(things.Thing) }, { results.Operation }), change = Function({ List(property.Property), results.ResultCallback(things.Mark) }, { results.Operation }), take_out = Function({ results.ResultCallback(results.NoValue) }, { results.Operation }) }
@@ -217,19 +217,19 @@ function kinds.Page(watcher)
 	local function create_observed_value(value)
 		--: is(value, things.Page)
 		--: returns(Page)
-		local own = { is = "page", page = kind_page_Page(watcher).create_observed_value(value.page) } --: is(own, Page)
+		local own = { discriminator = "page", page = kind_page_Page(watcher).create_observed_value(value.page) } --: is(own, Page)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, things.Page)
 		--: returns(things.Page)
-		return { is = "page", page = kind_page_Page(watcher).unwrap(value.page) }
+		return { discriminator = "page", page = kind_page_Page(watcher).unwrap(value.page) }
 	end
 	local function wrap(value)
 		--: is(value, things.Page)
 		--: returns(things.Page)
 		return {
-			is = "page",
+			discriminator = "page",
 			page = kind_page_Page(watcher).wrap(value.page),
 		}
 	end
@@ -253,13 +253,13 @@ function kinds.Game(watcher)
 	local function unwrap(value)
 		--: is(value, things.Game)
 		--: returns(things.Game)
-		return { is = "game", library_name = value.library_name, game = kind_game_Entry(watcher).unwrap(value.game) }
+		return { discriminator = "game", library_name = value.library_name, game = kind_game_Entry(watcher).unwrap(value.game) }
 	end
 	local function wrap(value)
 		--: is(value, things.Game)
 		--: returns(things.Game)
 		return {
-			is = "game",
+			discriminator = "game",
 			library_name = value.library_name,
 			game = kind_game_Entry(watcher).wrap(value.game),
 		}
@@ -284,19 +284,19 @@ function kinds.Mail(watcher)
 	local function create_observed_value(value)
 		--: is(value, things.Mail)
 		--: returns(Mail)
-		local own = { is = "mail", mail = kind_mail_Mail(watcher).create_observed_value(value.mail) } --: is(own, Mail)
+		local own = { discriminator = "mail", mail = kind_mail_Mail(watcher).create_observed_value(value.mail) } --: is(own, Mail)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, things.Mail)
 		--: returns(things.Mail)
-		return { is = "mail", mail = kind_mail_Mail(watcher).unwrap(value.mail) }
+		return { discriminator = "mail", mail = kind_mail_Mail(watcher).unwrap(value.mail) }
 	end
 	local function wrap(value)
 		--: is(value, things.Mail)
 		--: returns(things.Mail)
 		return {
-			is = "mail",
+			discriminator = "mail",
 			mail = kind_mail_Mail(watcher).wrap(value.mail),
 		}
 	end
@@ -320,19 +320,19 @@ function kinds.Message(watcher)
 	local function create_observed_value(value)
 		--: is(value, things.Message)
 		--: returns(Message)
-		local own = { is = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).create_observed_value(value.message) } --: is(own, Message)
+		local own = { discriminator = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).create_observed_value(value.message) } --: is(own, Message)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, things.Message)
 		--: returns(things.Message)
-		return { is = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).unwrap(value.message) }
+		return { discriminator = "message", chat_name = value.chat_name, message = kind_chat_Message(watcher).unwrap(value.message) }
 	end
 	local function wrap(value)
 		--: is(value, things.Message)
 		--: returns(things.Message)
 		return {
-			is = "message",
+			discriminator = "message",
 			chat_name = value.chat_name,
 			message = kind_chat_Message(watcher).wrap(value.message),
 		}
@@ -357,13 +357,13 @@ function kinds.File(watcher)
 	local function unwrap(value)
 		--: is(value, things.File)
 		--: returns(things.File)
-		return { is = "file", folder_names = value.folder_names, file = kind_folder_PlacedFile(watcher).unwrap(value.file) }
+		return { discriminator = "file", folder_names = value.folder_names, file = kind_folder_PlacedFile(watcher).unwrap(value.file) }
 	end
 	local function wrap(value)
 		--: is(value, things.File)
 		--: returns(things.File)
 		return {
-			is = "file",
+			discriminator = "file",
 			folder_names = value.folder_names,
 			file = kind_folder_PlacedFile(watcher).wrap(value.file),
 		}
@@ -388,28 +388,28 @@ function kinds.Thing(watcher)
 	local function create_observed_value(value)
 		--: is(value, things.Thing)
 		--: returns(Thing)
-		if value.is == "page" then return kinds.Page(watcher).create_observed_value(value)
-		elseif value.is == "game" then return kinds.Game(watcher).create_observed_value(value)
-		elseif value.is == "mail" then return kinds.Mail(watcher).create_observed_value(value)
-		elseif value.is == "message" then return kinds.Message(watcher).create_observed_value(value)
+		if value.discriminator == "page" then return kinds.Page(watcher).create_observed_value(value)
+		elseif value.discriminator == "game" then return kinds.Game(watcher).create_observed_value(value)
+		elseif value.discriminator == "mail" then return kinds.Mail(watcher).create_observed_value(value)
+		elseif value.discriminator == "message" then return kinds.Message(watcher).create_observed_value(value)
 		else return kinds.File(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, things.Thing)
 		--: returns(things.Thing)
-		if value.is == "page" then return kinds.Page(watcher).unwrap(value)
-		elseif value.is == "game" then return kinds.Game(watcher).unwrap(value)
-		elseif value.is == "mail" then return kinds.Mail(watcher).unwrap(value)
-		elseif value.is == "message" then return kinds.Message(watcher).unwrap(value)
+		if value.discriminator == "page" then return kinds.Page(watcher).unwrap(value)
+		elseif value.discriminator == "game" then return kinds.Game(watcher).unwrap(value)
+		elseif value.discriminator == "mail" then return kinds.Mail(watcher).unwrap(value)
+		elseif value.discriminator == "message" then return kinds.Message(watcher).unwrap(value)
 		else return kinds.File(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, things.Thing)
 		--: returns(things.Thing)
-		if value.is == "page" then return kinds.Page(watcher).wrap(value)
-		elseif value.is == "game" then return kinds.Game(watcher).wrap(value)
-		elseif value.is == "mail" then return kinds.Mail(watcher).wrap(value)
-		elseif value.is == "message" then return kinds.Message(watcher).wrap(value)
+		if value.discriminator == "page" then return kinds.Page(watcher).wrap(value)
+		elseif value.discriminator == "game" then return kinds.Game(watcher).wrap(value)
+		elseif value.discriminator == "mail" then return kinds.Mail(watcher).wrap(value)
+		elseif value.discriminator == "message" then return kinds.Message(watcher).wrap(value)
 		else return kinds.File(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -417,20 +417,20 @@ end
 function texts.Thing(value)
 	--: is(value, Thing)
 	--: returns(String)
-		if value.is == "page" then return texts.Page(value)
-		elseif value.is == "game" then return texts.Game(value)
-		elseif value.is == "mail" then return texts.Mail(value)
-		elseif value.is == "message" then return texts.Message(value)
+		if value.discriminator == "page" then return texts.Page(value)
+		elseif value.discriminator == "game" then return texts.Game(value)
+		elseif value.discriminator == "mail" then return texts.Mail(value)
+		elseif value.discriminator == "message" then return texts.Message(value)
 		else return texts.File(value) end
 end
 function walks.Thing(value, visitor)
 	--: is(value, Thing)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "page" then walks.Page(value, visitor)
-		elseif value.is == "game" then walks.Game(value, visitor)
-		elseif value.is == "mail" then walks.Mail(value, visitor)
-		elseif value.is == "message" then walks.Message(value, visitor)
+		if value.discriminator == "page" then walks.Page(value, visitor)
+		elseif value.discriminator == "game" then walks.Game(value, visitor)
+		elseif value.discriminator == "mail" then walks.Mail(value, visitor)
+		elseif value.discriminator == "message" then walks.Message(value, visitor)
 		else walks.File(value, visitor) end
 end
 

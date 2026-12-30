@@ -60,7 +60,7 @@ function M.part_of(kind, take, give)
 		return kind.note(own)
 	end, find = function(note, told)
 		--: is(told, results.ResultCallback(T))
-		return kind.find(note, function(result) if result.is == "done" then told(results.success(give(result.value))) else told(result) end end)
+		return kind.find(note, function(result) if result.discriminator == "done" then told(results.success(give(result.value))) else told(result) end end)
 	end }
 end
 

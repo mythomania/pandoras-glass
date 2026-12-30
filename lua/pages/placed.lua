@@ -11,14 +11,14 @@ local M = {}
 --: local Element = tree.Element
 --: local Length = values.Length
 -- number: which text of the page it is (pages.boxes); 0: none that belongs to the document, such as the number of a list.
---: LinesIn = { is = "lines", laid = inline.Laid, number = Number, atoms = Map(inline.AtomBit, Placed) }
+--: LinesIn = { discriminator = "lines", laid = inline.Laid, number = Number, atoms = Map(inline.AtomBit, Placed) }
 -- kind, element, label: pages.boxes'.
---: Thing = { is = "thing", kind = OneOf("picture", "formula", "check", "nothing"), element = Element, label = String }
+--: Thing = { discriminator = "thing", kind = OneOf("picture", "formula", "check", "nothing"), element = Element, label = String }
 -- What stands before a list item, with y at the baseline.
---: Symbol = { is = "symbol", name = String }
+--: Symbol = { discriminator = "symbol", name = String }
 -- Lines of a table whose borders are one with those of its cells.
 --: Line = { x = Number, y = Number, w = Number, h = Number, edge = Edge, color = Number, is_across = Boolean }
---: Rules = { is = "rules", lines = List(Line) }
+--: Rules = { discriminator = "rules", lines = List(Line) }
 --: Content = OneOf(LinesIn, Thing, Symbol, Rules)
 -- x, y: from the corner of what it is in. style: whose border, background and shadows are drawn around it; nil: none. fills: colors behind all of it. content_x, content_y: where content begins, from its corner. has_top, has_bottom: whether it really begins and ends here, or goes on.
 -- is_cut: nothing in it is shown outside of its border. first, last: the baselines of its first and last line. element: whose box it is.

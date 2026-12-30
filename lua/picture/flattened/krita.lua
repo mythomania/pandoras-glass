@@ -119,7 +119,7 @@ function M.read_facts(texts)
 	local function add_property(name, text)
 		--: is(name, String); is(text, Optional(String))
 		--: returns()
-		if text and text ~= "" then facts.properties[#facts.properties + 1] = { is = "text", name = name, text = text } end
+		if text and text ~= "" then facts.properties[#facts.properties + 1] = { discriminator = "text", name = name, text = text } end
 	end
 	local main = texts["maindoc.xml"]
 	local doc, why = nil, nil --: is(doc, Optional(Element)); is(why, Optional(String))

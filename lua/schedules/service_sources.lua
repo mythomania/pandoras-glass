@@ -87,12 +87,12 @@ function M.of_services(services)
 		--: is(service, schedules.Service); is(done, Function({ Seen }, {}))
 		--: returns()
 		service.find_state(function(found)
-			local state = found.is == "done" and found.value or nil
+			local state = found.discriminator == "done" and found.value or nil
 			local seen = { service = service, phase = state and state.is_now or nil, since_unix_seconds = state and state.since_unix_seconds or nil, starts = nil } --: is(seen, Seen)
 			local at_start = service.at_start
 			if not at_start then return done(seen) end
 			at_start.find_whether(function(whether)
-				if whether.is == "done" then seen.starts = whether.value else end
+				if whether.discriminator == "done" then seen.starts = whether.value else end
 				done(seen)
 			end)
 		end)
@@ -141,7 +141,7 @@ function M.of_services(services)
 		local is_over, steps = false, results.create_operation_sequence()
 		steps.set_current_operation(services.list(function(listed)
 			if is_over then return end
-			if listed.is ~= "done" then
+			if listed.discriminator ~= "done" then
 				is_over = true
 				return told(listed)
 			end
@@ -183,7 +183,7 @@ function M.of_services(services)
 			if is_over then return end
 			is_over = true
 			steps.operation.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, follow = function(follower)
 		--: is(follower, results.Follower(Seens))

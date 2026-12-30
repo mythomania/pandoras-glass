@@ -277,19 +277,19 @@ local function put(paint, place)
 	--: is(place, Place)
 	--: returns(Optional(paints.Paint), Optional(Affine))
 	local snap = place.snap
-	if paint.kind == "steps" and snap then
+	if paint.discriminator == "steps" and snap then
 		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
-		local there = { kind = "steps", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x,
+		local there = { discriminator = "steps", image_pyramid = paint.image_pyramid, number = paint.number, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x,
 			h = round((snap.oy + paint.y + paint.h) * k) - y, visible_source_box = paint.visible_source_box, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	elseif paint.kind == "planes" and snap then
+	elseif paint.discriminator == "planes" and snap then
 		local k, x, y = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale)
-		local there = { kind = "planes", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
+		local there = { discriminator = "planes", planes = paint.planes, next_planes = paint.next_planes, x = x, y = y, w = round((snap.ox + paint.x + paint.w) * k) - x, h = round((snap.oy + paint.y + paint.h) * k) - y,
 			scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
-	elseif paint.kind == "picture" and snap then
+	elseif paint.discriminator == "picture" and snap then
 		-- Whole pixels, so that a picture in its original size isn't resampled.
 		local k, x, y, w, h = snap.scale, round((snap.ox + paint.x) * snap.scale), round((snap.oy + paint.y) * snap.scale), 0, 0
 		if paint.tiled and not paint.nine_slice_insets then
@@ -303,7 +303,7 @@ local function put(paint, place)
 			--: is(wide, List(Number))
 			for i, v in ipairs(sides) do wide[i] = edge(v * k) end
 		end
-		local there = { kind = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = wide, scaling = paint.scaling }
+		local there = { discriminator = "picture", image = paint.image, x = x, y = y, w = w, h = h, tiled = paint.tiled, nine_slice_insets = paint.nine_slice_insets, nine_slice_border_widths = wide, scaling = paint.scaling }
 		--: is(there, paints.Paint)
 		return there, { a = 1, b = 0, c = 0, d = 1, e = 0, f = 0 }
 	end

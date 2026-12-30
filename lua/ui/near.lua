@@ -101,9 +101,9 @@ function M.open(o)
 		wants.w, wants.h = min(max(w, wide), most_w or math.huge), min(h, most_h or math.huge)
 		return held.w or room.w, room.h or h
 	end } --: is(cut, elements.LayoutManager)
-	local inner = { kind = "group", arrange = cut, clip = { border = 0, corner_radius = 0 }, children = { elements.create_part("near", o.root) } } --: is(inner, elements.Element)
+	local inner = { discriminator = "group", arrange = cut, clip = { border = 0, corner_radius = 0 }, children = { elements.create_part("near", o.root) } } --: is(inner, elements.Element)
 	local ui = tree.new({ opens = false, person = o.person, kept = o.ui_state, w = ROOM, h = ROOM, scale = win.scale,
-		root = function() return { kind = "group", arrange = arrange, children = { inner } } end })
+		root = function() return { discriminator = "group", arrange = arrange, children = { inner } } end })
 	ui:update()
 	local popup, why = win:open_popup(whole_place(o.placement, wants.w * win.scale, wants.h * win.scale, 0))
 	if not popup then
@@ -126,9 +126,9 @@ function Near:event(e)
 	--: is(e, windows.Event)
 	--: returns(Boolean)
 	local popup, input, tell = self.popup, self.input, self.o.pointer
-	if self.is_closed or e.type == "key" or e.type == "key_up" or e.type == "modifier" or e.type == "ime" or e.type == "close" or e.type == "focus" or e.type == "decoration" then return false end
+	if self.is_closed or e.discriminator == "key" or e.discriminator == "key_up" or e.discriminator == "modifier" or e.discriminator == "ime" or e.discriminator == "close" or e.discriminator == "focus" or e.discriminator == "decoration" then return false end
 	-- Drags and touches are handled elsewhere, wherever they are.
-	if e.type == "drag" or e.type == "touch_down" or e.type == "touch_move" or e.type == "touch_up" or e.type == "touch_cancel" then return false end
+	if e.discriminator == "drag" or e.discriminator == "touch_down" or e.discriminator == "touch_move" or e.discriminator == "touch_up" or e.discriminator == "touch_cancel" then return false end
 	if e.popup ~= popup then return false end
 	local left, top = popup:get_position()
 	local function told(what, x, y)
@@ -136,9 +136,9 @@ function Near:event(e)
 		--: returns(Boolean)
 		return tell ~= nil and tell(what, (left + x) / self.win.scale, (top + y) / self.win.scale, e)
 	end
-	if e.type == "popup_done" then self.is_closed = true
-	elseif e.type == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
-	elseif e.type == "pointer_move" then
+	if e.discriminator == "popup_done" then self.is_closed = true
+	elseif e.discriminator == "resize" then self.ui:resize(popup.w / popup.scale, popup.h / popup.scale, popup.scale)
+	elseif e.discriminator == "pointer_move" then
 		local is_new = not self.is_inside
 		self.is_inside = true
 		if is_new then told("enter", e.x, e.y) end
@@ -146,16 +146,16 @@ function Near:event(e)
 			input:move(e.x / popup.scale, e.y / popup.scale)
 			show_cursor(self)
 		end
-	elseif e.type == "pointer_leave" then
+	elseif e.discriminator == "pointer_leave" then
 		self.is_inside = false
 		told("leave", 0, 0)
 		input:leave()
-	elseif e.type == "pointer_button" then
+	elseif e.discriminator == "pointer_button" then
 		if told(e.is_pressed and "press" or "release", e.x, e.y) then return true end
 		local x, y, name = e.x / popup.scale, e.y / popup.scale, BUTTONS[e.button]
 		local how = { device = "mouse", shift = e.shift, ctrl = e.ctrl, alt = e.alt, time = e.time } --: is(how, inputs.How)
 		if name and e.is_pressed then input:down(x, y, name, how) elseif name then input:up(x, y, name) end
-	elseif e.type == "scroll" then
+	elseif e.discriminator == "scroll" then
 		input:wheel(e.x / popup.scale, e.y / popup.scale, e.steps_y and e.steps_y * STEP or e.dy / popup.scale, e.steps_x and e.steps_x * STEP or e.dx / popup.scale)
 	else return true end
 	return true

@@ -9,9 +9,9 @@ local days_watched = require("times.days_watched")
 --: Task = { key = String, title = watching.Content, notes = watching.Content, due = Optional(task.DueDateOrTime), priority = Optional(task.Priority), labels = List(String), is_done = Boolean, done_at_unix_seconds = Optional(Number), is_recurring = Boolean, subtasks = List(Task), finish = Optional(Function({ results.ResultCallback(task.Task) }, { results.Operation })), reopen = Optional(Function({ results.ResultCallback(task.Task) }, { results.Operation })), change = Optional(Function({ task.TaskChanges, results.ResultCallback(task.Task) }, { results.Operation })), add_part = Optional(Function({ task.NewTask, results.ResultCallback(task.Task) }, { results.Operation })), remove = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: TaskChanges = { title = Optional(watching.Content), notes = Optional(watching.Content), due = Optional(task.DueDateOrTime), is_without_due = Optional(Boolean), priority = Optional(task.Priority), is_without_priority = Optional(Boolean), labels = Optional(List(String)) }
 --: NewTask = { title = watching.Content, notes = watching.Content, due = Optional(task.DueDateOrTime), priority = Optional(task.Priority), labels = List(String), comes_back_after = Optional(task.ComesBack) }
---: TaskAdded = { is = "added", task = Task }
---: TaskChanged = { is = "changed", task = Task }
---: TaskRemoved = { is = "removed", task = Task }
+--: TaskAdded = { discriminator = "added", task = Task }
+--: TaskChanged = { discriminator = "changed", task = Task }
+--: TaskRemoved = { discriminator = "removed", task = Task }
 --: TaskHappening = OneOf(TaskAdded, TaskChanged, TaskRemoved)
 --: Task_finish = { does = "task.Task.finish", on = Task, result = Optional(results.Result(Task)) }
 --: Task_reopen = { does = "task.Task.reopen", on = Task, result = Optional(results.Result(Task)) }
@@ -85,7 +85,7 @@ end
 function texts.DueDateOrTime(value)
 	--: is(value, task.DueDateOrTime)
 	--: returns(String)
-		if value.is == "day" then return texts.DueDay(value)
+		if value.discriminator == "day" then return texts.DueDay(value)
 		else return texts.DueTime(value) end
 end
 
@@ -245,19 +245,19 @@ function kinds.TaskAdded(watcher)
 	local function create_observed_value(value)
 		--: is(value, task.TaskAdded)
 		--: returns(TaskAdded)
-		local own = { is = "added", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskAdded)
+		local own = { discriminator = "added", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskAdded)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, task.TaskAdded)
 		--: returns(task.TaskAdded)
-		return { is = "added", task = kinds.Task(watcher).unwrap(value.task) }
+		return { discriminator = "added", task = kinds.Task(watcher).unwrap(value.task) }
 	end
 	local function wrap(value)
 		--: is(value, task.TaskAdded)
 		--: returns(task.TaskAdded)
 		return {
-			is = "added",
+			discriminator = "added",
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
@@ -281,19 +281,19 @@ function kinds.TaskChanged(watcher)
 	local function create_observed_value(value)
 		--: is(value, task.TaskChanged)
 		--: returns(TaskChanged)
-		local own = { is = "changed", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskChanged)
+		local own = { discriminator = "changed", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskChanged)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, task.TaskChanged)
 		--: returns(task.TaskChanged)
-		return { is = "changed", task = kinds.Task(watcher).unwrap(value.task) }
+		return { discriminator = "changed", task = kinds.Task(watcher).unwrap(value.task) }
 	end
 	local function wrap(value)
 		--: is(value, task.TaskChanged)
 		--: returns(task.TaskChanged)
 		return {
-			is = "changed",
+			discriminator = "changed",
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
@@ -317,19 +317,19 @@ function kinds.TaskRemoved(watcher)
 	local function create_observed_value(value)
 		--: is(value, task.TaskRemoved)
 		--: returns(TaskRemoved)
-		local own = { is = "removed", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskRemoved)
+		local own = { discriminator = "removed", task = kinds.Task(watcher).create_observed_value(value.task) } --: is(own, TaskRemoved)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, task.TaskRemoved)
 		--: returns(task.TaskRemoved)
-		return { is = "removed", task = kinds.Task(watcher).unwrap(value.task) }
+		return { discriminator = "removed", task = kinds.Task(watcher).unwrap(value.task) }
 	end
 	local function wrap(value)
 		--: is(value, task.TaskRemoved)
 		--: returns(task.TaskRemoved)
 		return {
-			is = "removed",
+			discriminator = "removed",
 			task = kinds.Task(watcher).wrap(value.task),
 		}
 	end
@@ -353,22 +353,22 @@ function kinds.TaskHappening(watcher)
 	local function create_observed_value(value)
 		--: is(value, task.TaskHappening)
 		--: returns(TaskHappening)
-		if value.is == "added" then return kinds.TaskAdded(watcher).create_observed_value(value)
-		elseif value.is == "changed" then return kinds.TaskChanged(watcher).create_observed_value(value)
+		if value.discriminator == "added" then return kinds.TaskAdded(watcher).create_observed_value(value)
+		elseif value.discriminator == "changed" then return kinds.TaskChanged(watcher).create_observed_value(value)
 		else return kinds.TaskRemoved(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, task.TaskHappening)
 		--: returns(task.TaskHappening)
-		if value.is == "added" then return kinds.TaskAdded(watcher).unwrap(value)
-		elseif value.is == "changed" then return kinds.TaskChanged(watcher).unwrap(value)
+		if value.discriminator == "added" then return kinds.TaskAdded(watcher).unwrap(value)
+		elseif value.discriminator == "changed" then return kinds.TaskChanged(watcher).unwrap(value)
 		else return kinds.TaskRemoved(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, task.TaskHappening)
 		--: returns(task.TaskHappening)
-		if value.is == "added" then return kinds.TaskAdded(watcher).wrap(value)
-		elseif value.is == "changed" then return kinds.TaskChanged(watcher).wrap(value)
+		if value.discriminator == "added" then return kinds.TaskAdded(watcher).wrap(value)
+		elseif value.discriminator == "changed" then return kinds.TaskChanged(watcher).wrap(value)
 		else return kinds.TaskRemoved(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -376,16 +376,16 @@ end
 function texts.TaskHappening(value)
 	--: is(value, TaskHappening)
 	--: returns(String)
-		if value.is == "added" then return texts.TaskAdded(value)
-		elseif value.is == "changed" then return texts.TaskChanged(value)
+		if value.discriminator == "added" then return texts.TaskAdded(value)
+		elseif value.discriminator == "changed" then return texts.TaskChanged(value)
 		else return texts.TaskRemoved(value) end
 end
 function walks.TaskHappening(value, visitor)
 	--: is(value, TaskHappening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "added" then walks.TaskAdded(value, visitor)
-		elseif value.is == "changed" then walks.TaskChanged(value, visitor)
+		if value.discriminator == "added" then walks.TaskAdded(value, visitor)
+		elseif value.discriminator == "changed" then walks.TaskChanged(value, visitor)
 		else walks.TaskRemoved(value, visitor) end
 end
 

@@ -93,7 +93,7 @@ local function json_of(edits)
 	--: returns(json.Json)
 	local out = {} --: is(out, List(json.Json))
 	for i, one in ipairs(edits) do out[i] = json_of_one(one) end
-	return { is = "list", items = out }
+	return { discriminator = "list", items = out }
 end
 local function edits_of(value)
 	--: is(value, Optional(json.Json))
@@ -131,7 +131,7 @@ function M.new(o)
 		if not found then return told(nil) end
 		local format = found
 		local saved = around.saved_state
-		local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
+		local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 		local as, noted = before.as, changes.new()
 		if as ~= "text" and as ~= "board" then as = o.find_default_view("board") end
 
@@ -260,7 +260,7 @@ function M.new(o)
 				if not other then done("The items are no longer on the board.") end
 				return other
 			end
-			return { text = text_of, kept = #forth <= MOST_KEPT and function() return { is = "object", fields = { text = text_of, forth = json_of(forth), back = json_of(back) } } end or nil, back = function(done)
+			return { text = text_of, kept = #forth <= MOST_KEPT and function() return { discriminator = "object", fields = { text = text_of, forth = json_of(forth), back = json_of(back) } } end or nil, back = function(done)
 				local other = run(back, done)
 				if not other then return end
 				forth = other
@@ -389,7 +389,7 @@ function M.new(o)
 			if not now or not around.nest then return out end
 			for _, item in ipairs(now.items) do
 				local what, place = item.content, item.rectangle
-				if what.is ~= "file" or place.turned_radians ~= 0 then else
+				if what.discriminator ~= "file" or place.turned_radians ~= 0 then else
 					local is_moved = moved ~= nil and moved.ids[item.id] == true
 					local x, y = place.x + (is_moved and moved and moved.dx or 0), place.y + (is_moved and moved and moved.dy or 0)
 					out[#out + 1] = { id = item.id, path = what.address, x = x - shown_at.x, y = y - shown_at.y, w = place.width, h = place.height,
@@ -416,7 +416,7 @@ function M.new(o)
 				if not content then return failed(why) end
 				around.replace(content, function(result)
 					is_saving = false
-					if result.is ~= "done" then return failed(results.error_message_from_result(result)) end
+					if result.discriminator ~= "done" then return failed(results.error_message_from_result(result)) end
 					if is_closed then return end
 					-- What was changed since then isn't in it.
 					local left, from = {}, base --: is(left, List(List(Edit)))
@@ -472,7 +472,7 @@ function M.new(o)
 				look_now()
 				over.version = version
 				if now then plane:frames(now.inner) end
-				return { title = around.resource.name, style_sheet = document.sheet, top = {}, main = { kind = "plane", key = "board", label = around.resource.name, w = now and now.w or 1, h = now and now.h or 1, plane = plane, overlay = over, placed_elements = held } }
+				return { title = around.resource.name, style_sheet = document.sheet, top = {}, main = { discriminator = "plane", key = "board", label = around.resource.name, w = now and now.w or 1, h = now and now.h or 1, plane = plane, overlay = over, placed_elements = held } }
 			end, size = function(w, h)
 				local own, now = other(), frame
 				if own then return own.size(w, h) end
@@ -514,13 +514,13 @@ function M.new(o)
 			end, serialize_state = function()
 				local own, fields = text, {} --: is(fields, Map(String, json.Json))
 				local out = own and own.serialize_state() or around.saved_state
-				if type(out) == "table" and out.is == "object" then for name, one in pairs(out.fields) do fields[name] = one end else end
+				if type(out) == "table" and out.discriminator == "object" then for name, one in pairs(out.fields) do fields[name] = one end else end
 				fields.as = is_text and "text" or "board"
 				local is_late = late ~= nil and not is_closing and #pending > 0
 				if #pending == 0 then kept = nil elseif not is_late then kept = kept or json_of(unsaved()) end
 				fields.edits = is_late and kept_before or kept
 				fields.drawing = all.serialize_state()
-				return { is = "object", fields = fields }
+				return { discriminator = "object", fields = fields }
 			end, tools = tools_now(), begins_editing = around.is_draft, choosers = function()
 				noted:read("as")
 				local own = other()
@@ -584,7 +584,7 @@ function M.new(o)
 				local address, is_path = nil, false --: is(address, Optional(String)); is(is_path, Boolean)
 				if item then address, is_path = painting.address(item) end
 				if item and address and not is_path then out[#out + 1] = action("open_item_link", function() open_address(item) end) end
-				local path = item and item.content.is == "file" and item.content.address or nil
+				local path = item and item.content.discriminator == "file" and item.content.address or nil
 				if path then out[#out + 1] = action("open_item_file", function() there.open(path) end) end
 				return out
 			end, cancel = function()
@@ -602,7 +602,7 @@ function M.new(o)
 				local out, now, shown_at = {}, board, frame --: is(out, List(way.Place))
 				if is_text or not now or not shown_at then return out end
 				for _, one in ipairs(now.items) do
-					local name = one.content.is == "group" and one.content.text or ""
+					local name = one.content.discriminator == "group" and one.content.text or ""
 					if name ~= "" then
 						local place = one.rectangle
 						out[#out + 1] = { key = "group " .. one.id, label = name, note = "Group", go = function()
@@ -703,7 +703,7 @@ function M.new(o)
 		local format = format_of(of.name)
 		if not format then return told(nil) end
 		read(function(content)
-			if content.is ~= "done" then return told(nil) end
+			if content.discriminator ~= "done" then return told(nil) end
 			opener_small(format, content.value, side, told)
 		end)
 	end or nil

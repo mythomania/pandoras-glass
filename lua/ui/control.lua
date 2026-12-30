@@ -22,7 +22,7 @@ local M = {}
 -- Raw pointer input for an element with input handling of its own, such as a terminal. x, y: in the element's coordinates, also outside it while a button is held. button: "left",
 -- "middle" or "right"; nil for wheels and for moves without a button. dx, dy: the distance that a wheel would scroll, else 0. count: consecutive presses including this one.
 --: PointingKind = OneOf("press", "release", "move", "wheel")
---: Pointing = { is = PointingKind, button = Optional(String), x = Number, y = Number, w = Number, h = Number, dx = Number, dy = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
+--: Pointing = { discriminator = PointingKind, button = Optional(String), x = Number, y = Number, w = Number, h = Number, dx = Number, dy = Number, count = Number, shift = Boolean, ctrl = Boolean, device = String }
 
 -- The selection of a view, for screen readers. many: multiple selection is possible. keys(): in the order of the view.
 --: Chosen = { many = Boolean, keys = Function({}, { List(String) }), choose = Function({ List(String) }, {}) }

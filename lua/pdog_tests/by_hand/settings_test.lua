@@ -3,7 +3,7 @@ local neighbors = require("pdog_tests.neighbors")
 local settings = require("settings.setting")
 local support = ...
 
-local function text(t) return { is = "text", text = t } end
+local function text(t) return { discriminator = "text", text = t } end
 
 local IMPLS = {}
 function IMPLS.git(world)
@@ -31,7 +31,7 @@ local function find(world, own, name) return world.value(function(told) return s
 tests.several_values_in_git = neighbors.each(support, { it = IMPLS.git }, { it = function(world, own, eq)
 	local helper = find(world, own, "credential.helper")
 	eq(table.concat(world.value(helper.find_state).in_effect.texts, " "), "first second")
-	world.value(function(told) return helper.change({ is = "texts", texts = { "-a", "b c", "" } }, told) end)
+	world.value(function(told) return helper.change({ discriminator = "texts", texts = { "-a", "b c", "" } }, told) end)
 	local state = world.value(helper.find_state)
 	eq(table.concat(state.comes_from.value.texts, "|"), "-a|b c|")
 	eq(state.comes_from.name, "for this person")

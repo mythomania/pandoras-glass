@@ -82,7 +82,7 @@ return function(options)
 		--: is(tell, results.ResultCallback(disks.Opened))
 		--: returns()
 		bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Mount(service.object(path), NONE, LONG, done) end, tell, function(answer)
-			local open = { is = "open", folder = options.get_folder(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
+			local open = { discriminator = "open", folder = options.get_folder(answer.mount_path), place = answer.mount_path } --: is(open, disks.IsOpen)
 			tell(results.success(open))
 		end)
 	end
@@ -95,14 +95,14 @@ return function(options)
 		--: returns(results.Operation)
 		local function need(is_first)
 			--: is(is_first, Boolean)
-			local needs = { is = "needs password", is_first = is_first, go_on = function(own, tell) return unlock(path, own, tell) end } --: is(needs, disks.NeedsPassword)
+			local needs = { discriminator = "needs password", is_first = is_first, go_on = function(own, tell) return unlock(path, own, tell) end } --: is(needs, disks.NeedsPassword)
 			return results.success(needs)
 		end
 		if not login then return results.deliver_later(tools, told, need(true)) end
 		local steps = results.create_operation_sequence()
 		bus_outcomes.ask(steps, true, function(done) return encrypted_made.call.Unlock(service.object(path), login.password, NONE, LONG, done) end, function(trouble)
 			-- libcryptsetup's EPERM, which UDisks only passes on as a text.
-			if trouble.is == "failed" and (trouble.error_message:find("Operation not permitted", 1, true) or trouble.error_message:find("Incorrect passphrase", 1, true)) then return told(need(false)) end
+			if trouble.discriminator == "failed" and (trouble.error_message:find("Operation not permitted", 1, true) or trouble.error_message:find("Incorrect passphrase", 1, true)) then return told(need(false)) end
 			told(trouble)
 		end, function(answer) mount(steps, answer.cleartext_device, told) end)
 		return steps.operation
@@ -124,9 +124,9 @@ return function(options)
 			if mounted then
 				return bus_outcomes.ask(steps, true, function(done) return filesystem_made.call.Unmount(service.object(mounted.path), NONE, LONG, done) end, function(trouble)
 					-- umount(2)'s EBUSY, which UDisks passes on as org.freedesktop.UDisks2.Error.DeviceBusy with mount's own words.
-					if (trouble.is == "failed" or trouble.is == "not now") and trouble.error_message:find("busy", 1, true) then
+					if (trouble.discriminator == "failed" or trouble.discriminator == "not now") and trouble.error_message:find("busy", 1, true) then
 						local users = options.users_of(mounted.at)
-						return fail({ is = "not now", error_message = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", again_in_ms = nil })
+						return fail({ discriminator = "not now", error_message = #users > 0 and "in use by " .. table.concat(users, ", ") or "in use", again_in_ms = nil })
 					end
 					fail(trouble)
 				end, function() next_one() end)
@@ -235,15 +235,15 @@ return function(options)
 		bus_objects.get_managed_objects(steps, root, told, function(objects)
 			local now = places_of(objects, path)
 			if identity_of(now.places) ~= identity_of(places) or now.is_divided ~= is_divided then return told(results.failed("the disk isn't as it was when this was planned")) end
-			if now.is_open then return told({ is = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
+			if now.is_open then return told({ discriminator = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
 			local how_far = "nothing was done"
 			local function fail(trouble)
 				--: is(trouble, results.ErrorResult)
 				--: returns()
-				if trouble.is == "failed" then return told(results.failed(trouble.error_message .. "; " .. how_far)) end
+				if trouble.discriminator == "failed" then return told(results.failed(trouble.error_message .. "; " .. how_far)) end
 				-- Something was done already, so it can't be tried again as it is.
-				if trouble.is == "not now" and how_far ~= "nothing was done" then return told(results.failed(trouble.error_message .. "; " .. how_far)) end
-				if trouble.is == "stopped" then return told({ is = "unclear", error_message = "it was stopped on the way; " .. how_far }) end
+				if trouble.discriminator == "not now" and how_far ~= "nothing was done" then return told(results.failed(trouble.error_message .. "; " .. how_far)) end
+				if trouble.discriminator == "stopped" then return told({ discriminator = "unclear", error_message = "it was stopped on the way; " .. how_far }) end
 				told(trouble)
 			end
 			local at = 0
@@ -316,7 +316,7 @@ return function(options)
 			--: is(wanted, List(disks.Wanted))
 			--: is(told, results.ResultCallback(plans.Plan))
 			--: returns(results.Operation)
-			if now.is_open then return results.deliver_later(tools, told, { is = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
+			if now.is_open then return results.deliver_later(tools, told, { discriminator = "not now", error_message = "something on the disk is open", again_in_ms = nil }) end
 			local parts = {} --: is(parts, List(division.Part))
 			for i, one in ipairs(now.places) do parts[i] = one.part end
 			local own, why = division.calculate_division(size, parts, now.is_divided, wanted)
@@ -398,7 +398,7 @@ return function(options)
 		if not fd then return results.deliver_later(tools, told, results.failed(why or "it can't be opened")) end
 		local own = fd
 		return bus_outcomes.start_call(true, function(done) return manager_made.call.LoopSetup(service.object(PATH .. "/Manager"), own, READ_ONLY, LONG, done) end, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			told(results.success(result.value.resulting_device:match("[^/]*$") or result.value.resulting_device))
 		end)
 	end

@@ -45,8 +45,8 @@ return {
 		local made = assert(support.compile("local require = ... " .. written, "made"))(function(name) return ({ ["web.json"] = json, ["net.schema"] = schema, ["net.service"] = services })[name] end)
 		local answer, asked = value('{"name":"Ann","old":["An"]}'), nil
 		local connection = { service_description = own.service_description, call = function(name, arguments, hearing)
-			asked = name .. json.write({ is = "object", fields = arguments })
-			hearing.on_ended({ is = "answer", value = answer, notes = {} })
+			asked = name .. json.write({ discriminator = "object", fields = arguments })
+			hearing.on_ended({ discriminator = "answer", value = answer, notes = {} })
 		end }
 		made.user(connection, { id = "7", order = "UP" }, function(got)
 			eq(got.name .. got.old[1], "AnnAn")
@@ -56,14 +56,14 @@ return {
 		answer = value('{"name":7}')
 		made.user(connection, { id = "7" }, function(got, outcome)
 			eq(got, nil)
-			eq(outcome.is, "answer")
+			eq(outcome.discriminator, "answer")
 		end)
 	end,
 
 	graphql_selects_what_is_there = function()
 		local own = assert(graphql.parse("type Query { user(id: ID!): User } type User { name: String! friends(first: Int!): [User!]! home: Place } type Place { city: String }"))
 		local query, variables = graphql.request(own, "user", { id = "7" }, 3)
-		eq(json.write({ is = "object", fields = variables }), '{"id":"7"}')
+		eq(json.write({ discriminator = "object", fields = variables }), '{"id":"7"}')
 		assert(query:find("name", 1, true) and query:find("home%s*{%s*city%s*}") and not query:find("friends", 1, true), query)
 	end,
 

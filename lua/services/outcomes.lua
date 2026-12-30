@@ -13,28 +13,28 @@ local M = {}
 function M.no_answer(is_change)
 	--: is(is_change, Boolean)
 	--: returns(results.ErrorResult)
-	if is_change then return { is = "unclear", error_message = "the answer can't be understood" } end
-	return { is = "failed", error_message = "the answer can't be understood" }
+	if is_change then return { discriminator = "unclear", error_message = "the answer can't be understood" } end
+	return { discriminator = "failed", error_message = "the answer can't be understood" }
 end
 
 function M.error_result_from_outcome(outcome, is_change)
 	--: is(outcome, services.CallOutcome)
 	--: is(is_change, Boolean)
 	--: returns(results.ErrorResult)
-	if outcome.is == "refused" then return { is = "failed", error_message = outcome.error_message ~= "" and outcome.error_message or outcome.code } end
-	if outcome.is == "not now" then return { is = "not now", error_message = outcome.error_message, again_in_ms = outcome.after_ms } end
-	if outcome.is == "wrong" then return { is = "failed", error_message = table.concat(outcome.problems, "; ") } end
-	if outcome.is == "stopped" then
-		if is_change and outcome.was_sent then return { is = "unclear", error_message = "it was stopped on the way" } end
-		return { is = "stopped" }
+	if outcome.discriminator == "refused" then return { discriminator = "failed", error_message = outcome.error_message ~= "" and outcome.error_message or outcome.code } end
+	if outcome.discriminator == "not now" then return { discriminator = "not now", error_message = outcome.error_message, again_in_ms = outcome.after_ms } end
+	if outcome.discriminator == "wrong" then return { discriminator = "failed", error_message = table.concat(outcome.problems, "; ") } end
+	if outcome.discriminator == "stopped" then
+		if is_change and outcome.was_sent then return { discriminator = "unclear", error_message = "it was stopped on the way" } end
+		return { discriminator = "stopped" }
 	end
-	if outcome.is == "unclear" then
-		if is_change then return { is = "unclear", error_message = outcome.error_message } end
-		return { is = "not now", error_message = outcome.error_message, again_in_ms = nil }
+	if outcome.discriminator == "unclear" then
+		if is_change then return { discriminator = "unclear", error_message = outcome.error_message } end
+		return { discriminator = "not now", error_message = outcome.error_message, again_in_ms = nil }
 	end
-	if outcome.is == "broken" then
-		if is_change then return { is = "unclear", error_message = outcome.error_message } end
-		return { is = "failed", error_message = outcome.error_message }
+	if outcome.discriminator == "broken" then
+		if is_change then return { discriminator = "unclear", error_message = outcome.error_message } end
+		return { discriminator = "failed", error_message = outcome.error_message }
 	end
 	return M.no_answer(is_change)
 end

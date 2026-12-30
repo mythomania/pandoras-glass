@@ -77,7 +77,7 @@ function M.new(tools, random, program, uses)
 		sent = own
 		program.write_message({ heard_number = last, writing_tag = M.random_name(random), written_text = text }, function(result)
 			if is_over or sent ~= own then return end
-			if result.is ~= "done" then
+			if result.discriminator ~= "done" then
 				sent = nil
 				trouble(saying, result)
 				-- What has to be said has to be said later then.
@@ -85,7 +85,7 @@ function M.new(tools, random, program, uses)
 				return
 			end
 			local outcome = result.value
-			if outcome.is == "written" then own.sent_number = outcome.written_number
+			if outcome.discriminator == "written" then own.sent_number = outcome.written_number
 			else
 				-- It's made anew once it's heard what they said.
 				sent, stale = nil, own.sent_after
@@ -118,7 +118,7 @@ function M.new(tools, random, program, uses)
 			-- It's answered after all that was asked to be dropped before.
 			program.shorten_messages({ shortened_numbers = none, is_loss = false }, function(result)
 				is_losing = false
-				if result.is == "done" then
+				if result.discriminator == "done" then
 					is_full, asks_after = result.value.has_to_wait, result.value.kept_until
 					is_sure = asks_after <= heard_by_then
 					return lose()
@@ -146,7 +146,7 @@ function M.new(tools, random, program, uses)
 		is_losing, unlost = true, nil
 		program.shorten_messages({ shortened_numbers = numbers, is_loss = true }, function(result)
 			is_losing = false
-			if result.is == "done" then
+			if result.discriminator == "done" then
 				is_full, is_sure, asks_after = result.value.has_to_wait, false, result.value.kept_until
 				return lose()
 			end
@@ -165,26 +165,26 @@ function M.new(tools, random, program, uses)
 		local all, own = waiting, sent
 		waiting, sent = {}, nil
 		uses.has_ended(ending)
-		trouble(own and own.of_saying, { is = "unclear", error_message = "the program ended before it's known whether it got that" })
+		trouble(own and own.of_saying, { discriminator = "unclear", error_message = "the program ended before it's known whether it got that" })
 		for _, one in ipairs(all) do one.said_to(results.failed("the program has ended")) end
 	end
 	following = program.follow_happenings(0, { started = function() end, interrupted = function() end, on_event = function(happening)
 		if is_over then return end
-		if happening.is == "message" then
+		if happening.discriminator == "message" then
 			if happening.written_by == "us" then last = happening.message_number end
 			last_heard = happening.message_number
 			uses.on_kept_message(happening)
 			lose()
 			look_at_sent()
 			pump()
-		elseif happening.is == "up to now" then
+		elseif happening.discriminator == "up to now" then
 			last, is_there = math.max(last, happening.last_by_us), true
 			uses.on_history_replayed(happening.lost_messages, happening.is_ended_by_then)
 			pump()
-		elseif happening.is == "full" then
+		elseif happening.discriminator == "full" then
 			is_full, is_sure, asks_after = happening.has_to_wait, false, happening.kept_until
 			lose()
-		elseif happening.is == "ended" then finish(happening)
+		elseif happening.discriminator == "ended" then finish(happening)
 		else finish(nil) end
 	end })
 

@@ -34,7 +34,7 @@ function M.create_local_client(reached, types)
 		create_sibling_address = function(at, key) return reached:create_sibling_address(at, key) end,
 		find_resource = function(at, told)
 			return reached:reload_entry(at, function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local entry = found.value
 				local value = json.read_any(entry.text)
 				if value == nil then return told(results.failed(WRONG)) end
@@ -44,11 +44,11 @@ function M.create_local_client(reached, types)
 		end,
 		call = function(at, name, given, told)
 			return reached:call(at, name, given, function(result)
-				if result.is == "bytes" then
+				if result.discriminator == "bytes" then
 					local got = { value = result.bytes, sensitivity = result.sensitivity } --: is(got, Got)
 					return told(results.success(got))
 				end
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local value = json.read_any(result.value)
 				if value == nil then return told(results.failed(WRONG)) end
 				local got = { value = value, sensitivity = result.sensitivity } --: is(got, Got)

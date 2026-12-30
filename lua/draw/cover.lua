@@ -15,7 +15,7 @@
 --   source:row(y, out, x0, x1) -> a, b, m0, m1, v: the coverage in pixel row y from x0
 --     to x1: 0 outside of [a, b), v in [m0, m1), and out[x], from 0 to 1, in the rest.
 --     Rows can be requested in any order.
---   source.is: the parameters, for callers that do the calculation themselves: a box and its
+--   source.cover_shape: the parameters, for callers that do the calculation themselves: a box and its
 --     radii, the slices and deviation of a blurred one, a source and its hole, or only the
 --     bounds
 local area = require("draw.area")
@@ -35,11 +35,11 @@ local QUARTER = math.pi / 2
 --: Slice = { top = Number, bottom = Number, x0 = Number, x1 = Number }
 --: Extent = { x0 = Number, y0 = Number, x1 = Number, y1 = Number }
 --: extends(Box, Extent)
---: IsBox = { kind = "box", at = Extent, r = Radii }
---: IsSoft = { kind = "soft", at = Extent, s = Number, slices = List(Slice) }
---: IsRows = { kind = "rows", at = Extent }
---: IsHole = { kind = "hole", source = Source, hole = Source, nested = Boolean }
---: Source = { row = Method({ Number, Doubles, Number, Number }, { Number, Number, Number, Number, Number }), is = OneOf(IsBox, IsSoft, IsRows, IsHole) }
+--: IsBox = { discriminator = "box", at = Extent, r = Radii }
+--: IsSoft = { discriminator = "soft", at = Extent, s = Number, slices = List(Slice) }
+--: IsRows = { discriminator = "rows", at = Extent }
+--: IsHole = { discriminator = "hole", source = Source, hole = Source, nested = Boolean }
+--: Source = { row = Method({ Number, Doubles, Number, Number }, { Number, Number, Number, Number, Number }), cover_shape = OneOf(IsBox, IsSoft, IsRows, IsHole) }
 
 local M = {}
 
@@ -77,10 +77,10 @@ function Cover:box(b)
 	--: returns(BoxRows)
 	local r = M.fitting(b)
 	local upper, lower = max(r.tly, r.try), max(r.bly, r.bry)
-	local is = { kind = "box", at = b, r = r }
+	local is = { discriminator = "box", at = b, r = r }
 	--: is(is, IsBox)
 	return setmetatable({ acc = self.acc, w = self.w, x0 = b.x0, y0 = b.y0, x1 = b.x1, y1 = b.y1, r = r, top = b.y0 + upper,
-		bottom = b.y1 - lower, square = upper == 0 and lower == 0, is = is }, BoxRows)
+		bottom = b.y1 - lower, square = upper == 0 and lower == 0, cover_shape = is }, BoxRows)
 end
 
 -- Accumulates the part between heights ya and yb of an edge of the box that is a
@@ -233,10 +233,10 @@ function Cover:soft(b, sigma)
 	-- Where every slice has reached its maximum.
 	local m0, m1 = ceil(b.x0 + max(r.tlx, r.blx) + reach), floor(b.x1 - max(r.trx, r.brx) - reach)
 	if m0 >= m1 then m0, m1 = e, e end
-	local is = { kind = "soft", at = { x0 = a, y0 = floor(b.y0 - reach), x1 = e, y1 = ceil(b.y1 + reach) }, s = s, slices = slices }
+	local is = { discriminator = "soft", at = { x0 = a, y0 = floor(b.y0 - reach), x1 = e, y1 = ceil(b.y1 + reach) }, s = s, slices = slices }
 	--: is(is, IsSoft)
 	return setmetatable({ memory = self.memory, s = s, slices = slices, a = a, b = e, m0 = m0, m1 = m1, y0 = b.y0 - reach, y1 = b.y1 + reach,
-		from = 0, to = 0, table = nil, is = is }, SoftRows)
+		from = 0, to = 0, table = nil, cover_shape = is }, SoftRows)
 end
 
 -- Calculates each slice for the pixels [x0, x1), except those between m0 and m1.
@@ -282,7 +282,7 @@ end
 -- Outlines -------------------------------------------------------------------------------
 
 local function within(x0, y0, x1, y1)
-	local is = { kind = "rows", at = { x0 = x0, y0 = y0, x1 = x1, y1 = y1 } }
+	local is = { discriminator = "rows", at = { x0 = x0, y0 = y0, x1 = x1, y1 = y1 } }
 	--: is(is, IsRows)
 	return is
 end
@@ -304,7 +304,7 @@ function Cover:outline(contours, by, x0, y0, x1, y1)
 	end
 	local acc = self.memory.Floats(area.stride(w) * h)
 	area.fill(acc, w, h, shape, 25)
-	return setmetatable({ acc = acc, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = area.stride(w), is = within(x0, y0, x1, y1) }, MaskRows)
+	return setmetatable({ acc = acc, x0 = x0, y0 = y0, x1 = x1, y1 = y1, stride = area.stride(w), cover_shape = within(x0, y0, x1, y1) }, MaskRows)
 end
 
 function MaskRows:row(y, out, x0, x1)
@@ -357,7 +357,7 @@ function Cover:bent(source, x0, y0, x1, y1, by, w, h)
 		local o = (y + 1) * (w + 2) + 1
 		for x = a, b - 1 do mask:set(o + x, x >= m0 and x < m1 and v or line:get(x)) end
 	end
-	return setmetatable({ mask = mask, by = by, w = w + 2, h = h + 2, x0 = x0, y0 = y0, x1 = x1, y1 = y1, is = within(x0, y0, x1, y1) }, BentRows)
+	return setmetatable({ mask = mask, by = by, w = w + 2, h = h + 2, x0 = x0, y0 = y0, x1 = x1, y1 = y1, cover_shape = within(x0, y0, x1, y1) }, BentRows)
 end
 
 -- The part of [lo, hi] in which 0 <= from + t * step <= to.
@@ -414,9 +414,9 @@ function Cover:without(source, hole, nested)
 		line = self.memory.Doubles(self.w)
 		self.other = line
 	end
-	local is = { kind = "hole", source = source, hole = hole, nested = nested }
+	local is = { discriminator = "hole", source = source, hole = hole, nested = nested }
 	--: is(is, IsHole)
-	return setmetatable({ source = source, hole = hole, line = line, nested = nested, is = is }, HoleRows)
+	return setmetatable({ source = source, hole = hole, line = line, nested = nested, cover_shape = is }, HoleRows)
 end
 
 function HoleRows:row(y, out, x0, x1)

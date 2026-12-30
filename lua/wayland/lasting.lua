@@ -147,7 +147,7 @@ function Lasting:poll(timeout_ms)
 			local left = {}
 			--: is(left, List(Event))
 			for _, one in ipairs(events) do
-				if one.type == "close" then
+				if one.discriminator == "close" then
 					-- It's from the lost connection.
 				else left[#left + 1] = one end
 			end
@@ -162,10 +162,10 @@ function Lasting:poll(timeout_ms)
 	--: is(none, List(Event))
 	if now >= self.look_at or self.conn then
 		if self:come_back() then
-			return { { type = "decoration", csd = self.csd }, { type = "scale", scale = self.scale }, { type = "resize", w = self.w, h = self.h } }
+			return { { discriminator = "decoration", csd = self.csd }, { discriminator = "scale", scale = self.scale }, { discriminator = "resize", w = self.w, h = self.h } }
 		elseif not self.conn and now - lost_at >= LONGEST then
 			self.dead = self.why or "the compositor is gone"
-			return { { type = "close" } }
+			return { { discriminator = "close" } }
 		end
 	end
 	local left = math.max(0, math.ceil(self.look_at - self.system.now_ms()))

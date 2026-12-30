@@ -65,12 +65,12 @@ function CHECKS.one_person(world, own)
 	eq(#changed.nicknames, 0)
 	eq(changed.read_picture, nil)
 	eq(changed.organization, "ABC; Inc.")
-	eq(world.ask(function(told) return bob.change({ name = "Lost" }, told) end).is, "failed")
-	eq(world.ask(function(told) return changed.change({ name = " " }, told) end).is, "failed")
-	eq(world.ask(function(told) return changed.change({ birthday = { year = 2001, month = 2, day = 29 } }, told) end).is, "failed")
+	eq(world.ask(function(told) return bob.change({ name = "Lost" }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return changed.change({ name = " " }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return changed.change({ birthday = { year = 2001, month = 2, day = 29 } }, told) end).discriminator, "failed")
 	world.value(changed.remove)
 	eq(#list(world, own), 1)
-	eq(world.ask(changed.remove).is, "failed")
+	eq(world.ask(changed.remove).discriminator, "failed")
 end
 
 local OTHERS = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:urn:uuid:4fbe8971-0bc3-424c-9c26-36c3e1eff6b1\r\nFN;PID=1.1:J. Doe\r\nN:Doe;J.;;;\r\nBDAY:--0203\r\nEMAIL;PID=1.1;TYPE=work:jdoe@example.com\r\nitem1.TEL;VALUE=uri;TYPE=\"voice,home\";PREF=1:tel:+33-01-23-45-67\r\nitem1.X-ABLabel:_$!<Mobile>!$_\r\nPHOTO:data:image/gif;base64,R0lG\r\nCLIENTPIDMAP:1;urn:uuid:53e374d9-337e-4727-8803-a1e9c14e0556\r\nX-SOMETHING;X-A=b:kept\r\nEND:VCARD\r\n"
@@ -93,7 +93,7 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.book.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.is .. " " .. happening.person.name end })
+	local running = own.book.follow_changes({ started = function() is_started = true end, interrupted = function() end, on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.person.name end })
 	world.run(function() return is_started end)
 	local person = add(world, own, people.new("A"))
 	world.run(function() return heard[1] end)
@@ -123,8 +123,8 @@ function tests.what_cannot_be_read_is_told()
 	own = IMPLS.in_a_file(world)
 	add(world, own, people.new("Whole"))
 	own.own.write(own.file_name, own.own.read(own.file_name) .. "BEGIN:VCARD\r\n")
-	eq(world.ask(own.book.list_people).is, "failed")
-	eq(world.ask(function(told) return own.book.add_person(people.new("B"), told) end).is, "failed")
+	eq(world.ask(own.book.list_people).discriminator, "failed")
+	eq(world.ask(function(told) return own.book.add_person(people.new("B"), told) end).discriminator, "failed")
 	world.close()
 end
 
@@ -154,7 +154,7 @@ function tests.whom_one_has_had_mails_with()
 	local function mail(sender, ...) return { sender = sender, recipients = { ... }, copy_recipients = {} } end
 	local ann, bob, me = { name = "Ann", address = "Ann@example.org" }, { name = "", address = "bob@example.org" }, { name = "Me", address = "me@example.org" }
 	local function later(value) return function(told)
-		world.tools.schedule(function() told({ is = "done", value = value }) end, world.tools.now_ms())
+		world.tools.schedule(function() told({ discriminator = "done", value = value }) end, world.tools.now_ms())
 		return { stop = function() end }
 	end end
 	local mailbox = { list_mails = later({ losses = {}, items = { mail(ann, me), mail(bob, me) }, list_more = later({ losses = {}, items = { mail(me, { name = "Bob B.", address = "BOB@example.org" }), mail(nil, { name = "x", address = "undisclosed" }) } }) }) }

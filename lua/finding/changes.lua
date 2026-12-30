@@ -65,7 +65,7 @@ function M.compare(known, listed, fail, next_)
 	--: is(keys, List(String))
 	for i, one in ipairs(listed) do keys[i] = one.key end
 	return known.list_stamps(keys, function(stamps)
-		if stamps.is ~= "done" then return fail(stamps) end
+		if stamps.discriminator ~= "done" then return fail(stamps) end
 		local same, others = {}, {}
 		--: is(same, List(String)); is(others, List(StampedKey))
 		for i, one in ipairs(listed) do
@@ -101,7 +101,7 @@ function M.map_items(new, make)
 		all[i] = { key = one.key, stamp = one.stamp, item = made }
 	end
 	local own = { token = new.token, is_complete = new.is_complete, unchanged_keys = new.unchanged_keys, changed_items = all, deleted_keys = new.deleted_keys, unknown_below = new.unknown_below, losses = new.losses, list_more = nil } --: is(own, ChangeSet(U))
-	if more then own.list_more = function(told) return more(function(next_part) if next_part.is == "done" then told(results.success(M.map_items(next_part.value, make))) else told(next_part) end end) end end
+	if more then own.list_more = function(told) return more(function(next_part) if next_part.discriminator == "done" then told(results.success(M.map_items(next_part.value, make))) else told(next_part) end end) end end
 	return own
 end
 

@@ -100,13 +100,13 @@ end
 function OF_PICTURES.broken_ones(world, opener)
 	local own = world.directory()
 	own.write("no.png", "this is no picture")
-	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/no.png"), told) end).is, "failed")
+	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/no.png"), told) end).discriminator, "failed")
 	own.write("empty.png", "")
-	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/empty.png"), told) end).is, "failed")
+	eq(world.ask(function(told) return opener.open(file_of(world, own.path .. "/empty.png"), told) end).discriminator, "failed")
 	own.write("a.svg", '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#f00"/></svg>')
 	local result = world.ask(function(told) return opener.open(file_of(world, own.path .. "/a.svg"), told) end)
 	-- Drawn, and not pixels.
-	if result.is == "done" then eq(result.value.value.picture.is, "SVG") else eq(result.is, "failed") end
+	if result.discriminator == "done" then eq(result.value.value.picture.discriminator, "SVG") else eq(result.discriminator, "failed") end
 end
 
 local FOLDER = support.root .. "/data/tests/film/"
@@ -220,7 +220,7 @@ end
 function OF_FILMS.broken_ones(world, opener, own)
 	local dir = world.directory()
 	dir.write("no.mkv", "this is no film")
-	eq(world.ask(function(told) return opener.open(file_of(world, dir.path .. "/no.mkv"), told) end).is, "failed")
+	eq(world.ask(function(told) return opener.open(file_of(world, dir.path .. "/no.mkv"), told) end).discriminator, "failed")
 	empties(world, own)
 	-- Stopped while it's opened.
 	local running
@@ -228,7 +228,7 @@ function OF_FILMS.broken_ones(world, opener, own)
 		running = opener.open(file_of(world, FOLDER .. "small.mkv"), told)
 		world.tools.schedule(function() running.cancel() end, world.tools.now_ms() + 2)
 	end)
-	eq(result.is, "stopped")
+	eq(result.discriminator, "stopped")
 	empties(world, own)
 end
 

@@ -54,15 +54,15 @@ local function opening(o)
 		--: is(fail, Function({ results.ErrorResult }, {})); is(next_, Function({ folders.Folder }, {}))
 		--: returns()
 		steps.set_current_operation(insides.find_formats(o.formats, file, function(found)
-			if found.is == "failed" then return fail(results.failed("Can't open “" .. name .. "”: " .. found.error_message)) end
-			if found.is ~= "done" then return fail(found) end
+			if found.discriminator == "failed" then return fail(results.failed("Can't open “" .. name .. "”: " .. found.error_message)) end
+			if found.discriminator ~= "done" then return fail(found) end
 			local format = found.value[1]
 			if not format then return fail(results.failed("Can't open “" .. name .. (depth > 0 and "”: it contains no supported archive." or "”: not a supported archive."))) end
 			steps.set_current_operation(format.look_inside(read_only(file), function(looked)
-				if looked.is ~= "done" then return fail(results.failed("Can't open “" .. name .. "” (" .. format.name .. "): " .. results.error_message_from_result(looked))) end
+				if looked.discriminator ~= "done" then return fail(results.failed("Can't open “" .. name .. "” (" .. format.name .. "): " .. results.error_message_from_result(looked))) end
 				local inside = looked.value
-				if inside.is == "folder" then return next_(inside.folder) end
-				if inside.is ~= "one content" then return fail(results.failed("Can't open “" .. name .. "”: it contains no folders.")) end
+				if inside.discriminator == "folder" then return next_(inside.folder) end
+				if inside.discriminator ~= "one content" then return fail(results.failed("Can't open “" .. name .. "”: it contains no folders.")) end
 				if depth >= DEEPEST then return fail(results.failed("Can't open “" .. name .. "”: too many nested archives.")) end
 				look(steps, inside.file, name, depth + 1, fail, next_)
 			end))
@@ -82,10 +82,10 @@ local function opening(o)
 			local name = names[i]
 			if not name then return fail(results.failed("“" .. path .. "” isn't a file.")) end
 			steps.set_current_operation(folders.get_entry(from, name, function(found)
-				if found.is ~= "done" then return fail(found) end
+				if found.discriminator ~= "done" then return fail(found) end
 				local entry = found.value
-				if entry.is == "folder" then return go_on(entry, i + 1) end
-				if entry.is ~= "file" or names[i + 1] then return fail(results.failed("“" .. path .. "” isn't a file.")) end
+				if entry.discriminator == "folder" then return go_on(entry, i + 1) end
+				if entry.discriminator ~= "file" or names[i + 1] then return fail(results.failed("“" .. path .. "” isn't a file.")) end
 				next_(entry.file)
 			end))
 		end
@@ -105,9 +105,9 @@ local function opening(o)
 		if not path or not parent or not name then return results.deliver_later(o.tools, told, results.failed(why or "“" .. where.path .. "” isn't a file.")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(folders.get_entry(o.at(parent == "" and "/" or parent), name, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local entry = found.value
-			if entry.is ~= "file" then return told(results.failed("“" .. path .. "” isn't a file.")) end
+			if entry.discriminator ~= "file" then return told(results.failed("“" .. path .. "” isn't a file.")) end
 			local told_by = entry.entity_tag
 			-- at: how many of `within` the folder is in. key: of that one.
 			local function go_on(folder, at, key)

@@ -16,7 +16,7 @@ local function send_draft(given, told)
 	local steps, own, remove, copies = results.create_operation_sequence(), given.draft.draft, given.draft.remove_for_good, given.sent_mails
 	local function send()
 		steps.set_current_operation(given.sender.send_mail(given.mail, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local sent = result.value
 			local function over(losses)
 				--: is(losses, List(results.DataLoss))
@@ -26,7 +26,7 @@ local function send_draft(given, told)
 			local function clear()
 				if not remove then return over({ { lost_item_description = "the removal of the draft", reason = "the server can't remove it" } }) end
 				remove(function(removed)
-					over(removed.is ~= "done" and { { lost_item_description = "the removal of the draft", reason = results.error_message_from_result(removed) } } or {})
+					over(removed.discriminator ~= "done" and { { lost_item_description = "the removal of the draft", reason = results.error_message_from_result(removed) } } or {})
 				end)
 			end
 			if not copies then return clear() end
@@ -39,18 +39,18 @@ local function send_draft(given, told)
 			end
 			if not add then return fail(copies.name .. " can't store sent mails") end
 			add({ mail = given.mail, sent = sent }, function(added)
-				if added.is == "done" then clear() else fail(results.error_message_from_result(added)) end
+				if added.discriminator == "done" then clear() else fail(results.error_message_from_result(added)) end
 			end)
 		end))
 	end
 	if not own then
 		-- Whether it's still there, only a draft can say.
-		steps.set_current_operation(given.draft.read(function(read) told(read.is == "done" and results.failed("it isn't a draft") or read) end))
+		steps.set_current_operation(given.draft.read(function(read) told(read.discriminator == "done" and results.failed("it isn't a draft") or read) end))
 		return steps.operation
 	end
 	steps.set_current_operation(own.read(function(read)
-		if read.is ~= "done" then return told(read) end
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if read.discriminator ~= "done" then return told(read) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		send()
 	end))
 	return steps.operation

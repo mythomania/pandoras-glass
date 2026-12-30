@@ -106,8 +106,8 @@ local function element(self)
 	--: returns(elements.Element)
 	self.changes:read("")
 	local shown, colors, person = self.shown, self.o.colors(), self.o.person
-	if not shown then return { kind = "drawing", w = 1, h = 1, draw = dot, args = { colors.fill, colors.line } } end
-	local children, numbers = { { kind = "drawing", key = "middle", w = 0, h = 0, draw = dot, args = { colors.fill, colors.line } } }, {}
+	if not shown then return { discriminator = "drawing", w = 1, h = 1, draw = dot, args = { colors.fill, colors.line } } end
+	local children, numbers = { { discriminator = "drawing", key = "middle", w = 0, h = 0, draw = dot, args = { colors.fill, colors.line } } }, {}
 	--: is(children, List(elements.Element)); is(numbers, List(Number))
 	for slot = 1, SLOTS do
 		local item = shown.slots[slot]
@@ -118,12 +118,12 @@ local function element(self)
 			local texts = {} --: is(texts, List(elements.Element))
 			local sign = item.sign and signs.create_icon_element(item.sign, ink, halo and halo.color or 0)
 			if sign then texts[1] = sign end
-			texts[#texts + 1] = { kind = "text", key = "label", text = item.label, style = person.style(15), color = ink, halo = halo, is_single_line = true }
-			if hint then texts[#texts + 1] = { kind = "text", key = "hint", text = hint, style = person.style(13), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true } end
+			texts[#texts + 1] = { discriminator = "text", key = "label", text = item.label, style = person.style(15), color = ink, halo = halo, is_single_line = true }
+			if hint then texts[#texts + 1] = { discriminator = "text", key = "hint", text = hint, style = person.style(13), color = colors.secondary_text_color, halo = colors.text_halo, is_single_line = true } end
 			numbers[#numbers + 1] = slot
-			children[#children + 1] = { kind = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
-				{ kind = "group", arrange = BESIDE, children = texts } } }
+			children[#children + 1] = { discriminator = "group", key = tostring(slot), arrange = PADDED, is = { role = "menuitem", name = item.label, selected = is_active }, children = {
+				{ discriminator = "drawing", w = 0, h = 0, draw = back, args = { is_active and colors.active or colors.fill, is_active and colors.active_line or colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px * 3 },
+				{ discriminator = "group", arrange = BESIDE, children = texts } } }
 		end
 	end
 	local function measured(items)
@@ -159,7 +159,7 @@ local function element(self)
 		end
 		return half * 2, high * 2
 	end } --: is(around, elements.LayoutManager)
-	return { kind = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
+	return { discriminator = "group", key = "menu", arrange = around, is = { role = "menu", name = "Actions" }, children = children }
 end
 
 local function activate(self, slot)

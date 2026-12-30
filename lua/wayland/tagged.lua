@@ -25,10 +25,10 @@ local function text_of(where, w, h)
 	--: is(w, Number); is(h, Number)
 	--: returns(String)
 	local e, g, room, screen = where.edges, where.gaps or NO_GAPS, where.room, where.screen
-	local size = room.is == "keeps free" and room.size or nil
+	local size = room.discriminator == "keeps free" and room.size or nil
 	return ('pinned {"level":"%s","edges":{"top":%s,"right":%s,"bottom":%s,"left":%s},"gaps":{"top":%d,"right":%d,"bottom":%d,"left":%d},"width":%d,"height":%d,"room":{"is":"%s"%s},"keyboard":"%s"%s}'):format(
 		where.level, tostring(e.top), tostring(e.right), tostring(e.bottom), tostring(e.left), ceil(g.top), ceil(g.right), ceil(g.bottom), ceil(g.left), max(1, ceil(w)), max(1, ceil(h)),
-		room.is, size and (',"size":%d'):format(ceil(size)) or "", where.keyboard, screen and ',"screen":' .. json.text(screen) or "")
+		room.discriminator, size and (',"size":%d'):format(ceil(size)) or "", where.keyboard, screen and ',"screen":' .. json.text(screen) or "")
 end
 
 local Tagged = {}

@@ -274,10 +274,10 @@ local function row_of(use)
 	--: returns(listing.Row)
 	local key = use.key
 	local parent, name = key:match("^(.*)/([^/]*)$")
-	local properties = { { is = "number", name = NAMES.bytes, number = use.bytes }, { is = "number", name = NAMES.files, number = use.files }, { is = "number", name = NAMES.unknown, number = use.unknown },
-		{ is = "number", name = NAMES.smaller_count, number = use.smaller_count }, { is = "number", name = NAMES.smaller_bytes, number = use.smaller_bytes } } --: is(properties, List(property.Property))
-	if key ~= "" then properties[#properties + 1] = { is = "text", name = listing.PARENT, text = parent or "" } end
-	if use.is_folder then properties[#properties + 1] = { is = "text", name = "kind", text = "folder" } end
+	local properties = { { discriminator = "number", name = NAMES.bytes, number = use.bytes }, { discriminator = "number", name = NAMES.files, number = use.files }, { discriminator = "number", name = NAMES.unknown, number = use.unknown },
+		{ discriminator = "number", name = NAMES.smaller_count, number = use.smaller_count }, { discriminator = "number", name = NAMES.smaller_bytes, number = use.smaller_bytes } } --: is(properties, List(property.Property))
+	if key ~= "" then properties[#properties + 1] = { discriminator = "text", name = listing.PARENT, text = parent or "" } end
+	if use.is_folder then properties[#properties + 1] = { discriminator = "text", name = "kind", text = "folder" } end
 	local row = { key = key, name = name or key, properties = properties } --: is(row, listing.Row)
 	return row
 end
@@ -287,9 +287,9 @@ function M.use_of(row)
 	--: returns(DiskUsageEntry)
 	local use = { key = row.key, is_folder = false, bytes = 0, files = 0, unknown = 0, smaller_count = 0, smaller_bytes = 0 } --: is(use, DiskUsageEntry)
 	for _, one in ipairs(row.properties) do
-		if one.is == "text" then
+		if one.discriminator == "text" then
 			if one.name == "kind" and one.text == "folder" then use.is_folder = true end
-		elseif one.is == "number" then
+		elseif one.discriminator == "number" then
 			local n = one.number
 			if one.name == NAMES.bytes then use.bytes = n elseif one.name == NAMES.files then use.files = n elseif one.name == NAMES.unknown then use.unknown = n
 			elseif one.name == NAMES.smaller_count then use.smaller_count = n elseif one.name == NAMES.smaller_bytes then use.smaller_bytes = n end
@@ -322,7 +322,7 @@ function M.listing(begin)
 		end)
 		steps.set_current_operation({ cancel = function()
 			stop()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end })
 		return steps.operation
 	end, find_one = function(key, told)

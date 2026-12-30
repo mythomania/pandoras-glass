@@ -49,7 +49,7 @@ function M.supply(tools, look, listen)
 		--: returns(results.Operation)
 		return look(function(found)
 			--: is(found, results.Result(List(KernelPowerSupply)))
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local batteries, is_plugged_in = {}, nil
 			--: is(batteries, List(supplies.Battery)); is(is_plugged_in, Optional(Boolean))
 			for _, supply in ipairs(found.value) do

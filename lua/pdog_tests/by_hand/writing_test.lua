@@ -21,8 +21,8 @@ local function problems_of(world, text)
 	-- A server can be busy at first.
 	for _ = 1, 40 do
 		local told = world.ask(text.list_problems)
-		if told.is ~= "not now" then
-			assert(told.is == "done", told.why)
+		if told.discriminator ~= "not now" then
+			assert(told.discriminator == "done", told.why)
 			problems = told.value
 			break
 		end
@@ -95,7 +95,7 @@ tests.answers_about_another_version_are_not_told = with_world(function(world, eq
 		ask(text, function(told) result = told end)
 		text = world.value(function(told) return text.change(content, told) end)
 		world.run(function() return result end)
-		eq(result.is, "failed", name .. ": the text has changed since")
+		eq(result.discriminator, "failed", name .. ": the text has changed since")
 	end
 	-- The places are in another text, which has changed since.
 	for _, name in ipairs({ "find_uses", "rename" }) do
@@ -103,7 +103,7 @@ tests.answers_about_another_version_are_not_told = with_world(function(world, eq
 		ways[name](text, function(told) result = told end)
 		other = world.value(function(told) return other.change("not there, it is wrong", told) end)
 		world.run(function() return result end)
-		eq(result.is, "not now", name .. ": another text has changed since")
+		eq(result.discriminator, "not now", name .. ": another text has changed since")
 	end
 	text = world.value(function(told) return text.change("quick and wrong", told) end)
 	local uses = world.value(function(told) return text.find_uses(3, told) end)
@@ -125,7 +125,7 @@ tests.a_language_server_gets_only_what_it_is_given = with_world(function(world, 
 	place = world.commands.create_path_capability(folder.path, "write")
 	local loose = require("writing.lsp").helper({ event_loop = world.tools, server_name = "The server", program = assert(world.commands.open(ROOT .. "/bin/luajit")), call = words.call("luajit", {}, {}), folder = world.folder(folder.path), folder_capability = place, work = place, languages = {}, patience_ms = 1000 })
 	local result = world.ask(function(told) return loose.open({ name = "a.txt", content = "" }, told) end)
-	eq(result.is .. result.why, "faileda language server has to be shut in", "not shut in")
+	eq(result.discriminator .. result.why, "faileda language server has to be shut in", "not shut in")
 end)
 
 return tests

@@ -171,10 +171,10 @@ function M.create_with_event_lookup(options)
 		local zone = start.zone
 		if start.is_day then
 			local first = start.clock / 86400
-			return { is = "days", first_day = days.from_number(first), last_day = days.from_number(first + math.max(1, math.floor(length / 86400)) - 1) }
-		elseif not zone then return { is = "wall clock", from_clock = start.clock, to_clock = start.clock + length } end
+			return { discriminator = "days", first_day = days.from_number(first), last_day = days.from_number(first + math.max(1, math.floor(length / 86400)) - 1) }
+		elseif not zone then return { discriminator = "wall clock", from_clock = start.clock, to_clock = start.clock + length } end
 		local from = zones.unix_seconds(zone, start.clock)
-		return { is = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, zones.unix_seconds(zone, start.clock + length)), zone_name = zone.name }
+		return { discriminator = "times", from_unix_seconds = from, to_unix_seconds = math.max(from, zones.unix_seconds(zone, start.clock + length)), zone_name = zone.name }
 	end
 
 	local function guest(property)
@@ -189,12 +189,12 @@ function M.create_with_event_lookup(options)
 	local function start_of(when)
 		--: is(when, calendars.When)
 		--: returns(Optional(fields.DateOrDateTime), Number, Optional(String))
-		if when.is == "days" then
+		if when.discriminator == "days" then
 			if not days.is_real(when.first_day) or not days.is_real(when.last_day) then return nil, 0, "there is no such day" end
 			local first, last = days.number(when.first_day), days.number(when.last_day)
 			if last < first then return nil, 0, "it ends before it begins" end
 			return { clock = first * 86400, is_day = true, zone = nil }, (last - first + 1) * 86400, nil
-		elseif when.is == "wall clock" then
+		elseif when.discriminator == "wall clock" then
 			if when.to_clock < when.from_clock then return nil, 0, "it ends before it begins" end
 			return { clock = math.floor(when.from_clock), is_day = false, zone = nil }, math.floor(when.to_clock) - math.floor(when.from_clock), nil
 		end
@@ -353,7 +353,7 @@ function M.create_with_event_lookup(options)
 	local function text_of(whole)
 		--: is(whole, Component)
 		--: returns(String)
-		return content_lines.write(format, { is = "object", fields = whole }, "VCALENDAR")
+		return content_lines.write(format, { discriminator = "object", fields = whole }, "VCALENDAR")
 	end
 	local function not_now(told, why)
 		--: is(told, Function({ results.ErrorResult }, {}))
@@ -374,10 +374,10 @@ function M.create_with_event_lookup(options)
 		--: returns(results.ResultCallback(card.Card))
 		return function(result)
 			--: is(result, results.Result(card.Card))
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local found = read(result.value)
 			local event = found and make(found, clock)
-			if event then told(results.success(event)) else told({ is = "unclear", error_message = "it was written, but can't be read back" }) end
+			if event then told(results.success(event)) else told({ discriminator = "unclear", error_message = "it was written, but can't be read back" }) end
 		end
 	end
 
@@ -535,13 +535,13 @@ function M.create_with_event_lookup(options)
 				local uid, steps = new_uid(), results.create_operation_sequence()
 				with_uid(whole, uid)
 				steps.set_current_operation(add({ uid = uid, text = text_of(whole) }, function(added)
-					if added.is ~= "done" then return told(added) end
+					if added.discriminator ~= "done" then return told(added) end
 					steps.set_current_operation(remove_from_here(function(shortened)
-						if shortened.is == "done" then return tell(at, told)(added) end
+						if shortened.discriminator == "done" then return tell(at, told)(added) end
 						local take_back = added.value.remove
-						local function both() told({ is = "unclear", error_message = "the times from there on may be there twice: " .. results.error_message_from_result(shortened) }) end
+						local function both() told({ discriminator = "unclear", error_message = "the times from there on may be there twice: " .. results.error_message_from_result(shortened) }) end
 						if not take_back then return both() end
-						take_back(function(taken) if taken.is == "done" then told(shortened) else both() end end)
+						take_back(function(taken) if taken.discriminator == "done" then told(shortened) else both() end end)
 					end))
 				end))
 				return steps.operation
@@ -557,7 +557,7 @@ function M.create_with_event_lookup(options)
 			return replace(text_of(put_events(found, new, others)), tell(first, told))
 		end, remove_all = remove, remove_from_here = function(told)
 			if clock == first then return remove(told) end
-			return remove_from_here(function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
+			return remove_from_here(function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end)
 		end, answer_all = is_invited(master) and function(said, told)
 			local new = fields.copy(master)
 			set_answer(new, said, mine)
@@ -670,7 +670,7 @@ function M.create_with_event_lookup(options)
 			put_moments(own, "EXDATE", left_out, whole_start)
 			stamp(own, false, false)
 			for key, one in pairs(found.others) do if key ~= at then others[key] = one end end
-			return replace(text_of(put_events(found, own, others)), function(result) if result.is == "done" then told(results.success_without_value) else told(result) end end)
+			return replace(text_of(put_events(found, own, others)), function(result) if result.discriminator == "done" then told(results.success_without_value) else told(result) end end)
 		end or nil
 		local answer = replace and i_am and function(said, told)
 			--: is(said, calendars.Answer)
@@ -692,7 +692,7 @@ function M.create_with_event_lookup(options)
 	local calendar = { name = options.name, list_events = function(period, told)
 		local function unix_of(clock) return zones.unix_seconds(here, clock) end
 		return cards.list({ component = "VEVENT", from_unix_seconds = period.from_unix_seconds, before_unix_seconds = period.before_unix_seconds }, function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local all, losses, starts = {}, {}, {}
 			--: is(all, List(Event)); is(losses, List(results.DataLoss)); is(starts, Map(Event, Number))
 			for _, one in ipairs(listed.value) do
@@ -729,7 +729,7 @@ function M.create_with_event_lookup(options)
 	end, find_one = function(key, told)
 		local which, own = key:match("^(%S+) (.*)$")
 		return cards.find_one(own or "", function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			local there = got.value
 			if not there then return told(results.success(nil)) end
 			local found, clock = read(there), tonumber(which or "")
@@ -762,7 +762,7 @@ function M.create_with_event_lookup(options)
 			local found = read(changed.card)
 			local event = found and make(found, nil)
 			if not event then return end
-			if changed.is == "added" then follower.on_event({ is = "added", event = event }) elseif changed.is == "changed" then follower.on_event({ is = "changed", event = event }) else follower.on_event({ is = "removed", event = event }) end
+			if changed.discriminator == "added" then follower.on_event({ discriminator = "added", event = event }) elseif changed.discriminator == "changed" then follower.on_event({ discriminator = "changed", event = event }) else follower.on_event({ discriminator = "removed", event = event }) end
 		end })
 	end, remove_with_all_events = cards.remove_all } --: is(calendar, calendars.Calendar)
 	local function first_of(own)
@@ -773,7 +773,7 @@ function M.create_with_event_lookup(options)
 	end
 	calendars.sources[calendar] = card.source({ event_loop = tools, poll_ms = options.poll_ms, card_store = cards, item_from_card = first_of, find_one = function(key, told)
 		return cards.find_one(key, function(got)
-			if got.is ~= "done" then return told(got) end
+			if got.discriminator ~= "done" then return told(got) end
 			told(results.success(got.value and first_of(got.value)))
 		end)
 	end, properties_of = function(event) return calendars.properties_of(event, function(clock) return zones.unix_seconds(options.local_time_zone, clock) end) end })

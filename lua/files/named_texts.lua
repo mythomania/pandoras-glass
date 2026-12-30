@@ -20,13 +20,13 @@ function M.read(one)
 	--: is(one, NamedText)
 	--: returns(property.Property)
 	if one.text == "" then return property.tag(one.name) end
-	return { is = "text", name = one.name, text = one.text }
+	return { discriminator = "text", name = one.name, text = one.text }
 end
 
 function M.write(this_property)
 	--: is(this_property, property.Property)
 	--: returns(Optional(NamedText), Optional(String))
-	if this_property.is ~= "text" then return nil, this_property.name .. " is a " .. this_property.is .. ", but files there can only have text properties" end
+	if this_property.discriminator ~= "text" then return nil, this_property.name .. " is a " .. this_property.discriminator .. ", but files there can only have text properties" end
 	if this_property.text == "" then return nil, "empty properties can't be saved there" end
 	if this_property.name == TAG then return { name = this_property.text, text = "" } end
 	return { name = this_property.name, text = this_property.text }
@@ -37,10 +37,10 @@ function M.is_same(one, other)
 	--: is(other, property.Property)
 	--: returns(Boolean)
 	if one.name ~= other.name then return false end
-	if one.is == "text" then return other.is == "text" and one.text == other.text
-	elseif one.is == "number" then return other.is == "number" and one.number == other.number
-	elseif one.is == "time" then return other.is == "time" and one.unix_seconds == other.unix_seconds
-	else return other.is == "yes or no" and one.is_true == other.is_true end
+	if one.discriminator == "text" then return other.discriminator == "text" and one.text == other.text
+	elseif one.discriminator == "number" then return other.discriminator == "number" and one.number == other.number
+	elseif one.discriminator == "time" then return other.discriminator == "time" and one.unix_seconds == other.unix_seconds
+	else return other.discriminator == "yes or no" and one.is_true == other.is_true end
 end
 
 --: How = OneOf("set", "add another", "remove")

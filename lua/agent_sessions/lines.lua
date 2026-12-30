@@ -29,9 +29,9 @@ local function find(steps, source, told, next_)
 	--: is(next_, Function({ folders.PlacedFile, Number }, {}))
 	--: returns()
 	steps.set_current_operation(folders.get_entry(source.folder, source.name, function(result)
-		if result.is ~= "done" then return told(result) end
+		if result.discriminator ~= "done" then return told(result) end
 		local entry = result.value
-		if entry.is ~= "file" then return told(results.failed(source.name .. " isn't a file")) end
+		if entry.discriminator ~= "file" then return told(results.failed(source.name .. " isn't a file")) end
 		next_(entry, entry.file.size_bytes or 0)
 	end))
 end
@@ -51,8 +51,8 @@ local function read(steps, source, range, told, next_)
 			local from, count = range(size)
 			if count <= 0 then return next_("", from, size) end
 			steps.set_current_operation(entry.file.read_part({ from_byte = from, count_bytes = count }, function(result)
-				if result.is == "done" then return next_(result.value, from, size) end
-				if left <= 1 or result.is == "stopped" then return told(result) end
+				if result.discriminator == "done" then return next_(result.value, from, size) end
+				if left <= 1 or result.discriminator == "stopped" then return told(result) end
 				try(left - 1)
 			end))
 		end)
@@ -132,7 +132,7 @@ function M.for_each_line_reversed(source, take, told)
 		--: is(end_byte, Optional(Number))
 		--: returns()
 		steps.set_current_operation(M.read_lines_before(source, end_byte, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			for _, line in ipairs(result.value.lines) do take(line.text) end
 			local more = result.value.more
 			if more then go(more) else told(results.success_without_value) end
@@ -153,7 +153,7 @@ function M.follow(folder_changes, source, follower)
 	local function trouble(result)
 		--: is(result, results.Result(results.NoValue))
 		is_looking = false
-		if is_over or result.is == "done" then return end
+		if is_over or result.discriminator == "done" then return end
 		-- The next change looks again.
 		own.interrupted(results.error_message_from_result(result))
 	end

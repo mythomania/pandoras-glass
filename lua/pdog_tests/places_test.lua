@@ -57,7 +57,7 @@ function FIND.finding(world, own)
 end
 function FIND.what_is_there(world, own)
 	eq(world.value(function(told) return own.find_at({ latitude = 50.0001, longitude = 8.0099 }, told) end).name, "Tea House")
-	eq(world.ask(function(told) return own.find_at({ latitude = 10, longitude = 8 }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.find_at({ latitude = 10, longitude = 8 }, told) end).discriminator, "failed")
 end
 
 -- Ways
@@ -78,8 +78,8 @@ function GO.by_car(world, make)
 	eq(#way.line, 3)
 	assert(math.abs(way.line[2].longitude - 8.01) < 1e-4)
 	-- Back, the street is one way, and the other road is closed.
-	eq(world.ask(function(told) return own.find_ways({ from = B, to = A }, told) end).is, "failed")
-	eq(world.ask(function(told) return own.find_ways({ from = A, to = { latitude = 50.03, longitude = 8.02 } }, told) end).is, "failed")
+	eq(world.ask(function(told) return own.find_ways({ from = B, to = A }, told) end).discriminator, "failed")
+	eq(world.ask(function(told) return own.find_ways({ from = A, to = { latitude = 50.03, longitude = 8.02 } }, told) end).discriminator, "failed")
 end
 function GO.on_foot(world, make)
 	local way = world.value(function(told) return make("foot").find_ways({ from = B, to = { latitude = 50.01, longitude = 8 } }, told) end)[1]
@@ -117,7 +117,7 @@ function LOOK.forecast(world, own)
 	eq(first.wind_meters_per_second, 2.5)
 	eq(first.sky .. " " .. second.sky, "rain thunder")
 	own.site.close()
-	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).is, "not now")
+	eq(world.ask(function(told) return own.weather.read_forecast(position, told) end).discriminator, "not now")
 end
 
 local watched = require("places.place_watched")

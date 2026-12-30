@@ -73,7 +73,7 @@ local function places_of(whole)
 		x, y = x + one.x, y + one.y
 		if one.element then put(one.element, x, y, one.w, one.h) end
 		local content = one.content
-		if content and content.is == "lines" then
+		if content and content.discriminator == "lines" then
 			local cx, cy = x + one.content_x, y + one.content_y
 			if content.number > 0 then texts[#texts + 1] = { number = content.number, laid = content.laid, x = cx, y = cy } end
 			for _, line in ipairs(content.laid.lines) do
@@ -196,7 +196,7 @@ local function compared(source, width, theirs, all, own_fonts)
 		end
 	end
 	local function walk(node)
-		if node.is == "text" then
+		if node.discriminator == "text" then
 			if not is_hidden(node.parent) then next_word(node.text, node.parent) end
 			return
 		end
@@ -208,7 +208,7 @@ end
 
 local function plain(value)
 	if type(value) ~= "table" then return value end
-	local out = { is_missing = value.is == "null" or nil }
+	local out = { is_missing = value.discriminator == "null" or nil }
 	for key, one in pairs(value.items or value.fields or {}) do out[key] = plain(one) end
 	return out
 end
@@ -276,7 +276,7 @@ local function smaller(source)
 			for half = 1, 2 do
 				try(function(every)
 					local node = every[i].nodes[k]
-					if node.is ~= "text" then return false end
+					if node.discriminator ~= "text" then return false end
 					local words = {}
 					for word in node.text:gmatch("%s*[^%s]+%s*") do words[#words + 1] = word end
 					if #words < 2 then

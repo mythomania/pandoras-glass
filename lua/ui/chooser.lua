@@ -38,7 +38,7 @@ local M = {}
 local floor, max, min = math.floor, math.max, math.min
 
 --: Choice = { is_destructive = Optional(Boolean), color = Optional(Number), id = String, label = String, secondary_text = Optional(String), is_checked = Boolean, sign = Optional(String), hint = Optional(String) }
---: Group = { label = String, is = OneOf("one", "any", "do"), choices = List(Choice), is_segmented = Optional(Boolean) }
+--: Group = { label = String, discriminator = OneOf("one", "any", "do"), choices = List(Choice), is_segmented = Optional(Boolean) }
 --: Chooser = { color = Optional(Function({}, { Number })), id = String, label = String, get_value_text = Function({}, { Optional(String) }), is_kept = Function({}, { Boolean }), clear = Optional(Function({}, {})), is_brief = Optional(Boolean), field = Optional(fields.Field), list_completions = Optional(Function({}, { List(Choice) })), fill = Optional(Function({ String }, {})), groups = Function({}, { List(Group) }), pick = Function({ String }, {}) }
 --: Most = { w = Number, h = Number }
 --: Options = { person = elements.Person, colors = markings.Colors, is_panel_open = Boolean, press = Function({}, {}), sign = Optional(String), button_content = Optional(String), on_hint_changed = Optional(Function({ Optional(String) }, {})), room = Optional(Number), max_panel_size = Optional(Most), bar = Optional(bars.Bar) }
@@ -75,8 +75,8 @@ local function sign(name, color, halo)
 	--: is(name, String); is(color, Number); is(halo, Optional(display.Halo))
 	--: returns(elements.Element)
 	local outline = halo and halo.color or 0
-	if name == "dot" then return { kind = "drawing", w = SIGN, h = SIGN, draw = dot, args = { color, outline } } end
-	return signs.create_icon_element(name, color, outline) or { kind = "drawing", w = SIGN, h = SIGN, draw = function() end, args = {} }
+	if name == "dot" then return { discriminator = "drawing", w = SIGN, h = SIGN, draw = dot, args = { color, outline } } end
+	return signs.create_icon_element(name, color, outline) or { discriminator = "drawing", w = SIGN, h = SIGN, draw = function() end, args = {} }
 end
 
 -- A round sample. args: the color, the line around it, and that around the line. Half of a color that can be seen through is shown without that; none is crossed out.
@@ -96,7 +96,7 @@ end
 local function sample_of(color, colors)
 	--: is(color, Number); is(colors, markings.Colors)
 	--: returns(elements.Element)
-	return { kind = "drawing", w = SAMPLE, h = SAMPLE, draw = sample, args = { color, colors.secondary_text_color, colors.text_halo and colors.text_halo.color or 0 } }
+	return { discriminator = "drawing", w = SAMPLE, h = SAMPLE, draw = sample, args = { color, colors.secondary_text_color, colors.text_halo and colors.text_halo.color or 0 } }
 end
 
 -- The second child, with room around it, on the first.
@@ -188,7 +188,7 @@ local function segmented(own, o)
 	if (o.button_content or "icon") ~= "icon" then return nil end
 	local room = o.room
 	for _, group in ipairs(own.groups()) do
-		if group.is_segmented and group.is == "one" then
+		if group.is_segmented and group.discriminator == "one" then
 			local count = #group.choices
 			if count < 2 or count > MOST_SEGMENTS or room and count * (SIGN + 2 * SEGMENT) + SIGN + 2 * OPENER > room then return nil end
 			for _, one in ipairs(group.choices) do if not signs.SIGNS[one.sign or ""] then return nil end end
@@ -216,15 +216,15 @@ local function segments(own, group, o)
 		local id, hint = one.id, one.hint
 		local is = hinted(behaviors.button({ name = one.label, press = function() own.pick(id) end }), hint and one.label .. " · " .. hint or one.label)
 		is.role, is.checked = "radio", tostring(one.is_checked)
-		parts[i] = { kind = "group", key = id, is = is, arrange = ONE, children = { { kind = "drawing", w = 0, h = 0, draw = part_back, args = { one.is_checked and 1 or 0, colors.corner_radius_px, colors.active, colors.active_line or colors.ink, colors.active, colors.ink } },
+		parts[i] = { discriminator = "group", key = id, is = is, arrange = ONE, children = { { discriminator = "drawing", w = 0, h = 0, draw = part_back, args = { one.is_checked and 1 or 0, colors.corner_radius_px, colors.active, colors.active_line or colors.ink, colors.active, colors.ink } },
 			sign(one.sign or "", colors.ink, colors.text_halo) } }
 	end
 	local name = own.label .. " options"
 	local opens = hinted(behaviors.button({ name = name, press = o.press }), name)
 	opens.expanded = o.is_panel_open
-	parts[#parts + 1] = { kind = "group", key = "open", is = opens, arrange = OPENS, children = { { kind = "drawing", w = 0, h = 0, draw = part_back, args = { 0, colors.corner_radius_px, colors.active, colors.line, colors.active, colors.ink } }, sign("more_choices", colors.secondary_text_color, colors.text_halo) } }
-	return { kind = "group", key = "segments", arrange = WHOLE, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
-		{ kind = "group", key = "choices", is = { role = "radiogroup", name = group.label ~= "" and group.label or own.label }, arrange = JOINED, children = parts } } }
+	parts[#parts + 1] = { discriminator = "group", key = "open", is = opens, arrange = OPENS, children = { { discriminator = "drawing", w = 0, h = 0, draw = part_back, args = { 0, colors.corner_radius_px, colors.active, colors.line, colors.active, colors.ink } }, sign("more_choices", colors.secondary_text_color, colors.text_halo) } }
+	return { discriminator = "group", key = "segments", arrange = WHOLE, children = { { discriminator = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.corner_radius_px }, background_corner_radius = colors.corner_radius_px },
+		{ discriminator = "group", key = "choices", is = { role = "radiogroup", name = group.label ~= "" and group.label or own.label }, arrange = JOINED, children = parts } } }
 end
 
 function M.button(own, o)
@@ -248,18 +248,18 @@ function M.button(own, o)
 		local is_alone = own.is_brief == true and (color_now ~= nil or named ~= nil and shows == "icon")
 		local content = {} --: is(content, List(elements.Element))
 		if color_now then content[1] = sample_of(color_now(), colors) elseif named then content[1] = sign(named, is_alone and colors.ink or colors.secondary_text_color, colors.text_halo) end
-		if not is_alone then content[#content + 1] = { kind = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.text_halo } end
+		if not is_alone then content[#content + 1] = { discriminator = "text", text = says or own.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.text_halo } end
 		if is_alone and over then
 			is.entered = function() over(name) end
 			is.on_pointer_leave = function() over(nil) end
 		end
-		shown = { kind = "group", key = "open", is = is, arrange = is_alone and BRIEF or CONTROL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, background_corner_radius = colors.corner_radius_px },
-			{ kind = "group", arrange = BESIDE, children = content } } }
+		shown = { discriminator = "group", key = "open", is = is, arrange = is_alone and BRIEF or CONTROL, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = args, background_corner_radius = colors.corner_radius_px },
+			{ discriminator = "group", arrange = BESIDE, children = content } } }
 	end
 	if not clear or not own.is_kept() then return shown end
 	local away = behaviors.button({ name = "Remove " .. own.label:lower(), press = clear }) --: is(away, controls.ControlProperties)
 	away.cursor = "pointer"
-	return { kind = "group", key = "both", arrange = PAIR, children = { shown, { kind = "group", key = "clear", is = away, arrange = SMALL, children = { { kind = "drawing", w = 0, h = 0, draw = plate, args = args, background_corner_radius = colors.corner_radius_px }, sign("clear", colors.ink, colors.text_halo) } } } }
+	return { discriminator = "group", key = "both", arrange = PAIR, children = { shown, { discriminator = "group", key = "clear", is = away, arrange = SMALL, children = { { discriminator = "drawing", w = 0, h = 0, draw = plate, args = args, background_corner_radius = colors.corner_radius_px }, sign("clear", colors.ink, colors.text_halo) } } } }
 end
 
 local function row_of(own, group, one, o)
@@ -268,22 +268,22 @@ local function row_of(own, group, one, o)
 	local colors = o.colors
 	local is = behaviors.button({ name = one.label, press = function()
 		own.pick(one.id)
-		if group.is == "do" then o.press() end
+		if group.discriminator == "do" then o.press() end
 	end }) --: is(is, controls.ControlProperties)
 	is.cursor = "pointer"
-	if group.is ~= "do" then is.role, is.checked = group.is == "one" and "radio" or "checkbox", tostring(one.is_checked) end
-	if group.is == "any" then is.set = function() own.pick(one.id) end end
+	if group.discriminator ~= "do" then is.role, is.checked = group.discriminator == "one" and "radio" or "checkbox", tostring(one.is_checked) end
+	if group.discriminator == "any" then is.set = function() own.pick(one.id) end end
 	local ink, halo = colors.ink, colors.text_halo
 	if one.is_destructive then ink, halo = colors.danger, colors.danger_halo end
-	local before = one.is_checked and (group.is == "one" and "dot" or "tick") or "none"
-	if group.is == "do" then before = one.sign or "none" end
+	local before = one.is_checked and (group.discriminator == "one" and "dot" or "tick") or "none"
+	if group.discriminator == "do" then before = one.sign or "none" end
 	local children = { sign(before, ink, halo),
-		{ kind = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = halo } } --: is(children, List(elements.Element))
+		{ discriminator = "text", text = one.label, style = o.person.style(LETTERS), color = ink, halo = halo } } --: is(children, List(elements.Element))
 	local note, color = one.secondary_text, one.color
 	local mark = children[1]
-	if color and mark then children[1] = { kind = "group", arrange = BESIDE, children = { mark, sample_of(color, colors) } } end
-	if note then children[#children + 1] = { kind = "text", text = note, style = o.person.style(LETTERS - 2), color = colors.secondary_text_color, halo = colors.text_halo } end
-	return { kind = "group", key = one.id, is = is, arrange = ENTRY, children = { { kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.corner_radius_px, colors.active, colors.ink } }, { kind = "group", arrange = ROW, children = children } } }
+	if color and mark then children[1] = { discriminator = "group", arrange = BESIDE, children = { mark, sample_of(color, colors) } } end
+	if note then children[#children + 1] = { discriminator = "text", text = note, style = o.person.style(LETTERS - 2), color = colors.secondary_text_color, halo = colors.text_halo } end
+	return { discriminator = "group", key = one.id, is = is, arrange = ENTRY, children = { { discriminator = "drawing", w = 0, h = 0, draw = row_back, args = { colors.corner_radius_px, colors.active, colors.ink } }, { discriminator = "group", arrange = ROW, children = children } } }
 end
 
 -- The thumb of a panel that scrolls: its width, the least it's long, and how far it is from the panel's edge (logical pixels).
@@ -331,8 +331,8 @@ function M.panel(own, o)
 	if field then
 		local style = o.person.style(LETTERS + 1)
 		local ed = typing.wear(field, style)
-		children[1] = { kind = "group", key = "text", arrange = ENTRY, children = { { kind = "drawing", w = 0, h = 0, draw = sheet, args = { 0, colors.secondary_text_color, colors.corner_radius_px } },
-			{ kind = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.ink, halo = colors.text_halo, editor = ed, stamp = field:get_edit_revision(), selection = colors.selected_text_background_color, selection_line = colors.marked_line, caret = colors.ink, is = typing.edit({ name = own.label, field = field }) } } }
+		children[1] = { discriminator = "group", key = "text", arrange = ENTRY, children = { { discriminator = "drawing", w = 0, h = 0, draw = sheet, args = { 0, colors.secondary_text_color, colors.corner_radius_px } },
+			{ discriminator = "text", key = "field", text = field.edited_text:text(), style = style, color = colors.ink, halo = colors.text_halo, editor = ed, stamp = field:get_edit_revision(), selection = colors.selected_text_background_color, selection_line = colors.marked_line, caret = colors.ink, is = typing.edit({ name = own.label, field = field }) } } }
 	end
 	local fills, fill = own.list_completions, own.fill
 	local offered = field and fills and fill and fills() or {}
@@ -341,42 +341,42 @@ function M.panel(own, o)
 		for i, one in ipairs(offered) do
 			local is = behaviors.button({ name = one.secondary_text and one.label .. ", " .. one.secondary_text or one.label, press = function() fill(one.id) end }) --: is(is, controls.ControlProperties)
 			is.role, is.cursor = "option", "pointer"
-			local children = { sign("none", colors.ink, colors.text_halo), { kind = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.text_halo } } --: is(children, List(elements.Element))
+			local children = { sign("none", colors.ink, colors.text_halo), { discriminator = "text", text = one.label, style = o.person.style(LETTERS), color = colors.ink, halo = colors.text_halo } } --: is(children, List(elements.Element))
 			local note = one.secondary_text
-			if note then children[#children + 1] = { kind = "text", text = note, style = o.person.style(LETTERS - 2), color = colors.secondary_text_color, halo = colors.text_halo } end
-			rows[i] = { kind = "group", key = one.id, is = is, arrange = ENTRY, children = { { kind = "drawing", w = 0, h = 0, draw = row_back, args = { colors.corner_radius_px, colors.active, colors.ink } }, { kind = "group", arrange = ROW, children = children } } }
+			if note then children[#children + 1] = { discriminator = "text", text = note, style = o.person.style(LETTERS - 2), color = colors.secondary_text_color, halo = colors.text_halo } end
+			rows[i] = { discriminator = "group", key = one.id, is = is, arrange = ENTRY, children = { { discriminator = "drawing", w = 0, h = 0, draw = row_back, args = { colors.corner_radius_px, colors.active, colors.ink } }, { discriminator = "group", arrange = ROW, children = children } } }
 		end
-		children[#children + 1] = { kind = "group", key = "fills", is = { role = "listbox", name = "Suggestions" }, arrange = ROWS, children = rows }
+		children[#children + 1] = { discriminator = "group", key = "fills", is = { role = "listbox", name = "Suggestions" }, arrange = ROWS, children = rows }
 	end
 	local groups = own.groups()
 	for _, group in ipairs(groups) do
 		-- A heading stands for what can be chosen below it: a group that has nothing now isn't there, whoever made it and why it's empty.
 		if group.label == "" or #group.choices == 0 then continue end
-		local rows = { { kind = "text", text = group.label, style = o.person.style(LETTERS - 2), color = colors.secondary_text_color, halo = colors.text_halo } } --: is(rows, List(elements.Element))
+		local rows = { { discriminator = "text", text = group.label, style = o.person.style(LETTERS - 2), color = colors.secondary_text_color, halo = colors.text_halo } } --: is(rows, List(elements.Element))
 		for i, one in ipairs(group.choices) do rows[i + 1] = row_of(own, group, one, o) end
-		columns[#columns + 1] = { kind = "group", key = group.label, is = { role = "group", name = group.label }, arrange = ROWS, children = rows }
+		columns[#columns + 1] = { discriminator = "group", key = group.label, is = { role = "group", name = group.label }, arrange = ROWS, children = rows }
 	end
-	if #columns > 0 then children[#children + 1] = { kind = "group", key = "columns", arrange = COLUMNS, children = columns } end
+	if #columns > 0 then children[#children + 1] = { discriminator = "group", key = "columns", arrange = COLUMNS, children = columns } end
 	for i, group in ipairs(groups) do
 		if group.label ~= "" or #group.choices == 0 then continue end
-		if #children > 0 then children[#children + 1] = { kind = "drawing", w = 0, h = 9, draw = line, args = { colors.line } } end
+		if #children > 0 then children[#children + 1] = { discriminator = "drawing", w = 0, h = 9, draw = line, args = { colors.line } } end
 		local rows = {} --: is(rows, List(elements.Element))
 		for k, one in ipairs(group.choices) do rows[k] = row_of(own, group, one, o) end
-		children[#children + 1] = { kind = "group", key = "group " .. i, is = { role = "group", name = own.label }, arrange = ROWS, children = rows }
+		children[#children + 1] = { discriminator = "group", key = "group " .. i, is = { role = "group", name = own.label }, arrange = ROWS, children = rows }
 	end
-	local back = { kind = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.corner_radius_px * 1.5 }, background_corner_radius = colors.corner_radius_px * 1.5 } --: is(back, elements.Element)
-	local all = { kind = "group", key = "all", arrange = PARTS, children = children } --: is(all, elements.Element)
+	local back = { discriminator = "drawing", w = 0, h = 0, draw = sheet, args = { colors.fill, colors.line, colors.corner_radius_px * 1.5 }, background_corner_radius = colors.corner_radius_px * 1.5 } --: is(back, elements.Element)
+	local all = { discriminator = "group", key = "all", arrange = PARTS, children = children } --: is(all, elements.Element)
 	local most, bar = o.max_panel_size, o.bar
-	if not most or not bar then return { kind = "group", key = "panel", arrange = PANEL, children = { back, all } } end
+	if not most or not bar then return { discriminator = "group", key = "panel", arrange = PANEL, children = { back, all } } end
 	local pale = colors.secondary_text_color
 	local shown = elements.create_part("bar", function()
 		local from, to = bar:shows()
-		return { kind = "drawing", w = THUMB, h = 0, draw = thumb, args = { from, to, pale }, is = behaviors.scroll_bar({ name = own.label, bar = bar, least = LEAST_THUMB, track = function(at)
+		return { discriminator = "drawing", w = THUMB, h = 0, draw = thumb, args = { from, to, pale }, is = behaviors.scroll_bar({ name = own.label, bar = bar, least = LEAST_THUMB, track = function(at)
 			bar:scroll_to(at)
 			return true
 		end }) }
 	end)
-	return { kind = "group", key = "panel", arrange = bounded(most), children = { back, elements.create_single_element_view(all, arranges.lines, bar, true), shown } }
+	return { discriminator = "group", key = "panel", arrange = bounded(most), children = { back, elements.create_single_element_view(all, arranges.lines, bar, true), shown } }
 end
 
 return M

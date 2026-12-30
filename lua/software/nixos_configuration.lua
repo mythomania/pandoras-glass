@@ -31,7 +31,7 @@ local M = {}
 --: }
 -- is: "name" (an identifier or a keyword), "text" (a string without ${}), "path", "sign" (one of = ; . { } [ ] ( ) and "${"), "other"
 --: Token = {
---:   is = String,
+--:   discriminator = String,
 --:   text = String,
 --: }
 -- An attribute set that is open. prefix: the option path that its attributes continue
@@ -59,7 +59,7 @@ local function tokens_of(source)
 	local function add(is, text)
 		--: is(is, String); is(text, String)
 		--: returns()
-		out[#out + 1] = { is = is, text = text }
+		out[#out + 1] = { discriminator = is, text = text }
 	end
 	while at <= size do
 		local char = source:sub(at, at)
@@ -196,7 +196,7 @@ function M.read(o)
 			local deep, i = 0, from
 			while tokens[i] do
 				local token = tokens[i]
-				if token and token.is == "sign" then
+				if token and token.discriminator == "sign" then
 					if CLOSES[token.text] then deep = deep + 1 elseif token.text == "}" or token.text == "]" or token.text == ")" then deep = deep - 1 end
 				end
 				i = i + 1
@@ -213,27 +213,27 @@ function M.read(o)
 			while tokens[i] do
 				local token = tokens[i]
 				if not token then break end
-				if token.is == "sign" and token.text == "]" then return i + 1 end
-				if token.is == "sign" and CLOSES[token.text] then
+				if token.discriminator == "sign" and token.text == "]" then return i + 1 end
+				if token.discriminator == "sign" and CLOSES[token.text] then
 					if into then names.undecided = names.undecided + 1 end
 					i = skip(i)
-				elseif token.is == "name" then
+				elseif token.discriminator == "name" then
 					local last, is_plain = token.text, true
 					i = i + 1
 					while true do
 						local dot, part = tokens[i], tokens[i + 1]
-						if not dot or dot.is ~= "sign" or dot.text ~= "." or not part then break end
-						if part.is == "name" or part.is == "text" then last, i = part.text, i + 2
+						if not dot or dot.discriminator ~= "sign" or dot.text ~= "." or not part then break end
+						if part.discriminator == "name" or part.discriminator == "text" then last, i = part.text, i + 2
 						else
 							is_plain = false
-							i = part.is == "sign" and CLOSES[part.text] and skip(i + 1) or i + 2
+							i = part.discriminator == "sign" and CLOSES[part.text] and skip(i + 1) or i + 2
 						end
 					end
 					if into then
 						if is_plain then into[last:lower()] = true else names.undecided = names.undecided + 1 end
 					end
 				else
-					if token.is == "path" and follows then follow(real, token.text, follows) elseif into and token.is ~= "sign" then names.undecided = names.undecided + 1 end
+					if token.discriminator == "path" and follows then follow(real, token.text, follows) elseif into and token.discriminator ~= "sign" then names.undecided = names.undecided + 1 end
 					i = i + 1
 				end
 			end
@@ -244,24 +244,24 @@ function M.read(o)
 			local token = tokens[at]
 			if not token then break end
 			local binding = bindings[#bindings]
-			local sign = token.is == "sign" and token.text or nil
+			local sign = token.discriminator == "sign" and token.text or nil
 			local after = tokens[at + 1]
-			if token.is == "name" and token.text == "with" then
+			if token.discriminator == "name" and token.text == "with" then
 				withs[#withs + 1] = #open
 				at = at + 1
-			elseif token.is == "name" and token.text == "import" and after and after.is == "path" then
+			elseif token.discriminator == "name" and token.text == "import" and after and after.discriminator == "path" then
 				follow(real, after.text, prefix_now())
 				at = at + 2
-			elseif token.is == "name" or token.is == "text" then
+			elseif token.discriminator == "name" or token.discriminator == "text" then
 				-- An attribute path and "=": an attribute begins.
 				local path, i = { token.text }, at + 1 --: is(path, List(String))
 				while true do
 					local dot, part = tokens[i], tokens[i + 1]
-					if not dot or dot.is ~= "sign" or dot.text ~= "." or not part or (part.is ~= "name" and part.is ~= "text") then break end
+					if not dot or dot.discriminator ~= "sign" or dot.text ~= "." or not part or (part.discriminator ~= "name" and part.discriminator ~= "text") then break end
 					path[#path + 1], i = part.text, i + 2
 				end
 				local equals = tokens[i]
-				if equals and equals.is == "sign" and equals.text == "=" and not (binding and binding.deep == #open) then
+				if equals and equals.discriminator == "sign" and equals.text == "=" and not (binding and binding.deep == #open) then
 					local whole = {} --: is(whole, List(String))
 					for _, part in ipairs(prefix_now()) do whole[#whole + 1] = part end
 					for _, part in ipairs(path) do whole[#whole + 1] = part end

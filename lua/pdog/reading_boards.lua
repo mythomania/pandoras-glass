@@ -20,7 +20,7 @@ return function(o)
 	local own = { change = function(what, told)
 		local reader = o.readers[what.format]
 		if not reader or count >= MOST then
-			local no = { is = "not now", error_message = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(no, results.Result(board_views.Changed))
+			local no = { discriminator = "not now", error_message = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(no, results.Result(board_views.Changed))
 			local unknown = results.failed("Unsupported board format.") --: is(unknown, results.Result(board_views.Changed))
 			return results.deliver_later(o.tools, told, reader and no or unknown)
 		end
@@ -35,7 +35,7 @@ return function(o)
 		end
 		steps.set_current_operation(what.file.read(function(content)
 			if is_over then return end
-			if content.is ~= "done" then return finish(content) end
+			if content.discriminator ~= "done" then return finish(content) end
 			stop = opening_boards.apply_edits(o.tools, reader, content.value, what.edits, function(new, unfit, why)
 				if not new then return finish(results.failed(why or "Can't write this board.")) end
 				local out = { content = new, unfit = unfit } --: is(out, board_views.Changed)
@@ -45,7 +45,7 @@ return function(o)
 		return { cancel = function()
 			stop()
 			steps.operation.cancel()
-			finish({ is = "stopped" })
+			finish({ discriminator = "stopped" })
 		end }
 	end, read = function(what, told)
 		local reader = o.readers[what.format]
@@ -54,7 +54,7 @@ return function(o)
 			return results.deliver_later(o.tools, told, unknown)
 		end
 		if count >= MOST then
-			local later = { is = "not now", error_message = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(later, results.Result(String))
+			local later = { discriminator = "not now", error_message = "Too many boards are being read.", again_in_ms = AGAIN_MS } --: is(later, results.Result(String))
 			return results.deliver_later(o.tools, told, later)
 		end
 		count = count + 1
@@ -92,7 +92,7 @@ return function(o)
 		if text then read(text) else
 			local running = what.file.read(function(content)
 				if is_over then return end
-				if content.is == "done" then read(content.value) else finish(content) end
+				if content.discriminator == "done" then read(content.value) else finish(content) end
 			end)
 			if not is_over and count > 0 then
 				local before = stop
@@ -102,7 +102,7 @@ return function(o)
 				end
 			end
 		end
-		return { cancel = function() finish({ is = "stopped" }) end }
+		return { cancel = function() finish({ discriminator = "stopped" }) end }
 	end } --: is(own, board_views.BoardViews)
 	return own
 end

@@ -47,13 +47,13 @@ end
 local function text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Text)
-	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
 local function number(name, value)
 	--: is(name, String); is(value, Number)
 	--: returns(property.NumberProperty)
-	local own = { is = "number", name = name, number = value } --: is(own, property.NumberProperty)
+	local own = { discriminator = "number", name = name, number = value } --: is(own, property.NumberProperty)
 	return own
 end
 
@@ -93,8 +93,8 @@ return function(options)
 		return function(told)
 			--: is(told, results.ResultCallback(Nothing))
 			return act(function(result)
-				if result.is == "failed" or result.is == "not now" then return told(results.failed("Can't " .. verb .. " “" .. name .. "”: " .. reason(result) .. ".")) end
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator == "failed" or result.discriminator == "not now" then return told(results.failed("Can't " .. verb .. " “" .. name .. "”: " .. reason(result) .. ".")) end
+				if result.discriminator ~= "done" then return told(result) end
 				if after then after() end
 				look_again()
 				told(result)
@@ -111,12 +111,12 @@ return function(options)
 		local steps = results.create_operation_sequence()
 		local function hear(result)
 			--: is(result, results.Result(disks.Opened))
-			if result.is ~= "done" then
-				if result.is == "failed" or result.is == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(result) .. ".")) end
+			if result.discriminator ~= "done" then
+				if result.discriminator == "failed" or result.discriminator == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(result) .. ".")) end
 				return told(result)
 			end
 			local opened = result.value
-			if opened.is == "open" then
+			if opened.discriminator == "open" then
 				look_again()
 				local place = opened.place
 				if not place then return told(results.failed("Can't open “" .. name .. "”: its folder isn't on this computer.")) end
@@ -143,7 +143,7 @@ return function(options)
 		local format = volume and volume.format
 		if format then all_[#all_ + 1] = text("file_system", format) end
 		if place then all_[#all_ + 1] = text("mounted_at", place) end
-		if volume then all_[#all_ + 1] = { is = "yes or no", name = "is_encrypted", is_true = volume.is_encrypted } end
+		if volume then all_[#all_ + 1] = { discriminator = "yes or no", name = "is_encrypted", is_true = volume.is_encrypted } end
 		if space and space.total_bytes > 0 then
 			all_[#all_ + 1] = number("free_bytes", space.free_bytes)
 			all_[#all_ + 1] = number("used_share", math.max(0, math.min(1, 1 - space.free_bytes / space.total_bytes)))
@@ -159,14 +159,14 @@ return function(options)
 			unlock_place = volume and is_locked and open and function(passphrase, told)
 				--: is(passphrase, String); is(told, results.ResultCallback(Nothing))
 				return open_volume(volume, name, passphrase, function(result)
-					if result.is == "done" then return told(results.success_without_value) end
+					if result.discriminator == "done" then return told(results.success_without_value) end
 					told(result)
 				end)
 			end or nil,
 			mount_drive = volume and not is_locked and not place and open and function(told)
 				--: is(told, results.ResultCallback(Nothing))
 				return open_volume(volume, name, nil, function(result)
-					if result.is == "done" then return told(results.success_without_value) end
+					if result.discriminator == "done" then return told(results.success_without_value) end
 					told(result)
 				end)
 			end or nil,
@@ -174,7 +174,7 @@ return function(options)
 			eject_drive = take_out and say("eject", disk.name, take_out, disk.kind == "removable" and function() options.show_message("“" .. disk.name .. "” can be removed.") end or nil) or nil }
 		--: is(row, rows.Row)
 		local parts = { row.key, tostring(row.open_place ~= nil), tostring(row.unlock_place ~= nil), tostring(row.mount_drive ~= nil), tostring(row.unmount_drive ~= nil), tostring(row.eject_drive ~= nil) } --: is(parts, List(String))
-		for _, one in ipairs(all_) do parts[#parts + 1] = one.name .. "=" .. (one.is == "text" and one.text or one.is == "number" and tostring(one.number) or one.is == "yes or no" and tostring(one.is_true) or "") end
+		for _, one in ipairs(all_) do parts[#parts + 1] = one.name .. "=" .. (one.discriminator == "text" and one.text or one.discriminator == "number" and tostring(one.number) or one.discriminator == "yes or no" and tostring(one.is_true) or "") end
 		local own = { row = row, written = table.concat(parts, "\n"), is_told = TOLD[disk.kind] == true and (row.open_place ~= nil or row.unlock_place ~= nil) } --: is(own, Known)
 		return own
 	end
@@ -199,7 +199,7 @@ return function(options)
 				if find_space then
 					left = left + 1
 					find_space(function(space)
-						if space.is ~= "done" then return finish() end
+						if space.discriminator ~= "done" then return finish() end
 						out[at] = row_of(disk, volume, space.value)
 						finish()
 					end)
@@ -235,7 +235,7 @@ return function(options)
 		--: is(done, Function({ Optional(String) }, {}))
 		--: returns(results.Operation)
 		return all.list(function(listed)
-			if listed.is ~= "done" then return done(results.error_message_from_result(listed)) end
+			if listed.discriminator ~= "done" then return done(results.error_message_from_result(listed)) end
 			rows_of(listed.value, function(now)
 				take(now)
 				done(nil)
@@ -306,7 +306,7 @@ return function(options)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		--: is(key, String)
@@ -323,7 +323,7 @@ return function(options)
 			if is_over then return end
 			is_over = true
 			running.cancel()
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		--: is(follower, results.Follower(rows.Changes))
@@ -355,18 +355,18 @@ return function(options)
 		local function fail(trouble)
 			--: is(trouble, results.ErrorResult)
 			--: returns()
-			if trouble.is == "failed" or trouble.is == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(trouble) .. ".")) end
+			if trouble.discriminator == "failed" or trouble.discriminator == "not now" then return told(results.failed("Can't mount “" .. name .. "”: " .. reason(trouble) .. ".")) end
 			told(trouble)
 		end
 		steps.set_current_operation(add_image(path, function(added)
-			if added.is ~= "done" then return fail(added) end
+			if added.discriminator ~= "done" then return fail(added) end
 			-- The disk is there at once; what is on it is known a moment later, when the system has looked at it.
 			local tries = 0
 			local function find()
 				--: returns()
 				tries = tries + 1
 				steps.set_current_operation(all.list(function(listed)
-					if listed.is ~= "done" then return fail(listed) end
+					if listed.discriminator ~= "done" then return fail(listed) end
 					local disk = nil --: is(disk, Optional(disks.Disk))
 					for _, one in ipairs(listed.value) do if one.id == added.value then disk = one end end
 					local volume = nil --: is(volume, Optional(disks.Volume))

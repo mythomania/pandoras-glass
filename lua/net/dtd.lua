@@ -75,7 +75,7 @@ function M.reader()
 					end
 					local usual, stop = rest:match('^"([^"]*)"()', after)
 					if not stop then stop = rest:match("^#%u+()", after) end
-					list[#list + 1] = { name = called, data_type = { is = "text", choices = choices }, is_required = rest:find("^#REQUIRED", after) ~= nil, default_value = usual,
+					list[#list + 1] = { name = called, data_type = { discriminator = "text", choices = choices }, is_required = rest:find("^#REQUIRED", after) ~= nil, default_value = usual,
 						xml = { name = called, is_attribute = true, is_flat = false } }
 					at = stop or after
 				end
@@ -98,10 +98,10 @@ function M.reader()
 			local space, own = split(name, element.space)
 			local place = by_name[own]
 			local before = place and fields[place]
-			local of = { is = "named", name = M.name(space, own) }
+			local of = { discriminator = "named", name = M.name(space, own) }
 			--: is(of, Type)
 			if before and place then is_required, is_many = is_required and before.is_required, true end
-			local listed = { is = "list", element_type = of }
+			local listed = { discriminator = "list", element_type = of }
 			--: is(listed, Type)
 			local field = { name = own, data_type = is_many and listed or of, is_required = is_required, xml = { name = own, space = space, is_attribute = false, is_flat = is_many } }
 			--: is(field, types.Field)
@@ -160,10 +160,10 @@ function M.reader()
 				local fields, has_text, is_any = content(element)
 				for _, one in ipairs(attributes[key] or {}) do fields[#fields + 1] = one end
 				local is_plain = #fields == 0
-				if has_text and is_plain then names[key] = { is = "text" }
+				if has_text and is_plain then names[key] = { discriminator = "text" }
 				else
-					if has_text then fields[#fields + 1] = { name = "", data_type = { is = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
-					names[key] = { is = "record", fields = fields, additional_fields_type = (is_any or not has_text) and types.anything("others can have more in it") or nil }
+					if has_text then fields[#fields + 1] = { name = "", data_type = { discriminator = "text" }, is_required = false, xml = { name = "", is_attribute = false, is_flat = false } } end
+					names[key] = { discriminator = "record", fields = fields, additional_fields_type = (is_any or not has_text) and types.anything("others can have more in it") or nil }
 				end
 			end
 		end

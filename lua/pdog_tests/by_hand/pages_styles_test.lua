@@ -88,7 +88,7 @@ local function pieces(style, is_beside)
 	if not style or not style.pieces then return is_beside and "none" or "normal" end
 	local out = {}
 	--: is(out, List(String))
-	for i, one in ipairs(style.pieces) do out[i] = one.is == "text" and '"' .. one.text:gsub('[\\"]', "\\%0") .. '"' or one.is .. "-quote" end
+	for i, one in ipairs(style.pieces) do out[i] = one.discriminator == "text" and '"' .. one.text:gsub('[\\"]', "\\%0") .. '"' or one.discriminator .. "-quote" end
 	return table.concat(out, " ")
 end
 
@@ -287,13 +287,13 @@ end
 local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Map(String, json.Json))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return {}
 end
 local function items_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(json.Json))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return {}
 end
 

@@ -110,9 +110,9 @@ function M.new(o)
 		for _, one in pairs(by_id) do
 			local was = {} --: is(was, List(Json))
 			for i, path in ipairs(one.was) do was[i] = path end
-			items[#items + 1] = { is = "object", fields = { id = one.id, path = one.path, token = one.token, state = one.state, used = one.used, was = { is = "list", items = was } } }
+			items[#items + 1] = { discriminator = "object", fields = { id = one.id, path = one.path, token = one.token, state = one.state, used = one.used, was = { discriminator = "list", items = was } } }
 		end
-		local all = { is = "object", fields = { version = 1, maker = maker, records = { is = "list", items = items } } } --: is(all, Json)
+		local all = { discriminator = "object", fields = { version = 1, maker = maker, records = { discriminator = "list", items = items } } } --: is(all, Json)
 		o.write(json.write_any(all))
 	end
 	local function changed()

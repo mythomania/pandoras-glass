@@ -2,8 +2,8 @@
 --
 --   frames.new(memory, most) -> reader; most: how many bytes a message may have, else it's refused
 --   reader:add(bytes): what came, in pieces of any size
---   reader:next() -> the next that is whole: { is = "text", text }, valid UTF-8; { is = "ping", data }; { is = "pong" };
---     { is = "close" }. nil: more has to come. An error: this is no such connection.
+--   reader:next() -> the next that is whole: { discriminator = "text", text }, valid UTF-8; { discriminator = "ping", data }; { discriminator = "pong" };
+--     { discriminator = "close" }. nil: more has to come. An error: this is no such connection.
 --   frames.text(s), frames.pong(data), frames.close(code): a frame to send
 local bit = require("bit")
 local json = require("web.json")
@@ -17,7 +17,7 @@ local CONTINUED, TEXT, CLOSE, PING, PONG = 0, 1, 8, 9, 10
 -- A message may come in several frames, but not in thousands without end.
 local MOST_FRAMES = 4096
 
---: Got = OneOf({ is = "text", text = String }, { is = "ping", data = String }, { is = "pong" }, { is = "close" })
+--: Got = OneOf({ discriminator = "text", text = String }, { discriminator = "ping", data = String }, { discriminator = "pong" }, { discriminator = "close" })
 
 local Reader = {}
 Reader.__index = Reader
@@ -94,9 +94,9 @@ function Reader:next()
 		if not has(self, head + 4 + length) then return nil end
 		local data = unmasked(self, self.at + head, length)
 		self.at = self.at + head + 4 + length
-		if kind == CLOSE then return { is = "close" } end
-		if kind == PING then return { is = "ping", data = data } end
-		if kind == PONG then return { is = "pong" } end
+		if kind == CLOSE then return { discriminator = "close" } end
+		if kind == PING then return { discriminator = "ping", data = data } end
+		if kind == PONG then return { discriminator = "pong" } end
 		self.pieces[#self.pieces + 1] = data
 		self.length = self.length + length
 		if #self.pieces > MOST_FRAMES then error("a message in too many frames", 0) end
@@ -104,7 +104,7 @@ function Reader:next()
 			local text = table.concat(self.pieces)
 			self.pieces, self.length = {}, 0
 			if not json.is_utf8(text) then error("a message that isn't valid UTF-8", 0) end
-			return { is = "text", text = text }
+			return { discriminator = "text", text = text }
 		end
 	end
 end

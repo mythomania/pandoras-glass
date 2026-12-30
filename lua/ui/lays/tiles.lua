@@ -4,7 +4,7 @@ local types = require("ui.lays.types")
 
 local ceil, floor, max, min = math.ceil, math.floor, math.max, math.min
 
---: Tiles = { kind = "tiles", gap_rem = Optional(Number), min_column_width_rem = Number }
+--: Tiles = { discriminator = "tiles", gap_rem = Optional(Number), min_column_width_rem = Number }
 
 return function(o)
 	--: is(o, Tiles)

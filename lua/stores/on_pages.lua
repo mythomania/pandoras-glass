@@ -55,13 +55,13 @@ function M.offers(web, page)
 			local tags = {}
 			--: is(tags, List(String))
 			for _, one in ipairs(fact.properties) do
-				if one.is == "thing" then continue end
+				if one.discriminator == "thing" then continue end
 				if one.name == "category" or one.name == "genre" then tags[#tags + 1] = one.text end
 			end
 			local own_text = facts.text(fact, "description") or ""
 			all[#all + 1] = { title = facts.text(fact, "name") or "", text = own_text, makers = by and { by } or {}, price = price_of(fact), page_address = address, look = function(told)
 				return web.open(address, function(result)
-					if result.is ~= "done" then return told(result) end
+					if result.discriminator ~= "done" then return told(result) end
 					told(results.success(stores.details(result.value.text, tags, released)))
 				end)
 			end }
@@ -69,7 +69,7 @@ function M.offers(web, page)
 		end
 		if depth > 4 then return end
 		for _, one in ipairs(fact.properties) do
-			if one.is == "text" then continue end
+			if one.discriminator == "text" then continue end
 			add(one.nested_item, depth + 1)
 		end
 	end
@@ -89,20 +89,20 @@ function M.store(options)
 		for _, link in ipairs(page.links) do if (" " .. link.relation .. " "):find(" next ", 1, true) then next_link = link end end
 		local following = next_link
 		return results.list_page_result(M.offers(web, page), following and function(told)
-			return following.open(function(result) if result.is == "done" then told(part_of(result.value)) else told(result) end end)
+			return following.open(function(result) if result.discriminator == "done" then told(part_of(result.value)) else told(result) end end)
 		end or nil)
 	end
 	return { name = options.name, search = function(words, told)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(web.open(options.search_page_address, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			for _, form in ipairs(result.value.forms) do
 				local field, count = nil, 0
 				--: is(field, Optional(pages.Field))
-				for _, one in ipairs(form.fields) do if one.is == "text" then field, count = one, count + 1 end end
+				for _, one in ipairs(form.fields) do if one.discriminator == "text" then field, count = one, count + 1 end end
 				if field and count == 1 then
 					return steps.set_current_operation(form.submit({ { field = field, values = { words } } }, function(found)
-						if found.is == "done" then told(part_of(found.value)) else told(found) end
+						if found.discriminator == "done" then told(part_of(found.value)) else told(found) end
 					end))
 				end
 			end

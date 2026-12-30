@@ -144,7 +144,7 @@ function M.new(around, voices, host, stage)
 		-- A window of it needs to know which audio track it has: the first.
 		if fields.sound == nil then fields.sound = 0 end
 		now.fields = fields
-		write(now.at, { is = "object", fields = fields })
+		write(now.at, { discriminator = "object", fields = fields })
 	end
 	-- Tells the controls outside the app's windows (the stage's Remote) that something about the file is different.
 	local function tell(now, is_seek)
@@ -206,7 +206,7 @@ function M.new(around, voices, host, stage)
 		stop()
 		local keep_before = around.kept_view
 		local before = keep_before and keep_before(one.address) or nil
-		local fields = type(before) == "table" and before.is == "object" and before.fields or {} --: is(fields, Map(String, Json))
+		local fields = type(before) == "table" and before.discriminator == "object" and before.fields or {} --: is(fields, Map(String, Json))
 		local function number(name, least, most, usual)
 			--: is(name, String); is(least, Number); is(most, Number); is(usual, Number)
 			--: returns(Number)
@@ -349,7 +349,7 @@ function M.new(around, voices, host, stage)
 		--: is(id, String); is(sign, String); is(text, String); is(least, Optional(Number))
 		--: returns(toolbars.Button)
 		local key = around.key(id)
-		local new = { is = "button", id = id, sign = sign, label = key and text .. " (" .. key .. ")" or text, min_toolbar_width_px = least } --: is(new, toolbars.Button)
+		local new = { discriminator = "button", id = id, sign = sign, label = key and text .. " (" .. key .. ")" or text, min_toolbar_width_px = least } --: is(new, toolbars.Button)
 		return new
 	end
 	local function position(now)
@@ -415,7 +415,7 @@ function M.new(around, voices, host, stage)
 		if is_playing(now) and not now.dragged then next_frame(whole * 1000 / FINEST) end
 		return min(1, position(now) / whole)
 	end
-	local timeline = { is = "slider", id = "timeline", label = "Position", live = share_now, value = function()
+	local timeline = { discriminator = "slider", id = "timeline", label = "Position", live = share_now, value = function()
 		local now = current
 		return now and length(now) > 0 and min(1, position(now) / length(now)) or 0
 	end, text = function()
@@ -431,7 +431,7 @@ function M.new(around, voices, host, stage)
 		local voice = current and current.voice
 		return voice and voice.peaks() or nil
 	end } --: is(timeline, toolbars.Slider)
-	local volume = { is = "slider", id = "volume", label = "Volume", width_px = 72, value = function()
+	local volume = { discriminator = "slider", id = "volume", label = "Volume", width_px = 72, value = function()
 		local now = current
 		return now and not now.is_muted and now.volume or 0
 	end, text = function()
@@ -455,13 +455,13 @@ function M.new(around, voices, host, stage)
 		local whole = clock(length(now))
 		local out = { button("play_pause", is_playing(now) and "pause" or "play", is_playing(now) and "Pause" or "Play", nil), button("previous_audio", "step_back", around.label("previous_audio"), 440),
 			button("next_audio", "step_forward", around.label("next_audio"), 440), timeline,
-			{ is = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
+			{ discriminator = "text", id = "time", text = clock(position(now)) .. " / " .. whole, widest = whole:gsub("%d", "0") .. " / " .. whole:gsub("%d", "0") },
 			button("mute", (now.is_muted or now.volume == 0) and "no_sound" or "sound", now.is_muted and "Unmute" or around.label("mute"), nil), volume,
-			{ is = "text", id = "name", text = now.name, widest = now.name, min_toolbar_width_px = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.ToolbarItem))
+			{ discriminator = "text", id = "name", text = now.name, widest = now.name, min_toolbar_width_px = 640 }, button("close_player", "close", around.label("close_player"), nil) } --: is(out, List(toolbars.ToolbarItem))
 		-- A click on what moves plays or pauses, as in the file's own window; the button beside it goes to the next kind, also from none.
 		local kind = voices.display().visualization_type
 		if kind ~= "none" then
-			table.insert(out, #out - 1, { is = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", visualization_type = kind, width_px = WIDE, values = levels_now, min_toolbar_width_px = 600 })
+			table.insert(out, #out - 1, { discriminator = "levels", id = "levels", action = "play_pause", label = is_playing(now) and "Pause" or "Play", visualization_type = kind, width_px = WIDE, values = levels_now, min_toolbar_width_px = 600 })
 		end
 		table.insert(out, #out - 1, button("next_visualization", "levels", around.label("next_visualization"), 560))
 		return out

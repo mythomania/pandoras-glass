@@ -41,17 +41,17 @@ local function named_of(row)
 	--: is(row, Json)
 	--: returns(Map(String, OneOf(String, Number)), Set(String))
 	local named, times = {}, {} --: is(named, Map(String, OneOf(String, Number))); is(times, Set(String))
-	if type(row) ~= "table" or row.is ~= "object" then return named, times end
+	if type(row) ~= "table" or row.discriminator ~= "object" then return named, times end
 	for _, one in ipairs(values.is_list(row.fields.properties) and values.items(row.fields.properties) or {}) do
-		local own = type(one) == "table" and one.is == "object" and one.fields or nil
+		local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 		local called = own and own.name
 		if not own or type(called) ~= "string" then continue end
 		local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_true
 		local before = named[called]
-		if own.is == "text" and type(text) == "string" then named[called] = type(before) == "string" and text .. ", " .. before or text
-		elseif own.is == "number" and type(number) == "number" then named[called] = number
-		elseif own.is == "time" and type(time) == "number" then named[called], times[called] = time, true
-		elseif own.is == "yes or no" and type(is_so) == "boolean" then named[called] = is_so and "yes" or "no" end
+		if own.discriminator == "text" and type(text) == "string" then named[called] = type(before) == "string" and text .. ", " .. before or text
+		elseif own.discriminator == "number" and type(number) == "number" then named[called] = number
+		elseif own.discriminator == "time" and type(time) == "number" then named[called], times[called] = time, true
+		elseif own.discriminator == "yes or no" and type(is_so) == "boolean" then named[called] = is_so and "yes" or "no" end
 	end
 	return named, times
 end
@@ -151,8 +151,8 @@ return function(of)
 			--: returns()
 			reach.find_resource(at, function(found)
 				if is_closed then return end
-				local row = found.is == "done" and found.value.value or nil
-				local fields = type(row) == "table" and row.is == "object" and row.fields or nil
+				local row = found.discriminator == "done" and found.value.value or nil
+				local fields = type(row) == "table" and row.discriminator == "object" and row.fields or nil
 				local name = fields and fields.name
 				if row ~= nil and fields then text, is_gone = write(of, around.written, type(name) == "string" and name or around.resource.name, row, list_at), false
 				else text, is_gone = "", true end
@@ -170,8 +170,8 @@ return function(of)
 				local row_at = percent.decoded(row)
 				reach.find_resource(row_at, function(found)
 					if is_closed then return end
-					local value = found.is == "done" and found.value.value or nil
-					local fields = type(value) == "table" and value.is == "object" and value.fields or nil
+					local value = found.discriminator == "done" and found.value.value or nil
+					local fields = type(value) == "table" and value.discriminator == "object" and value.fields or nil
 					local name = fields and fields.name
 					if not fields then return around.show_message("No longer there.") end
 					of.open(row_at, type(name) == "string" and name or row_at)
@@ -220,7 +220,7 @@ return function(of)
 		local icon = nil --: is(icon, Optional(String))
 		local properties = of_thing.viewed_part.value.properties
 		for _, one in ipairs(properties ~= nil and values.is_list(properties) and values.items(properties) or {}) do
-			local own = type(one) == "table" and one.is == "object" and one.fields or nil
+			local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 			local text = own and own.name == "icon" and own.text
 			if type(text) == "string" then icon = text end
 		end

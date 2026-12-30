@@ -69,20 +69,20 @@ local function desktop_entries(options)
 			if not folder then return told(results.with_losses(all, losses)) end
 			steps.set_current_operation(results.list_all(folder.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then
+				if listed.discriminator ~= "done" then
 					losses[#losses + 1] = { lost_item_description = "a folder of programs", reason = results.error_message_from_result(listed) }
 					return next_folder()
 				end
 				local files = {}
 				--: is(files, List(folders.PlacedFile))
-				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
+				for _, one in ipairs(listed.value) do if one.discriminator == "file" then if one.name:find("%.desktop$") and not known[one.name] then files[#files + 1] = one end else continue end end
 				local function next_file()
 					--: returns()
 					local file = table.remove(files)
 					if not file then return next_folder() end
 					known[file.name] = true
 					steps.set_current_operation(file.file.read(function(got)
-						if got.is == "done" then
+						if got.discriminator == "done" then
 							local entry, why = entry_of(file.name, got.value)
 							if entry then all[#all + 1] = entry elseif why then losses[#losses + 1] = { lost_item_description = file.name, reason = why } end
 						else losses[#losses + 1] = { lost_item_description = file.name, reason = results.error_message_from_result(got) } end
@@ -102,11 +102,11 @@ local function desktop_entries(options)
 			local folder = options.folders[at]
 			if not folder then return told(results.success(nil)) end
 			steps.set_current_operation(folder.find_one(key, function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				local one = found.value
-				if not one or one.is ~= "file" then return next_folder() end
+				if not one or one.discriminator ~= "file" then return next_folder() end
 				steps.set_current_operation(one.file.read(function(got)
-					if got.is ~= "done" then return told(got) end
+					if got.discriminator ~= "done" then return told(got) end
 					told(results.success((entry_of(key, got.value))))
 				end))
 			end))

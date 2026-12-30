@@ -35,7 +35,7 @@ Font.__index = Font
 function Font.read(at, format)
 	--: is(at, At); is(format, String)
 	--: returns(Font)
-	local face = declared.text({ is = "text", format = format }, function(text) return text ~= "" end, "the name of a font or the path of its file")
+	local face = declared.text({ discriminator = "text", format = format }, function(text) return text ~= "" end, "the name of a font or the path of its file")
 	local faces = list(face) --: is(faces, declared.ValueType(List(String)))
 	return setmetatable({
 		family = optional(at, "family", face, "Installed font name, path of a font file, or sans-serif, serif or monospace for the system default."),
@@ -110,8 +110,8 @@ local function read_list_filters(at, kind)
 	for _, group in ipairs(kind.groups) do
 		local ids = {} --: is(ids, List(String))
 		for i, one in ipairs(group.choices) do ids[i] = one.id end
-		local chosen = list(choice(ids), nil, group.is ~= "text" and 1 or nil) --: is(chosen, declared.ValueType(List(String)))
-		out[group.id] = optional(at, "filter_" .. group.id, chosen, group.label .. (group.is == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items.")
+		local chosen = list(choice(ids), nil, group.discriminator ~= "text" and 1 or nil) --: is(chosen, declared.ValueType(List(String)))
+		out[group.id] = optional(at, "filter_" .. group.id, chosen, group.label .. (group.discriminator == "text" and ": only items with one of these." or ": only items with this. One at most.") .. " []: all items.")
 	end
 	return out
 end
@@ -131,7 +131,7 @@ function ListSettings.read(at, kind)
 		--: returns(declared.ValueType(String))
 		local is_among = {} --: is(is_among, Set(String))
 		for _, id in ipairs(among) do is_among[id] = true end
-		return declared.text({ is = "text", choices = among }, function(text) return is_among[text] == true or text:find("^set_%S+$") ~= nil end, "one of " .. table.concat(among, ", ") .. ", or set_ and the name of a property")
+		return declared.text({ discriminator = "text", choices = among }, function(text) return is_among[text] == true or text:find("^set_%S+$") ~= nil end, "one of " .. table.concat(among, ", ") .. ", or set_ and the name of a property")
 	end
 	local parts = list(part(ids)) --: is(parts, declared.ValueType(List(String)))
 	local sort, layout, wide, preview_wide = kind.sort, kind.layout, json.read(kind.layout.preview_wide or ""), 320
@@ -666,7 +666,7 @@ function Settings.read(at)
 	--: returns(Settings)
 	local cards = { "none", "auto" } --: is(cards, List(String))
 	for _, one in ipairs(at.name_suggestions_by_list_name.graphics_cards or {}) do cards[#cards + 1] = one.name end
-	local card = declared.text({ is = "text", choices = cards }, function(text) return text == "none" or text == "auto" or text:find("^%x%x%x%x:%x%x%x%x$") ~= nil end, "\"none\", \"auto\" or a PCI ID such as \"1002:744c\"")
+	local card = declared.text({ discriminator = "text", choices = cards }, function(text) return text == "none" or text == "auto" or text:find("^%x%x%x%x:%x%x%x%x$") ~= nil end, "\"none\", \"auto\" or a PCI ID such as \"1002:744c\"")
 	local commands = at.name_suggestions_by_list_name.commands or {}
 	return setmetatable({
 		graphics_card = setting(at, "graphics_card", card, "auto", "GPU that draws windows. none: the CPU draws them. auto: the GPU that the desktop uses. Or the PCI ID of a GPU."),

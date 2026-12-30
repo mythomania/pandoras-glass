@@ -248,7 +248,7 @@ function Values:rows_of(properties)
 	for _, one in ipairs(properties) do
 		local name = self.name(one.name, true) or 0
 		put("has", name, "", 0, 0)
-		if one.is == "text" then
+		if one.discriminator == "text" then
 			put("texts", name, one.text:sub(1, VALUE), 0, 0)
 			local function unit(own)
 				--: is(own, String)
@@ -261,8 +261,8 @@ function Values:rows_of(properties)
 				else units.list[#units.list + 1], units.names[own] = own, { name } end
 			end
 			pieces(one.text, function(kind, text) if kind == "pairs" or kind == "word" and #text > MOST then pairs_of(text, false, unit) else unit(text) end end)
-		elseif one.is == "number" then if one.number == one.number then put("amounts", name, "", NUMBER, one.number) end
-		elseif one.is == "time" then if one.unix_seconds == one.unix_seconds then put("amounts", name, "", TIME, one.unix_seconds) end
+		elseif one.discriminator == "number" then if one.number == one.number then put("amounts", name, "", NUMBER, one.number) end
+		elseif one.discriminator == "time" then if one.unix_seconds == one.unix_seconds then put("amounts", name, "", TIME, one.unix_seconds) end
 		else put("amounts", name, "", YES, one.is_true and 1 or 0) end
 	end
 	return all, units
@@ -499,8 +499,8 @@ end
 function Values:leads(one)
 	--: is(one, property.Condition)
 	--: returns(List(Lead))
-	if one.is == "not" then return {} end
-	if one.is == "any of" then
+	if one.discriminator == "not" then return {} end
+	if one.discriminator == "any of" then
 		local parts = {}
 		--: is(parts, List(Lead))
 		for _, inner in ipairs(one.conditions) do
@@ -517,7 +517,7 @@ function Values:leads(one)
 		name = self.name(one.name, false)
 		if not name then return { all_of({}) } end
 	end
-	if one.is == "text has" then
+	if one.discriminator == "text has" then
 		local text, found = one.text, {}
 		--: is(found, List({ lead = Lead, size = Number }))
 		pieces(text, function(kind, piece, from, to)
@@ -532,7 +532,7 @@ function Values:leads(one)
 		for i, own in ipairs(found) do all[i] = own.lead end
 		return all
 	end
-	if one.is == "text is" then
+	if one.discriminator == "text is" then
 		local value = rows.bytes(one.text:sub(1, VALUE))
 		local after_name, after = -1, 0
 		return { lead_of(#one.text < VALUE, function(count, put)
@@ -550,7 +550,7 @@ function Values:leads(one)
 			end
 		end) }
 	end
-	if one.is == "has" then
+	if one.discriminator == "has" then
 		local after = 0
 		return { lead_of(true, function(count, put)
 			local own = self:query("find_has")
@@ -561,8 +561,8 @@ function Values:leads(one)
 		end) }
 	end
 	local kind, low, high = YES, 0, 0
-	if one.is == "number from to" then kind, low, high = NUMBER, one.min_number or -math.huge, one.max_number or math.huge
-	elseif one.is == "time from before" then kind, low, high = TIME, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge
+	if one.discriminator == "number from to" then kind, low, high = NUMBER, one.min_number or -math.huge, one.max_number or math.huge
+	elseif one.discriminator == "time from before" then kind, low, high = TIME, one.from_unix_seconds or -math.huge, one.before_unix_seconds or math.huge
 	else
 		low = one.is_true and 1 or 0
 		high = low
@@ -572,7 +572,7 @@ function Values:leads(one)
 	for _, own_name in ipairs(name and { name } or self.names()) do
 		local amount, after = low, -1
 		-- The query includes the end of the period, which the condition excludes, so matches are unsure.
-		parts[#parts + 1] = lead_of(one.is ~= "time from before", function(count, put)
+		parts[#parts + 1] = lead_of(one.discriminator ~= "time from before", function(count, put)
 			local own = self:query("find_amounts")
 			through(own, { own_name, kind, high, amount, after, count }, function()
 				amount, after = own:number(1) or amount, own:number(2) or after

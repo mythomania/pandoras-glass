@@ -44,8 +44,8 @@ local function row_of(noted)
 	--: is(noted, trashes.TrashInfo)
 	--: returns(Known)
 	local at = noted.trashed_at_unix_seconds
-	local row = { key = M.key(noted.path), name = noted.origin:match("([^/]+)/*$") or noted.origin, properties = { { is = "text", name = trashed.PATH, text = noted.path }, { is = "text", name = trashed.ORIGIN, text = noted.origin } } } --: is(row, Row)
-	if at then row.properties[3] = { is = "time", name = trashed.TRASHED, unix_seconds = at } end
+	local row = { key = M.key(noted.path), name = noted.origin:match("([^/]+)/*$") or noted.origin, properties = { { discriminator = "text", name = trashed.PATH, text = noted.path }, { discriminator = "text", name = trashed.ORIGIN, text = noted.origin } } } --: is(row, Row)
+	if at then row.properties[3] = { discriminator = "time", name = trashed.TRASHED, unix_seconds = at } end
 	local known = { row = row, mark = noted.origin .. "\0" .. tostring(at) } --: is(known, Known)
 	return known
 end
@@ -145,7 +145,7 @@ function M.new(o)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, find_one = function(key, told)
 		local is_over = false
@@ -158,7 +158,7 @@ function M.new(o)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			told({ is = "stopped" })
+			told({ discriminator = "stopped" })
 		end }
 	end, follow_changes = function(follower)
 		followers[#followers + 1] = follower

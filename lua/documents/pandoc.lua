@@ -95,7 +95,7 @@ local function without_text(fail)
 	--: returns(Function({ results.ErrorResult }, {}))
 	return function(trouble)
 		--: is(trouble, results.ErrorResult)
-		if trouble.is ~= "failed" then return fail(trouble) end
+		if trouble.discriminator ~= "failed" then return fail(trouble) end
 		local where = trouble.error_message:match("%(line %d+, column %d+%)")
 		fail(results.failed("pandoc can't do this" .. (where and " " .. where or "")))
 	end
@@ -199,7 +199,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 		local function put(new)
 			--: is(new, String)
 			--: returns()
-			picture.c = { is = "list", items = { own[1] or "", own[2] or "", { is = "list", items = { new, target[2] or "" } } } }
+			picture.c = { discriminator = "list", items = { own[1] or "", own[2] or "", { discriminator = "list", items = { new, target[2] or "" } } } }
 			go(i + 1)
 		end
 		if files and address:sub(1, #files.path) == files.path then return put(files.before .. address:sub(#files.path + 1)) end
@@ -208,7 +208,7 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 			--: returns()
 			losses[#losses + 1] = { lost_item_description = "a picture", content = address, reason = why }
 			picture.t = "Span"
-			picture.c = { is = "list", items = { own[1] or "", own[2] or "" } }
+			picture.c = { discriminator = "list", items = { own[1] or "", own[2] or "" } }
 			go(i + 1)
 		end
 		local path = address:gsub("%%(%x%x)", function(digits) return string.char(tonumber(digits, 16) or 0) end)
@@ -225,20 +225,20 @@ local function with_pictures(value, folder, files, steps, losses, fail, next_)
 			local name = names[k] or ""
 			if path:find("^/") or folders.problem_of_name(name) then return lose("it isn't in the folder that was handed over") end
 			steps.set_current_operation(folders.get_entry(at, name, function(found)
-				if found.is == "stopped" then return fail(found) end
-				if found.is ~= "done" then return lose(results.error_message_from_result(found)) end
+				if found.discriminator == "stopped" then return fail(found) end
+				if found.discriminator ~= "done" then return lose(results.error_message_from_result(found)) end
 				local entry = found.value
-				if entry.is == "folder" and k < #names then return find(entry, k + 1) end
-				if entry.is ~= "file" or k < #names then return lose("it isn't a file") end
+				if entry.discriminator == "folder" and k < #names then return find(entry, k + 1) end
+				if entry.discriminator ~= "file" or k < #names then return lose("it isn't a file") end
 				steps.set_current_operation(entry.file.read(function(content)
-					if content.is == "stopped" then return fail(content) end
-					if content.is ~= "done" then return lose(results.error_message_from_result(content)) end
+					if content.discriminator == "stopped" then return fail(content) end
+					if content.discriminator ~= "done" then return lose(results.error_message_from_result(content)) end
 					if files then
 						local called = "picture-" .. i .. "." .. (path:match("%.(%w+)$") or "")
 						local add_file = files.folder.add_file
 						if not add_file then return lose("there is no place to work in") end
 						return steps.set_current_operation(add_file({ name = called, content = content.value }, function(added)
-							if added.is ~= "done" then return fail(added) end
+							if added.discriminator ~= "done" then return fail(added) end
 							put(files.before .. called)
 						end))
 					end
@@ -258,7 +258,7 @@ local function without_citations(blocks)
 	for _, block in ipairs(documents.texts(blocks)) do
 		local marks = {}
 		--: is(marks, List(documents.Mark))
-		for _, mark in ipairs(block.marks) do if mark.is == "citation" then continue else marks[#marks + 1] = mark end end
+		for _, mark in ipairs(block.marks) do if mark.discriminator == "citation" then continue else marks[#marks + 1] = mark end end
 		block.marks = marks
 	end
 end
@@ -346,14 +346,14 @@ function M.converter(options)
 						local function give_up(trouble)
 							--: is(trouble, results.ErrorResult)
 							--: returns()
-							if trouble.is == "stopped" then return finish(trouble) end
+							if trouble.discriminator == "stopped" then return finish(trouble) end
 							finish(results.with_losses(converted, losses))
 						end
 						if reader and not citing and documents.format(reader.formats, order.original.format.name) and documents.format(reader.formats, converted.format.name) then
 							return steps.set_current_operation(reader.read(order.original, function(old)
-								if old.is ~= "done" then return give_up(old) end
+								if old.discriminator ~= "done" then return give_up(old) end
 								steps.set_current_operation(reader.read({ content = converted.content, format = converted.format }, function(new)
-									if new.is ~= "done" then return give_up(new) end
+									if new.discriminator ~= "done" then return give_up(new) end
 									compare(old.value.value.blocks, new.value.value.blocks)
 								end))
 							end))
@@ -369,9 +369,9 @@ function M.converter(options)
 							if pdf_place then
 								for _, block in ipairs(documents.texts(before.blocks)) do
 									for _, mark in ipairs(block.marks) do
-										if mark.is == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { lost_item_description = "that something is cited", content = one.key, reason = "no list of what is cited was handed over, so it's only a text" } end
-										elseif mark.is == "insertion" or mark.is == "deletion" then losses[#losses + 1] = { lost_item_description = "that something is only suggested", content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "in the PDF it's as if it were accepted" }
-										elseif mark.is == "comment" then losses[#losses + 1] = { lost_item_description = "a comment", content = mark.text, reason = "pandoc puts none into a PDF" }
+										if mark.discriminator == "citation" then for _, one in ipairs(mark.cited) do losses[#losses + 1] = { lost_item_description = "that something is cited", content = one.key, reason = "no list of what is cited was handed over, so it's only a text" } end
+										elseif mark.discriminator == "insertion" or mark.discriminator == "deletion" then losses[#losses + 1] = { lost_item_description = "that something is only suggested", content = block.text:sub(mark.from_byte + 1, mark.to_byte), reason = "in the PDF it's as if it were accepted" }
+										elseif mark.discriminator == "comment" then losses[#losses + 1] = { lost_item_description = "a comment", content = mark.text, reason = "pandoc puts none into a PDF" }
 										else continue end
 									end
 								end

@@ -22,12 +22,12 @@ return function(person)
 	local function frame(program, close, title)
 		--: is(program, elements.Element); is(close, Function({}, {})); is(title, String)
 		--: returns(elements.Element)
-		return { kind = "group", arrange = FRAME, children = {
-			{ kind = "group", arrange = ON, is = { role = "title bar", name = title }, children = {
-				{ kind = "drawing", w = 0, h = 0, draw = plate, args = {} },
-				{ kind = "group", arrange = BAR, children = {
-					{ kind = "text", text = "   " .. title, style = style, color = 0xff20242b },
-					{ kind = "drawing", key = "close window", draw = cross, args = {}, w = 42, h = 34,
+		return { discriminator = "group", arrange = FRAME, children = {
+			{ discriminator = "group", arrange = ON, is = { role = "title bar", name = title }, children = {
+				{ discriminator = "drawing", w = 0, h = 0, draw = plate, args = {} },
+				{ discriminator = "group", arrange = BAR, children = {
+					{ discriminator = "text", text = "   " .. title, style = style, color = 0xff20242b },
+					{ discriminator = "drawing", key = "close window", draw = cross, args = {}, w = 42, h = 34,
 						is = behaviors.button({ name = "Close", press = close, stays = true }) },
 				} },
 			} },

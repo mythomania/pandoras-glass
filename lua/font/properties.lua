@@ -142,8 +142,8 @@ function M.find_by(o, others)
 			--: is(from, Number); is(count, Number); is(next_, Function({ String }, {}))
 			--: returns()
 			steps.set_current_operation(file.read_part({ from_byte = from, count_bytes = count }, function(got)
-				if got.is == "failed" then return told(nothing) end
-				if got.is ~= "done" then return told(got) end
+				if got.discriminator == "failed" then return told(nothing) end
+				if got.discriminator ~= "done" then return told(got) end
 				next_(got.value)
 			end))
 		end
@@ -157,8 +157,8 @@ function M.find_by(o, others)
 				local all = M.names(whole)
 				local families, style = font_names.names(setmetatable({ all = all }, Named), nil)
 				local out, family = {}, families[1] --: is(out, List(property.Property))
-				if family then out[#out + 1] = { is = "text", name = "font_family", text = family } end
-				if style ~= "" then out[#out + 1] = { is = "text", name = "font_style", text = style } end
+				if family then out[#out + 1] = { discriminator = "text", name = "font_family", text = family } end
+				if style ~= "" then out[#out + 1] = { discriminator = "text", name = "font_style", text = style } end
 				told(results.success(#out > 0 and out or nil))
 			end)
 		end

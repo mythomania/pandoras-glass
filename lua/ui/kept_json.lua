@@ -18,12 +18,12 @@ local M = {}
 local function object(own)
 	--: is(own, Fields)
 	--: returns(Json)
-	return { is = "object", fields = own }
+	return { discriminator = "object", fields = own }
 end
 local function list(items)
 	--: is(items, List(Json))
 	--: returns(Json)
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 local function texts(all)
 	--: is(all, List(String))

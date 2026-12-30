@@ -80,8 +80,8 @@ function M.run_read_only(runner, steps, call, fail, next_)
 	--: is(next_, Function({ String }, {}))
 	--: returns()
 	running.run_read_only(runner, steps, call, function(trouble)
-		local why = trouble.is == "failed" and trouble.error_message or ""
-		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ is = "not now", error_message = "there is no sound server: " .. why, again_in_ms = nil }) end end
+		local why = trouble.discriminator == "failed" and trouble.error_message or ""
+		for _, one in ipairs(ABSENT) do if why:find(one, 1, true) then return fail({ discriminator = "not now", error_message = "there is no sound server: " .. why, again_in_ms = nil }) end end
 		fail(trouble)
 	end, next_)
 end

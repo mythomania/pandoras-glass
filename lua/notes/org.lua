@@ -119,7 +119,7 @@ local function outline_of(read_)
 	local all, content = {}, read_.document.content
 	--: is(all, List(Headed))
 	for _, block in ipairs(documents.texts(read_.document.blocks)) do
-		if block.is ~= "heading" then continue end
+		if block.discriminator ~= "heading" then continue end
 		local at = read_.reading.blocks_at[block]
 		if not at then continue end
 		local from, text_to = noted.line(content, begin_of(content, at))
@@ -165,10 +165,10 @@ local function properties_of(line)
 	--: returns(List(property.Property))
 	local all = {}
 	--: is(all, List(property.Property))
-	if line.name == ALIASES then for _, one in ipairs(names_in(line.value)) do all[#all + 1] = { is = "text", name = notebooks.names.alias, text = one } end
+	if line.name == ALIASES then for _, one in ipairs(names_in(line.value)) do all[#all + 1] = { discriminator = "text", name = notebooks.names.alias, text = one } end
 	elseif line.name == "filetags" then for one in line.value:gmatch("[^:%s]+") do all[#all + 1] = property.tag(one) end
-	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { is = "number", name = line.name, number = tonumber(line.value) or 0 }
-	elseif line.value ~= "" then all[1] = { is = "text", name = line.name, text = line.value } end
+	elseif line.value:find("^%-?%d+$") or line.value:find("^%-?%d+%.%d+$") then all[1] = { discriminator = "number", name = line.name, number = tonumber(line.value) or 0 }
+	elseif line.value ~= "" then all[1] = { discriminator = "text", name = line.name, text = line.value } end
 	return all
 end
 local function said_by(lines)
@@ -189,7 +189,7 @@ end
 local function same(a, b)
 	--: is(a, property.Property); is(b, property.Property)
 	--: returns(Boolean)
-	if a.is == "text" and b.is == "text" then return a.text == b.text elseif a.is == "number" and b.is == "number" then return a.number == b.number else return false end
+	if a.discriminator == "text" and b.discriminator == "text" then return a.text == b.text elseif a.discriminator == "number" and b.discriminator == "number" then return a.number == b.number else return false end
 end
 local function is_tag(text)
 	--: is(text, String)
@@ -214,17 +214,17 @@ local function changed(name, before, taken, put)
 	end
 	for _, one in ipairs(put) do
 		if one.name ~= name then continue end
-		if one.is == "yes or no" or one.is == "time" then return nil, "properties in Org have to be texts or numbers" end
+		if one.discriminator == "yes or no" or one.discriminator == "time" then return nil, "properties in Org have to be texts or numbers" end
 		table.insert(all, place or #all + 1, one)
 		if place then place = place + 1 end
 	end
 	local texts = {}
 	--: is(texts, List(String))
 	for i, one in ipairs(all) do
-		local text = one.is == "number" and ("%.14g"):format(one.number) or one.is == "text" and one.text or ""
+		local text = one.discriminator == "number" and ("%.14g"):format(one.number) or one.discriminator == "text" and one.text or ""
 		if text == "" or text:find("[\r\n]") or text:find("^%s") or text:find("%s$") then return nil, "values in Org have to be a single line of text" end
 		if name == property.names.tag and not is_tag(text) then return nil, ("%q can't be a tag in Org: tags can only contain letters, digits, _, @, # and %%"):format(text) end
-		local is_words = one.is == "text"
+		local is_words = one.discriminator == "text"
 		if name == notebooks.names.alias then
 			if text:find('"', 1, true) then return nil, "aliases in Org can't contain quotation marks" end
 			text = text:find("%s") and '"' .. text .. '"' or text
@@ -370,7 +370,7 @@ function M.notation(options)
 		for _, line in ipairs(top.keywords) do if KEYWORDS[line.name] or line.name == "filetags" then for _, one in ipairs(properties_of(line)) do own.properties[#own.properties + 1] = one end end end
 		for _, one in ipairs(property.texts(own.properties, property.names.tag)) do known[one] = true end
 		local folder = paths.folder(key)
-		if folder ~= "" then own.properties[#own.properties + 1] = { is = "text", name = notebooks.names.folder, text = folder } end
+		if folder ~= "" then own.properties[#own.properties + 1] = { discriminator = "text", name = notebooks.names.folder, text = folder } end
 		for _, headed in ipairs(outline_of(own)) do
 			local said, its = {}, headed.drawer
 			--: is(said, List(property.Property))
@@ -388,7 +388,7 @@ function M.notation(options)
 				local due_day, hour, minute, more = stamp("DEADLINE", line)
 				local due = nil
 				--: is(due, Optional(tasks.DueDateOrTime))
-				if due_day and hour and minute then due = { is = "time", unix_seconds = clock.unix_seconds_from_local_time(due_day, hour, minute), zone_name = nil } elseif due_day then due = { is = "day", day = due_day } end
+				if due_day and hour and minute then due = { discriminator = "time", unix_seconds = clock.unix_seconds_from_local_time(due_day, hour, minute), zone_name = nil } elseif due_day then due = { discriminator = "day", day = due_day } end
 				local _, _, _, other = stamp("SCHEDULED", line)
 				local over, over_hour, over_minute = stamp("CLOSED", line)
 				local comes_back = (more .. other):find("%+%d") ~= nil
@@ -428,12 +428,12 @@ function M.notation(options)
 	local function file_there(index, key, path, part)
 		--: is(index, Index); is(key, String); is(path, String); is(part, Optional(String))
 		--: returns(keepings.Meaning)
-		if path:find("^[/~]") then return { is = "address", address = "file:" .. path .. (part and "::" .. part or "") } end
+		if path:find("^[/~]") then return { discriminator = "address", address = "file:" .. path .. (part and "::" .. part or "") } end
 		local whole = paths.resolve(paths.folder(key), path)
-		if whole and index.by_key[whole] then return { is = "note", key = whole, part = part } end
-		if whole and index.files[whole] then return { is = "file", key = whole } end
-		if whole and whole:find("%.org$") then return { is = "nothing yet", title = (paths.split(paths.name(whole))) } end
-		return { is = "unknown", why = "there is no such file" }
+		if whole and index.by_key[whole] then return { discriminator = "note", key = whole, part = part } end
+		if whole and index.files[whole] then return { discriminator = "file", key = whole } end
+		if whole and whole:find("%.org$") then return { discriminator = "nothing yet", title = (paths.split(paths.name(whole))) } end
+		return { discriminator = "unknown", why = "there is no such file" }
 	end
 	local function called(index, title)
 		--: is(index, Index); is(title, String)
@@ -449,31 +449,31 @@ function M.notation(options)
 			local own, part = id:match("^(.-)::(.+)$")
 			own = own or id
 			local head = (index.called["id:" .. own:lower()] or {})[1]
-			if not head then return { is = "unknown", why = "nothing has this ID" } end
-			if part then return { is = "note", key = head.key, part = part } end
+			if not head then return { discriminator = "unknown", why = "nothing has this ID" } end
+			if part then return { discriminator = "note", key = head.key, part = part } end
 			local its = id_of(head.read)
-			return { is = "note", key = head.key, part = (not its or its:lower() ~= own:lower()) and "id:" .. own or nil }
+			return { discriminator = "note", key = head.key, part = (not its or its:lower() ~= own:lower()) and "id:" .. own or nil }
 		end
 		local title = address:match("^roam:(.+)$")
 		if title then
 			local head = called(index, title)
-			if head then return { is = "note", key = head.key, part = nil } end
-			return { is = "nothing yet", title = title }
+			if head then return { discriminator = "note", key = head.key, part = nil } end
+			return { discriminator = "nothing yet", title = title }
 		end
-		if address:find("^attachment:") then return { is = "unknown", why = "Org's attachments aren't supported here" } end
+		if address:find("^attachment:") then return { discriminator = "unknown", why = "Org's attachments aren't supported here" } end
 		local path = address:match("^file:(.+)$") or address:match("^file%+%a+:(.+)$") or address:find("^%.%.?/") and address or address:find("^[/~]") and address or nil
 		if path then
 			local own, part = path:match("^(.-)::(.+)$")
 			return file_there(index, key, own or path, part)
 		end
-		if address:find("^%l[%w+.%-]*:%S") then return { is = "address", address = address } end
-		return { is = "note", key = key, part = address }
+		if address:find("^%l[%w+.%-]*:%S") then return { discriminator = "address", address = address } end
+		return { discriminator = "note", key = key, part = address }
 	end
 
 	local function target_of(index, key, meant)
 		--: is(index, Index); is(key, String); is(meant, keepings.Meaning)
 		--: returns(Optional(String), Optional(String))
-		if meant.is == "note" then
+		if meant.discriminator == "note" then
 			local head, part = index.by_key[meant.key], meant.part
 			if not head then return nil, "there is no such note" end
 			if part and part:find("^id:") then return part, nil end
@@ -482,15 +482,15 @@ function M.notation(options)
 			local way = id and "id:" .. id or "file:" .. paths.relative(paths.folder(key), meant.key)
 			if bad_target(way) then return nil, "links in Org can't point to a file with this name" end
 			return way .. (part and "::" .. part or ""), nil
-		elseif meant.is == "file" then
+		elseif meant.discriminator == "file" then
 			local way = paths.relative(paths.folder(key), meant.key)
 			if bad_target(way) then return nil, "links in Org can't point to a file with this name" end
 			return "file:" .. way, nil
-		elseif meant.is == "address" then return (meant.address:gsub("[%[%]]", function(sign)
+		elseif meant.discriminator == "address" then return (meant.address:gsub("[%[%]]", function(sign)
 			--: is(sign, String)
 			return ("%%%02X"):format(sign:byte() or 0)
 		end)), nil
-		elseif meant.is == "nothing yet" then
+		elseif meant.discriminator == "nothing yet" then
 			local problem = paths.problem(meant.title, "[]")
 			if problem or bad_target(meant.title) then return nil, problem or "this can't be in a link in Org" end
 			return has_ids(index) and "roam:" .. meant.title or "file:" .. meant.title .. ".org", nil
@@ -539,7 +539,7 @@ function M.notation(options)
 		local at = read_.reading.blocks_at[block]
 		if not at then return nil, nil, "links can't point to this" end
 		local name = hash.hex(hash.sha1(content .. at.source_start_byte)):sub(1, 8)
-		if block.is == "heading" then
+		if block.discriminator == "heading" then
 			local own = heading_at(read_, block)
 			if not own then return nil, nil, "links can't point to this" end
 			local id, drawer = id_there(own), own.drawer
@@ -552,7 +552,7 @@ function M.notation(options)
 		end
 		local before = content:sub(begin_of(content, at) + 1, at.source_end_byte):match("^[ \t]*<<([^<>\n]+)>>")
 		if before then return before, content, nil end
-		if block.is == "paragraph" then
+		if block.discriminator == "paragraph" then
 			local text_at = read_.reading.texts[block]
 			local first = text_at and text_at.source_segments[1]
 			local from, ends = noted.line(content, first and first.source_start_byte or begin_of(content, at))
@@ -595,7 +595,7 @@ function M.notation(options)
 		local first = top.drawer
 		if first then before = said_by(first.lines) end
 		for _, line in ipairs(top.keywords) do for _, one in ipairs(properties_of(line)) do before[#before + 1] = one end end
-		if folder ~= "" then before[#before + 1] = { is = "text", name = notebooks.names.folder, text = folder } end
+		if folder ~= "" then before[#before + 1] = { discriminator = "text", name = notebooks.names.folder, text = folder } end
 		for _, name in ipairs(names_among(taken, put)) do
 			if name == property.names.tag then
 				local there = {}
@@ -649,7 +649,7 @@ function M.notation(options)
 		end
 		local others = {}
 		--: is(others, List(property.Property))
-		for _, one in ipairs(new.properties) do if one.name == notebooks.names.folder and one.is == "text" then folder = one.text else others[#others + 1] = one end end
+		for _, one in ipairs(new.properties) do if one.name == notebooks.names.folder and one.discriminator == "text" then folder = one.text else others[#others + 1] = one end end
 		local key, count = paths.join(folder, stem .. ".org"), 1
 		while has_file(index, key, "") or index.files[key] do
 			count = count + 1
@@ -681,7 +681,7 @@ function M.notation(options)
 		end
 		return all
 	end, meaning = meaning, find_part = find_part, name_part = name_part, link = function(index, key, meant, text, is_embedded)
-		if is_embedded and meant.is ~= "file" and meant.is ~= "address" then return nil, "notes can't be embedded in Org" end
+		if is_embedded and meant.discriminator ~= "file" and meant.discriminator ~= "address" then return nil, "notes can't be embedded in Org" end
 		local target, why = target_of(index, key, meant)
 		if not target then return nil, why end
 		if is_embedded then return "[[" .. target .. "]]", nil end
@@ -753,12 +753,12 @@ function M.notation(options)
 			--: returns(String)
 			return text:sub(1, word_at - 1) .. new .. text:sub(word_at + #word)
 		end
-		if doing.is == "remove" then return content:sub(1, own.from_source) .. content:sub(subtree_to(made, own) + 1), nil
-		elseif doing.is == "finish" then
+		if doing.discriminator == "remove" then return content:sub(1, own.from_source) .. content:sub(subtree_to(made, own) + 1), nil
+		elseif doing.discriminator == "finish" then
 			if task.is_done then return content, nil end
 			local today, hour, minute = clock.local_time_from_unix_seconds(clock.now_unix_seconds())
 			return with_word(planned(content, own, "CLOSED", "[" .. stamped(today, hour, minute) .. "]"), "DONE"), nil
-		elseif doing.is == "reopen" then
+		elseif doing.discriminator == "reopen" then
 			if not task.is_done then return content, nil end
 			return with_word(planned(content, own, "CLOSED", nil), "TODO"), nil
 		else
@@ -770,13 +770,13 @@ function M.notation(options)
 			if due then
 				local day, hour, minute = nil, nil, nil
 				--: is(day, Optional(days.Day)); is(hour, Optional(Number)); is(minute, Optional(Number))
-				if due.is == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
+				if due.discriminator == "day" then day = due.day else day, hour, minute = clock.local_time_from_unix_seconds(due.unix_seconds) end
 				if day then content = planned(content, own, "DEADLINE", "<" .. stamped(day, hour, minute) .. ">") end
 			elseif changes.is_without_due then content = planned(content, own, "DEADLINE", nil) end
 			local letter = own.look.priority
 			if priority then letter = LETTERS[priority] elseif changes.is_without_priority then letter = nil end
 			local line = (content:sub(own.from_source + 1, word_at - 1)) .. word .. " " .. (letter and "[#" .. letter .. "] " or "")
-			line = line .. (title and org.serialize({ { is = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
+			line = line .. (title and org.serialize({ { discriminator = "heading", level = 1, text = title, marks = {} } }, function() end):sub(3) or own.raw)
 			local tags = labels or own.look.tag_names
 			if #tags > 0 then line = line .. " :" .. table.concat(tags, ":") .. ":" end
 			return content:sub(1, own.from_source) .. line .. content:sub(own.text_to + 1), nil

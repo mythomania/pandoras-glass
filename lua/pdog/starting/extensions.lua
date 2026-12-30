@@ -77,12 +77,12 @@ function M.start(o)
 		local add = parent and o.folder_on_disk(parent).add_file_in_pieces
 		if not add or not name then return results.deliver_later(tools, told, results.failed("files can't be added there")) end
 		steps.set_current_operation(add({ name = name, size_bytes = nil }, function(begun)
-			if begun.is ~= "done" then return told(begun) end
+			if begun.discriminator ~= "done" then return told(begun) end
 			local writing = begun.value
 			steps.set_current_operation(fill(writing.write, function(filled)
-				if filled.is ~= "done" then return writing.cancel(function() told(filled) end) end
+				if filled.discriminator ~= "done" then return writing.cancel(function() told(filled) end) end
 				steps.set_current_operation(writing.finish(function(finished)
-					if finished.is ~= "done" then return told(finished) end
+					if finished.discriminator ~= "done" then return told(finished) end
 					told(results.success_without_value)
 				end))
 			end))
@@ -100,14 +100,14 @@ function M.start(o)
 		if not parent or not name or not writer then return results.deliver_later(tools, told, results.failed("no archive can be written")) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(folders.get_entry(o.folder_on_disk(parent == "" and "/" or parent), name, function(found)
-			if found.is ~= "done" then
+			if found.discriminator ~= "done" then
 				writer.close()
 				return told(found)
 			end
 			local entry = found.value
 			steps.set_current_operation(write_new(path, function(write, filled)
 				return o.new_archives.write(writer, { { path = "extension", entry = entry } }, nil, write, function(written)
-					if written.is ~= "done" then return filled(written) end
+					if written.discriminator ~= "done" then return filled(written) end
 					local loss = written.value[1]
 					if loss then return filled(results.failed(loss.lost_item_description .. ": " .. loss.reason)) end
 					filled(results.success_without_value)
@@ -145,7 +145,7 @@ function M.start(o)
 		copy_package = function(file, path, told)
 			return write_new(path, function(write, filled)
 				return files.read_in_pieces(file, files.PIECE, write, function(read)
-					if read.is ~= "done" then return filled(read) end
+					if read.discriminator ~= "done" then return filled(read) end
 					filled(results.success_without_value)
 				end)
 			end, told)
@@ -158,10 +158,10 @@ function M.start(o)
 			--: is(from, folders.Folder); is(i, Number)
 			--: returns()
 			steps.set_current_operation(folders.get_entry(from, names[i] or "", function(met)
-				if met.is ~= "done" then return told(met) end
+				if met.discriminator ~= "done" then return told(met) end
 				local entry = met.value
-				if entry.is == "folder" and names[i + 1] then return go_on(entry, i + 1) end
-				if entry.is ~= "file" or names[i + 1] then return told(results.failed("it isn't a file")) end
+				if entry.discriminator == "folder" and names[i + 1] then return go_on(entry, i + 1) end
+				if entry.discriminator ~= "file" or names[i + 1] then return told(results.failed("it isn't a file")) end
 				told(results.success(entry.file))
 			end))
 		end
@@ -174,10 +174,10 @@ function M.start(o)
 		local within = {} --: is(within, List(String))
 		local function hear_file(from)
 			--: is(from, results.Result(files.File))
-			if from.is ~= "done" then return told(from) end
+			if from.discriminator ~= "done" then return told(from) end
 			local where = path or inside and inside.path or ""
 			steps.set_current_operation(o.open_archive({ path = where, within = within }, function(opened)
-				if opened.is ~= "done" then return told(opened) end
+				if opened.discriminator ~= "done" then return told(opened) end
 				local package = { package_file = from.value, package_inside = opened.value } --: is(package, extension_ways.OpenedPackage)
 				told(results.success(package))
 			end))
@@ -189,7 +189,7 @@ function M.start(o)
 		elseif inside and #inside.names > 0 then
 			for i, one in ipairs(inside.within) do within[i] = one end
 			steps.set_current_operation(o.open_archive({ path = inside.path, within = inside.within }, function(outer)
-				if outer.is ~= "done" then return told(outer) end
+				if outer.discriminator ~= "done" then return told(outer) end
 				within[#within + 1] = table.concat(inside.names, "/")
 				find_file(steps, outer.value, inside.names, hear_file)
 			end))

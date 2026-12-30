@@ -85,7 +85,7 @@ M.AT, M.TITLE = "history", "History"
 local function text(name, value)
 	--: is(name, String); is(value, String)
 	--: returns(property.Text)
-	local own = { is = "text", name = name, text = value } --: is(own, property.Text)
+	local own = { discriminator = "text", name = name, text = value } --: is(own, property.Text)
 	return own
 end
 
@@ -125,7 +125,7 @@ function M.new(o)
 			return { cancel = function()
 				if is_over then return end
 				is_over = true
-				told({ is = "stopped" })
+				told({ discriminator = "stopped" })
 			end }
 		end
 	end
@@ -142,9 +142,9 @@ function M.new(o)
 			local state = trouble and "failed" or step.is_undone and "undone" or "done"
 			local note = trouble and (step.is_undone and "Can't redo: " or "Can't undo: ") .. trouble or i == last_done and "Current state" or step.is_left and "Current state before the last jump" or nil
 			local title = (step.text:gsub("^%l", string.upper))
-			local all = { property.title(title), text("thing", thing_name), text("state", state), { is = "number", name = "order", number = step.order } } --: is(all, List(property.Property))
+			local all = { property.title(title), text("thing", thing_name), text("state", state), { discriminator = "number", name = "order", number = step.order } } --: is(all, List(property.Property))
 			local time = step.time
-			if time then all[#all + 1] = { is = "time", name = "done_at", unix_seconds = time } end
+			if time then all[#all + 1] = { discriminator = "time", name = "done_at", unix_seconds = time } end
 			if note then all[#all + 1] = property.create_note_property(note) end
 			local can_go = i ~= last_done
 			local row = { key = entry.number .. "." .. step.id, name = title, properties = all, go_to_step = can_go and going(source, step.id, true) or nil, undo_from_step = not step.is_undone and going(source, step.id, false) or nil } --: is(row, Row)

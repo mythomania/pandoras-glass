@@ -231,7 +231,7 @@ return function(opts)
 		local function go()
 			local own = conn
 			if is_stopped then return end
-			if not own or not is_ready then return told({ is = "not now", error_message = trouble or "no PipeWire server found", again_in_ms = AGAIN_MS }) end
+			if not own or not is_ready then return told({ discriminator = "not now", error_message = trouble or "no PipeWire server found", again_in_ms = AGAIN_MS }) end
 			next_(own)
 		end
 		if is_ready then tools.schedule(go, tools.now_ms()) else

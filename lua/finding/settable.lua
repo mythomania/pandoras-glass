@@ -27,10 +27,10 @@ local function is_same(one, other)
 	--: is(one, property.Property); is(other, property.Property)
 	--: returns(Boolean)
 	if one.name ~= other.name then return false end
-	if one.is == "text" then return other.is == "text" and one.text == other.text
-	elseif one.is == "number" then return other.is == "number" and one.number == other.number
-	elseif one.is == "time" then return other.is == "time" and one.unix_seconds == other.unix_seconds
-	else return other.is == "yes or no" and one.is_true == other.is_true end
+	if one.discriminator == "text" then return other.discriminator == "text" and one.text == other.text
+	elseif one.discriminator == "number" then return other.discriminator == "number" and one.number == other.number
+	elseif one.discriminator == "time" then return other.discriminator == "time" and one.unix_seconds == other.unix_seconds
+	else return other.discriminator == "yes or no" and one.is_true == other.is_true end
 end
 M.is_same = is_same
 
@@ -42,9 +42,9 @@ function M.either(own, kept)
 		local running = { cancel = function() end } --: is(running, Running)
 		running = own.list(function(first)
 			running = kept.list(function(second)
-				if second.is ~= "done" then return told(second) end
+				if second.discriminator ~= "done" then return told(second) end
 				local all = {} --: is(all, List(property.Property))
-				for _, one in ipairs(first.is == "done" and first.value or {}) do all[#all + 1] = one end
+				for _, one in ipairs(first.discriminator == "done" and first.value or {}) do all[#all + 1] = one end
 				for _, one in ipairs(second.value) do
 					local is_there = false
 					for _, other in ipairs(all) do is_there = is_there or is_same(one, other) end
@@ -61,14 +61,14 @@ function M.either(own, kept)
 		--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
 		local running = { cancel = function() end } --: is(running, Running)
 		running = own.set(this_property, function(done)
-			if done.is == "stopped" then return told(done) end
-			if done.is ~= "done" then
+			if done.discriminator == "stopped" then return told(done) end
+			if done.discriminator ~= "done" then
 				running = kept.set(this_property, told)
 				return
 			end
 			running = kept.list(function(listed)
 				local left = {} --: is(left, List(property.Property))
-				for _, one in ipairs(listed.is == "done" and listed.value or {}) do if one.name == this_property.name then left[#left + 1] = one end end
+				for _, one in ipairs(listed.discriminator == "done" and listed.value or {}) do if one.name == this_property.name then left[#left + 1] = one end end
 				local function go_on(i)
 					--: is(i, Number)
 					--: returns()
@@ -86,7 +86,7 @@ function M.either(own, kept)
 		--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
 		local running = { cancel = function() end } --: is(running, Running)
 		running = own.add_another(this_property, function(done)
-			if done.is == "done" or done.is == "stopped" then return told(done) end
+			if done.discriminator == "done" or done.discriminator == "stopped" then return told(done) end
 			running = kept.add_another(this_property, told)
 		end)
 		return { cancel = function() running.cancel() end }
@@ -96,11 +96,11 @@ function M.either(own, kept)
 		--: is(this_property, property.Property); is(told, results.ResultCallback(Nothing))
 		local running = { cancel = function() end } --: is(running, Running)
 		running = kept.remove(this_property, function(done)
-			if done.is ~= "done" then return told(done) end
+			if done.discriminator ~= "done" then return told(done) end
 			-- Only what the thing has itself is removed from it: one that can't be written to would fail for a property that it never had.
 			running = own.list(function(listed)
 				local has = false
-				for _, one in ipairs(listed.is == "done" and listed.value or {}) do has = has or is_same(one, this_property) end
+				for _, one in ipairs(listed.discriminator == "done" and listed.value or {}) do has = has or is_same(one, this_property) end
 				if not has then return told(results.success_without_value) end
 				running = own.remove(this_property, told)
 			end)

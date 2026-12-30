@@ -17,14 +17,14 @@ local DIALECTS = { bash = "bash", bats = "bats", dash = "dash", ksh = "ksh" } --
 local function field(value, name)
 	--: is(value, Optional(Json)); is(name, String)
 	--: returns(Optional(Json))
-	if type(value) ~= "table" or value.is ~= "object" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "object" then return nil end
 	return value.fields[name]
 end
 
 local function items_of(value)
 	--: is(value, Optional(Json))
 	--: returns(List(Json))
-	if type(value) ~= "table" or value.is ~= "list" then return {} end
+	if type(value) ~= "table" or value.discriminator ~= "list" then return {} end
 	return value.items
 end
 

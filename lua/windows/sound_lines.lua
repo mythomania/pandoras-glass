@@ -44,8 +44,8 @@ return function(options)
 			has_told = true
 			local room, missed = about:get(1), lost
 			lost = 0
-			if missed > 0 then tell(function(one) one.on_event({ is = "missed", lost_samples = missed }) end) end
-			tell(function(one) one.on_event({ is = "room", samples = room }) end)
+			if missed > 0 then tell(function(one) one.on_event({ discriminator = "missed", lost_samples = missed }) end) end
+			tell(function(one) one.on_event({ discriminator = "room", samples = room }) end)
 		end)
 		local line = { samples_per_second = rate, channels = channels, has_exclusive_access = false, follow = function(follower)
 			--: is(follower, results.Follower(lines.SoundLineEvent))
@@ -91,7 +91,7 @@ return function(options)
 			if is_told then return end
 			is_told = true
 			unwatch()
-			local is_open = result.is == "done"
+			local is_open = result.discriminator == "done"
 			if not is_open then c.win_sound_close(own) end
 			told(result)
 		end
@@ -99,9 +99,9 @@ return function(options)
 			local ok, reason = c.win_sound_about(own, about)
 			if ok then return finish(results.success(line_of(own, wanted.channels, about:get(0)))) end
 			-- Somebody can plug one in.
-			if reason ~= c.WIN_NOT_YET then finish({ is = "not now", error_message = "no speaker can be had: " .. why_of(reason), again_in_ms = nil }) end
+			if reason ~= c.WIN_NOT_YET then finish({ discriminator = "not now", error_message = "no speaker can be had: " .. why_of(reason), again_in_ms = nil }) end
 		end)
-		local running = { cancel = function() turns.wake(function() finish({ is = "stopped" }) end, options.now_ms()) end } --: is(running, results.Operation)
+		local running = { cancel = function() turns.wake(function() finish({ discriminator = "stopped" }) end, options.now_ms()) end } --: is(running, results.Operation)
 		return running
 	end
 	local own = { name = "Windows", open = open } --: is(own, lines.SoundLines)

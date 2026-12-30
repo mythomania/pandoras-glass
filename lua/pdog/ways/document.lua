@@ -62,15 +62,15 @@ local function packed(around, content)
 	local now, noted, version = content, changes.new(), 1
 	local name = around.resource.name
 	local view = { page = function()
-		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, top = {}, main = { kind = "group", key = "nothing", children = {} } }
-	end, size = function() return WIDE, MOST_HIGH end, close = function(tell) tell() end, serialize_state = function() return { is = "object", fields = {} } end, actions = function() return {} end, check_for_changes = way.do_nothing, reload = function(tell)
+		return { title = name, style_sheet = around.get_theme("text", around.resource).document.sheet, top = {}, main = { discriminator = "group", key = "nothing", children = {} } }
+	end, size = function() return WIDE, MOST_HIGH end, close = function(tell) tell() end, serialize_state = function() return { discriminator = "object", fields = {} } end, actions = function() return {} end, check_for_changes = way.do_nothing, reload = function(tell)
 		if not now then
 			version = version + 1
 			noted:record_change("content")
 			return tell(nil)
 		end
 		around.read_again(function(result)
-			if result.is ~= "done" then return tell(results.error_message_from_result(result)) end
+			if result.discriminator ~= "done" then return tell(results.error_message_from_result(result)) end
 			if result.value ~= now then
 				now, version = result.value, version + 1
 				noted:record_change("content")
@@ -99,7 +99,7 @@ function M.new(o)
 			local field = get_text and get_text() or nil
 			if not view or not field and not bytes then return told(view) end
 			local text, noted, saved, scale = view, changes.new(), around.saved_state, 1
-			local before = type(saved) == "table" and saved.is == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
+			local before = type(saved) == "table" and saved.discriminator == "object" and saved.fields or {} --: is(before, Map(String, json.Json))
 			local chosen, kept_scale = nil, before.scale --: is(chosen, Optional(String))
 			if before.as == "formatted" or before.as == "text" then chosen = before.as == "text" and "text" or "formatted" end
 			if type(kept_scale) == "number" then scale = kept_scale end
@@ -136,7 +136,7 @@ function M.new(o)
 				local function add(key, text_, scope)
 					--: is(key, String); is(text_, String); is(scope, Optional(scopes.Scope))
 					--: returns()
-					choices[#choices + 1] = { kind = "button", key = key, style_rule = sheet.choice, text = text_, press = function()
+					choices[#choices + 1] = { discriminator = "button", key = key, style_rule = sheet.choice, text = text_, press = function()
 						ask_about(nil)
 						local one = drawn
 						if not scope then
@@ -158,9 +158,9 @@ function M.new(o)
 					add("web_host", "Always from " .. host, "host")
 					add("web_everything", "Always from anywhere", "everything")
 				end
-				choices[#choices + 1] = { kind = "button", key = "web_not", style_rule = sheet.choice, text = "Cancel", press = function() ask_about(nil) end }
-				out[#out + 1] = { kind = "text", key = "web", style_rule = sheet.path, text = "Load images from the web? Their servers see your IP address and when you open this file." }
-				out[#out + 1] = { kind = "group", key = "web ways", style_rule = sheet.both, children = choices }
+				choices[#choices + 1] = { discriminator = "button", key = "web_not", style_rule = sheet.choice, text = "Cancel", press = function() ask_about(nil) end }
+				out[#out + 1] = { discriminator = "text", key = "web", style_rule = sheet.path, text = "Load images from the web? Their servers see your IP address and when you open this file." }
+				out[#out + 1] = { discriminator = "group", key = "web ways", style_rule = sheet.both, children = choices }
 				return out
 			end
 			local function is_current(document)
@@ -241,8 +241,8 @@ function M.new(o)
 					if is_large then
 						local top = {} --: is(top, List(things.PageElement))
 						for i, one in ipairs(page.top) do top[i] = one end
-						top[#top + 1] = { kind = "text", key = "large", style_rule = page.style_sheet.trouble, text = "Large file: opened as text." }
-						top[#top + 1] = { kind = "group", key = "large ways", style_rule = page.style_sheet.both, children = { { kind = "button", key = "as_formatted", style_rule = page.style_sheet.choice, text = around.label("as_formatted"), press = function() choose("formatted") end } } }
+						top[#top + 1] = { discriminator = "text", key = "large", style_rule = page.style_sheet.trouble, text = "Large file: opened as text." }
+						top[#top + 1] = { discriminator = "group", key = "large ways", style_rule = page.style_sheet.both, children = { { discriminator = "button", key = "as_formatted", style_rule = page.style_sheet.choice, text = around.label("as_formatted"), press = function() choose("formatted") end } } }
 						return { title = page.title, style_sheet = page.style_sheet, top = top, main = page.main }
 					end
 					return page
@@ -257,7 +257,7 @@ function M.new(o)
 				local top = {} --: is(top, List(things.PageElement))
 				for i, one in ipairs(page.top) do top[i] = one end
 				for _, one in ipairs(asking(page.style_sheet)) do top[#top + 1] = one end
-				return { title = page.title, style_sheet = document.sheet, top = top, main = { kind = "document", key = "document", document = "document", label = around.resource.name } }
+				return { title = page.title, style_sheet = document.sheet, top = top, main = { discriminator = "document", key = "document", document = "document", label = around.resource.name } }
 			end, documents = function() return draw(look()).shown end, size = function()
 				if is_text then return text.size() end
 				local high = draw(look()).high(WIDE, MOST_HIGH)
@@ -279,12 +279,12 @@ function M.new(o)
 				return field
 			end or nil, serialize_state = function()
 				local out = text.serialize_state()
-				if type(out) ~= "table" or out.is ~= "object" then return out end
+				if type(out) ~= "table" or out.discriminator ~= "object" then return out end
 				local all = {} --: is(all, Map(String, json.Json))
 				for name, one in pairs(out.fields) do all[name] = one end
 				all.as = chosen
 				if comes_back then all.comes_back = true end
-				return { is = "object", fields = all }
+				return { discriminator = "object", fields = all }
 			end, actions = function()
 				noted:read("as")
 				local out, of_text = {}, {} --: is(out, List(invoking.Action)); is(of_text, Set(String))
@@ -350,7 +350,7 @@ function M.new(o)
 			return wrap(own.view, own)
 		end
 		around.read(function(content)
-			if content.is ~= "done" then return told(nil) end
+			if content.discriminator ~= "done" then return told(nil) end
 			local own = packed(around, content.value)
 			wrap(own.view, own)
 		end)
@@ -369,7 +369,7 @@ function M.new(o)
 		local function look_at_all(otherwise)
 			--: is(otherwise, Function({}, {}))
 			--: returns()
-			read(function(content) if content.is == "done" then look(content.value, otherwise) else otherwise() end end)
+			read(function(content) if content.discriminator == "done" then look(content.value, otherwise) else otherwise() end end)
 		end
 		if formatted.PACKED[format] then
 			if o.drawing.reads then return look("", function() told(nil) end) end

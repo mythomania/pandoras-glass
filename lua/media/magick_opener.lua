@@ -62,7 +62,7 @@ return function(workshop, memory)
 		--: is(inputs, List(workshops.Input))
 		if changes_colors then inputs[2] = { ending = "icc", content = profiles.srgb() } end
 		for _, one in ipairs(all) do sum = sum + one.seconds end
-		return { is = "given", source = { width_px = width, height_px = height, seconds = #all > 1 and sum or nil, read = function(at, told)
+		return { discriminator = "given", source = { width_px = width, height_px = height, seconds = #all > 1 and sum or nil, read = function(at, told)
 			local number, start = 0, 0
 			for i, one in ipairs(all) do
 				if at >= start then number = i - 1 end
@@ -86,7 +86,7 @@ return function(workshop, memory)
 		--: is(file, files.File)
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(file.read(function(read)
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			local content = read.value
 			local known = recognizing.picture(content:sub(1, recognizing.MOST_BYTES))
 			if not known then return told(results.failed("this is no picture, or none of a format that is known here")) end
@@ -115,7 +115,7 @@ return function(workshop, memory)
 							--: returns()
 							local is_usable = profile ~= nil and profiles.is_usable(profile)
 							if profile and not is_usable then losses[#losses + 1] = { lost_item_description = "what its colors mean", reason = "its profile isn't one that is known here. They are taken for sRGB" } end
-							local picture = first.format == "SVG" and { is = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height, is_usable) --: is(picture, pictures.Picture)
+							local picture = first.format == "SVG" and { discriminator = "SVG", content = content, width_px = width, height_px = height } or given(kind, content, all, width, height, is_usable) --: is(picture, pictures.Picture)
 							local function tell(exif)
 								--: is(exif, Optional(String))
 								--: returns()

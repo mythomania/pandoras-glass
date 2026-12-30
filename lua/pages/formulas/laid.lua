@@ -34,12 +34,12 @@ local max, min, huge = math.max, math.min, math.huge
 --: Laid = { w = Number, ascent = Number, descent = Number, draw = Function({ DisplayList, Number, Number, Number }, {}), text = String, places = List(Placed) }
 
 -- What is drawn, from the beginning of a baseline, y down. color: nil: that of the formula.
---: Word = { is = "word", layout = layouts.Layout, x = Number, y = Number, color = Optional(Number) }
---: Bar = { is = "bar", x = Number, y = Number, w = Number, h = Number, color = Optional(Number) }
+--: Word = { discriminator = "word", layout = layouts.Layout, x = Number, y = Number, color = Optional(Number) }
+--: Bar = { discriminator = "bar", x = Number, y = Number, w = Number, h = Number, color = Optional(Number) }
 -- A glyph: across, down: pixels per font unit.
 --: Glyph = { gid = Number, x = Number, y = Number, across = Number, down = Number }
---: Glyphs = { is = "glyphs", face = Face, list = List(Glyph), x = Number, y = Number, color = Optional(Number) }
---: Lines = { is = "lines", points = List(Number), t = Number, color = Optional(Number) }
+--: Glyphs = { discriminator = "glyphs", face = Face, list = List(Glyph), x = Number, y = Number, color = Optional(Number) }
+--: Lines = { discriminator = "lines", points = List(Number), t = Number, color = Optional(Number) }
 --: Piece = OneOf(Word, Bar, Glyphs, Lines)
 -- italics: how far its top leans out to the right.
 --: Box = { w = Number, ascent = Number, descent = Number, italics = Number, pieces = List(Piece), inner = List(Inner), element = Optional(Element), color = Optional(Number) }
@@ -49,8 +49,8 @@ local max, min, huge = math.max, math.min, math.huge
 --: Style = { size = Number, depth = Number, is_display = Boolean, is_cramped = Boolean, is_hidden = Boolean, color = Optional(Number) }
 
 -- What an operator is to be as large as: up and down from the baseline, or from left to right.
---: Upright = { is = "upright", ascent = Number, descent = Number }
---: Across = { is = "across", w = Number }
+--: Upright = { discriminator = "upright", ascent = Number, descent = Number }
+--: Across = { discriminator = "across", w = Number }
 --: Target = OneOf(Upright, Across)
 
 --: Operator = { element = Element, text = String, cp = Optional(Number), is_stretchy = Boolean, is_symmetric = Boolean, is_large = Boolean, has_movable_limits = Boolean, is_across = Boolean, left = Number, right = Number }
@@ -72,7 +72,7 @@ local function shown(element)
 	local out, index = {}, 0
 	--: is(out, List(Element))
 	for _, node in ipairs(element.nodes) do
-		if node.is == "element" then
+		if node.discriminator == "element" then
 			index = index + 1
 			if mathml.is_child_rendered(element.name, index) and node.name ~= "annotation" and node.name ~= "annotation-xml" then out[#out + 1] = node end
 		else continue end
@@ -109,7 +109,7 @@ local function operator_of(element)
 		local before, after = false, false
 		local parent = element.parent
 		for i, node in ipairs(parent and parent.nodes or {}) do
-			if node.is == "element" and node ~= element then
+			if node.discriminator == "element" and node ~= element then
 				if i < element.index then before = true else after = true end
 			else continue end
 		end
@@ -443,17 +443,17 @@ local function lay_row(work, elements, styles, target, is_root)
 		end
 		if not is_any then
 			for i, one in ipairs(elements) do
-				local box = lay(work, one, styles(i), { is = "upright", ascent = 0, descent = 0 })
+				local box = lay(work, one, styles(i), { discriminator = "upright", ascent = 0, descent = 0 })
 				ascent, descent = max(ascent, box.ascent), max(descent, box.descent)
 			end
 		end
-		wanted = { is = "upright", ascent = ascent, descent = descent }
+		wanted = { discriminator = "upright", ascent = ascent, descent = descent }
 	end
 	local row, x = new_box(0, 0, 0), 0
 	for i, one in ipairs(elements) do
 		local box = boxes[i]
 		if not box then
-			local fits = wanted and stretches(work, one, wanted.is == "across")
+			local fits = wanted and stretches(work, one, wanted.discriminator == "across")
 			box = lay(work, one, styles(i), fits and wanted or nil)
 		end
 		local core = has_space and core_of(work, one)
@@ -556,7 +556,7 @@ local function lay_text(work, element, style)
 	end
 	box.w = layout:intrinsic_width()
 	if ascent > -huge then box.ascent, box.descent = ascent, descent end
-	piece(box, style, { is = "word", layout = layout, x = 0, y = -line.baseline })
+	piece(box, style, { discriminator = "word", layout = layout, x = 0, y = -line.baseline })
 	return box
 end
 
@@ -572,7 +572,7 @@ local function lay_operator(work, element, style, target)
 	local wanted, up, down, across, upright = 0, 0, 0, 0, nil
 	--: is(upright, Optional(Upright))
 	if target then
-		if target.is == "across" then across = target.w else upright = target end
+		if target.discriminator == "across" then across = target.w else upright = target end
 	end
 	if not core.is_stretchy then wanted = constant(work, style, "display_operator_min_height", 1.4 * style.size)
 	elseif core.is_across then
@@ -612,7 +612,7 @@ local function lay_operator(work, element, style, target)
 	if core.is_stretchy then w = core.is_across and work.metrics:advance(gid) * style.size / work.units or widest(work, gid, style.size) end
 	local box = new_box(w, glyphs.ascent - lower, glyphs.descent + lower)
 	box.italics = glyphs.italics
-	piece(box, style, { is = "glyphs", face = work.face, list = glyphs.list, x = (w - glyphs.advance) / 2, y = lower })
+	piece(box, style, { discriminator = "glyphs", face = work.face, list = glyphs.list, x = (w - glyphs.advance) / 2, y = lower })
 	return box
 end
 
@@ -642,7 +642,7 @@ local function lay_fraction(work, element, style)
 	local box = new_box(w + 2, max(0, up + top.ascent, bottom.ascent - down), max(0, top.descent - up, down + bottom.descent))
 	put(box, top, 1 + (w - top.w) / 2, -up)
 	put(box, bottom, 1 + (w - bottom.w) / 2, down)
-	if line > 0 then piece(box, style, { is = "bar", x = 1, y = -middle - line / 2, w = w, h = line }) end
+	if line > 0 then piece(box, style, { discriminator = "bar", x = 1, y = -middle - line / 2, w = w, h = line }) end
 	return box
 end
 
@@ -686,13 +686,13 @@ local function lay_radical(work, element, style)
 	put(box, base, left + sign.advance, 0)
 	if index then put(box, index, before, descent - raised - index.descent) end
 	local top = -(base.ascent + gap + line)
-	if gid then piece(box, style, { is = "glyphs", face = work.face, list = sign.list, x = left, y = top + sign.ascent })
+	if gid then piece(box, style, { discriminator = "glyphs", face = work.face, list = sign.list, x = left, y = top + sign.ascent })
 	else
 		local em, foot = style.size, top + high
 		local half = line / 2
-		piece(box, style, { is = "lines", points = { left + 0.05 * em, foot - 0.32 * em, left + 0.17 * em, foot - 0.4 * em, left + 0.32 * em, foot - half, left + 0.6 * em, top + half }, t = line })
+		piece(box, style, { discriminator = "lines", points = { left + 0.05 * em, foot - 0.32 * em, left + 0.17 * em, foot - 0.4 * em, left + 0.32 * em, foot - half, left + 0.6 * em, top + half }, t = line })
 	end
-	piece(box, style, { is = "bar", x = left + sign.advance, y = top, w = base.w, h = line })
+	piece(box, style, { discriminator = "bar", x = left + sign.advance, y = top, w = base.w, h = line })
 	return box
 end
 
@@ -762,20 +762,20 @@ local function lay_limits(work, element, style, target)
 	for i, one in ipairs(kids) do
 		if not stretches(work, one, true) then
 			-- One that is to be as high as what is beside the formula, is laid out by that alone.
-			local box = lay(work, one, style_in(work, element, style, i), i == 1 and target and target.is == "upright" and stretches(work, one, false) and target or nil)
+			local box = lay(work, one, style_in(work, element, style, i), i == 1 and target and target.discriminator == "upright" and stretches(work, one, false) and target or nil)
 			boxes[i] = box
 			wide, is_any = max(wide, box.w), true
 		end
 	end
 	if not is_any then
 		for i, one in ipairs(kids) do
-			if i > 1 or not target then wide = max(wide, lay(work, one, style_in(work, element, style, i), { is = "across", w = 0 }).w) end
+			if i > 1 or not target then wide = max(wide, lay(work, one, style_in(work, element, style, i), { discriminator = "across", w = 0 }).w) end
 		end
 	end
 	for i, one in ipairs(kids) do
 		if not boxes[i] then
-			local w = i == 1 and target and target.is == "across" and target.w or wide
-			boxes[i] = lay(work, one, style_in(work, element, style, i), { is = "across", w = w })
+			local w = i == 1 and target and target.discriminator == "across" and target.w or wide
+			boxes[i] = lay(work, one, style_in(work, element, style, i), { discriminator = "across", w = w })
 		end
 	end
 	local base, under, over = boxes[1], name ~= "mover" and boxes[2] or nil, name == "mover" and boxes[2] or name == "munderover" and boxes[3] or nil
@@ -927,10 +927,10 @@ local function lay_table(work, element, style)
 			local room = w - cell.box.w - cell.left - cell.right - left - right
 			put(box, cell.box, x + left + cell.left + (cell.side == "left" and 0 or cell.side == "right" and room or room / 2), y + ascent)
 			local high = ascent + descent
-			if left > 0 then piece(box, style, { is = "bar", x = x, y = y, w = left, h = high, color = cell.colors.left }) end
-			if right > 0 then piece(box, style, { is = "bar", x = x + w - right, y = y, w = right, h = high, color = cell.colors.right }) end
-			if (lines.top or 0) > 0 then piece(box, style, { is = "bar", x = x, y = y, w = w, h = lines.top or 0, color = cell.colors.top }) end
-			if (lines.bottom or 0) > 0 then piece(box, style, { is = "bar", x = x, y = y + high - (lines.bottom or 0), w = w, h = lines.bottom or 0, color = cell.colors.bottom }) end
+			if left > 0 then piece(box, style, { discriminator = "bar", x = x, y = y, w = left, h = high, color = cell.colors.left }) end
+			if right > 0 then piece(box, style, { discriminator = "bar", x = x + w - right, y = y, w = right, h = high, color = cell.colors.right }) end
+			if (lines.top or 0) > 0 then piece(box, style, { discriminator = "bar", x = x, y = y, w = w, h = lines.top or 0, color = cell.colors.top }) end
+			if (lines.bottom or 0) > 0 then piece(box, style, { discriminator = "bar", x = x, y = y + high - (lines.bottom or 0), w = w, h = lines.bottom or 0, color = cell.colors.bottom }) end
 			x = x + w
 		end
 		y = y + ascent + descent
@@ -940,7 +940,7 @@ local function lay_table(work, element, style)
 	box.ascent, box.descent = up, y - up
 	for _, one in ipairs(box.inner) do one.y = one.y - up end
 	for _, one in ipairs(box.pieces) do
-		if one.is == "bar" then one.y = one.y - up else continue end
+		if one.discriminator == "bar" then one.y = one.y - up else continue end
 	end
 	return box
 end
@@ -996,10 +996,10 @@ function lay(work, element, inherited, target)
 		put(around, box, 1, 0)
 		around.color = 0xFFFFFFE0
 		local red, high = 0xFFFF0000, box.ascent + box.descent
-		piece(around, style, { is = "bar", x = 0, y = -around.ascent, w = around.w, h = 1, color = red })
-		piece(around, style, { is = "bar", x = 0, y = box.descent, w = around.w, h = 1, color = red })
-		piece(around, style, { is = "bar", x = 0, y = -box.ascent, w = 1, h = high, color = red })
-		piece(around, style, { is = "bar", x = around.w - 1, y = -box.ascent, w = 1, h = high, color = red })
+		piece(around, style, { discriminator = "bar", x = 0, y = -around.ascent, w = around.w, h = 1, color = red })
+		piece(around, style, { discriminator = "bar", x = 0, y = box.descent, w = around.w, h = 1, color = red })
+		piece(around, style, { discriminator = "bar", x = 0, y = -box.ascent, w = 1, h = high, color = red })
+		piece(around, style, { discriminator = "bar", x = around.w - 1, y = -box.ascent, w = 1, h = high, color = red })
 		box = around
 	end
 	if behind and behind ~= "transparent" and not style.is_hidden then box.color = mathml.color(behind) end
@@ -1073,7 +1073,7 @@ function M.laid(element, options)
 		--: returns()
 		local own = one.element
 		if own then places[#places + 1] = { element = own, x = x, y = y, w = one.w, ascent = one.ascent, descent = one.descent } end
-		if one.color then all[#all + 1] = { piece = { is = "bar", x = 0, y = -one.ascent, w = one.w, h = one.ascent + one.descent, color = one.color }, x = x, y = y } end
+		if one.color then all[#all + 1] = { piece = { discriminator = "bar", x = 0, y = -one.ascent, w = one.w, h = one.ascent + one.descent, color = one.color }, x = x, y = y } end
 		for _, seen in ipairs(one.pieces) do all[#all + 1] = { piece = seen, x = x, y = y } end
 		for _, inner in ipairs(one.inner) do look(inner.box, x + inner.x, y + inner.y) end
 	end
@@ -1084,9 +1084,9 @@ function M.laid(element, options)
 		for _, one in ipairs(all) do
 			local seen, left, base = one.piece, x + one.x, y + one.y
 			local own = seen.color or color
-			if seen.is == "word" then list:text(seen.layout, left + seen.x, base + seen.y, own)
-			elseif seen.is == "bar" then list:fill(left + seen.x, base + seen.y, seen.w, seen.h, own)
-			elseif seen.is == "glyphs" then
+			if seen.discriminator == "word" then list:text(seen.layout, left + seen.x, base + seen.y, own)
+			elseif seen.discriminator == "bar" then list:fill(left + seen.x, base + seen.y, seen.w, seen.h, own)
+			elseif seen.discriminator == "glyphs" then
 				local path = {}
 				--: is(path, List(Contour))
 				for _, glyph in ipairs(seen.list) do add_glyph(path, seen.face, glyph.gid, left + seen.x + glyph.x, base + seen.y + glyph.y, glyph.across, glyph.down) end

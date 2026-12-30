@@ -9,9 +9,9 @@
 --       nothing. find_usage is nil where the program doesn't say how much it took
 --     follow(follower): what happens from now on. nil where nobody can say
 --     talk: nil for one that doesn't run here, or that is only for reading
---   Happening.is: "added": entry. "changed": entry, as it is now: such as an action that is done. "writing": a piece of a text or thought that will be added once it's whole.
+--   Happening.discriminator: "added": entry. "changed": entry, as it is now: such as an action that is done. "writing": a piece of a text or thought that will be added once it's whole.
 --     "state": only where it runs. Once at the beginning, too
---   State.is: "idle": it waits to be told something. "working". "waiting": for somebody, and what for. "ended": it hears nothing any more
+--   State.discriminator: "idle": it waits to be told something. "working". "waiting": for somebody, and what for. "ended": it hears nothing any more
 --   Talk: send_text(text, told): the Entry, once the agent has it. If it's working, it hears that in between, or where hears_while_working is false, it's "not now". stop_working(told): what it's doing now ends; done once it's idle. What
 --       was done until then stays done. end_session(told): the program ends, and what it was doing. Where it's saved, one can go on with it. Without it, the program
 --       goes on when this one ends, and Agent.list_running has it again
@@ -22,11 +22,11 @@
 --       result: what the agent was told about it
 --     is "notice": something that happened to the session itself. is_trouble: whether something went wrong
 --     is "unknown": what this program doesn't understand: what it's called there, and all of it as it's written there
---   Doing.is: "runs": a command. "changes": files, as far as it succeeds. "delegates": to a session of its own, nil if there is none to read. "other": name and given as the
+--   Doing.discriminator: "runs": a command. "changes": files, as far as it succeeds. "delegates": to a session of its own, nil if there is none to read. "other": name and given as the
 --     agent wrote them
 --   FileChange: path: as the agent said it, often from "/" on. is "written": the whole content, whether something was there or not. "edited": what went and what came instead, the
 --     first in the file first; either can be "". "removed". "moved"
---   Wait.is: "permission": what it wants to do. "question": answer(answers, told): for each question, in their order, what was chosen of it or said instead; nil if this is only for reading.
+--   Wait.discriminator: "permission": what it wants to do. "question": answer(answers, told): for each question, in their order, what was chosen of it or said instead; nil if this is only for reading.
 --       decline_to_answer(told): nobody will answer it, and the agent goes on without; nil where that can't be said
 --
 --   Permissions: follow_requests(follower): each that is open, those from before, too, and which aren't any more
@@ -55,41 +55,41 @@ local M = {}
 
 --: local Running = results.Operation
 --: local Nothing = results.NoValue
---: Written = { is = "written", path = String, content = results.Content(String) }
+--: Written = { discriminator = "written", path = String, content = results.Content(String) }
 --: Part = { old_text = results.Content(String), new_text = results.Content(String) }
---: FileEdited = { is = "edited", path = String, parts = List(Part) }
---: FileRemoved = { is = "removed", path = String }
---: FileMoved = { is = "moved", path = String, to_path = String }
+--: FileEdited = { discriminator = "edited", path = String, parts = List(Part) }
+--: FileRemoved = { discriminator = "removed", path = String }
+--: FileMoved = { discriminator = "moved", path = String, to_path = String }
 --: FileChange = OneOf(Written, FileEdited, FileRemoved, FileMoved)
---: Runs = { is = "runs", command = results.Content(String), directory = Optional(String) }
---: Changes = { is = "changes", files = List(FileChange) }
---: Delegates = { is = "delegates", task = results.Content(String), session = Optional(Session) }
---: OtherDoing = { is = "other", name = String, given = results.Content(String) }
+--: Runs = { discriminator = "runs", command = results.Content(String), directory = Optional(String) }
+--: Changes = { discriminator = "changes", files = List(FileChange) }
+--: Delegates = { discriminator = "delegates", task = results.Content(String), session = Optional(Session) }
+--: OtherDoing = { discriminator = "other", name = String, given = results.Content(String) }
 --: Doing = OneOf(Runs, Changes, Delegates, OtherDoing)
 --: Speaker = OneOf("person", "agent", "program")
 --: How = OneOf("running", "done", "failed", "refused", "stopped", "unknown")
---: Text = { is = "text", by = Speaker, text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Thought = { is = "thought", text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Action = { is = "action", does = Doing, how = How, result = Optional(results.Content(String)), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Notice = { is = "notice", text = results.Content(String), is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
---: Unknown = { is = "unknown", called = String, text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
+--: Text = { discriminator = "text", by = Speaker, text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
+--: Thought = { discriminator = "thought", text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
+--: Action = { discriminator = "action", does = Doing, how = How, result = Optional(results.Content(String)), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
+--: Notice = { discriminator = "notice", text = results.Content(String), is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
+--: Unknown = { discriminator = "unknown", called = String, text = results.Content(String), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ Entry }, { Boolean }) }
 --: Entry = OneOf(Text, Thought, Action, Notice, Unknown)
 --: Choice = { text = results.Content(String), description = results.Content(String) }
 --: Question = { text = results.Content(String), choices = List(Choice), can_choose_several = Boolean }
 -- A Password, as an agent can ask for one: no log ever has it.
 --: Chosen = { text = results.Password(String) }
---: WaitForPermission = { is = "permission", does = Doing }
---: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.ResultCallback(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.ResultCallback(Nothing) }, { Running })) }
+--: WaitForPermission = { discriminator = "permission", does = Doing }
+--: WaitForAnswer = { discriminator = "question", questions = List(Question), answer = Optional(Function({ List(List(Chosen)), results.ResultCallback(Nothing) }, { Running })), decline_to_answer = Optional(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
---: Idle = { is = "idle" }
---: Working = { is = "working" }
---: Waiting = { is = "waiting", waits_for = List(Wait) }
---: Ended = { is = "ended", why = String }
+--: Idle = { discriminator = "idle" }
+--: Working = { discriminator = "working" }
+--: Waiting = { discriminator = "waiting", waits_for = List(Wait) }
+--: Ended = { discriminator = "ended", why = String }
 --: State = OneOf(Idle, Working, Waiting, Ended)
---: Added = { is = "added", entry = Entry }
---: EntryChanged = { is = "changed", entry = Entry }
---: Writing = { is = "writing", is_thought = Boolean, piece = results.Content(String) }
---: StateChanged = { is = "state", state = State }
+--: Added = { discriminator = "added", entry = Entry }
+--: EntryChanged = { discriminator = "changed", entry = Entry }
+--: Writing = { discriminator = "writing", is_thought = Boolean, piece = results.Content(String) }
+--: StateChanged = { discriminator = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(results.Content(String)), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Usage = { input_tokens = Number, cached_input_tokens = Number, output_tokens = Number, estimated_us_dollars = Optional(Number) }
@@ -97,8 +97,8 @@ local M = {}
 --: Session = { key = results.Key(String), about = About, list_entries = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Entry)) }, { Running })), find_usage = Optional(results.ReadOnly(Function({ results.ResultCallback(Usage) }, { Running }))), follow = Optional(results.ReadOnly(Function({ results.Follower(Happening) }, { Running }))), talk = Optional(Talk) }
 --: WayToAllow = { allows_what = String, is_only_once = Boolean, allow_it = results.Idempotent(Function({ results.ResultCallback(Nothing) }, { Running })) }
 --: Request = { does = Doing, why = Optional(results.Content(String)), who_asks = Optional(String), is_same_as = Function({ Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(WayToAllow), refuse = results.Idempotent(Function({ results.Content(String), results.ResultCallback(Nothing) }, { Running })) }
---: Asked = { is = "asked", request = Request }
---: Settled = { is = "settled", request = Request }
+--: Asked = { discriminator = "asked", request = Request }
+--: Settled = { discriminator = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Permissions = { follow_requests = results.ReadOnly(Function({ results.Follower(Asking) }, { Running })) }
 --: SavedSessions = { list_sessions = results.ReadOnly(Function({ results.ResultCallback(results.ListPage(Session)) }, { Running })), find_one = results.ReadOnly(Function({ String, results.ResultCallback(Optional(Session)) }, { Running })) }
@@ -108,13 +108,13 @@ local M = {}
 local function without_answers(state)
 	--: is(state, State)
 	--: returns(State)
-	if state.is ~= "waiting" then return state end
+	if state.discriminator ~= "waiting" then return state end
 	local all = {}
 	--: is(all, List(Wait))
 	for i, one in ipairs(state.waits_for) do
-		all[i] = one.is == "question" and { is = "question", questions = one.questions } or one
+		all[i] = one.discriminator == "question" and { discriminator = "question", questions = one.questions } or one
 	end
-	return { is = "waiting", waits_for = all }
+	return { discriminator = "waiting", waits_for = all }
 end
 
 function M.only_reading(session)
@@ -125,7 +125,7 @@ function M.only_reading(session)
 		--: is(follower, results.Follower(Happening))
 		return follow({ started = follower.started, interrupted = follower.interrupted, on_event = function(happening)
 			--: is(happening, Happening)
-			if happening.is == "state" then follower.on_event({ is = "state", state = without_answers(happening.state) }) else follower.on_event(happening) end
+			if happening.discriminator == "state" then follower.on_event({ discriminator = "state", state = without_answers(happening.state) }) else follower.on_event(happening) end
 		end })
 	end }
 end
@@ -141,15 +141,15 @@ end
 function M.describe(doing)
 	--: is(doing, Doing)
 	--: returns(String)
-	if doing.is == "runs" then return doing.command .. (doing.directory and "\nin " .. doing.directory or "") end
-	if doing.is == "delegates" then return "delegate: " .. doing.task end
-	if doing.is == "other" then return doing.name .. " " .. doing.given end
+	if doing.discriminator == "runs" then return doing.command .. (doing.directory and "\nin " .. doing.directory or "") end
+	if doing.discriminator == "delegates" then return "delegate: " .. doing.task end
+	if doing.discriminator == "other" then return doing.name .. " " .. doing.given end
 	local all = {}
 	--: is(all, List(String))
 	for _, one in ipairs(doing.files) do
-		if one.is == "written" then all[#all + 1] = "write " .. one.path .. "\n" .. each_line(one.content, "+")
-		elseif one.is == "removed" then all[#all + 1] = "remove " .. one.path
-		elseif one.is == "moved" then all[#all + 1] = "move " .. one.path .. " to " .. one.to_path
+		if one.discriminator == "written" then all[#all + 1] = "write " .. one.path .. "\n" .. each_line(one.content, "+")
+		elseif one.discriminator == "removed" then all[#all + 1] = "remove " .. one.path
+		elseif one.discriminator == "moved" then all[#all + 1] = "move " .. one.path .. " to " .. one.to_path
 		else
 			local text = "edit " .. one.path .. "\n"
 			for _, part in ipairs(one.parts) do text = text .. each_line(part.old_text, "-") .. each_line(part.new_text, "+") end
@@ -165,10 +165,10 @@ function M.properties_of(session)
 	local about, all = session.about, {}
 	--: is(all, List(property.Property))
 	if about.title then all[#all + 1] = property.title(about.title) end
-	if about.directory then all[#all + 1] = { is = "text", name = "directory", text = about.directory } end
-	all[#all + 1] = { is = "text", name = "program", text = about.program_name }
+	if about.directory then all[#all + 1] = { discriminator = "text", name = "directory", text = about.directory } end
+	all[#all + 1] = { discriminator = "text", name = "program", text = about.program_name }
 	local at = about.changed_at_unix_seconds
-	if at then all[#all + 1] = { is = "time", name = "changed", unix_seconds = at } end
+	if at then all[#all + 1] = { discriminator = "time", name = "changed", unix_seconds = at } end
 	return all
 end
 

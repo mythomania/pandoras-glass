@@ -83,7 +83,7 @@ return function(options)
 			end) })
 		end
 		if system == current then
-			if system ~= kept then changes[1] = { is = "changes", label = "what the computer starts with", previous_value = kept, new_value = system, waits_for_restart = true } end
+			if system ~= kept then changes[1] = { discriminator = "changes", label = "what the computer starts with", previous_value = kept, new_value = system, waits_for_restart = true } end
 			return finish()
 		end
 		running.run_read_only(runner, steps, made.store_diff_closures.call({ made.store_diff_closures.text(current), made.store_diff_closures.text(system) }), fail, function(output)
@@ -93,13 +93,13 @@ return function(options)
 					local from, to = rest:match("^(.-) → ([^,]*)")
 					-- Without versions there is only how much bigger it is.
 					local kind = from == "∅" and "adds" or to == "∅" and "removes" or "changes" --: is(kind, plans.ChangeKind)
-					changes[#changes + 1] = { is = kind, label = name, previous_value = from ~= "∅" and from or nil, new_value = to ~= "∅" and to or nil, waits_for_restart = false }
+					changes[#changes + 1] = { discriminator = kind, label = name, previous_value = from ~= "∅" and from or nil, new_value = to ~= "∅" and to or nil, waits_for_restart = false }
 				end
 			end
 			for _, one in ipairs(AT_START) do
 				local file, name = one[1] or "", one[2] or ""
 				local before, after = options.find_real_path(options.booted .. "/" .. file), options.find_real_path(system .. "/" .. file)
-				if before ~= after then changes[#changes + 1] = { is = "changes", label = name, previous_value = before, new_value = after, waits_for_restart = true } end
+				if before ~= after then changes[#changes + 1] = { discriminator = "changes", label = name, previous_value = before, new_value = after, waits_for_restart = true } end
 			end
 			local own, call, why = switcher(system, "dry-activate")
 			if not own or not call then return fail(results.failed(why or "it can't be asked what it would do")) end
@@ -108,10 +108,10 @@ return function(options)
 				for line in (whole.stderr_text .. "\n" .. whole.output):gmatch("[^\n]+") do
 					local verb, units = line:match("^would (%l+) the following units: (.*)$")
 					local does = DOES[verb or ""]
-					if does and units then for unit in units:gmatch("[^, ]+") do changes[#changes + 1] = { is = "runs", label = does .. " " .. unit, previous_value = nil, new_value = nil, waits_for_restart = false } end end
+					if does and units then for unit in units:gmatch("[^, ]+") do changes[#changes + 1] = { discriminator = "runs", label = does .. " " .. unit, previous_value = nil, new_value = nil, waits_for_restart = false } end end
 				end
 				-- Settings that no service has can differ alone.
-				if #changes == 0 then changes[1] = { is = "changes", label = "the system", previous_value = current, new_value = system, waits_for_restart = false } end
+				if #changes == 0 then changes[1] = { discriminator = "changes", label = "the system", previous_value = current, new_value = system, waits_for_restart = false } end
 				finish()
 			end)
 		end)

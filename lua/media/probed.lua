@@ -23,14 +23,14 @@ local function fields_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(Map(String, json.Json))
 	local none = {} --: is(none, Map(String, json.Json))
-	if type(value) == "table" and value.is == "object" then return value.fields end
+	if type(value) == "table" and value.discriminator == "object" then return value.fields end
 	return none
 end
 local function items_of(value)
 	--: is(value, Optional(json.Json))
 	--: returns(List(json.Json))
 	local none = {} --: is(none, List(json.Json))
-	if type(value) == "table" and value.is == "list" then return value.items end
+	if type(value) == "table" and value.discriminator == "list" then return value.items end
 	return none
 end
 local function text_of(value)
@@ -92,7 +92,7 @@ function M.probe_file(workshop, copy, told)
 	--: is(told, results.ResultCallback(Facts))
 	--: returns(results.Operation)
 	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.of("json"), command.show_entries(ENTRIES), command.raw(copy.name) }), function(asked)
-		if asked.is ~= "done" then return told(asked) end
+		if asked.discriminator ~= "done" then return told(asked) end
 		local value, why = json.read(asked.value.output)
 		if not value then return told(results.failed("ffprobe can't be understood: " .. (why or ""))) end
 		local all = fields_of(value)
@@ -124,7 +124,7 @@ function M.moments(workshop, copy, stream, told)
 	--: is(told, results.ResultCallback(List(Number)))
 	--: returns(results.Operation)
 	return workshops.ask(workshop, copy.place, command.call({ command.hide_banner(), command.loglevel("error"), command.select_streams(("%d"):format(stream)), command.of("csv=p=0"), command.show_entries("packet=pts_time,dts_time"), command.raw(copy.name) }), function(asked)
-		if asked.is ~= "done" then return told(asked) end
+		if asked.discriminator ~= "done" then return told(asked) end
 		local all = {} --: is(all, List(Number))
 		for shown, decoded in asked.value.output:gmatch("([^,\n]*),?([^,\n]*)[^\n]*\n") do
 			local at = tonumber(shown) or tonumber(decoded)

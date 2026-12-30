@@ -10,7 +10,7 @@ local watching = require("watching")
 --: SomeToSave = { description = watching.Content, changes = List(repository.Change) }
 --: PartToSave = { change = repository.Change, content = Optional(watching.Content) }
 --: PartsToSave = { description = watching.Content, parts = List(PartToSave) }
---: MergedVersion = { is = "merged", version = Version }
+--: MergedVersion = { discriminator = "merged", version = Version }
 --: Merged = OneOf(MergedVersion, repository.NothingNew, repository.Conflicted)
 --: FileThen_read = { does = "repository.FileThen.read", on = repository.FileThen, result = Optional(results.Result(watching.Content)) }
 --: FileThen_list_lines = { does = "repository.FileThen.list_lines", on = repository.FileThen, result = Optional(results.Result(List(Line))) }
@@ -467,7 +467,7 @@ function kinds.Conflicted(watcher)
 		local kept = {} --: is(kept, List(repository.Conflicted))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "conflicted",
+			discriminator = "conflicted",
 			conflicts = watching.list(kinds.Conflict(watcher)).wrap(value.conflicts),
 			finish = function(given, told)
 			local given_noted = watching.content(keeps(watcher, "Conflicted.finish")).create_observed_value(given)
@@ -507,19 +507,19 @@ function kinds.MergedVersion(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.MergedVersion)
 		--: returns(MergedVersion)
-		local own = { is = "merged", version = kinds.Version(watcher).create_observed_value(value.version) } --: is(own, MergedVersion)
+		local own = { discriminator = "merged", version = kinds.Version(watcher).create_observed_value(value.version) } --: is(own, MergedVersion)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, repository.MergedVersion)
 		--: returns(repository.MergedVersion)
-		return { is = "merged", version = kinds.Version(watcher).unwrap(value.version) }
+		return { discriminator = "merged", version = kinds.Version(watcher).unwrap(value.version) }
 	end
 	local function wrap(value)
 		--: is(value, repository.MergedVersion)
 		--: returns(repository.MergedVersion)
 		return {
-			is = "merged",
+			discriminator = "merged",
 			version = kinds.Version(watcher).wrap(value.version),
 		}
 	end
@@ -554,22 +554,22 @@ function kinds.Merged(watcher)
 	local function create_observed_value(value)
 		--: is(value, repository.Merged)
 		--: returns(Merged)
-		if value.is == "merged" then return kinds.MergedVersion(watcher).create_observed_value(value)
-		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).create_observed_value(value)
+		if value.discriminator == "merged" then return kinds.MergedVersion(watcher).create_observed_value(value)
+		elseif value.discriminator == "nothing new" then return kinds.NothingNew(watcher).create_observed_value(value)
 		else return kinds.Conflicted(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, repository.Merged)
 		--: returns(repository.Merged)
-		if value.is == "merged" then return kinds.MergedVersion(watcher).unwrap(value)
-		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).unwrap(value)
+		if value.discriminator == "merged" then return kinds.MergedVersion(watcher).unwrap(value)
+		elseif value.discriminator == "nothing new" then return kinds.NothingNew(watcher).unwrap(value)
 		else return kinds.Conflicted(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, repository.Merged)
 		--: returns(repository.Merged)
-		if value.is == "merged" then return kinds.MergedVersion(watcher).wrap(value)
-		elseif value.is == "nothing new" then return kinds.NothingNew(watcher).wrap(value)
+		if value.discriminator == "merged" then return kinds.MergedVersion(watcher).wrap(value)
+		elseif value.discriminator == "nothing new" then return kinds.NothingNew(watcher).wrap(value)
 		else return kinds.Conflicted(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -577,16 +577,16 @@ end
 function texts.Merged(value)
 	--: is(value, Merged)
 	--: returns(String)
-		if value.is == "merged" then return texts.MergedVersion(value)
-		elseif value.is == "nothing new" then return texts.NothingNew(value)
+		if value.discriminator == "merged" then return texts.MergedVersion(value)
+		elseif value.discriminator == "nothing new" then return texts.NothingNew(value)
 		else return texts.Conflicted(value) end
 end
 function walks.Merged(value, visitor)
 	--: is(value, Merged)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "merged" then walks.MergedVersion(value, visitor)
-		elseif value.is == "nothing new" then return
+		if value.discriminator == "merged" then walks.MergedVersion(value, visitor)
+		elseif value.discriminator == "nothing new" then return
 		else walks.Conflicted(value, visitor) end
 end
 
@@ -722,7 +722,7 @@ function kinds.NeedsLogin(watcher)
 		local kept = {} --: is(kept, List(repository.NeedsLogin))
 		local function on() return kept[1] or value end
 		local wrapped = {
-			is = "needs login",
+			discriminator = "needs login",
 			for_what = value.for_what,
 			go_on = function(given, told)
 			local given_noted = watching.login.create_observed_value(given)
@@ -757,13 +757,13 @@ function kinds.Got(watcher)
 	local function unwrap(value)
 		--: is(value, repository.Got)
 		--: returns(repository.Got)
-		if value.is == "done" then return kinds.GotAll(watcher).unwrap(value)
+		if value.discriminator == "done" then return kinds.GotAll(watcher).unwrap(value)
 		else return kinds.NeedsLogin(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, repository.Got)
 		--: returns(repository.Got)
-		if value.is == "done" then return kinds.GotAll(watcher).wrap(value)
+		if value.discriminator == "done" then return kinds.GotAll(watcher).wrap(value)
 		else return kinds.NeedsLogin(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = function(value) return value end }
@@ -771,14 +771,14 @@ end
 function texts.Got(value)
 	--: is(value, repository.Got)
 	--: returns(String)
-		if value.is == "done" then return texts.GotAll(value)
+		if value.discriminator == "done" then return texts.GotAll(value)
 		else return texts.NeedsLogin(value) end
 end
 function walks.Got(value, visitor)
 	--: is(value, repository.Got)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "done" then return
+		if value.discriminator == "done" then return
 		else walks.NeedsLogin(value, visitor) end
 end
 

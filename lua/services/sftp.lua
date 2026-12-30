@@ -26,7 +26,7 @@ local M = {}
 function M.is_something(value)
 	--: is(value, Optional(Json))
 	--: returns(Boolean)
-	return value ~= nil and not (type(value) == "table" and value.is == "null")
+	return value ~= nil and not (type(value) == "table" and value.discriminator == "null")
 end
 function M.write_any(value)
 	--: is(value, Json)
@@ -79,7 +79,7 @@ function M.write_ATTRS(value)
 	if v5 ~= nil then fields.atime = M.write_number(v5) end
 	local v6 = value.mtime
 	if v6 ~= nil then fields.mtime = M.write_number(v6) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_ATTRS(value)
 	--: is(value, Optional(Json))
@@ -110,7 +110,7 @@ function M.write_Readlink_gives_item(value)
 	fields.longname = M.write_text(value.longname)
 	local v3 = value.attrs
 	if v3 ~= nil then fields.attrs = M.write_ATTRS(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_Readlink_gives_item(value)
 	--: is(value, Optional(Json))
@@ -132,7 +132,7 @@ function M.write_List_of_Readlink_gives_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_Readlink_gives_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_Readlink_gives_item(value)
 	--: is(value, Optional(Json))
@@ -157,7 +157,7 @@ function M.write_List_gives_item(value)
 	fields.longname = M.write_text(value.longname)
 	local v3 = value.attrs
 	if v3 ~= nil then fields.attrs = M.write_ATTRS(v3) end
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 function M.read_List_gives_item(value)
 	--: is(value, Optional(Json))
@@ -179,7 +179,7 @@ function M.write_List_of_List_gives_item(value)
 	local items = {}
 	--: is(items, List(Json))
 	for i, one in ipairs(value) do items[i] = M.write_List_gives_item(one) end
-	return { is = "list", items = items }
+	return { discriminator = "list", items = items }
 end
 function M.read_List_of_List_gives_item(value)
 	--: is(value, Optional(Json))
@@ -205,7 +205,7 @@ function M.lstat(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.path = M.write_text(arguments.path)
 	return connection.call("lstat", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_ATTRS(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_ATTRS(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -221,7 +221,7 @@ function M.mkdir(connection, arguments, done, hearing)
 	local v2 = arguments.attrs
 	if v2 ~= nil then own.attrs = M.write_ATTRS(v2) end
 	return connection.call("mkdir", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -235,7 +235,7 @@ function M.readlink(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.path = M.write_text(arguments.path)
 	return connection.call("readlink", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_of_Readlink_gives_item(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_of_Readlink_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -249,7 +249,7 @@ function M.remove(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.filename = M.write_text(arguments.filename)
 	return connection.call("remove", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -264,7 +264,7 @@ function M.rename(connection, arguments, done, hearing)
 	own.oldpath = M.write_text(arguments.oldpath)
 	own.newpath = M.write_text(arguments.newpath)
 	return connection.call("rename", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -278,7 +278,7 @@ function M.rmdir(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.path = M.write_text(arguments.path)
 	return connection.call("rmdir", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -294,7 +294,7 @@ function M.setstat(connection, arguments, done, hearing)
 	local v2 = arguments.attrs
 	if v2 ~= nil then own.attrs = M.write_ATTRS(v2) end
 	return connection.call("setstat", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -309,7 +309,7 @@ function M.symlink(connection, arguments, done, hearing)
 	own.linkpath = M.write_text(arguments.linkpath)
 	own.targetpath = M.write_text(arguments.targetpath)
 	return connection.call("symlink", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -328,7 +328,7 @@ function M.get(connection, arguments, done, hearing)
 	local v3 = arguments.count
 	if v3 ~= nil then own.count = M.write_number(v3) end
 	return connection.call("get", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_text(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -348,7 +348,7 @@ function M.put(connection, arguments, done, hearing)
 	local v4 = arguments.attrs
 	if v4 ~= nil then own.attrs = M.write_ATTRS(v4) end
 	return connection.call("put", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -364,7 +364,7 @@ function M.rename_over(connection, arguments, done, hearing)
 	own.oldpath = M.write_text(arguments.oldpath)
 	own.newpath = M.write_text(arguments.newpath)
 	return connection.call("rename-over", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_any(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 
@@ -379,7 +379,7 @@ function M.list(connection, arguments, done, hearing)
 	--: is(own, services.Arguments)
 	own.path = M.write_text(arguments.path)
 	return connection.call("list", own, { on_partial_result = hearing and hearing.part, progress = hearing and hearing.progress, on_ended = function(outcome)
-		if outcome.is == "answer" then done(M.read_List_of_List_gives_item(outcome.value), outcome) else done(nil, outcome) end
+		if outcome.discriminator == "answer" then done(M.read_List_of_List_gives_item(outcome.value), outcome) else done(nil, outcome) end
 	end })
 end
 

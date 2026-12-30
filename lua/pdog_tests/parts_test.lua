@@ -88,7 +88,7 @@ end
 
 -- No picture, but bytes of all kinds, and more than one piece of the copying.
 local PICTURE = (("\0\1\2\255 a picture %d\n"):rep(40000)):gsub("%%d", { ["%d"] = "7" })
-local function text_has(text) return { { is = "text has", name = nil, text = text } } end
+local function text_has(text) return { { discriminator = "text has", name = nil, text = text } } end
 local OCR = { program = "ocr", version = "1.2 model 4f" }
 
 local function manga(store, keeper)

@@ -66,12 +66,12 @@ function M.read(tools, reader, content, parts)
 			end
 		elseif is_a == "file" and file then
 			local path, part = schema.text(file.value) or "", place.fields.subpath
-			local own = { is = "paragraph", text = path, marks = {} } --: is(own, documents.Paragraph)
+			local own = { discriminator = "paragraph", text = path, marks = {} } --: is(own, documents.Paragraph)
 			blocks[#blocks + 1] = own
 			local address = "[[/" .. path:gsub("^/+", "") .. (part and schema.text(part.value) or "") .. "]]"
 			links[#links + 1] = { block = own, from_byte = 0, to_byte = #path, property_name = nil, is_embedded = true, address = address, from_source = place.from_byte - 1, to_source = place.to_byte }
 		elseif is_a == "group" and label then
-			local own = { is = "paragraph", text = schema.text(label.value) or "", marks = {} } --: is(own, documents.Paragraph)
+			local own = { discriminator = "paragraph", text = schema.text(label.value) or "", marks = {} } --: is(own, documents.Paragraph)
 			blocks[#blocks + 1] = own
 		else continue end
 	end

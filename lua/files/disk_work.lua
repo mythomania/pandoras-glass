@@ -81,12 +81,12 @@ local KINDS = { file = "file", dir = "dir", link = "link", other = "other" }
 local function to_value(status)
 	--: is(status, Status)
 	--: returns(apart_values.Fields)
-	return { kind = "fields", fields = { kind = status.file_type, rights = status.rights, number = status.number, device = status.device, places = status.hard_link_count, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns, born = status.born, is_hidden = status.is_hidden } }
+	return { discriminator = "fields", fields = { kind = status.file_type, rights = status.rights, number = status.number, device = status.device, places = status.hard_link_count, size = status.size, mtime = status.mtime, mtime_ns = status.mtime_ns, ctime = status.ctime, ctime_ns = status.ctime_ns, born = status.born, is_hidden = status.is_hidden } }
 end
 local function to_status(value)
 	--: is(value, Optional(Value))
 	--: returns(Optional(Status))
-	if type(value) ~= "table" or value.kind ~= "fields" then return nil end
+	if type(value) ~= "table" or value.discriminator ~= "fields" then return nil end
 	local own = value.fields
 	return { file_type = KINDS[text(own.kind)] or "other", rights = number(own.rights), number = number(own.number), device = number(own.device), hard_link_count = number(own.places), size = number(own.size), mtime = number(own.mtime), mtime_ns = number(own.mtime_ns),
 		ctime = number(own.ctime), ctime_ns = number(own.ctime_ns), born = text(own.born), is_hidden = own.is_hidden == true or nil }
@@ -341,7 +341,7 @@ local function work(disk, memory, random, now_ms)
 				if #items == 2 * LISTED then parts[#parts + 1], items = apart_values.packed(items), {} end
 			end
 			if #items > 0 then parts[#parts + 1] = apart_values.packed(items) end
-			return { { kind = "items", items = parts } }, nil
+			return { { discriminator = "items", items = parts } }, nil
 		end)
 	end
 	function does.glance(given)
@@ -740,7 +740,7 @@ local function work(disk, memory, random, now_ms)
 			local function lose(why)
 				--: is(why, Optional(String))
 				--: returns()
-				own.lost[#own.lost + 1] = { kind = "fields", fields = { what = called, why = why or "" } }
+				own.lost[#own.lost + 1] = { discriminator = "fields", fields = { what = called, why = why or "" } }
 			end
 			local function miss(why)
 				--: is(why, Optional(String))
@@ -819,7 +819,7 @@ local function work(disk, memory, random, now_ms)
 			local function lose(what, why)
 				--: is(what, String); is(why, Optional(String))
 				--: returns()
-				own.lost[#own.lost + 1] = { kind = "fields", fields = { what = what, why = why or "" } }
+				own.lost[#own.lost + 1] = { discriminator = "fields", fields = { what = what, why = why or "" } }
 			end
 			local function miss(what, why)
 				--: is(what, String); is(why, Optional(String))
@@ -889,7 +889,7 @@ local function work(disk, memory, random, now_ms)
 				-- What is left in a folder also keeps those around it.
 				if not gone and not is_told then
 					is_told = true
-					own.lost[#own.lost + 1] = { kind = "fields", fields = { what = one.called, why = "it was copied, but the original can't be removed: " .. (trouble or "") } }
+					own.lost[#own.lost + 1] = { discriminator = "fields", fields = { what = one.called, why = "it was copied, but the original can't be removed: " .. (trouble or "") } }
 				end
 				rest()
 			end
@@ -980,8 +980,8 @@ local function work(disk, memory, random, now_ms)
 		copying[id] = nil
 		local now, why = own.now, own.why or error_of
 		if not now then return nil, why end
-		if error_of then own.lost[#own.lost + 1] = { kind = "fields", fields = { what = "it", why = "it was copied, but not all originals were removed: " .. error_of } } end
-		return { true, own.files, own.bytes, to_value(now), { kind = "items", items = own.lost } }, nil
+		if error_of then own.lost[#own.lost + 1] = { discriminator = "fields", fields = { what = "it", why = "it was copied, but not all originals were removed: " .. error_of } } end
+		return { true, own.files, own.bytes, to_value(now), { discriminator = "items", items = own.lost } }, nil
 	end
 	function does.stop_copying(given)
 		local id = text(given[1])
@@ -1117,13 +1117,13 @@ local function work(disk, memory, random, now_ms)
 			--: is(items, List(Value))
 			local all = {} --: is(all, List(named_texts.NamedText))
 			for i, one in ipairs(known) do all[i] = { name = one.name, text = one.text } end
-			for i, one in ipairs(attribute_names.read(all)) do items[i] = { kind = "fields", fields = { name = one.name, text = one.text } } end
-			return { { kind = "items", items = items } }, nil
+			for i, one in ipairs(attribute_names.read(all)) do items[i] = { discriminator = "fields", fields = { name = one.name, text = one.text } } end
+			return { { discriminator = "items", items = items } }, nil
 		end)
 	end
 	function does.change_properties(given)
 		local how = text(given[3])
-		local this_property = { is = "text", name = text(given[4]), text = text(given[5]) } --: is(this_property, property.Text)
+		local this_property = { discriminator = "text", name = text(given[4]), text = text(given[5]) } --: is(this_property, property.Text)
 		return with_file(text(given[1]), status_of(given[2]), function(held)
 			local known, why = disk.attributes(held.path)
 			if not known then return nil, why end

@@ -96,11 +96,11 @@ local function followed(tools, own, most_ms, late, told, begin)
 	end
 	local heard = begin(tell)
 	running = own.follow({ started = function() end, interrupted = function() end, on_event = function(one)
-		if one.is ~= "seen" or is_over then return end
+		if one.discriminator ~= "seen" or is_over then return end
 		heard(one.screen)
 	end })
-	tools.schedule(function() tell({ is = "not now", error_message = late, again_in_ms = nil }) end, tools.now_ms() + most_ms)
-	return { cancel = function() tell({ is = "stopped" }) end }
+	tools.schedule(function() tell({ discriminator = "not now", error_message = late, again_in_ms = nil }) end, tools.now_ms() + most_ms)
+	return { cancel = function() tell({ discriminator = "stopped" }) end }
 end
 
 function M.wait_until(tools, own, is_so, most_ms, told)
@@ -147,7 +147,7 @@ function M.find_in_history(own, text, told)
 		--: returns(results.ResultCallback(results.ListPage(Line)))
 		local function hear(result)
 			--: is(result, results.Result(results.ListPage(Line)))
-			if result.is ~= "done" then return own_told(result) end
+			if result.discriminator ~= "done" then return own_told(result) end
 			local list, more = {}, result.value.list_more
 			--: is(list, List(Line))
 			for _, line in ipairs(result.value.items) do if M.text_from_row(line):find(text, 1, true) then list[#list + 1] = line end end
@@ -164,19 +164,19 @@ end
 function M.named(name)
 	--: is(name, terminal.KeyName)
 	--: returns(terminal.Press)
-	return { key = { is = "named", name = name }, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }
+	return { key = { discriminator = "named", name = name }, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }
 end
 
 function M.character(text)
 	--: is(text, String)
 	--: returns(terminal.Press)
-	return { key = { is = "character", text = text }, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }
+	return { key = { discriminator = "character", text = text }, has_shift = false, has_ctrl = false, has_alt = false, has_super = false }
 end
 
 function M.with_ctrl(text)
 	--: is(text, String)
 	--: returns(terminal.Press)
-	return { key = { is = "character", text = text }, has_shift = false, has_ctrl = true, has_alt = false, has_super = false }
+	return { key = { discriminator = "character", text = text }, has_shift = false, has_ctrl = true, has_alt = false, has_super = false }
 end
 
 return M

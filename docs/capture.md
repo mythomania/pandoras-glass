@@ -150,8 +150,8 @@ One interface, in `lua/screens/` beside the screens themselves, with the shape o
 -- lua/screens/capturing.lua
 --   Capturing: describe(told): told(Can): what this implementation can do on this computer now, so that only that is offered
 --              take(wanted, told) -> Running: told(Taken), or told(nil, why); told(nil, nil): the person refused or canceled. stop() gives up
---   Wanted: from: { is = "screens" } (all of them), { is = "screen", name }, { is = "window", id } (one of Can.windows()), or
---             { is = "chosen" }: the system lets the person choose what, with its own means
+--   Wanted: from: { discriminator = "screens" } (all of them), { discriminator = "screen", name }, { discriminator = "window", id } (one of Can.windows()), or
+--             { discriminator = "chosen" }: the system lets the person choose what, with its own means
 --           with_pointer: Boolean
 --   Taken:  parts: List(Part), in no order. pointer: Optional({ picture, x, y }): only if it came apart from the pixels
 --   Part:   picture: draw.raster's Image, upright, in the screen's own pixels. name: of the screen, or nil

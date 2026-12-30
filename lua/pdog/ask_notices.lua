@@ -47,9 +47,9 @@ function M.new(o)
 		local is_over = false
 		local running = to.show_notification({ title = o.says(ask), text = question and question .. "\n" .. ask.name or ask.name, urgency = "normal", answers = {}, shown_ms = nil }, function(result)
 			is_over, shown[ask] = true, nil
-			local reaction = result.is == "done" and result.value or nil
+			local reaction = result.discriminator == "done" and result.value or nil
 			-- Closed, run out or not shown at all: it still waits, and the list has it.
-			if reaction and reaction.is == "opened" then o.open(ask) else return end
+			if reaction and reaction.discriminator == "opened" then o.open(ask) else return end
 		end)
 		if not is_over then shown[ask] = running end
 	end

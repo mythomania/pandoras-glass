@@ -152,7 +152,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 			local function field_cell(now, look)
 				--: is(now, structures.InlineEdit); is(look, looks.Rule)
 				--: returns(things.Cell)
-				return { style_rule = look, page_element = { kind = "field", key = "typed", label = now.edited_part == "name" and "Name" or "Value", field = now.field, on_editing_ended = structure.done } }
+				return { style_rule = look, page_element = { discriminator = "field", key = "typed", label = now.edited_part == "name" and "Name" or "Value", field = now.field, on_editing_ended = structure.done } }
 			end
 
 			local sources = {} --: is(sources, Map(String, controls.Source))
@@ -205,12 +205,12 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local digits = said:match("^#(%x%x%x%x%x%x)$")
 				local value = digits and tonumber(digits, 16)
 				if not value then return { style_rule = look, text = said } end
-				local children = { { kind = "group", key = "mark", style_rule = swatch_of(0xff000000 + value, rule("swatch")), children = {} }, { kind = "text", key = "said", style_rule = SAID, text = said } } --: is(children, List(things.PageElement))
+				local children = { { discriminator = "group", key = "mark", style_rule = swatch_of(0xff000000 + value, rule("swatch")), children = {} }, { discriminator = "text", key = "said", style_rule = SAID, text = said } } --: is(children, List(things.PageElement))
 				local pick = around.pick_color
-				if pick and structure.can_change() then children[3] = { kind = "button", key = "pick", text = "Pick from screen", press = function()
+				if pick and structure.can_change() then children[3] = { discriminator = "button", key = "pick", text = "Pick from screen", press = function()
 					pick(function(color) structure.pick(key, ("#%06x"):format(color % 2 ^ 24)) end)
 				end } end
-				return { style_rule = look, page_element = { kind = "group", key = "color", style_rule = rule("color"), children = children } }
+				return { style_rule = look, page_element = { discriminator = "group", key = "color", style_rule = rule("color"), children = children } }
 			end
 
 			-- The texts that are unfolded, by the key of their entry, with what draws them once they were seen.
@@ -277,33 +277,33 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				if typed and typed.edited_part == "name" then out[1] = field_cell(typed, name_look)
 				else
 					local children = {} --: is(children, List(things.PageElement))
-					if (holds or unset and line.is_expanded ~= nil) and one.count > 0 then children[1] = { kind = "group", key = "mark", style_rule = MARKED, children = { { kind = "text", key = "sign", style_rule = rule(line.is_expanded and "open" or "closed"), text = "" } } }
-					elseif rendered then children[1] = { kind = "group", key = "mark", style_rule = MARKED, children = { { kind = "text", key = "sign", style_rule = rule(unfolded[key] and "open" or "closed"), text = "" } } } end
+					if (holds or unset and line.is_expanded ~= nil) and one.count > 0 then children[1] = { discriminator = "group", key = "mark", style_rule = MARKED, children = { { discriminator = "text", key = "sign", style_rule = rule(line.is_expanded and "open" or "closed"), text = "" } } }
+					elseif rendered then children[1] = { discriminator = "group", key = "mark", style_rule = MARKED, children = { { discriminator = "text", key = "sign", style_rule = rule(unfolded[key] and "open" or "closed"), text = "" } } } end
 					local said = one.name
-					children[#children + 1] = { kind = "text", key = "said", style_rule = said and not unset and rule("said") or seen_as("said", rule("number")), text = said or one.index > 0 and tostring(one.index - 1) or "" }
-					out[1] = { style_rule = name_look, page_element = { kind = "group", key = "in", style_rule = rule("in"), children = children } }
+					children[#children + 1] = { discriminator = "text", key = "said", style_rule = said and not unset and rule("said") or seen_as("said", rule("number")), text = said or one.index > 0 and tostring(one.index - 1) or "" }
+					out[1] = { style_rule = name_look, page_element = { discriminator = "group", key = "in", style_rule = rule("in"), children = children } }
 				end
 				-- The value.
 				local look, is_font = rule("value"), families_of ~= nil and descriptions.is_font(line.data_type)
 				local missing = nil --: is(missing, Optional(String))
 				if typed and typed.edited_part == "value" then out[2] = field_cell(typed, look)
 				elseif one.key == "new" then out[2] = { style_rule = look, text = "" }
-				elseif rendered and unfolded[key] then out[2] = { style_rule = look, page_element = { kind = "document", key = "rendered", document = key, label = one.name or "" } }
+				elseif rendered and unfolded[key] then out[2] = { style_rule = look, page_element = { discriminator = "document", key = "rendered", document = key, label = one.name or "" } }
 				elseif rendered then out[2] = { style_rule = seen_as("value", rule("much")), text = rendered.summary }
 				elseif options and options[1] ~= "true" then
 					local now = unset and unset.default_text or not unset and structure.typed_of(one) or nil
 					local is_known = false
 					for _, each in ipairs(options) do is_known = is_known or each == now end
-					out[2] = { style_rule = look, page_element = { kind = "group", key = "of", children = { { kind = "one_of", key = "one", label = one.name or "", source = options_of(options, not is_known and now or nil), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end } } } }
+					out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", children = { { discriminator = "one_of", key = "one", label = one.name or "", source = options_of(options, not is_known and now or nil), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end } } } }
 				elseif is_font then
 					noted:read("font list")
 					local now, type_ = unset and unset.default_text or not unset and structure.typed_of(one) or nil, line.data_type
 					local is_known = false
 					for _, each in ipairs(families_of and families_of() or {}) do is_known = is_known or each.name == now end
 					if now and not is_known and not now:find("^~?/") then missing = "Not installed" end
-					if not structure.can_change() then out[2] = { style_rule = unset and seen_as("value", rule("much")) or look, page_element = { kind = "text", key = "said", style_rule = SAID, text = now or "not set", letters = is_known and now or nil } }
-					else out[2] = { style_rule = look, page_element = { kind = "group", key = "of", style_rule = rule("font"), children = { { kind = "one_of", key = "one", label = one.name or "Font", source = fonts_of(type_ ~= nil and type_.is == "text" and type_.format == "code font", now), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end },
-						{ kind = "check", key = "only", text = "Fixed-width only", checked_state = tostring(fixed_only), set = function(is_on)
+					if not structure.can_change() then out[2] = { style_rule = unset and seen_as("value", rule("much")) or look, page_element = { discriminator = "text", key = "said", style_rule = SAID, text = now or "not set", letters = is_known and now or nil } }
+					else out[2] = { style_rule = look, page_element = { discriminator = "group", key = "of", style_rule = rule("font"), children = { { discriminator = "one_of", key = "one", label = one.name or "Font", source = fonts_of(type_ ~= nil and type_.discriminator == "text" and type_.format == "code font", now), value = now, set = function(text) if text ~= now then structure.pick(key, text) end end },
+						{ discriminator = "check", key = "only", text = "Fixed-width only", checked_state = tostring(fixed_only), set = function(is_on)
 							fixed_only = is_on
 							noted:record_change("font list")
 						end } } } } end
@@ -318,7 +318,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					out[2] = { style_rule = seen_as("value", rule("much")), text = much }
 				elseif one.node_type == "yes or no" and structure.can_change() then
 					local said = structure.shown(one)
-					out[2] = { style_rule = look, page_element = { kind = "check", key = "yes", text = said, checked_state = said:lower() == "true" and "true" or "false", set = function() structure.press(key) end } }
+					out[2] = { style_rule = look, page_element = { discriminator = "check", key = "yes", text = said, checked_state = said:lower() == "true" and "true" or "false", set = function() structure.press(key) end } }
 				elseif one.node_type == "nothing" or one.node_type == "yes or no" or one.node_type == "number" then out[2] = { style_rule = look, text = structure.shown(one) }
 				elseif descriptions.is_color(line.data_type) then out[2] = color_cell(structure.shown(one), look, key)
 				else out[2] = { style_rule = look, text = structure.shown(one) } end
@@ -428,15 +428,15 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				--: returns(List(things.PageElement))
 				local out, now = {}, found --: is(out, List(things.PageElement))
 				if not now or around.applied then return out end
-				if is_getting then return { { kind = "text", key = "schema", style_rule = sheet.path, text = "Downloading schema…" } } end
-				if now.error_message then out[1] = { kind = "text", key = "schema_wrong", style_rule = sheet.trouble, text = now.error_message } end
+				if is_getting then return { { discriminator = "text", key = "schema", style_rule = sheet.path, text = "Downloading schema…" } } end
+				if now.error_message then out[1] = { discriminator = "text", key = "schema_wrong", style_rule = sheet.trouble, text = now.error_message } end
 				if #now.missing_schema_urls == 0 or is_put_off and not wants_more or now.description and not wants_more then return out end
 				-- The whole address, as asking there tells whoever is there that this file was opened.
-				out[#out + 1] = { kind = "text", key = "schema", style_rule = sheet.path, text = (now.description and "Related schemas:\n" or now.origin == "file" and "Schema named in this file: " or "Schema for files with this name: ") .. table.concat(now.missing_schema_urls, "\n") }
+				out[#out + 1] = { discriminator = "text", key = "schema", style_rule = sheet.path, text = (now.description and "Related schemas:\n" or now.origin == "file" and "Schema named in this file: " or "Schema for files with this name: ") .. table.concat(now.missing_schema_urls, "\n") }
 				local function button(key, text_, press)
 					--: is(key, String); is(text_, String); is(press, Function({}, {}))
 					--: returns()
-					out[#out + 1] = { kind = "button", key = key, style_rule = sheet.choice, text = text_, press = press }
+					out[#out + 1] = { discriminator = "button", key = key, style_rule = sheet.choice, text = text_, press = press }
 				end
 				button("schema_get", "Download", function() get(now.missing_schema_urls, nil) end)
 				local site = schemas_.known.site(now.missing_schema_urls[1] or "")
@@ -465,7 +465,7 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local top, path, wrong, many = text.top(sheet), structure.path(), structure.wrong(), structure.mistakes()
 				--: is(top, List(things.PageElement))
 				if now then
-					top[#top + 1] = { kind = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
+					top[#top + 1] = { discriminator = "field", key = "search", label = "Find", field = now, search = true, on_editing_ended = function(how)
 						if how == "enter" then
 							structure.find(now:text())
 							now:ask()
@@ -473,13 +473,13 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 						elseif how == "escape" then end_search() end
 					end }
 				end
-				if path ~= "" or not around.is_derived then top[#top + 1] = { kind = "text", key = "path", style_rule = sheet.path, text = path == "" and "Whole file" or path } end
+				if path ~= "" or not around.is_derived then top[#top + 1] = { discriminator = "text", key = "path", style_rule = sheet.path, text = path == "" and "Whole file" or path } end
 				for _, one in ipairs(schema_things(sheet)) do top[#top + 1] = one end
 				local about = structure.about()
-				if about then top[#top + 1] = { kind = "text", key = "about", style_rule = sheet.path, text = about } end
-				if wrong then top[#top + 1] = { kind = "text", key = "wrong", style_rule = sheet.trouble, text = wrong } end
-				if many and many > 0 then top[#top + 1] = { kind = "button", key = "next_mistake", style_rule = sheet.choice, text = (many == 1 and "1 error" or many .. " errors") .. ": go to next", press = structure.next_mistake } end
-				return { title = around.resource.name, style_sheet = sheet, top = top, main = { kind = "table", key = "all", style_rule = sheet.table, row_look = sheet.row, name = around.resource.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, source = list.list_options.source, row = row, list = list } }
+				if about then top[#top + 1] = { discriminator = "text", key = "about", style_rule = sheet.path, text = about } end
+				if wrong then top[#top + 1] = { discriminator = "text", key = "wrong", style_rule = sheet.trouble, text = wrong } end
+				if many and many > 0 then top[#top + 1] = { discriminator = "button", key = "next_mistake", style_rule = sheet.choice, text = (many == 1 and "1 error" or many .. " errors") .. ": go to next", press = structure.next_mistake } end
+				return { title = around.resource.name, style_sheet = sheet, top = top, main = { discriminator = "table", key = "all", style_rule = sheet.table, row_look = sheet.row, name = around.resource.name, columns = { { name = "Name" }, { name = "Value" }, { name = "Note" } }, source = list.list_options.source, row = row, list = list } }
 			end
 
 			local tool = { id = "structure", is_active_after_undo = true, usage_hint = "Enter: edit value · Insert: add · Delete: delete · Alt+↑ ↓: move", activate = function() structure.let_change(true) end, finish = function() structure.let_change(false) end, cancel_current_operation = function()
@@ -690,8 +690,8 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 					now.grid.changes:read("about")
 					local data_sheet = around.get_theme("data", around.resource).data(scale)
 					local top, path = text.top(data_sheet), structure.path()
-					top[#top + 1] = { kind = "text", key = "path", style_rule = data_sheet.path, text = path == "" and "Whole file" or path }
-					return { title = around.resource.name, style_sheet = around.get_theme("table", around.resource).table(scale), top = top, main = { kind = "document", key = "cells", document = "table", label = around.resource.name } }
+					top[#top + 1] = { discriminator = "text", key = "path", style_rule = data_sheet.path, text = path == "" and "Whole file" or path }
+					return { title = around.resource.name, style_sheet = around.get_theme("table", around.resource).table(scale), top = top, main = { discriminator = "document", key = "cells", document = "table", label = around.resource.name } }
 				end
 				local drawn = graph
 				if drawn then
@@ -702,8 +702,8 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local sheet = around.get_theme("text", around.resource).text(scale)
 				local above = schema_things(around.get_theme("data", around.resource).data(scale))
 				if is_large then
-					above[#above + 1] = { kind = "text", key = "large", style_rule = sheet.trouble, text = "Large file: opened as text." }
-					above[#above + 1] = { kind = "button", key = "as_tree", style_rule = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end }
+					above[#above + 1] = { discriminator = "text", key = "large", style_rule = sheet.trouble, text = "Large file: opened as text." }
+					above[#above + 1] = { discriminator = "button", key = "as_tree", style_rule = sheet.choice, text = around.label("as_structure"), press = function() show("tree") end }
 				end
 				return text.page(sheet, above)
 			end, documents = function(name)
@@ -755,12 +755,12 @@ return function(tools, coloring, view_of, schemas_, families_of, drawing)
 				local open_now = {} --: is(open_now, List(json.Json))
 				-- In the text view, the text isn't parsed just for this.
 				for i, key in ipairs(is_text and opened or structure.out()) do open_now[i] = key end
-				local fields_, now = { scale = scale, as = chosen, open = { is = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
+				local fields_, now = { scale = scale, as = chosen, open = { discriminator = "list", items = open_now } }, seen --: is(fields_, Map(String, json.Json))
 				if now then fields_.list, fields_.grid = now.key, now.grid:serialize_state() end
 				local folded_out = {} --: is(folded_out, List(json.Json))
 				for key in pairs(unfolded) do folded_out[#folded_out + 1] = key end
 				table.sort(folded_out, function(a, b) return tostring(a) < tostring(b) end)
-				if #folded_out > 0 then fields_.unfolded = { is = "list", items = folded_out } end
+				if #folded_out > 0 then fields_.unfolded = { discriminator = "list", items = folded_out } end
 				if graph then fields_.graph = graph_key end
 				if is_put_off then fields_.no_schema = true end
 				if shows_unset then fields_.unset = true end

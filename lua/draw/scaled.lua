@@ -37,8 +37,8 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 -- A picture in steps, as implemented by picture.stepped's Viewer and Stepped. is_animated: it's soon replaced by another one, so it's drawn as requested at once, or it would flicker.
 --: ImagePyramid = { is_animated = Boolean, width = Number, height = Number, last_level = Number, changes = changes.Changes, request_visible_tiles = Function({ steps.Box, Number, Number, Boolean }, { List(TileImage), Boolean }), tile = Function({ steps.Tile }, { Optional(Image) }) }
 -- x to h: the box of the whole picture. seen: the part of it that can be visible at any position, in its own pixels. number: the index if there are several pictures
---: Stepped = { kind = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
---: Whole = { kind = "picture", image = Image, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
+--: Stepped = { discriminator = "steps", image_pyramid = ImagePyramid, number = Number, x = Number, y = Number, w = Number, h = Number, visible_source_box = Optional(steps.Box), scaling = Optional(Scaling) }
+--: Whole = { discriminator = "picture", image = Image, is_on_card = Optional(Boolean), x = Number, y = Number, w = Number, h = Number, scaling = Optional(Scaling) }
 -- is_on_card: the image's pixels aren't here, so it can't be halved.
 -- What cells are cached for: an image or a picture in steps.
 --: Key = {}
@@ -49,7 +49,7 @@ local HALVES, BITS, PAIR, SHARES = 0x400040, 7, 0xff00ff, scalings.SHARES
 -- pixels per pixel of the image. a to d: the box in device pixels, with a small margin
 --: Piece = { image = Image, x0 = Number, y0 = Number, x1 = Number, y1 = Number, x = Number, y = Number, size = Number, across = Taps, down = Taps, a = Number, b = Number, c = Number, d = Number }
 -- by: from device pixels to the original's. stands_in: it's a temporary approximation of what the list requests
---: Plan = { kind = "scaled", by = Affine, pieces = List(Piece), scaling = Scaling, stands_in = Boolean }
+--: Plan = { discriminator = "scaled", by = Affine, pieces = List(Piece), scaling = Scaling, stands_in = Boolean }
 
 local M = {}
 
@@ -186,7 +186,7 @@ function Scaler:plan(paint, by, where)
 	--: returns(Optional(Plan))
 	local of, image, seen = nil, nil, nil
 	--: is(of, Optional(ImagePyramid)); is(image, Optional(Image)); is(seen, Optional(steps.Box))
-	if paint.kind == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
+	if paint.discriminator == "steps" then of, seen = paint.image_pyramid, paint.visible_source_box else image = paint.image end
 	local width, height = of and of.width or image and image.w or 0, of and of.height or image and image.h or 0
 	if width <= 0 or height <= 0 or paint.w <= 0 or paint.h <= 0 then return nil end
 	local across, down = width / paint.w, height / paint.h
@@ -240,7 +240,7 @@ function Scaler:plan(paint, by, where)
 	end
 	if image then
 		local one, size = image, 1
-		if paint.kind == "steps" or not paint.is_on_card then one, size = halved(image, 1)
+		if paint.discriminator == "steps" or not paint.is_on_card then one, size = halved(image, 1)
 		else
 			-- It's drawn as it is.
 		end
@@ -250,7 +250,7 @@ function Scaler:plan(paint, by, where)
 		if seen then x0, y0, x1, y1 = max(x0, seen.x), max(y0, seen.y), min(x1, seen.x + seen.w), min(y1, seen.y + seen.h) end
 		x0, y0, x1, y1 = max(0, x0), max(0, y0), min(width, x1), min(height, y1)
 		if x0 >= x1 or y0 >= y1 then return nil end
-		local parts = of.request_visible_tiles({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, finer / least, paint.kind == "steps" and paint.number or 0, where.is_bending)
+		local parts = of.request_visible_tiles({ x = x0, y = y0, w = x1 - x0, h = y1 - y0 }, finer / least, paint.discriminator == "steps" and paint.number or 0, where.is_bending)
 		for _, part in ipairs(parts) do
 			local at, box, size = part.tile_placement, part.box, 2 ^ part.tile.mipmap_level
 			local one, edge = part.image, 0
@@ -260,7 +260,7 @@ function Scaler:plan(paint, by, where)
 		end
 	end
 	if #pieces == 0 then return nil end
-	return { kind = "scaled", by = map, pieces = pieces, scaling = scaling, stands_in = stands_in }
+	return { discriminator = "scaled", by = map, pieces = pieces, scaling = scaling, stands_in = stands_in }
 end
 
 -- With the processor ----------------------------------------------------------------------------------------------------
@@ -720,7 +720,7 @@ function Scaler:cells(source, plan, later, quick)
 			those[index] = { image = p.image, x0 = p.x0, y0 = p.y0, x1 = p.x1, y1 = p.y1, x = p.x, y = p.y, size = p.size, across = scalings.get_taps(self.memory, other, wide / p.size),
 				down = scalings.get_taps(self.memory, other, high / p.size), a = p.a, b = p.b, c = p.c, d = p.d }
 		end
-		local simpler = { kind = "scaled", by = by, pieces = those, scaling = other, stands_in = true }
+		local simpler = { discriminator = "scaled", by = by, pieces = those, scaling = other, stands_in = true }
 		--: is(simpler, Plan)
 		instead = self:cells(source, simpler, nil, nil)
 	end
@@ -758,7 +758,7 @@ function Scaler:rows(paint, by, where)
 	if self.count > CELLS then self:make_room() end
 	local source = nil --: is(source, Optional(Key))
 	local is_animated = false
-	if paint.kind == "steps" then source, is_animated = paint.image_pyramid, paint.image_pyramid.is_animated else source = paint.image end
+	if paint.discriminator == "steps" then source, is_animated = paint.image_pyramid, paint.image_pyramid.is_animated else source = paint.image end
 	if not source then return nil end
 	local quick = not is_animated and plan.scaling.quick or nil
 	if quick and self:missing(source, plan, where) < LARGE then quick = nil end

@@ -71,7 +71,7 @@ local function part_of(name, kind_of)
 	--: is(name, String); is(kind_of, KindOf)
 	--: returns(arranging.Part)
 	local kind = kind_of(name)
-	local part = { id = M.id(name), name = name, label = name, wide = WIDE, begins_down = kind ~= nil and (kind.is == "number" or kind.is == "date"), set = true } --: is(part, arranging.Part)
+	local part = { id = M.id(name), name = name, label = name, wide = WIDE, begins_down = kind ~= nil and (kind.discriminator == "number" or kind.discriminator == "date"), set = true } --: is(part, arranging.Part)
 	return part
 end
 
@@ -101,7 +101,7 @@ function M.new(o)
 		running = running + 1
 		on.list(function(listed)
 			running = running - 1
-			known[key], is_asked[key] = listed.is == "done" and listed.value or {}, nil
+			known[key], is_asked[key] = listed.discriminator == "done" and listed.value or {}, nil
 			o.came(key)
 			go_on()
 		end)
@@ -182,7 +182,7 @@ function M.supply(inner, read, kind, kind_of, pieces, suggest)
 		-- One part is sorted by numbers or by texts, as the two can't be compared: a value that isn't of the declared kind comes last.
 		local all, declared = of(key, part), kind_of(name)
 		local by = all and property_kind.sorts(all)
-		if declared and not declared.is_list and (declared.is == "number" or declared.is == "date" or declared.is == "yes or no") then return type(by) == "number" and by or nil end
+		if declared and not declared.is_list and (declared.discriminator == "number" or declared.discriminator == "date" or declared.discriminator == "yes or no") then return type(by) == "number" and by or nil end
 		return by ~= nil and tostring(by) or nil
 	end, said = inner.said, properties = function(key)
 		local out = {} --: is(out, List(property.Property))
@@ -238,7 +238,7 @@ function M.create_property_columns_provider(o)
 			local declared = o.kind_of(name)
 			local own = declared and value ~= "" and property_kind.conditions(declared, name, value) or nil
 			if own then return own end
-			local plain = { value == "" and { is = "has", name = name } or { is = "text has", name = name, text = value } } --: is(plain, List(property.Condition))
+			local plain = { value == "" and { discriminator = "has", name = name } or { discriminator = "text has", name = name, text = value } } --: is(plain, List(property.Condition))
 			return plain
 		end
 		-- The text is read as the search reads one (pdog.typed_names), so a name, its colon and its value are one piece, also where quotation marks keep the

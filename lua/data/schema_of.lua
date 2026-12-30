@@ -10,30 +10,30 @@ local types = require("net.types")
 local function object(fields)
 	--: is(fields, Map(String, Json))
 	--: returns(Json)
-	return { is = "object", fields = fields }
+	return { discriminator = "object", fields = fields }
 end
 
 local function of(type_)
 	--: is(type_, Type)
 	--: returns(Map(String, Json))
 	local out = {} --: is(out, Map(String, Json))
-	if type_.is == "text" then
+	if type_.discriminator == "text" then
 		out.type, out.pattern, out.minLength, out.maxLength = "string", type_.pattern, type_.min_length, type_.max_length
 		if type_.choices then
 			local items = {} --: is(items, List(Json))
 			for i, one in ipairs(type_.choices) do items[i] = one end
-			out.enum = { is = "list", items = items }
+			out.enum = { discriminator = "list", items = items }
 		end
-	elseif type_.is == "number" then
+	elseif type_.discriminator == "number" then
 		out.type, out.minimum, out.maximum = type_.is_integer and "integer" or "number", type_.min_value, type_.max_value
-	elseif type_.is == "boolean" then out.type = "boolean"
-	elseif type_.is == "list" then
+	elseif type_.discriminator == "boolean" then out.type = "boolean"
+	elseif type_.discriminator == "list" then
 		out.type, out.items, out.minItems, out.maxItems = "array", object(of(type_.element_type)), type_.min_items, type_.max_items
-	elseif type_.is == "either" then
+	elseif type_.discriminator == "either" then
 		local items = {} --: is(items, List(Json))
 		for i, one in ipairs(type_.types) do items[i] = object(of(one)) end
-		out.anyOf = { is = "list", items = items }
-	elseif type_.is == "record" then
+		out.anyOf = { discriminator = "list", items = items }
+	elseif type_.discriminator == "record" then
 		local fields, required = {}, {} --: is(fields, Map(String, Json)); is(required, List(Json))
 		for _, one in ipairs(type_.fields) do
 			local own = of(one.data_type)
@@ -44,7 +44,7 @@ local function of(type_)
 		out.type, out.properties, out.additionalProperties = "object", object(fields), false
 		local others = type_.additional_fields_type
 		if others then out.additionalProperties = object(of(others)) end
-		if #required > 0 then out.required = { is = "list", items = required } end
+		if #required > 0 then out.required = { discriminator = "list", items = required } end
 	else
 		-- Anything.
 	end

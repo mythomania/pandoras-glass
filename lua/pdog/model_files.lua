@@ -69,18 +69,18 @@ return function(o)
 				return o.wake(function() done(nil, ("Can't read this model: files over %d MiB can only be read from a disk."):format(files.MOST_AT_ONCE / 2 ^ 20)) end, 0)
 			end
 			file.read(function(content)
-				if content.is ~= "done" then return done(nil, results.error_message_from_result(content)) end
+				if content.discriminator ~= "done" then return done(nil, results.error_message_from_result(content)) end
 				o.read_model({ path = nil, bytes = content.value }, done)
 			end)
 		end, read_referenced_file = function(names, into, done)
 			beside(names, function(found)
-				if found.is ~= "done" then return done("it isn't in the model's folder") end
+				if found.discriminator ~= "done" then return done("it isn't in the model's folder") end
 				local other, at, size = found.value, 0, into:size()
 				local function go_on()
 					local count = min(PIECE, size - at)
 					if count <= 0 then return done(nil) end
 					other.read_part({ from_byte = at, count_bytes = count }, function(part)
-						if part.is ~= "done" then return done("it can't be read") end
+						if part.discriminator ~= "done" then return done("it can't be read") end
 						if #part.value ~= count then return done("it's shorter than the model says") end
 						into:write_string(at, part.value)
 						at = at + count
@@ -91,8 +91,8 @@ return function(o)
 			end)
 		end, picture_beside = function(names, done)
 			beside(names, function(found)
-				if found.is ~= "done" then return done(nil) end
-				found.value.read(function(content) done(content.is == "done" and { path = nil, bytes = content.value } or nil) end)
+				if found.discriminator ~= "done" then return done(nil) end
+				found.value.read(function(content) done(content.discriminator == "done" and { path = nil, bytes = content.value } or nil) end)
 			end)
 		end } --: is(own, openings.File)
 		return own

@@ -53,7 +53,7 @@ function M.found(findable, conditions, most, entry_of, add, ended)
 	local function hear(part)
 		--: is(part, results.Result(results.ListPage(T)))
 		if is_stopped then return end
-		if part.is ~= "done" then return ended(results.error_message_from_result(part)) end
+		if part.discriminator ~= "done" then return ended(results.error_message_from_result(part)) end
 		local out = {} --: is(out, List(Entry))
 		for _, one in ipairs(part.value.items) do
 			if count >= most then break end

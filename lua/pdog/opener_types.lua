@@ -3,31 +3,31 @@ local described = require("web.described")
 local folder_types = require("folders.folder_types")
 
 local own = {
-	["pdog.opener.Where"] = { is = "record",
+	["pdog.opener.Where"] = { discriminator = "record",
 		fields = {
-			{ name = "path", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "path", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.opener.Inside"] = { is = "record",
+	["pdog.opener.Inside"] = { discriminator = "record",
 		fields = {
-			{ name = "path", data_type = { is = "text", sensitivity = "nothing private" } },
-			{ name = "within", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
+			{ name = "path", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "within", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.opener.Place"] = { is = "record",
+	["pdog.opener.Place"] = { discriminator = "record",
 		fields = {
-			{ name = "address", data_type = { is = "text", sensitivity = "nothing private" } },
+			{ name = "address", data_type = { discriminator = "text", sensitivity = "nothing private" } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["pdog.opener.Opener"] = { is = "record",
+	["pdog.opener.Opener"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "open_folder", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.opener.Where" }, result_type = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
-			{ name = "open_inside", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.opener.Inside" }, result_type = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
-			{ name = "open_place", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "type", name = "pdog.opener.Place" }, result_type = { is = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_folder", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.opener.Where" }, result_type = { discriminator = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_inside", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.opener.Inside" }, result_type = { discriminator = "type", name = "folders.folder.Folder" }, is_optional = false },
+			{ name = "open_place", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "type", name = "pdog.opener.Place" }, result_type = { discriminator = "type", name = "folders.folder.Folder" }, is_optional = false },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

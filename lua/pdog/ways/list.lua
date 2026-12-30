@@ -52,7 +52,7 @@ return function(o, of)
 		local function take(row)
 			--: is(row, Json)
 			--: returns(Optional(String), Boolean)
-			if type(row) ~= "table" or row.is ~= "object" then return nil, false end
+			if type(row) ~= "table" or row.discriminator ~= "object" then return nil, false end
 			local fields = row.fields
 			local key, seen, name = fields.key, fields.at, fields.name
 			if type(key) ~= "string" or type(seen) ~= "string" then return nil, false end
@@ -60,14 +60,14 @@ return function(o, of)
 			if before and before.mark == seen then return key, false end
 			local all, named = {}, {} --: is(all, List(property.Property)); is(named, Map(String, OneOf(String, Number)))
 			for _, one in ipairs(values.is_list(fields.properties) and values.items(fields.properties) or {}) do
-				local own = type(one) == "table" and one.is == "object" and one.fields or nil
+				local own = type(one) == "table" and one.discriminator == "object" and one.fields or nil
 				local called = own and own.name
 				if not own or type(called) ~= "string" then continue end
 				local text, number, time, is_so = own.text, own.number, own.unix_seconds, own.is_true
-				if own.is == "text" and type(text) == "string" then all[#all + 1], named[called] = { is = "text", name = called, text = text }, text
-				elseif own.is == "number" and type(number) == "number" then all[#all + 1], named[called] = { is = "number", name = called, number = number }, number
-				elseif own.is == "time" and type(time) == "number" then all[#all + 1], named[called] = { is = "time", name = called, unix_seconds = time }, time
-				elseif own.is == "yes or no" and type(is_so) == "boolean" then all[#all + 1], named[called] = { is = "yes or no", name = called, is_true = is_so }, is_so and "Yes" or "No" end
+				if own.discriminator == "text" and type(text) == "string" then all[#all + 1], named[called] = { discriminator = "text", name = called, text = text }, text
+				elseif own.discriminator == "number" and type(number) == "number" then all[#all + 1], named[called] = { discriminator = "number", name = called, number = number }, number
+				elseif own.discriminator == "time" and type(time) == "number" then all[#all + 1], named[called] = { discriminator = "time", name = called, unix_seconds = time }, time
+				elseif own.discriminator == "yes or no" and type(is_so) == "boolean" then all[#all + 1], named[called] = { discriminator = "yes or no", name = called, is_true = is_so }, is_so and "Yes" or "No" end
 			end
 			kept[key] = { row = row, mark = seen, name = type(name) == "string" and name or key, properties = all, named = named }
 			if not before then
@@ -147,7 +147,7 @@ return function(o, of)
 				--: returns()
 				reach.call(from, name, nil, function(listed)
 					if shown.is_closed() or mine ~= token then return end
-					if listed.is ~= "done" then
+					if listed.discriminator ~= "done" then
 						for _, key in ipairs({ unpack(keys) }) do drop(key) end
 						return came(results.error_message_from_result(listed))
 					end
@@ -167,13 +167,13 @@ return function(o, of)
 
 		local following = reach.follow(at, "follow_changes", function(event)
 			if shown.is_closed() then return end
-			if event.is == "started" then
+			if event.discriminator == "started" then
 				if event.can_have_missed_events then read_all() end
 				return
 			end
-			if event.is ~= "heard" then return end
+			if event.discriminator ~= "heard" then return end
 			local changes = json.read_any(event.value)
-			if type(changes) ~= "table" or changes.is ~= "object" or not is_listed then return end
+			if type(changes) ~= "table" or changes.discriminator ~= "object" or not is_listed then return end
 			local others = {} --: is(others, List(String))
 			for _, row in ipairs(values.is_list(changes.fields.rows) and values.items(changes.fields.rows) or {}) do
 				local key, is_other = take(row)

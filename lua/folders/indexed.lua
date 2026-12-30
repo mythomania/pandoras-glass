@@ -85,11 +85,11 @@ function M.open(o)
 		local entry, why = one.entry, noted.about(one.entry)
 		if why:find("hidden", 1, true) or why:find("ignored", 1, true) then
 			local own = { property.title(entry.name) } --: is(own, List(property.Property))
-			for _, what in ipairs({ "hidden", "ignored" }) do if why:find(what, 1, true) then own[#own + 1] = { is = "yes or no", name = name_of(what), is_true = true } end end
+			for _, what in ipairs({ "hidden", "ignored" }) do if why:find(what, 1, true) then own[#own + 1] = { discriminator = "yes or no", name = name_of(what), is_true = true } end end
 			return next_(own, nil)
 		end
 		return ask_for(steps, one, fail, function(properties, _)
-			if entry.is ~= "file" then return next_(properties, nil) end
+			if entry.discriminator ~= "file" then return next_(properties, nil) end
 			local file = entry.file
 			local size = file.size_bytes
 			local reason = why ~= "" and why or not size and "large" or nil
@@ -97,12 +97,12 @@ function M.open(o)
 			if reason then
 				local all = {} --: is(all, List(property.Property))
 				for i, each in ipairs(properties) do all[i] = each end
-				all[#all + 1] = { is = "yes or no", name = name_of(reason), is_true = true }
+				all[#all + 1] = { discriminator = "yes or no", name = name_of(reason), is_true = true }
 				return next_(all, nil)
 			end
 			return next_(properties, { { name = property.names.text, read = function(told)
 				return file.read(function(read)
-					if read.is ~= "done" then return told(read) end
+					if read.discriminator ~= "done" then return told(read) end
 					if read.value:find(KEY) then
 						seen[entry] = "private"
 						return told(results.success(nil))
@@ -117,7 +117,7 @@ function M.open(o)
 	source.list_properties_found_while_reading = function(one)
 		local what = seen[one.entry]
 		seen[one.entry] = nil
-		return what and { { is = "yes or no", name = name_of(what), is_true = true } } or {}
+		return what and { { discriminator = "yes or no", name = name_of(what), is_true = true } } or {}
 	end
 	-- How often what is left out has been forgotten: the other half of a `kept_apart` one forgets with it.
 	local forgotten = 0
@@ -181,7 +181,7 @@ function M.open(o)
 			--: returns(results.ResultCallback(results.ListPage(Found)))
 			return function(part)
 				--: is(part, results.Result(results.ListPage(Found)))
-				if part.is ~= "done" then return tell(part) end
+				if part.discriminator ~= "done" then return tell(part) end
 				local more = part.value.list_more
 				tell(results.list_page_result(from_there(below, part.value.items, is_seen), more and function(told_more) return more(hear(told_more)) end or nil, part.value.losses))
 			end
@@ -192,19 +192,19 @@ function M.open(o)
 		--: is(below, String); is(whats, List(String)); is(told, results.ResultCallback(List(Found)))
 		--: returns(Running)
 		local any = {} --: is(any, List(property.Condition))
-		for i, what in ipairs(whats) do any[i] = { is = "is so", name = name_of(what), is_true = true } end
-		return results.list_all(function(part) return index.find_below(below, { { is = "any of", conditions = any } }, part, true) end, told)
+		for i, what in ipairs(whats) do any[i] = { discriminator = "is so", name = name_of(what), is_true = true } end
+		return results.list_all(function(part) return index.find_below(below, { { discriminator = "any of", conditions = any } }, part, true) end, told)
 	end
 
 	local function find_names(below, words, most, told)
 		--: is(below, String); is(words, List(String)); is(most, Number); is(told, results.ResultCallback(finding_indexed.Keys))
 		--: returns(Running)
 		local any = {} --: is(any, List(property.Condition))
-		for i, word in ipairs(words) do any[i] = { is = "text has", name = property.names.title, text = word } end
-		local wanted = { { is = "any of", conditions = any } } --: is(wanted, List(property.Condition))
-		for _, what in ipairs({ "hidden", "ignored" }) do wanted[#wanted + 1] = { is = "not", condition = { is = "is so", name = name_of(what), is_true = true } } end
+		for i, word in ipairs(words) do any[i] = { discriminator = "text has", name = property.names.title, text = word } end
+		local wanted = { { discriminator = "any of", conditions = any } } --: is(wanted, List(property.Condition))
+		for _, what in ipairs({ "hidden", "ignored" }) do wanted[#wanted + 1] = { discriminator = "not", condition = { discriminator = "is so", name = name_of(what), is_true = true } } end
 		return index.list_keys(below, wanted, most, function(listed)
-			if listed.is ~= "done" then return told(listed) end
+			if listed.discriminator ~= "done" then return told(listed) end
 			local keys = {} --: is(keys, List(String))
 			for i, key in ipairs(listed.value.keys) do keys[i] = key:sub(#below + 1) end
 			local all = { keys = keys, is_complete = listed.value.is_complete } --: is(all, finding_indexed.Keys)
@@ -217,7 +217,7 @@ function M.open(o)
 		local keys = {} --: is(keys, List(String))
 		for i, path in ipairs(paths) do keys[i] = below .. path end
 		return index.find_by_keys(keys, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local all = {} --: is(all, List(Found))
 			for _, key in ipairs(keys) do
 				local one = found.value.items_by_key[key]
@@ -233,15 +233,15 @@ function M.open(o)
 		if not index.state().has_completed_pass then return results.deliver_later(tools, told, results.success(nil)) end
 		local steps = results.create_operation_sequence()
 		steps.set_current_operation(index.list_left(MOST_UNREAD + 1, function(left)
-			if left.is ~= "done" then return told(left) end
+			if left.discriminator ~= "done" then return told(left) end
 			if #left.value > MOST_UNREAD then return told(results.success(nil)) end
 			for _, key in ipairs(left.value) do if is_rules(key) then return told(results.success(nil)) end end
 			local keys = {} --: is(keys, List(String))
 			for _, key in ipairs(left.value) do if key:sub(1, #below) == below then keys[#keys + 1] = key end end
 			steps.set_current_operation(index.find_by_keys(keys, function(found)
-				if found.is ~= "done" then return told(found) end
+				if found.discriminator ~= "done" then return told(found) end
 				steps.set_current_operation(list_with(below, { "private", "directly" }, function(others)
-					if others.is ~= "done" then return told(others) end
+					if others.discriminator ~= "done" then return told(others) end
 					local all = {} --: is(all, List(Found))
 					for _, key in ipairs(keys) do
 						local one = found.value.items_by_key[key]
@@ -256,14 +256,14 @@ function M.open(o)
 		return steps.operation
 	end, list_skipped = function(below, what, told)
 		return list_with(below, { what }, function(all)
-			if all.is ~= "done" then return told(all) end
+			if all.discriminator ~= "done" then return told(all) end
 			told(results.success(from_there(below, all.value, nil)))
 		end)
 	end, count = function(told)
 		local names = {} --: is(names, List(String))
 		for i, what in ipairs(SKIPPED) do names[i] = name_of(what) end
 		return index.count(names, function(counted)
-			if counted.is ~= "done" then return told(counted) end
+			if counted.discriminator ~= "done" then return told(counted) end
 			local now = counted.value
 			local function so(what)
 				--: is(what, String)
@@ -310,7 +310,7 @@ function M.findable(o)
 			--: returns(results.ResultCallback(results.ListPage(Found)))
 			return function(part)
 				--: is(part, results.Result(results.ListPage(Found)))
-				if part.is ~= "done" then return tell(part) end
+				if part.discriminator ~= "done" then return tell(part) end
 				local out, more = {}, part.value.list_more --: is(out, List(Found))
 				for _, one in ipairs(part.value.items) do
 					local name = table.concat(one.folder_names, "/") .. "/" .. one.entry.name
@@ -326,8 +326,8 @@ function M.findable(o)
 			end
 		end
 		steps.set_current_operation(o.index.list_unread(o.path_prefix, function(unread)
-			if unread.is == "stopped" then return told(unread) end
-			local list = unread.is == "done" and unread.value or nil
+			if unread.discriminator == "stopped" then return told(unread) end
+			local list = unread.discriminator == "done" and unread.value or nil
 			if not list then return steps.set_current_operation(o.walk.find_items(conditions, told)) end
 			local all = list
 			steps.set_current_operation(finding.by_asking(function(tell) return results.deliver_later(o.event_loop, tell, results.list_page_result(all, nil, {})) end, folder_finding.create_property_reader(o.read_text, o.read_properties, conditions)).find_items(conditions, once(told, function(told_more)

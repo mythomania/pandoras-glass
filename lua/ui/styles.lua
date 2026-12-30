@@ -438,7 +438,7 @@ local function places_of(lay)
 	local names, seen = {}, {}
 	--: is(names, List(String))
 	--: is(seen, Map(String, Boolean))
-	if not lay or lay.kind ~= "places" then return names end
+	if not lay or lay.discriminator ~= "places" then return names end
 	for _, line in ipairs(lay.lines) do
 		for _, name in ipairs(line) do
 			-- A point is a place that stays empty.
@@ -452,18 +452,18 @@ end
 local function over_in(lay)
 	--: is(lay, Optional(lays.LayoutStyle))
 	--: returns(Map(String, String))
-	return lay and lay.kind == "places" and lay.area_by_overlay_name or {}
+	return lay and lay.discriminator == "places" and lay.area_by_overlay_name or {}
 end
 
 local function is_share(size)
 	--: is(size, Optional(types.Size))
 	--: returns(Boolean)
-	if size and size.kind == "share" then return true else return false end
+	if size and size.discriminator == "share" then return true else return false end
 end
 local function is_fit(size)
 	--: is(size, Optional(types.Size))
 	--: returns(Boolean)
-	if size and size.kind == "fit" then return true else return false end
+	if size and size.discriminator == "fit" then return true else return false end
 end
 -- Those in a column that is as wide as what is in it, between two that share the rest.
 local function fitted_in(lay)
@@ -471,7 +471,7 @@ local function fitted_in(lay)
 	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
-	if lay.kind ~= "places" then return out end
+	if lay.discriminator ~= "places" then return out end
 	for _, line in ipairs(lay.lines) do
 		for i, name in ipairs(line) do
 			if name ~= "." and is_share(lay.columns[i - 1]) and is_fit(lay.columns[i]) and is_share(lay.columns[i + 1]) then out[#out + 1] = name end
@@ -487,7 +487,7 @@ local function wide_in(lay)
 	--: returns(List(String))
 	local out = {}
 	--: is(out, List(String))
-	if not lay or lay.kind ~= "places" then return out end
+	if not lay or lay.discriminator ~= "places" then return out end
 	for _, name in ipairs(places_of(lay)) do
 		local from, to, share = nil, 0, false
 		--: is(from, Optional(Number))
@@ -498,7 +498,7 @@ local function wide_in(lay)
 		end
 		for c = from or 1, to do
 			local column = lay.columns[c]
-			share = share or column ~= nil and column.kind == "share"
+			share = share or column ~= nil and column.discriminator == "share"
 		end
 		if share and to > (from or 1) then out[#out + 1] = name end
 	end
@@ -581,12 +581,12 @@ local function layer_of(on, layer)
 	--: is(on, Sheet)
 	--: is(layer, looks.Layer)
 	--: returns(String, String, String, String)
-	if layer.kind == "linear" then
+	if layer.discriminator == "linear" then
 		return ("%slinear-gradient(%sdeg, %s)"):format(layer.repeats and "repeating-" or "", plain_number(layer.angle), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
-	elseif layer.kind == "radial" then
+	elseif layer.discriminator == "radial" then
 		return ("%sradial-gradient(%s %s at %s %s, %s)"):format(layer.repeats and "repeating-" or "", percent(layer.rx), percent(layer.ry), percent(layer.x),
 			percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
-	elseif layer.kind == "conic" then
+	elseif layer.discriminator == "conic" then
 		return ("conic-gradient(from %sdeg at %s %s, %s)"):format(plain_number(layer.angle), percent(layer.x), percent(layer.y), stops_of(on, layer.stops)), "0 0", "auto", "repeat"
 	elseif looks.is_frame(layer) then error("a picture in nine parts is not a background", 0)
 	else return filling_css.filled_with(on.pictures, layer) end
@@ -628,7 +628,7 @@ local function layers_of(on, layers, kind, out)
 	if kind == "one_of" then images[1], places[1], sizes[1], repeats[1] = "var(--arrow)", "var(--arrow-at)", ".3125em .375em, .3125em .375em", "no-repeat, no-repeat" end
 	for i = #layers, 1, -1 do
 		local layer = layers[i]
-		if layer and layer.kind == "picture" and looks.is_frame(layer) then
+		if layer and layer.discriminator == "picture" and looks.is_frame(layer) then
 			framed = true
 			out[#out + 1] = filling_css.frame_of(on.pictures, layer)
 		elseif layer then
@@ -676,8 +676,8 @@ end
 local function cut_of(cut)
 	--: is(cut, looks.Cut)
 	--: returns(String)
-	if cut.kind == "round" then return ("inset(0 round %s)"):format(rem(cut.corner_radius_rem))
-	elseif cut.kind == "ellipse" then return "ellipse(50% 50%)" end
+	if cut.discriminator == "round" then return ("inset(0 round %s)"):format(rem(cut.corner_radius_rem))
+	elseif cut.discriminator == "ellipse" then return "ellipse(50% 50%)" end
 	local out = {}
 	--: is(out, List(String))
 	for i, p in ipairs(cut.points) do out[i] = percent(p[1]) .. " " .. percent(p[2]) end
@@ -923,12 +923,12 @@ local function uses_of(page)
 	local function walk(el)
 		--: is(el, things.PageElement)
 		--: returns()
-		local spread = el.kind == "one_of" and things.is_spread(el, page.style_sheet)
-		use(el.style_rule, spread and "choices" or el.kind)
-		if el.kind == "group" then
+		local spread = el.discriminator == "one_of" and things.is_spread(el, page.style_sheet)
+		use(el.style_rule, spread and "choices" or el.discriminator)
+		if el.discriminator == "group" then
 			has.menus = has.menus or el.menu ~= nil
 			for _, child in ipairs(el.children) do walk(child) end
-		elseif el.kind == "table" then
+		elseif el.discriminator == "table" then
 			use(el.row_look, "row")
 			has.menus = has.menus or el.menu ~= nil
 			local source = el.source
@@ -946,14 +946,14 @@ local function uses_of(page)
 				if id then use_cells(el.row(id, false)) end
 			end
 			use_cells(el.like or {})
-		elseif el.kind == "unfold" then walk(el.inside)
-		elseif el.kind == "button" then has.menus = has.menus or el.menu ~= nil
-		elseif el.kind == "plane" then
+		elseif el.discriminator == "unfold" then walk(el.inside)
+		elseif el.discriminator == "button" then has.menus = has.menus or el.menu ~= nil
+		elseif el.discriminator == "plane" then
 			has.planes = true
 			for _, mark in ipairs(el.marks or {}) do use(mark.style_rule, "mark") end
-		elseif el.kind == "range" then has.ranges = true
-		elseif el.kind == "field" then has.lines = has.lines or el.field.edited_text.multiline
-		else has.checks = has.checks or spread or el.kind == "check" end
+		elseif el.discriminator == "range" then has.ranges = true
+		elseif el.discriminator == "field" then has.lines = has.lines or el.field.edited_text.multiline
+		else has.checks = has.checks or spread or el.discriminator == "check" end
 	end
 	for _, el in ipairs(page.top) do walk(el) end
 	walk(page.main)
@@ -1104,7 +1104,7 @@ function M.css(page, pictures, within)
 		for _, kind in ipairs(use.kinds) do looks.validate_rule(kind, looks.merge_rules(look[kind], look[use.name])) end
 	end
 	local main = page.main
-	if main.kind == "table" then
+	if main.discriminator == "table" then
 		local own = main.style_rule and main.style_rule.name
 		looks.validate_rule("main", looks.merge_rules(look.table, own and look[own]))
 	else end

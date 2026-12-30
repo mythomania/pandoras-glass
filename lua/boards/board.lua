@@ -8,7 +8,7 @@
 --   Look: nil: nothing is said about it. color: of lines and letters; fill: "red" or "#rrggbb", as it's said there. opacity: 0 to 1. text_size: height of the letters
 --   Belongs: groups: the innermost first; what has the same one is moved together. frame: the "group" that it's in; where "frames" isn't in holds, what lies in the place of a group belongs to it
 --     link: where a click on it leads
---   What, by `is`:
+--   What, by `discriminator`:
 --     "text": is_markdown: whether signs in it mean something. is_wrapped: its width stays, and lines are broken to fit. "shape": text: nil if there is none in it
 --     "file": address: as the board has it; part: a heading or a paragraph in it, as those who keep the file call it. "address": a page of the web
 --     "group": text: its name, or "". "picture": address: a data: URL, or nil if the board doesn't have it. crop: the part of it that is seen, of a picture with of_width and of_height pixels
@@ -18,7 +18,7 @@
 --     "unknown": something that is there, name: as those who made the board call it
 --   File: a board as it's kept: content: what it was read from, or is to be written
 --
---   Edit, by `is`. Each only says what is the case afterwards; what else has to change with it, such as lines that go along, is up to boards.changing
+--   Edit, by `discriminator`. Each only says what is the case afterwards; what else has to change with it, such as lines that go along, is up to boards.changing
 --     "add": above: the id of the item right below it, "" for behind all, nil for in front of all. "remove"
 --     "place", "what", "look", "belongs": another one for the item with this id. "order": puts it above another one, as for "add"
 --   board.change(board, edits) -> Changed: board: after them. back: the edits that undo them. unfit: those that were left out, as what they are about isn't there (any more) or is there already
@@ -38,26 +38,26 @@ local M = {}
 --: ItemStyle = { color = Optional(String), fill = Optional(String), line_width = Optional(Number), opacity = Optional(Number), text_size = Optional(Number), dash = Optional(Dash), align = Optional(Align), is_rounded = Boolean }
 --: ItemMetadata = { groups = List(String), frame = Optional(String), link = Optional(results.Content(String)), is_locked = Boolean }
 --: ShapeKind = OneOf("rectangle", "ellipse", "diamond")
---: Text = { is = "text", text = results.Content(String), is_markdown = Boolean, is_wrapped = Boolean }
---: Shape = { is = "shape", shape = ShapeKind, text = Optional(results.Content(String)) }
---: FileThere = { is = "file", address = results.Content(String), subpath = Optional(results.Content(String)) }
---: Address = { is = "address", address = results.Content(String) }
---: Group = { is = "group", text = results.Content(String) }
+--: Text = { discriminator = "text", text = results.Content(String), is_markdown = Boolean, is_wrapped = Boolean }
+--: Shape = { discriminator = "shape", shape = ShapeKind, text = Optional(results.Content(String)) }
+--: FileThere = { discriminator = "file", address = results.Content(String), subpath = Optional(results.Content(String)) }
+--: Address = { discriminator = "address", address = results.Content(String) }
+--: Group = { discriminator = "group", text = results.Content(String) }
 --: Crop = { x = Number, y = Number, width = Number, height = Number, of_width = Number, of_height = Number }
---: Picture = { is = "picture", address = Optional(results.Content(String)), crop = Optional(Crop), is_mirrored_across = Boolean, is_mirrored_down = Boolean }
---: Stroke = { is = "stroke", relative_points = List(Point), is_free = Boolean }
+--: Picture = { discriminator = "picture", address = Optional(results.Content(String)), crop = Optional(Crop), is_mirrored_across = Boolean, is_mirrored_down = Boolean }
+--: Stroke = { discriminator = "stroke", relative_points = List(Point), is_free = Boolean }
 --: LineEnd = { connected_item_id = Optional(String), has_arrow = Boolean, is_aimed = Boolean }
---: Line = { is = "line", relative_points = List(Point), source_end = LineEnd, target_end = LineEnd, text = Optional(results.Content(String)), is_square = Boolean }
---: Unknown = { is = "unknown", name = String }
+--: Line = { discriminator = "line", relative_points = List(Point), source_end = LineEnd, target_end = LineEnd, text = Optional(results.Content(String)), is_square = Boolean }
+--: Unknown = { discriminator = "unknown", name = String }
 --: ItemContent = OneOf(Text, Shape, FileThere, Address, Group, Picture, Stroke, Line, Unknown)
 --: Item = { id = String, rectangle = RotatedRectangle, style = ItemStyle, metadata = ItemMetadata, content = ItemContent }
---: Add = { is = "add", item = Item, above_item_id = Optional(String) }
---: Remove = { is = "remove", id = String }
---: RectangleEdit = { is = "place", id = String, rectangle = RotatedRectangle }
---: ContentEdit = { is = "what", id = String, content = ItemContent }
---: StyleEdit = { is = "look", id = String, style = ItemStyle }
---: MetadataEdit = { is = "belongs", id = String, metadata = ItemMetadata }
---: OrderEdit = { is = "order", id = String, above_item_id = Optional(String) }
+--: Add = { discriminator = "add", item = Item, above_item_id = Optional(String) }
+--: Remove = { discriminator = "remove", id = String }
+--: RectangleEdit = { discriminator = "place", id = String, rectangle = RotatedRectangle }
+--: ContentEdit = { discriminator = "what", id = String, content = ItemContent }
+--: StyleEdit = { discriminator = "look", id = String, style = ItemStyle }
+--: MetadataEdit = { discriminator = "belongs", id = String, metadata = ItemMetadata }
+--: OrderEdit = { discriminator = "order", id = String, above_item_id = Optional(String) }
 --: Edit = OneOf(Add, Remove, RectangleEdit, ContentEdit, StyleEdit, MetadataEdit, OrderEdit)
 --: Board = { items = List(Item), supported_features = List(String), background = Optional(String) }
 --: Changed = { board = Board, inverse_edits = List(Edit), unfit = List(Edit) }
@@ -104,18 +104,18 @@ local function with(item, edit)
 	--: is(item, Item); is(edit, OneOf(RectangleEdit, ContentEdit, StyleEdit, MetadataEdit))
 	--: returns(Item, Edit)
 	local new = { id = item.id, rectangle = item.rectangle, style = item.style, metadata = item.metadata, content = item.content } --: is(new, Item)
-	if edit.is == "place" then
+	if edit.discriminator == "place" then
 		new.rectangle = edit.rectangle
-		return new, { is = "place", id = item.id, rectangle = item.rectangle }
-	elseif edit.is == "what" then
+		return new, { discriminator = "place", id = item.id, rectangle = item.rectangle }
+	elseif edit.discriminator == "what" then
 		new.content = edit.content
-		return new, { is = "what", id = item.id, content = item.content }
-	elseif edit.is == "look" then
+		return new, { discriminator = "what", id = item.id, content = item.content }
+	elseif edit.discriminator == "look" then
 		new.style = edit.style
-		return new, { is = "look", id = item.id, style = item.style }
+		return new, { discriminator = "look", id = item.id, style = item.style }
 	end
 	new.metadata = edit.metadata
-	return new, { is = "belongs", id = item.id, metadata = item.metadata }
+	return new, { discriminator = "belongs", id = item.id, metadata = item.metadata }
 end
 
 function M.change(board, edits)
@@ -144,22 +144,22 @@ function M.change(board, edits)
 	end
 	local undone, unfit = {}, {} --: is(undone, List(Edit)); is(unfit, List(Edit))
 	for _, edit in ipairs(edits) do
-		if edit.is == "add" then
+		if edit.discriminator == "add" then
 			local id = edit.item.id
 			if id == "" or all[id] then unfit[#unfit + 1] = edit continue end
 			put_in(id, edit.above_item_id)
 			all[id] = edit.item
-			undone[#undone + 1] = { is = "remove", id = id }
+			undone[#undone + 1] = { discriminator = "remove", id = id }
 			continue
 		end
 		local id = edit.id
 		local item = all[id]
 		if not item then unfit[#unfit + 1] = edit
-		elseif edit.is == "remove" then
-			undone[#undone + 1] = { is = "add", item = item, above_item_id = take_out(id) }
+		elseif edit.discriminator == "remove" then
+			undone[#undone + 1] = { discriminator = "add", item = item, above_item_id = take_out(id) }
 			all[id] = nil
-		elseif edit.is == "order" then
-			undone[#undone + 1] = { is = "order", id = id, above_item_id = take_out(id) }
+		elseif edit.discriminator == "order" then
+			undone[#undone + 1] = { discriminator = "order", id = id, above_item_id = take_out(id) }
 			put_in(id, edit.above_item_id)
 		else all[id], undone[#undone + 1] = with(item, edit) end
 	end
@@ -183,8 +183,8 @@ function M.merged(edits)
 	for i = #edits, 1, -1 do
 		local one = edits[i]
 		if not one then break end
-		if one.is == "place" or one.is == "what" or one.is == "look" or one.is == "belongs" then
-			local key = one.is .. " " .. one.id
+		if one.discriminator == "place" or one.discriminator == "what" or one.discriminator == "look" or one.discriminator == "belongs" then
+			local key = one.discriminator .. " " .. one.id
 			if later[key] then continue end
 			later[key] = true
 		else end

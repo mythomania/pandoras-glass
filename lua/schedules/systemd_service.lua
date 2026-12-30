@@ -49,7 +49,7 @@ local function state_of(both)
 		if result == "exit-code" then why = ("it ended with %d"):format(service.ExecMainStatus or 0) end
 	elseif unit.LoadState and unit.LoadState ~= "loaded" then why = unit.LoadState == "masked" and "it was forbidden" or unit.LoadError and unit.LoadError.item2 or unit.LoadState end
 	-- One that isn't started again isn't counted by systemd.
-	return { is_now = now, why = why, since_unix_seconds = systemd_units.seconds(unit.StateChangeTimestamp), failures = restarts and { is = "counted", count = restarts + (now == "failed" and 1 or 0) } or { is = "nobody counts" } }
+	return { is_now = now, why = why, since_unix_seconds = systemd_units.seconds(unit.StateChangeTimestamp), failures = restarts and { discriminator = "counted", count = restarts + (now == "failed" and 1 or 0) } or { discriminator = "nobody counts" } }
 end
 
 function M.new(tools, service)
@@ -68,7 +68,7 @@ function M.new(tools, service)
 				--: is(told, results.ResultCallback(results.NoValue))
 				local steps = results.create_operation_sequence()
 				units.run_job(steps, how, name, function(trouble)
-					if trouble.is ~= "failed" then return told(trouble) end
+					if trouble.discriminator ~= "failed" then return told(trouble) end
 					-- The job only knows that it didn't work.
 					units.look_service(steps, name, function() told(trouble) end, function(both)
 						local state = state_of(both)
@@ -114,7 +114,7 @@ function M.new(tools, service)
 				steady.started({ can_have_missed_events = not is_first })
 				is_first = false
 				-- Most of what changes about a unit isn't in its state.
-				local text = ("%s %s %s"):format(state.is_now, state.failures.is == "counted" and state.failures.count or 0, state.why or "")
+				local text = ("%s %s %s"):format(state.is_now, state.failures.discriminator == "counted" and state.failures.count or 0, state.why or "")
 				if text ~= last then
 					last = text
 					steady.on_event(state)

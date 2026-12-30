@@ -36,10 +36,10 @@ return function(o)
 		if not file then return told(nil, {}, "it isn't a file") end
 		-- The window only writes over a file that it has read.
 		around.read_again(function(content)
-			if content.is ~= "done" then return told(nil, {}, results.error_message_from_result(content)) end
+			if content.discriminator ~= "done" then return told(nil, {}, results.error_message_from_result(content)) end
 			o.boards(function(there)
 				there.change({ file = file, format = format, edits = edits }, function(result)
-					if result.is ~= "done" then return told(nil, {}, results.error_message_from_result(result)) end
+					if result.discriminator ~= "done" then return told(nil, {}, results.error_message_from_result(result)) end
 					told(result.value.content, result.value.unfit, nil)
 				end)
 			end)
@@ -53,8 +53,8 @@ return function(o)
 		o.boards(function(there)
 			if steps.is_stopped() then return end
 			steps.set_current_operation(there.read({ file = file, text = text, format = format }, function(result)
-				if result.is == "stopped" then return end
-				if result.is ~= "done" then return told(nil, results.error_message_from_result(result)) end
+				if result.discriminator == "stopped" then return end
+				if result.discriminator ~= "done" then return told(nil, results.error_message_from_result(result)) end
 				told(kind.read(json.read(result.value)), nil)
 			end))
 		end)

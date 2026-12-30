@@ -53,7 +53,7 @@ function M.placeholder(text, at, run)
 	local said = name and values_of(run.inside)[name:lower()]
 	if not said or not next_at or said == "" then return nil end
 	local written = text:sub(at, next_at - 1)
-	run.add_mark(function(from_byte, to_byte) return { is = "substituted", from_byte = from_byte, to_byte = to_byte, placeholder = written } end, at, at, next_at, next_at)
+	run.add_mark(function(from_byte, to_byte) return { discriminator = "substituted", from_byte = from_byte, to_byte = to_byte, placeholder = written } end, at, at, next_at, next_at)
 	run.add_text(said, at, next_at, false, "placeholder")
 	return next_at
 end
@@ -107,15 +107,15 @@ function M.fold(lines, number, inside)
 	local line = lines[at_summary]
 	if from and to and line then
 		local text = line.text:sub(offset + from, offset + to - 1)
-		local paragraph = { is = "paragraph", text = "", marks = {} } --: is(paragraph, TextBlock)
+		local paragraph = { discriminator = "paragraph", text = "", marks = {} } --: is(paragraph, TextBlock)
 		local start = line.text_start_byte + math.max(0, offset + from - 1 - line.pad)
 		inside.fill(paragraph, { { text = text, text_start_byte = start, pad = 0, to = start + #text } }, "paragraph")
-		blocks[1] = { is = "group", group_role = "summary", blocks = { paragraph } }
+		blocks[1] = { discriminator = "group", group_role = "summary", blocks = { paragraph } }
 	else body = number + 1 end
 	local inner = {} --: is(inner, List(markdown.Line))
 	for at = body, last - 1 do inner[#inner + 1] = lines[at] end
 	for _, one in ipairs(inside.blocks(inner, inside.before)) do blocks[#blocks + 1] = one end
-	inside.put({ is = "group", group_role = "details", blocks = blocks }, number, last)
+	inside.put({ discriminator = "group", group_role = "details", blocks = blocks }, number, last)
 	return last + 1
 end
 
@@ -139,9 +139,9 @@ local function mark_spoken(block)
 	--: is(block, TextBlock)
 	--: returns()
 	local text = block.text
-	if block.is == "code" or not text:find('["\194\226\227\239]') then return end
+	if block.discriminator == "code" or not text:find('["\194\226\227\239]') then return end
 	local skipped = {} --: is(skipped, List(documents.Mark))
-	for _, mark in ipairs(block.marks) do if mark.is == "code" or mark.is == "formula" or mark.is == "picture" then skipped[#skipped + 1] = mark else end end
+	for _, mark in ipairs(block.marks) do if mark.discriminator == "code" or mark.discriminator == "formula" or mark.discriminator == "picture" then skipped[#skipped + 1] = mark else end end
 	local function is_skipped(at)
 		--: is(at, Number)
 		--: returns(Boolean)
@@ -168,7 +168,7 @@ local function mark_spoken(block)
 			end
 		end
 		if found then
-			block.marks[#block.marks + 1] = { is = "look", from_byte = at - 1, to_byte = found - 1, text_style = "spoken" }
+			block.marks[#block.marks + 1] = { discriminator = "look", from_byte = at - 1, to_byte = found - 1, text_style = "spoken" }
 			at = found
 		else at = at + 1 end
 	end
@@ -181,7 +181,7 @@ function M.reader(tools)
 	return { formats = { M.FORMAT }, read = function(original, told)
 		--: is(original, documents.Original); is(told, results.ResultCallback(results.WithDataLosses(documents.Document)))
 		return own.read(original, function(result)
-			if result.is ~= "done" then return told(result) end
+			if result.discriminator ~= "done" then return told(result) end
 			local read = result.value.value
 			for _, block in ipairs(documents.texts(read.blocks)) do mark_spoken(block) end
 			-- The marks added here aren't in the source, so nothing can be changed in place.

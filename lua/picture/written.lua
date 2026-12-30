@@ -87,7 +87,7 @@ function M.new(o)
 		return { cancel = function()
 			if is_over then return end
 			is_over = true
-			o.event_loop.schedule(function() told({ is = "stopped" }) end, 0)
+			o.event_loop.schedule(function() told({ discriminator = "stopped" }) end, 0)
 		end }
 	end
 	return { write = write, find_bytes = find, store_bytes = keep }

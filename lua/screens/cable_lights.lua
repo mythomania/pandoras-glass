@@ -75,7 +75,7 @@ return function(runner, look)
 		--: is(told, results.ResultCallback(List(lights.ScreenLight)))
 		return look(function(found)
 			--: is(found, results.Result(List(Cable)))
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local all = {} --: is(all, List(lights.ScreenLight))
 			for i, cable in ipairs(found.value) do
 				local own = knob(cable, BRIGHTNESS)

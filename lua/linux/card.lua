@@ -79,7 +79,7 @@ local function text_list(list)
 	local items = {}
 	--: is(items, List(Value))
 	for index, one in ipairs(list) do items[index] = one end
-	return { kind = "items", items = items }
+	return { discriminator = "items", items = items }
 end
 
 -- What the driver may reach besides libraries: the card, and what tells it which one that is.
@@ -168,10 +168,10 @@ function Card:start()
 	if threads then environment.LP_NUM_THREADS = threads end
 	local nodes, card = {}, self.card
 	--: is(nodes, List(Value))
-	for index, node in ipairs(card and card.nodes or {}) do nodes[index] = { kind = "items", items = { node[1] or 0, node[2] or 0 } } end
-	local settings = { nodes = { kind = "items", items = nodes }, driver = driver, is_software = card == nil, draws_solid = opts.new_writer ~= nil, environment = { kind = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
+	for index, node in ipairs(card and card.nodes or {}) do nodes[index] = { discriminator = "items", items = { node[1] or 0, node[2] or 0 } } end
+	local settings = { nodes = { discriminator = "items", items = nodes }, driver = driver, is_software = card == nil, draws_solid = opts.new_writer ~= nil, environment = { discriminator = "fields", fields = environment }, limits = self:limits(driver, kept_in) }
 	--: is(settings, Map(String, Value))
-	self:say("start", 0, { { kind = "fields", fields = settings } }, nil)
+	self:say("start", 0, { { discriminator = "fields", fields = settings } }, nil)
 	return nil
 end
 
@@ -229,7 +229,7 @@ local function fields_of(message)
 	--: is(message, values.Message)
 	--: returns(Map(String, Value))
 	local first = message.values[1]
-	if type(first) == "table" and first.kind == "fields" then return first.fields end
+	if type(first) == "table" and first.discriminator == "fields" then return first.fields end
 	return {}
 end
 local function number(value)
@@ -245,9 +245,9 @@ local function nodes_of(fields)
 	local nodes, list = {}, fields.nodes
 	--: is(nodes, List(List(Number)))
 	if fields.shares ~= true then return nil end
-	if type(list) == "table" and list.kind == "items" then
+	if type(list) == "table" and list.discriminator == "items" then
 		for index, node in ipairs(list.items) do
-			if type(node) == "table" and node.kind == "items" then nodes[index] = { number(node.items[1]), number(node.items[2]) } else return nil end
+			if type(node) == "table" and node.discriminator == "items" then nodes[index] = { number(node.items[1]), number(node.items[2]) } else return nil end
 		end
 	else
 		return nil
@@ -259,7 +259,7 @@ local function costs_of(fields)
 	--: is(fields, Map(String, Value))
 	--: returns(solid.Costs)
 	local list = fields.costs
-	local items = type(list) == "table" and list.kind == "items" and list.items or {}
+	local items = type(list) == "table" and list.discriminator == "items" and list.items or {}
 	return { fragment = number(items[1]), vertex = number(items[2]), draw = number(items[3]), longest = number(items[4]) }
 end
 
@@ -368,10 +368,10 @@ function Card:export(id, w, h, modifiers, done)
 		halves[#halves + 1] = one.modifier_hi
 		halves[#halves + 1] = one.modifier_lo
 	end
-	local asked = { w = w, h = h, modifiers = { kind = "items", items = halves } }
+	local asked = { w = w, h = h, modifiers = { discriminator = "items", items = halves } }
 	--: is(asked, Map(String, Value))
 	self.exports[#self.exports + 1] = done
-	self:say("export", id, { { kind = "fields", fields = asked } }, nil)
+	self:say("export", id, { { discriminator = "fields", fields = asked } }, nil)
 end
 function Card:release_image(id)
 	--: is(id, Number)

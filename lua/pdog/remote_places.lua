@@ -48,8 +48,8 @@ return function(o)
 		local own = read(at)
 		if not own then return nil end
 		local state = o.remote.state(addresses.server_of(own))
-		if state.is == "connecting" then return "Connecting to “" .. own.host .. "”…" end
-		if state.is == "away" then return state.error_message .. " To try again: “Reconnect”." end
+		if state.discriminator == "connecting" then return "Connecting to “" .. own.host .. "”…" end
+		if state.discriminator == "away" then return state.error_message .. " To try again: “Reconnect”." end
 		return nil
 	end, folder = function(address) return o.remote.folder_from_address(address) end, actions = function(at, name, is_folder, say)
 		local own, opened = read(at)
@@ -57,11 +57,11 @@ return function(o)
 		if not own or not opened then return out end
 		local server = addresses.server_of(own)
 		local state = o.remote.state(server)
-		if state.is == "away" then out[#out + 1] = { id = "reconnect_server", run = function()
+		if state.discriminator == "away" then out[#out + 1] = { id = "reconnect_server", run = function()
 			o.remote.reconnect(server)
 			o.again(server)
 		end } end
-		if state.is == "there" or state.is == "connecting" then out[#out + 1] = { id = "disconnect_server", run = function() o.remote.disconnect(server) end } end
+		if state.discriminator == "there" or state.discriminator == "connecting" then out[#out + 1] = { id = "disconnect_server", run = function() o.remote.disconnect(server) end } end
 		local written, kept = addresses.write(own), nil --: is(kept, Optional(String))
 		for _, one in ipairs(o.saved()) do
 			local there = addresses.read(one.address, true)

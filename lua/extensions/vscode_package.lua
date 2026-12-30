@@ -32,9 +32,9 @@ function M.find_inside(folder, told)
 	--: is(folder, folders.Folder); is(told, results.ResultCallback(folders.Folder))
 	--: returns(results.Operation)
 	return folder.find_one("extension", function(found)
-		if found.is ~= "done" then return told(found) end
+		if found.discriminator ~= "done" then return told(found) end
 		local entry = found.value
-		if not entry or entry.is ~= "folder" then return told(results.failed("it has no folder “extension”")) end
+		if not entry or entry.discriminator ~= "folder" then return told(results.failed("it has no folder “extension”")) end
 		told(results.success(entry))
 	end)
 end
@@ -49,7 +49,7 @@ function M.read(folder, told)
 		--: is(file, files.File); is(most, Number); is(next_, Function({ String, Boolean }, {}))
 		--: returns()
 		steps.set_current_operation(file.read_part({ from_byte = 0, count_bytes = most + 1 }, function(read)
-			if read.is ~= "done" then return told(read) end
+			if read.discriminator ~= "done" then return told(read) end
 			next_(read.value:sub(1, most), #read.value <= most)
 		end))
 	end
@@ -70,8 +70,8 @@ function M.read(folder, told)
 				return told(results.success(package))
 			end
 			steps.set_current_operation(one.nameless_file.read_part({ from_byte = 0, count_bytes = 4 }, function(read)
-				if read.is == "stopped" then return told(read) end
-				if read.is == "done" and BEGINS[read.value:sub(1, 4)] then package.compiled_files[#package.compiled_files + 1] = one.nameless_path else end
+				if read.discriminator == "stopped" then return told(read) end
+				if read.discriminator == "done" and BEGINS[read.value:sub(1, 4)] then package.compiled_files[#package.compiled_files + 1] = one.nameless_path else end
 				look_into(i + 1)
 			end))
 		end
@@ -80,16 +80,16 @@ function M.read(folder, told)
 			local place = table.remove(waiting)
 			if not place then return look_into(1) end
 			steps.set_current_operation(results.list_all(place.unread_folder.list, function(listed)
-				if listed.is ~= "done" then return told(listed) end
+				if listed.discriminator ~= "done" then return told(listed) end
 				for _, entry in ipairs(listed.value) do
 					if package.file_count >= MOST_FILES then
 						package.is_all_counted = false
 						return look_into(1)
 					end
-					if entry.is == "folder" then waiting[#waiting + 1] = { unread_folder = entry, path_there = place.path_there .. entry.name .. "/" }
+					if entry.discriminator == "folder" then waiting[#waiting + 1] = { unread_folder = entry, path_there = place.path_there .. entry.name .. "/" }
 					else
 						package.file_count = package.file_count + 1
-						if entry.is == "file" then
+						if entry.discriminator == "file" then
 							package.content_bytes = package.content_bytes + (entry.file.size_bytes or 0)
 							local ending, path = entry.name:match("%.([^.]+)$"), place.path_there .. entry.name
 							if not ending then nameless[#nameless + 1] = { nameless_file = entry.file, nameless_path = path }
@@ -104,10 +104,10 @@ function M.read(folder, told)
 	end
 
 	steps.set_current_operation(results.list_all(folder.list, function(listed)
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local manifest_file, translations, readme = nil, nil, nil --: is(manifest_file, Optional(folders.PlacedFile)); is(translations, Optional(folders.PlacedFile)); is(readme, Optional(folders.PlacedFile))
 		for _, entry in ipairs(listed.value) do
-			if entry.is ~= "file" then continue end
+			if entry.discriminator ~= "file" then continue end
 			local name = texts.fold(entry.name)
 			if entry.name == "package.json" then manifest_file = entry
 			elseif entry.name == "package.nls.json" then translations = entry

@@ -89,7 +89,7 @@ local function add(node, found)
 	--: returns()
 	local last = found[#found]
 	if tree.is_one(node.el) and not (last and last.el.is) then found[#found + 1] = tree.speaker(node) end
-	if node.el.is or node.el.kind == "view" or tree.is_felt(node.el) then found[#found + 1] = node end
+	if node.el.is or node.el.discriminator == "view" or tree.is_felt(node.el) then found[#found + 1] = node end
 end
 
 local hits_whole
@@ -254,7 +254,7 @@ end
 local function pointing_of(what, x, y, button, how, count, dx, dy)
 	--: is(what, controls.PointingKind); is(x, Number); is(y, Number); is(button, Optional(String)); is(how, Optional(How)); is(count, Number); is(dx, Number); is(dy, Number)
 	--: returns(controls.Pointing)
-	return { is = what, button = button, x = x, y = y, w = 0, h = 0, dx = dx, dy = dy, count = count, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, device = how and how.device or "mouse" }
+	return { discriminator = what, button = button, x = x, y = y, w = 0, h = 0, dx = dx, dy = dy, count = count, shift = how ~= nil and how.shift, ctrl = how ~= nil and how.ctrl, device = how and how.device or "mouse" }
 end
 
 -- The innermost element that takes raw pointer events, unless an element inside of it handles presses.
@@ -265,7 +265,7 @@ local function pointed(self, nodes)
 	for _, node in ipairs(nodes) do
 		local is = is_of(node)
 		if is and is.on_pointer_input then return node end
-		if node.el.kind == "view" or is and (is.press or is.drag or is.edit or is.bar) then return nil end
+		if node.el.discriminator == "view" or is and (is.press or is.drag or is.edit or is.bar) then return nil end
 	end
 	return nil
 end
@@ -418,7 +418,7 @@ local function pannable(self, nodes)
 	for _, node in ipairs(nodes) do
 		local is = node.el.is
 		local can = is and is.can_pan
-		if is and is.pan and (not can or can()) or node.el.kind == "view" then return true end
+		if is and is.pan and (not can or can()) or node.el.discriminator == "view" then return true end
 	end
 	return false
 end
@@ -716,7 +716,7 @@ local function claim(self, gesture, x, y)
 		if is and is.edit and not touch then
 			gesture.selecting = path
 			return
-		elseif node and node.el.kind == "view" and touch and abs(y - gesture.y) > abs(x - gesture.x) then
+		elseif node and node.el.discriminator == "view" and touch and abs(y - gesture.y) > abs(x - gesture.x) then
 			gesture.scrolling = path
 			return
 		end
@@ -725,10 +725,10 @@ local function claim(self, gesture, x, y)
 	-- Beside what an item shows, a drag is one from between the items, where those reach across their view (controls.Frame's in_items).
 	local pressed = node_of(self, path)
 	local item = pressed and pressed.parent
-	if item and item.el.kind == "part" then item = item.parent end
+	if item and item.el.discriminator == "part" then item = item.parent end
 	local view_is = is_of(item)
 	local view_frame = view_is and view_is.frame
-	if pressed and item and item.el.kind == "view" and view_is and view_frame and view_frame.in_items and not touch and not tree.has_at(pressed, gesture.x) then path, is = item.path, view_is end
+	if pressed and item and item.el.discriminator == "view" and view_is and view_frame and view_frame.in_items and not touch and not tree.has_at(pressed, gesture.x) then path, is = item.path, view_is end
 	local frame, can, what = is and is.frame, is and is.can_drag, { text = nil, paths = gesture.paths }
 	--: is(what, Dragged)
 	if is and is.drag and not is.disabled and not (can and not can()) then
@@ -801,7 +801,7 @@ function Input:move(x, y)
 			local node = node_of(self, path)
 			local is = is_of(node)
 			if is and is.pan then return is.pan(dx, dy) end
-			if node and node.el.kind == "view" and self.ui:scroll(path, -dy, -dx) then return end
+			if node and node.el.discriminator == "view" and self.ui:scroll(path, -dy, -dx) then return end
 		end
 		return
 	end
@@ -988,7 +988,7 @@ function Input:wheel(x, y, dy, dx, ctrl)
 		end
 		local is = node.el.is
 		local bar = is and is.bar
-		local view = node.el.kind == "view" and node.path or bar and bar.view
+		local view = node.el.discriminator == "view" and node.path or bar and bar.view
 		if view and self.ui:scroll(view, dy, dx) then
 			self.scroll_path, self.scroll_at = view, now
 			return true
@@ -1159,7 +1159,7 @@ local function steps(node, key, rtl, active)
 		local page = view and line and max(1, floor(view.h / line.height) - 1) or 1
 		return key == "up" and -1 or key == "down" and 1 or key == "page_up" and -page or key == "page_down" and page or nil
 	end
-	if el.kind ~= "view" or not seen or not key then return nil end
+	if el.discriminator ~= "view" or not seen or not key then return nil end
 	active = active or is and is.active
 	return el.fill.find_item_delta_for_key(key, { w = node.w, h = node.h, rtl = rtl }, max(1, seen.last - seen.first),
 		active and el.source.index_of(active) or 0, el.source.count())
@@ -1217,7 +1217,7 @@ local function hand_on(self, e)
 			return now and steps(now, e.key, self.ui.hub.person.rtl, active)
 		end or nil
 		if key and is and not is.disabled and key(e) then return true end
-		local view = node.el.kind == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view)
+		local view = node.el.discriminator == "view" and node or node_of(self, is and is.scrolls and is.scrolls.view)
 		if view and not e.ctrl and not e.alt and not e.super then
 			-- As in browsers, keys that no element handles scroll the view.
 			local by = SCROLLS[e.key or ""]
@@ -1225,7 +1225,7 @@ local function hand_on(self, e)
 			local across = ACROSS[e.key or ""]
 			if across and self.ui:scroll(view.path, 0, across) then return true end
 		end
-		if node.el.kind == "group" and node.el.ends_keys then break end
+		if node.el.discriminator == "group" and node.el.ends_keys then break end
 		node = node.parent
 	end
 	local focus = is_of(node_of(self, self.ui.hub.focus))

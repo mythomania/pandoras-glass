@@ -47,10 +47,10 @@ local function steam(options)
 		--: is(next_, Function({ Optional(String) }, {}))
 		--: returns()
 		steps.set_current_operation(folder.find_one(name, function(found)
-			if found.is ~= "done" then return fail(found) end
+			if found.discriminator ~= "done" then return fail(found) end
 			local one = found.value
-			if not one or one.is ~= "file" then return next_(nil) end
-			steps.set_current_operation(one.file.read(function(got) if got.is == "done" then next_(got.value) else fail(got) end end))
+			if not one or one.discriminator ~= "file" then return next_(nil) end
+			steps.set_current_operation(one.file.read(function(got) if got.discriminator == "done" then next_(got.value) else fail(got) end end))
 		end))
 	end
 	-- Down into folders, whatever is a link there.
@@ -67,9 +67,9 @@ local function steam(options)
 		--: is(rest, List(String))
 		for i = 2, #names do rest[i - 1] = names[i] or "" end
 		steps.set_current_operation(folder.find_one(name, function(found)
-			if found.is ~= "done" then return fail(found) end
+			if found.discriminator ~= "done" then return fail(found) end
 			local one = found.value
-			if one and one.is == "folder" then return inside(steps, one, rest, fail, next_) end
+			if one and one.discriminator == "folder" then return inside(steps, one, rest, fail, next_) end
 			next_(nil)
 		end))
 	end
@@ -112,12 +112,12 @@ local function steam(options)
 			--: is(before, Set(Number))
 			for _, one in ipairs(plays and plays.list() or {}) do before[one.process_id] = true end
 			steps.set_current_operation(options.open_address("steam://rungameid/" .. app_id, function(result)
-				if result.is ~= "done" then return told(result) end
+				if result.discriminator ~= "done" then return told(result) end
 				local last = tools.now_ms() + options.start_ms
 				local function look()
 					if steps.is_stopped() then return end
 					for _, one in ipairs(plays and plays.list() or {}) do if one.app_id == app_id and not before[one.process_id] then return told(results.success(play_of(one))) end end
-					if not plays or tools.now_ms() >= last then return told({ is = "unclear", error_message = "Steam has it now, but it isn't seen to run" }) end
+					if not plays or tools.now_ms() >= last then return told({ discriminator = "unclear", error_message = "Steam has it now, but it isn't seen to run" }) end
 					tools.schedule(look, tools.now_ms() + LOOK_MS)
 				end
 				look()
@@ -135,7 +135,7 @@ local function steam(options)
 		--: returns(Function({ results.ResultCallback(results.NoValue) }, { Running }))
 		return function(told)
 			--: is(told, results.ResultCallback(results.NoValue))
-			return options.open_address(address, function(result) if result.is == "done" then told({ is = "unclear", error_message = "Steam has it now, and asks the user" }) else told(result) end end)
+			return options.open_address(address, function(result) if result.discriminator == "done" then told({ discriminator = "unclear", error_message = "Steam has it now, and asks the user" }) else told(result) end end)
 		end
 	end
 	local function entry_of(app_id, about, is_installed, tag)
@@ -175,7 +175,7 @@ local function steam(options)
 			local owned = options.owned
 			if not owned then return told(results.with_losses(all, losses)) end
 			steps.set_current_operation(owned(function(listed)
-				if listed.is ~= "done" then
+				if listed.discriminator ~= "done" then
 					losses[#losses + 1] = { lost_item_description = "what isn't installed", reason = results.error_message_from_result(listed) }
 					return told(results.with_losses(all, losses))
 				end
@@ -232,19 +232,19 @@ local function steam(options)
 			end
 			steps.set_current_operation(results.list_all(place.list, function(listed)
 				--: is(listed, results.Result(List(folders.Entry)))
-				if listed.is ~= "done" then
+				if listed.discriminator ~= "done" then
 					losses[#losses + 1] = { lost_item_description = "a folder of Steam", reason = results.error_message_from_result(listed) }
 					return look(places, at + 1)
 				end
 				local files = {}
 				--: is(files, List(folders.PlacedFile))
-				for _, one in ipairs(listed.value) do if one.is == "file" then if one.name:find("^appmanifest_%d+%.acf$") then files[#files + 1] = one end else continue end end
+				for _, one in ipairs(listed.value) do if one.discriminator == "file" then if one.name:find("^appmanifest_%d+%.acf$") then files[#files + 1] = one end else continue end end
 				local function next_file()
 					--: returns()
 					local file = table.remove(files)
 					if not file then return look(places, at + 1) end
 					steps.set_current_operation(file.file.read(function(got)
-						if got.is == "done" then add(got.value, file.name) else losses[#losses + 1] = { lost_item_description = file.name, reason = results.error_message_from_result(got) } end
+						if got.discriminator == "done" then add(got.value, file.name) else losses[#losses + 1] = { lost_item_description = file.name, reason = results.error_message_from_result(got) } end
 						next_file()
 					end))
 				end
@@ -285,7 +285,7 @@ local function steam(options)
 	return { name = "Steam", list_games = function(told) return gather(nil, told) end, find_one = function(key, told)
 		if not key:find("^%d+$") then return results.deliver_later(tools, told, results.success(nil)) end
 		return gather(key, function(found)
-			if found.is ~= "done" then return told(found) end
+			if found.discriminator ~= "done" then return told(found) end
 			local one, loss = found.value.value[1], found.value.losses[1]
 			if not one and loss then return told(results.failed("it isn't in what could be read of Steam: " .. loss.reason)) end
 			told(results.success(one))

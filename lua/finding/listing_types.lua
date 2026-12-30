@@ -3,27 +3,27 @@ local described = require("web.described")
 local property_types = require("finding.property_types")
 
 local own = {
-	["finding.listing.Row"] = { is = "record",
+	["finding.listing.Row"] = { discriminator = "record",
 		fields = {
-			{ name = "key", data_type = { is = "text", sensitivity = "nothing private" } },
-			{ name = "name", data_type = { is = "text", sensitivity = "nothing private" } },
-			{ name = "properties", data_type = { is = "list", element_type = { is = "type", name = "finding.property.Property" } } },
+			{ name = "key", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "name", data_type = { discriminator = "text", sensitivity = "nothing private" } },
+			{ name = "properties", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "finding.property.Property" } } },
 		},
 		functions = {},
 		key = "key", counts_as = {  } },
-	["finding.listing.ListChanges"] = { is = "record",
+	["finding.listing.ListChanges"] = { discriminator = "record",
 		fields = {
-			{ name = "rows", data_type = { is = "list", element_type = { is = "type", name = "finding.listing.Row" } } },
-			{ name = "deleted_keys", data_type = { is = "list", element_type = { is = "text", sensitivity = "nothing private" } } },
+			{ name = "rows", data_type = { discriminator = "list", element_type = { discriminator = "type", name = "finding.listing.Row" } } },
+			{ name = "deleted_keys", data_type = { discriminator = "list", element_type = { discriminator = "text", sensitivity = "nothing private" } } },
 		},
 		functions = {},
 		key = nil, counts_as = {  } },
-	["finding.listing.Listing"] = { is = "record",
+	["finding.listing.Listing"] = { discriminator = "record",
 		fields = {},
 		functions = {
-			{ name = "list", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = nil, result_type = { is = "part", element_type = { is = "type", name = "finding.listing.Row" } }, is_optional = false },
-			{ name = "find_one", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { is = "text", sensitivity = "nothing private" }, result_type = { is = "optional", value_type = { is = "type", name = "finding.listing.Row" } }, is_optional = false },
-			{ name = "follow_changes", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { is = "type", name = "finding.listing.ListChanges" }, is_optional = true },
+			{ name = "list", side_effects = "reads", destroys = false, response_type = "listed", parameter_type = nil, result_type = { discriminator = "part", element_type = { discriminator = "type", name = "finding.listing.Row" } }, is_optional = false },
+			{ name = "find_one", side_effects = "reads", destroys = false, response_type = "called", parameter_type = { discriminator = "text", sensitivity = "nothing private" }, result_type = { discriminator = "optional", value_type = { discriminator = "type", name = "finding.listing.Row" } }, is_optional = false },
+			{ name = "follow_changes", side_effects = "reads", destroys = false, response_type = "followed", parameter_type = nil, result_type = { discriminator = "type", name = "finding.listing.ListChanges" }, is_optional = true },
 		},
 		key = nil, counts_as = {  } },
 } --: is(own, described.Types)

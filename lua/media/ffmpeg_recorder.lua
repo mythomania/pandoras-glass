@@ -23,7 +23,7 @@ return function(workshop, memory)
 		local is_clear = false
 		return recording.record(workshop.tools, memory, wanted, { ending = "mkv", has_pictures = true, begin = function(piece)
 			local shown, sounding, quality, count_samples = piece.shown, piece.sounding, piece.quality, 0
-			local bits = quality.is == "exact" and 16 or 8
+			local bits = quality.discriminator == "exact" and 16 or 8
 			local waiting, first, last, is_done, asked = {}, 1, 0, false, nil
 			--: is(waiting, Map(Number, String))
 			--: is(asked, Optional(Function({ Optional(String) }, {})))
@@ -75,7 +75,7 @@ return function(workshop, memory)
 				-- The option -r sometimes takes the next picture for one that is missing.
 				local steady = ("fps=%.9g:start_time=0:round=near"):format(piece.pictures_per_second)
 				more("-map", "0:v:0", "-fps_mode", "passthrough")
-				if quality.is == "exact" then more("-vf", steady, "-c:v", "ffv1", "-pix_fmt", "gbrap16le")
+				if quality.discriminator == "exact" then more("-vf", steady, "-c:v", "ffv1", "-pix_fmt", "gbrap16le")
 				else
 					more("-vf", steady .. (",pad=ceil(iw/2)*2:ceil(ih/2)*2,scale=out_color_matrix=bt709:out_range=tv:flags=bicubic+accurate_rnd+full_chroma_int,format=yuv420p,setparams=range=tv:color_primaries=bt709:color_trc=iec61966-2-1:colorspace=bt709"),
 						"-c:v", "libx264", "-preset", "veryfast", "-b:v", ("%d"):format(quality.pictures))
@@ -92,10 +92,10 @@ return function(workshop, memory)
 					asked = give
 					hand_over()
 				end, function()
-					if gave_up then return bench.tell({ is = "stopped" }) end
+					if gave_up then return bench.tell({ discriminator = "stopped" }) end
 					bench.find(name, function(file)
 						bench.steps.set_current_operation(folders.add_copy(file, piece.place, function(copied)
-							if copied.is ~= "done" then return bench.tell(copied) end
+							if copied.discriminator ~= "done" then return bench.tell(copied) end
 							bench.tell(results.success(copied.value.value.file))
 						end))
 					end)
@@ -126,7 +126,7 @@ return function(workshop, memory)
 				if result then workshop.tools.schedule(look_for_end, workshop.tools.now_ms()) end
 			end }
 		end }, function(recorded)
-			if recorded.is ~= "done" then return told(recorded) end
+			if recorded.discriminator ~= "done" then return told(recorded) end
 			if not is_clear then return told(recorded) end
 			local losses = {} --: is(losses, List(results.DataLoss))
 			for i, one in ipairs(recorded.value.losses) do losses[i] = one end

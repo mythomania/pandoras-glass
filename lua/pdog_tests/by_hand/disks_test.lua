@@ -63,14 +63,14 @@ function CHECKS.divided(world, own)
 	world.value(second.carry_out)
 	eq(shape(look(world, own)), "A::5 Rest::25 TWO::32")
 	assert(own.read(31 * MB, 32 * MB) == before)
-	eq(world.ask(late.carry_out).is, "failed")
+	eq(world.ask(late.carry_out).discriminator, "failed")
 	eq(shape(look(world, own)), "A::5 Rest::25 TWO::32")
 end
 
 function CHECKS.what_can_not_be(world, own)
 	local disk = look(world, own)
 	for _, wanted in ipairs({ { { size_bytes = 63 * MB } }, { {}, {} }, { { size_bytes = 1 } }, { { format = "made up" } }, { { label = ("x"):rep(37) } }, { { label = 'a"b' } }, { { keeps = disk.volumes[1] } } }) do
-		eq(world.ask(function(told) return disk.plan_division(wanted, told) end).is, "failed")
+		eq(world.ask(function(told) return disk.plan_division(wanted, told) end).discriminator, "failed")
 	end
 	eq(shape(look(world, own)), "::64")
 end

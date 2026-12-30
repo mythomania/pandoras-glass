@@ -44,7 +44,7 @@ function M.find(options, told)
 			for _, one in ipairs(answer.inhibitors) do
 				if one.item4 == "block" and (":" .. one.item1 .. ":"):find(":" .. what .. ":", 1, true) then who[#who + 1] = one.item2 .. (one.item3 ~= "" and ": " .. one.item3 or "") end
 			end
-			if #who > 0 then return fail({ is = "not now", error_message = table.concat(who, "; "), again_in_ms = nil }) end
+			if #who > 0 then return fail({ discriminator = "not now", error_message = table.concat(who, "; "), again_in_ms = nil }) end
 			next_()
 		end)
 	end
@@ -78,7 +78,7 @@ function M.find(options, told)
 			unless_kept(steps, "sleep", finish, function()
 				local slept, has_begun = options.uptime_ms() - tools.now_ms(), false
 				stop = manager.hear.PrepareForSleep(object, function(signal)
-					if not signal then return finish({ is = "unclear", error_message = "logind is gone" }) end
+					if not signal then return finish({ discriminator = "unclear", error_message = "logind is gone" }) end
 					if signal.start then has_begun = true
 					elseif has_begun then
 						-- logind says the same if the kernel refused.
@@ -88,7 +88,7 @@ function M.find(options, told)
 				end)
 				bus_outcomes.ask(steps, true, start, finish, function()
 					if is_over then return end
-					steps.set_current_operation({ cancel = function() finish({ is = "unclear", error_message = "it's on its way to sleep" }) end })
+					steps.set_current_operation({ cancel = function() finish({ discriminator = "unclear", error_message = "it's on its way to sleep" }) end })
 				end)
 			end)
 			return steps.operation

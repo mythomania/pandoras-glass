@@ -108,7 +108,7 @@ return function(options)
 				local most = 0
 				for _, one in ipairs(schema.items(fields.channelVolumes) or {}) do most = math.max(most, schema.number(one) or 0) end
 				-- What the samples are multiplied by, which WirePlumber's own volumes are the cube root of.
-				told({ is = "done", value = { volume = most ^ (1 / 3), is_muted = fields.mute == true } })
+				told({ discriminator = "done", value = { volume = most ^ (1 / 3), is_muted = fields.mute == true } })
 			end)
 			return steps.operation
 		end, change_volume = function(volume, told)

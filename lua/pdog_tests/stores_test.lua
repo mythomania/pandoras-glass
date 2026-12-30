@@ -91,7 +91,7 @@ function CHECKS.searching(world, own)
 end
 function CHECKS.nobody_there(world, own)
 	own.site.close()
-	eq(world.ask(function(told) return own.store.search("tea", told) end).is, "not now")
+	eq(world.ask(function(told) return own.store.search("tea", told) end).discriminator, "not now")
 end
 
 neighbors.add_watched(IMPLS, "itch", require("stores.store_watched").Store, "store")
@@ -110,8 +110,8 @@ function tests.what_somebody_has_on_steam()
 	eq(all[1].app_id, "10")
 	eq(all[1].about.played_seconds, 5400)
 	is_private = true
-	eq(world.ask(owned(connection, "made up", "1")).is, "failed")
-	eq(world.ask(owned(connection, "wrong", "1")).is, "failed")
+	eq(world.ask(owned(connection, "made up", "1")).discriminator, "failed")
+	eq(world.ask(owned(connection, "wrong", "1")).discriminator, "failed")
 	world.close()
 end
 

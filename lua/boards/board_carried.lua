@@ -5,7 +5,7 @@ local json = require("web.json")
 local values = require("web.values")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "6083d5b1"
+local VERSION = "0b31af78"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 
@@ -178,13 +178,13 @@ function M.Text(_)
 		--: is(value, board.Text)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"text\""), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("is_markdown", carried.boolean.write(value.is_markdown, way .. "/is_markdown")), carried.field("is_wrapped", carried.boolean.write(value.is_wrapped, way .. "/is_wrapped")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"text\""), carried.field("text", carried.content.write(value.text, way .. "/text")), carried.field("is_markdown", carried.boolean.write(value.is_markdown, way .. "/is_markdown")), carried.field("is_wrapped", carried.boolean.write(value.is_wrapped, way .. "/is_wrapped")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Text)
 		local f = values.fields(value)
-		return { is = "text", text = carried.content.read(f.text), is_markdown = carried.boolean.read(f.is_markdown), is_wrapped = carried.boolean.read(f.is_wrapped) }
+		return { discriminator = "text", text = carried.content.read(f.text), is_markdown = carried.boolean.read(f.is_markdown), is_wrapped = carried.boolean.read(f.is_wrapped) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -200,13 +200,13 @@ function M.Shape(side)
 		--: is(value, board.Shape)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"shape\""), carried.field("shape", M.ShapeKind(side).write(value.shape, way .. "/shape")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"shape\""), carried.field("shape", M.ShapeKind(side).write(value.shape, way .. "/shape")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Shape)
 		local f = values.fields(value)
-		return { is = "shape", shape = M.ShapeKind(side).read(f.shape), text = carried.optional(carried.content).read(f.text) }
+		return { discriminator = "shape", shape = M.ShapeKind(side).read(f.shape), text = carried.optional(carried.content).read(f.text) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -222,13 +222,13 @@ function M.FileThere(_)
 		--: is(value, board.FileThere)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"file\""), carried.field("address", carried.content.write(value.address, way .. "/address")), carried.field("subpath", carried.optional(carried.content).write(value.subpath, way .. "/subpath")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"file\""), carried.field("address", carried.content.write(value.address, way .. "/address")), carried.field("subpath", carried.optional(carried.content).write(value.subpath, way .. "/subpath")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.FileThere)
 		local f = values.fields(value)
-		return { is = "file", address = carried.content.read(f.address), subpath = carried.optional(carried.content).read(f.subpath) }
+		return { discriminator = "file", address = carried.content.read(f.address), subpath = carried.optional(carried.content).read(f.subpath) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -244,13 +244,13 @@ function M.Address(_)
 		--: is(value, board.Address)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"address\""), carried.field("address", carried.content.write(value.address, way .. "/address")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"address\""), carried.field("address", carried.content.write(value.address, way .. "/address")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Address)
 		local f = values.fields(value)
-		return { is = "address", address = carried.content.read(f.address) }
+		return { discriminator = "address", address = carried.content.read(f.address) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -266,13 +266,13 @@ function M.Group(_)
 		--: is(value, board.Group)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"group\""), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"group\""), carried.field("text", carried.content.write(value.text, way .. "/text")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Group)
 		local f = values.fields(value)
-		return { is = "group", text = carried.content.read(f.text) }
+		return { discriminator = "group", text = carried.content.read(f.text) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -310,13 +310,13 @@ function M.Picture(side)
 		--: is(value, board.Picture)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"picture\""), carried.field("address", carried.optional(carried.content).write(value.address, way .. "/address")), carried.field("crop", carried.optional(M.Crop(side)).write(value.crop, way .. "/crop")), carried.field("is_mirrored_across", carried.boolean.write(value.is_mirrored_across, way .. "/is_mirrored_across")), carried.field("is_mirrored_down", carried.boolean.write(value.is_mirrored_down, way .. "/is_mirrored_down")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"picture\""), carried.field("address", carried.optional(carried.content).write(value.address, way .. "/address")), carried.field("crop", carried.optional(M.Crop(side)).write(value.crop, way .. "/crop")), carried.field("is_mirrored_across", carried.boolean.write(value.is_mirrored_across, way .. "/is_mirrored_across")), carried.field("is_mirrored_down", carried.boolean.write(value.is_mirrored_down, way .. "/is_mirrored_down")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Picture)
 		local f = values.fields(value)
-		return { is = "picture", address = carried.optional(carried.content).read(f.address), crop = carried.optional(M.Crop(side)).read(f.crop), is_mirrored_across = carried.boolean.read(f.is_mirrored_across), is_mirrored_down = carried.boolean.read(f.is_mirrored_down) }
+		return { discriminator = "picture", address = carried.optional(carried.content).read(f.address), crop = carried.optional(M.Crop(side)).read(f.crop), is_mirrored_across = carried.boolean.read(f.is_mirrored_across), is_mirrored_down = carried.boolean.read(f.is_mirrored_down) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -332,13 +332,13 @@ function M.Stroke(side)
 		--: is(value, board.Stroke)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"stroke\""), carried.field("relative_points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/relative_points")), carried.field("is_free", carried.boolean.write(value.is_free, way .. "/is_free")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"stroke\""), carried.field("relative_points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/relative_points")), carried.field("is_free", carried.boolean.write(value.is_free, way .. "/is_free")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Stroke)
 		local f = values.fields(value)
-		return { is = "stroke", relative_points = carried.list(M.Point(side), side).read(f.relative_points), is_free = carried.boolean.read(f.is_free) }
+		return { discriminator = "stroke", relative_points = carried.list(M.Point(side), side).read(f.relative_points), is_free = carried.boolean.read(f.is_free) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -376,13 +376,13 @@ function M.Line(side)
 		--: is(value, board.Line)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"line\""), carried.field("relative_points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/relative_points")), carried.field("source_end", M.LineEnd(side).write(value.source_end, way .. "/source_end")), carried.field("target_end", M.LineEnd(side).write(value.target_end, way .. "/target_end")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("is_square", carried.boolean.write(value.is_square, way .. "/is_square")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"line\""), carried.field("relative_points", carried.list(M.Point(side), side).write(value.relative_points, way .. "/relative_points")), carried.field("source_end", M.LineEnd(side).write(value.source_end, way .. "/source_end")), carried.field("target_end", M.LineEnd(side).write(value.target_end, way .. "/target_end")), carried.field("text", carried.optional(carried.content).write(value.text, way .. "/text")), carried.field("is_square", carried.boolean.write(value.is_square, way .. "/is_square")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Line)
 		local f = values.fields(value)
-		return { is = "line", relative_points = carried.list(M.Point(side), side).read(f.relative_points), source_end = M.LineEnd(side).read(f.source_end), target_end = M.LineEnd(side).read(f.target_end), text = carried.optional(carried.content).read(f.text), is_square = carried.boolean.read(f.is_square) }
+		return { discriminator = "line", relative_points = carried.list(M.Point(side), side).read(f.relative_points), source_end = M.LineEnd(side).read(f.source_end), target_end = M.LineEnd(side).read(f.target_end), text = carried.optional(carried.content).read(f.text), is_square = carried.boolean.read(f.is_square) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -398,13 +398,13 @@ function M.Unknown(_)
 		--: is(value, board.Unknown)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"unknown\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"unknown\""), carried.field("name", carried.text.write(value.name, way .. "/name")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Unknown)
 		local f = values.fields(value)
-		return { is = "unknown", name = carried.text.read(f.name) }
+		return { discriminator = "unknown", name = carried.text.read(f.name) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -420,20 +420,20 @@ function M.ItemContent(side)
 		--: is(value, board.ItemContent)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "text" then return M.Text(side).write(value, way) end
-		if value.is == "shape" then return M.Shape(side).write(value, way) end
-		if value.is == "file" then return M.FileThere(side).write(value, way) end
-		if value.is == "address" then return M.Address(side).write(value, way) end
-		if value.is == "group" then return M.Group(side).write(value, way) end
-		if value.is == "picture" then return M.Picture(side).write(value, way) end
-		if value.is == "stroke" then return M.Stroke(side).write(value, way) end
-		if value.is == "line" then return M.Line(side).write(value, way) end
+		if value.discriminator == "text" then return M.Text(side).write(value, way) end
+		if value.discriminator == "shape" then return M.Shape(side).write(value, way) end
+		if value.discriminator == "file" then return M.FileThere(side).write(value, way) end
+		if value.discriminator == "address" then return M.Address(side).write(value, way) end
+		if value.discriminator == "group" then return M.Group(side).write(value, way) end
+		if value.discriminator == "picture" then return M.Picture(side).write(value, way) end
+		if value.discriminator == "stroke" then return M.Stroke(side).write(value, way) end
+		if value.discriminator == "line" then return M.Line(side).write(value, way) end
 		return M.Unknown(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ItemContent)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "text" then return M.Text(side).read(value) end
 		if which == "shape" then return M.Shape(side).read(value) end
 		if which == "file" then return M.FileThere(side).read(value) end
@@ -448,14 +448,14 @@ function M.ItemContent(side)
 	local function key(value)
 		--: is(value, board.ItemContent)
 		--: returns(Optional(String))
-		if value.is == "text" then return M.Text(side).key(value) end
-		if value.is == "shape" then return M.Shape(side).key(value) end
-		if value.is == "file" then return M.FileThere(side).key(value) end
-		if value.is == "address" then return M.Address(side).key(value) end
-		if value.is == "group" then return M.Group(side).key(value) end
-		if value.is == "picture" then return M.Picture(side).key(value) end
-		if value.is == "stroke" then return M.Stroke(side).key(value) end
-		if value.is == "line" then return M.Line(side).key(value) end
+		if value.discriminator == "text" then return M.Text(side).key(value) end
+		if value.discriminator == "shape" then return M.Shape(side).key(value) end
+		if value.discriminator == "file" then return M.FileThere(side).key(value) end
+		if value.discriminator == "address" then return M.Address(side).key(value) end
+		if value.discriminator == "group" then return M.Group(side).key(value) end
+		if value.discriminator == "picture" then return M.Picture(side).key(value) end
+		if value.discriminator == "stroke" then return M.Stroke(side).key(value) end
+		if value.discriminator == "line" then return M.Line(side).key(value) end
 		return M.Unknown(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }
@@ -490,13 +490,13 @@ function M.Add(side)
 		--: is(value, board.Add)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"add\""), carried.field("item", M.Item(side).write(value.item, way .. "/item")), carried.field("above_item_id", carried.optional(carried.text).write(value.above_item_id, way .. "/above_item_id")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"add\""), carried.field("item", M.Item(side).write(value.item, way .. "/item")), carried.field("above_item_id", carried.optional(carried.text).write(value.above_item_id, way .. "/above_item_id")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Add)
 		local f = values.fields(value)
-		return { is = "add", item = M.Item(side).read(f.item), above_item_id = carried.optional(carried.text).read(f.above_item_id) }
+		return { discriminator = "add", item = M.Item(side).read(f.item), above_item_id = carried.optional(carried.text).read(f.above_item_id) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -512,13 +512,13 @@ function M.Remove(_)
 		--: is(value, board.Remove)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"remove\""), carried.field("id", carried.text.write(value.id, way .. "/id")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"remove\""), carried.field("id", carried.text.write(value.id, way .. "/id")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Remove)
 		local f = values.fields(value)
-		return { is = "remove", id = carried.text.read(f.id) }
+		return { discriminator = "remove", id = carried.text.read(f.id) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -534,13 +534,13 @@ function M.RectangleEdit(side)
 		--: is(value, board.RectangleEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"place\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("rectangle", M.RotatedRectangle(side).write(value.rectangle, way .. "/rectangle")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"place\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("rectangle", M.RotatedRectangle(side).write(value.rectangle, way .. "/rectangle")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.RectangleEdit)
 		local f = values.fields(value)
-		return { is = "place", id = carried.text.read(f.id), rectangle = M.RotatedRectangle(side).read(f.rectangle) }
+		return { discriminator = "place", id = carried.text.read(f.id), rectangle = M.RotatedRectangle(side).read(f.rectangle) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -556,13 +556,13 @@ function M.ContentEdit(side)
 		--: is(value, board.ContentEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"what\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("content", M.ItemContent(side).write(value.content, way .. "/content")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"what\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("content", M.ItemContent(side).write(value.content, way .. "/content")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.ContentEdit)
 		local f = values.fields(value)
-		return { is = "what", id = carried.text.read(f.id), content = M.ItemContent(side).read(f.content) }
+		return { discriminator = "what", id = carried.text.read(f.id), content = M.ItemContent(side).read(f.content) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -578,13 +578,13 @@ function M.StyleEdit(side)
 		--: is(value, board.StyleEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"look\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("style", M.ItemStyle(side).write(value.style, way .. "/style")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"look\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("style", M.ItemStyle(side).write(value.style, way .. "/style")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.StyleEdit)
 		local f = values.fields(value)
-		return { is = "look", id = carried.text.read(f.id), style = M.ItemStyle(side).read(f.style) }
+		return { discriminator = "look", id = carried.text.read(f.id), style = M.ItemStyle(side).read(f.style) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -600,13 +600,13 @@ function M.MetadataEdit(side)
 		--: is(value, board.MetadataEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"belongs\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("metadata", M.ItemMetadata(side).write(value.metadata, way .. "/metadata")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"belongs\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("metadata", M.ItemMetadata(side).write(value.metadata, way .. "/metadata")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.MetadataEdit)
 		local f = values.fields(value)
-		return { is = "belongs", id = carried.text.read(f.id), metadata = M.ItemMetadata(side).read(f.metadata) }
+		return { discriminator = "belongs", id = carried.text.read(f.id), metadata = M.ItemMetadata(side).read(f.metadata) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -622,13 +622,13 @@ function M.OrderEdit(_)
 		--: is(value, board.OrderEdit)
 		--: is(way, String)
 		--: returns(String)
-		return "{" .. carried.join({ carried.field("is", "\"order\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("above_item_id", carried.optional(carried.text).write(value.above_item_id, way .. "/above_item_id")) }) .. "}"
+		return "{" .. carried.join({ carried.field("discriminator", "\"order\""), carried.field("id", carried.text.write(value.id, way .. "/id")), carried.field("above_item_id", carried.optional(carried.text).write(value.above_item_id, way .. "/above_item_id")) }) .. "}"
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.OrderEdit)
 		local f = values.fields(value)
-		return { is = "order", id = carried.text.read(f.id), above_item_id = carried.optional(carried.text).read(f.above_item_id) }
+		return { discriminator = "order", id = carried.text.read(f.id), above_item_id = carried.optional(carried.text).read(f.above_item_id) }
 	end
 	local function key()
 		--: returns(Optional(String))
@@ -644,18 +644,18 @@ function M.Edit(side)
 		--: is(value, board.Edit)
 		--: is(way, String)
 		--: returns(String)
-		if value.is == "add" then return M.Add(side).write(value, way) end
-		if value.is == "remove" then return M.Remove(side).write(value, way) end
-		if value.is == "place" then return M.RectangleEdit(side).write(value, way) end
-		if value.is == "what" then return M.ContentEdit(side).write(value, way) end
-		if value.is == "look" then return M.StyleEdit(side).write(value, way) end
-		if value.is == "belongs" then return M.MetadataEdit(side).write(value, way) end
+		if value.discriminator == "add" then return M.Add(side).write(value, way) end
+		if value.discriminator == "remove" then return M.Remove(side).write(value, way) end
+		if value.discriminator == "place" then return M.RectangleEdit(side).write(value, way) end
+		if value.discriminator == "what" then return M.ContentEdit(side).write(value, way) end
+		if value.discriminator == "look" then return M.StyleEdit(side).write(value, way) end
+		if value.discriminator == "belongs" then return M.MetadataEdit(side).write(value, way) end
 		return M.OrderEdit(side).write(value, way)
 	end
 	local function read(value)
 		--: is(value, Optional(json.Json))
 		--: returns(board.Edit)
-		local which = values.text(values.fields(value).is)
+		local which = values.text(values.fields(value).discriminator)
 		if which == "add" then return M.Add(side).read(value) end
 		if which == "remove" then return M.Remove(side).read(value) end
 		if which == "place" then return M.RectangleEdit(side).read(value) end
@@ -668,12 +668,12 @@ function M.Edit(side)
 	local function key(value)
 		--: is(value, board.Edit)
 		--: returns(Optional(String))
-		if value.is == "add" then return M.Add(side).key(value) end
-		if value.is == "remove" then return M.Remove(side).key(value) end
-		if value.is == "place" then return M.RectangleEdit(side).key(value) end
-		if value.is == "what" then return M.ContentEdit(side).key(value) end
-		if value.is == "look" then return M.StyleEdit(side).key(value) end
-		if value.is == "belongs" then return M.MetadataEdit(side).key(value) end
+		if value.discriminator == "add" then return M.Add(side).key(value) end
+		if value.discriminator == "remove" then return M.Remove(side).key(value) end
+		if value.discriminator == "place" then return M.RectangleEdit(side).key(value) end
+		if value.discriminator == "what" then return M.ContentEdit(side).key(value) end
+		if value.discriminator == "look" then return M.StyleEdit(side).key(value) end
+		if value.discriminator == "belongs" then return M.MetadataEdit(side).key(value) end
 		return M.OrderEdit(side).key(value)
 	end
 	return { write = write, read = read, key = key, version = VERSION }

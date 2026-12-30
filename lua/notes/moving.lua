@@ -52,17 +52,17 @@ local function copied(blocks, without)
 		local all = {}
 		--: is(all, List(Block))
 		for i, block in ipairs(list) do
-			if block.is == "paragraph" then all[i] = { is = "paragraph", text = block.text, marks = marks_of(block) }
-			elseif block.is == "heading" then all[i] = { is = "heading", text = block.text, marks = marks_of(block), level = block.level, name = block.name }
-			elseif block.is == "code" then all[i] = { is = "code", text = block.text, marks = marks_of(block), language = block.language }
-			elseif block.is == "list" then
+			if block.discriminator == "paragraph" then all[i] = { discriminator = "paragraph", text = block.text, marks = marks_of(block) }
+			elseif block.discriminator == "heading" then all[i] = { discriminator = "heading", text = block.text, marks = marks_of(block), level = block.level, name = block.name }
+			elseif block.discriminator == "code" then all[i] = { discriminator = "code", text = block.text, marks = marks_of(block), language = block.language }
+			elseif block.discriminator == "list" then
 				local items = {}
 				--: is(items, List(documents.Item))
 				for k, item in ipairs(block.items) do items[k] = { blocks = inner(item.blocks), is_checked = item.is_checked } end
-				all[i] = { is = "list", items = items, is_numbered = block.is_numbered, first_number = block.first_number }
-			elseif block.is == "quote" then all[i] = { is = "quote", blocks = inner(block.blocks) }
-			elseif block.is == "group" then all[i] = { is = "group", group_role = block.group_role, blocks = inner(block.blocks) }
-			elseif block.is == "table" then
+				all[i] = { discriminator = "list", items = items, is_numbered = block.is_numbered, first_number = block.first_number }
+			elseif block.discriminator == "quote" then all[i] = { discriminator = "quote", blocks = inner(block.blocks) }
+			elseif block.discriminator == "group" then all[i] = { discriminator = "group", group_role = block.group_role, blocks = inner(block.blocks) }
+			elseif block.discriminator == "table" then
 				local rows = {}
 				--: is(rows, List(List(documents.Cell)))
 				for k, row in ipairs(block.rows) do
@@ -71,7 +71,7 @@ local function copied(blocks, without)
 					for m, cell in ipairs(row) do cells[m] = { blocks = inner(cell.blocks), is_heading = cell.is_heading, columns = cell.columns, rows = cell.rows } end
 					rows[k] = cells
 				end
-				all[i] = { is = "table", rows = rows }
+				all[i] = { discriminator = "table", rows = rows }
 			else all[i] = block end
 		end
 		return all
@@ -89,7 +89,7 @@ end
 local function said(one)
 	--: is(one, property.Property)
 	--: returns(String)
-	if one.is == "text" then return one.text elseif one.is == "number" then return tostring(one.number) elseif one.is == "time" then return tostring(one.unix_seconds) else return tostring(one.is_true) end
+	if one.discriminator == "text" then return one.text elseif one.discriminator == "number" then return tostring(one.number) elseif one.discriminator == "time" then return tostring(one.unix_seconds) else return tostring(one.is_true) end
 end
 
 function M.plan(from, to, told)
@@ -115,9 +115,9 @@ function M.plan(from, to, told)
 		local own = {}
 		--: is(own, List(notebooks.Edit))
 		for i, one in ipairs(edits) do own[i] = one end
-		if steps.is_stopped() then return told({ is = "stopped" }) end
+		if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 		steps.set_current_operation(to.foresee(own, function(result)
-			if result.is == "done" then next_(result.value) elseif result.is == "failed" then no(result.error_message) else pass(result) end
+			if result.discriminator == "done" then next_(result.value) elseif result.discriminator == "failed" then no(result.error_message) else pass(result) end
 		end))
 	end
 
@@ -171,7 +171,7 @@ function M.plan(from, to, told)
 					local file, block = added[one.file], documents.texts(one.of.new.blocks)[one.link.number]
 					local links = one.of.new.links or {}
 					if file and block then
-						local shown = { block = block, from_byte = one.link.from_byte, to_byte = one.link.to_byte, is_embedded = one.link.is_embedded, to = { is = "file", file = file } } --: is(shown, notebooks.NewNoteLink)
+						local shown = { block = block, from_byte = one.link.from_byte, to_byte = one.link.to_byte, is_embedded = one.link.is_embedded, to = { discriminator = "file", file = file } } --: is(shown, notebooks.NewNoteLink)
 						links[#links + 1] = shown
 					end
 					one.of.new.links = links
@@ -185,13 +185,13 @@ function M.plan(from, to, told)
 			local function go_on()
 				--: returns()
 				local file, add = files[#added + 1], to.add_file
-				if own.is_stopped() then return told_({ is = "stopped" }) end
+				if own.is_stopped() then return told_({ discriminator = "stopped" }) end
 				if not file or not add then return write() end
 				own.report_progress({ completed_count = #added, total = #files, unit = "files" })
 				own.set_current_operation(file.read(function(content)
-					if content.is ~= "done" then return told_(content) end
+					if content.discriminator ~= "done" then return told_(content) end
 					own.set_current_operation(add({ name = file.name, content = content.value }, function(result)
-						if result.is ~= "done" then return told_(result) end
+						if result.discriminator ~= "done" then return told_(result) end
 						added[#added + 1] = result.value
 						go_on()
 					end))
@@ -219,8 +219,8 @@ function M.plan(from, to, told)
 				local block, target, title = texts[one.number], one.to, own.page.note.title
 				if not block then continue end
 				local name = block.text:sub(one.from_byte + 1, one.to_byte)
-				if target.is == "nothing yet" then links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { is = "nothing yet", title = target.title } }
-				elseif target.is == "file" then
+				if target.discriminator == "nothing yet" then links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { discriminator = "nothing yet", title = target.title } }
+				elseif target.discriminator == "file" then
 					local number = nil
 					--: is(number, Optional(Number))
 					for i, file in ipairs(files) do if file.is_same_as(target.file) then number = i end end
@@ -230,7 +230,7 @@ function M.plan(from, to, told)
 						local shows = { of = own, link = one, file = number or #files } --: is(shows, Showing)
 						showing[#showing + 1] = shows
 					end
-				elseif target.is == "note" then
+				elseif target.discriminator == "note" then
 					local spot, goal = one.spot, nil
 					--: is(goal, Optional(Moving))
 					if spot then goal = moving[spot.page.note.key] end
@@ -238,9 +238,9 @@ function M.plan(from, to, told)
 					else
 						local at = spot.block and number_of(spot.page.document.blocks, spot.block)
 						if (spot.block or spot.is_part_lost) and not at then lose(title, "the part that a link points to", "it can't be found", name) end
-						links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { is = "new note", note = goal.new, block = at and documents.texts(goal.new.blocks)[at] } }
+						links[#links + 1] = { block = block, from_byte = one.from_byte, to_byte = one.to_byte, is_embedded = one.is_embedded, to = { discriminator = "new note", note = goal.new, block = at and documents.texts(goal.new.blocks)[at] } }
 					end
-				elseif target.is == "unknown" then lose(title, "a link", target.why, name)
+				elseif target.discriminator == "unknown" then lose(title, "a link", target.why, name)
 				else continue end
 			end
 			own.new.links = links
@@ -307,7 +307,7 @@ function M.plan(from, to, told)
 			for i, each in ipairs(kept) do tried[i] = each end
 			tried[#tried + 1] = one
 			-- Nobody has a note that is called so.
-			local probe = { is = "new note", title = "f00dfeed", blocks = {}, properties = tried } --: is(probe, NewNote)
+			local probe = { discriminator = "new note", title = "f00dfeed", blocks = {}, properties = tried } --: is(probe, NewNote)
 			ask({ probe }, function(why)
 				lose(title, "the property " .. one.name, why, said(one))
 				go_on()
@@ -318,7 +318,7 @@ function M.plan(from, to, told)
 		end
 		if #own.page.note.properties == 0 then return try(1, "") end
 		-- Mostly all of them can be.
-		local probe = { is = "new note", title = "f00dfeed", blocks = {}, properties = own.page.note.properties } --: is(probe, NewNote)
+		local probe = { discriminator = "new note", title = "f00dfeed", blocks = {}, properties = own.page.note.properties } --: is(probe, NewNote)
 		ask({ probe }, function() go_on() end, function()
 			new.properties = own.page.note.properties
 			try(1, "")
@@ -339,20 +339,20 @@ function M.plan(from, to, told)
 		local note = page.note
 		for _, link in ipairs(page.links) do
 			local block, to_ = link.block, link.to
-			if to_.is == "address" then continue end
+			if to_.discriminator == "address" then continue end
 			local number = block and number_of(page.document.blocks, block)
 			if not block or not number then
-				if to_.is == "note" or to_.is == "file" then lose(note.title, "a link", "it's in the property " .. (link.property_name or "") .. ", where it would only be text", nil) else continue end
+				if to_.discriminator == "note" or to_.discriminator == "file" then lose(note.title, "a link", "it's in the property " .. (link.property_name or "") .. ", where it would only be text", nil) else continue end
 				continue
 			end
 			for _, mark in ipairs(block.marks) do
-				local is_one = mark.is == "link" or mark.is == "picture" or mark.is == "embedded"
+				local is_one = mark.discriminator == "link" or mark.discriminator == "picture" or mark.discriminator == "embedded"
 				if is_one and mark.from_byte == link.from_byte and mark.to_byte == link.to_byte then without[mark] = true end
 			end
 			links[#links + 1] = { number = number, from_byte = link.from_byte, to_byte = link.to_byte, is_embedded = link.is_embedded, to = to_, spot = nil }
 		end
 		local board = page.board
-		local own = { page = page, links = links, is_out = false, new = { is = "new note", title = note.title, day = nil, blocks = board and {} or copied(page.document.blocks, without), properties = {}, board = board, links = {} } } --: is(own, Moving)
+		local own = { page = page, links = links, is_out = false, new = { discriminator = "new note", title = note.title, day = nil, blocks = board and {} or copied(page.document.blocks, without), properties = {}, board = board, links = {} } } --: is(own, Moving)
 		if note.day and to.note_of_day then own.new.day, own.new.title = note.day, nil end
 		if board then own.links = {} end
 		all[#all + 1] = own
@@ -363,10 +363,10 @@ function M.plan(from, to, told)
 			local link = own.links[at]
 			if not link then return next_() end
 			local target = link.to
-			if target.is ~= "note" then return go_on() end
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if target.discriminator ~= "note" then return go_on() end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			steps.set_current_operation(target.open(function(spot)
-				if spot.is == "done" then link.spot = spot.value elseif spot.is == "failed" then link.spot = nil else return pass(spot) end
+				if spot.discriminator == "done" then link.spot = spot.value elseif spot.discriminator == "failed" then link.spot = nil else return pass(spot) end
 				go_on()
 			end))
 		end
@@ -375,19 +375,19 @@ function M.plan(from, to, told)
 
 	steps.set_current_operation(results.list_all(function(hear) return from.find_items({}, hear) end, function(listed)
 		--: is(listed, results.Result(List(Note)))
-		if listed.is ~= "done" then return told(listed) end
+		if listed.discriminator ~= "done" then return told(listed) end
 		local at = 0
 		local function go_on()
 			--: returns()
 			at = at + 1
 			local note = listed.value[at]
 			if not note then return fit_all(1) end
-			if steps.is_stopped() then return told({ is = "stopped" }) end
+			if steps.is_stopped() then return told({ discriminator = "stopped" }) end
 			steps.report_progress({ completed_count = at - 1, total = #listed.value, unit = "pages" })
 			steps.set_current_operation(note.read(function(page)
-				if page.is == "done" then take(page.value, go_on)
+				if page.discriminator == "done" then take(page.value, go_on)
 				-- It was removed meanwhile.
-				elseif page.is == "failed" then go_on()
+				elseif page.discriminator == "failed" then go_on()
 				else told(page) end
 			end))
 		end

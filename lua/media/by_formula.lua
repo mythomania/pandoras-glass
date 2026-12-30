@@ -15,27 +15,27 @@ local M = {}
 local function color_of(picture, channel)
 	--: is(picture, Number); is(channel, formulas.Channel)
 	--: returns(Formula)
-	return { is = "color of", picture = picture, channel = channel }
+	return { discriminator = "color of", picture = picture, channel = channel }
 end
 local function sum(list)
 	--: is(list, List(Formula))
 	--: returns(Formula)
-	return { is = "sum", of = list }
+	return { discriminator = "sum", of = list }
 end
 local function product(list)
 	--: is(list, List(Formula))
 	--: returns(Formula)
-	return { is = "product", of = list }
+	return { discriminator = "product", of = list }
 end
 local function without(formula)
 	--: is(formula, Formula)
 	--: returns(Formula)
-	return { is = "difference", a = 1, b = formula }
+	return { discriminator = "difference", a = 1, b = formula }
 end
 local function at_most_1(formula)
 	--: is(formula, Formula)
 	--: returns(Formula)
-	return { is = "least", of = { formula, 1 } }
+	return { discriminator = "least", of = { formula, 1 } }
 end
 
 -- of: the number of a channel, times opacity; opacity itself has only itself.
@@ -48,9 +48,9 @@ local function all_channels(step, list, of)
 	local function one(channel)
 		--: is(channel, formulas.Channel)
 		--: returns(Formula)
-		return { is = "quotient", a = at_most_1(of(channel)), b = opacity }
+		return { discriminator = "quotient", a = at_most_1(of(channel)), b = opacity }
 	end
-	return { is = "calculated", frame = step.frame, images = list, px_per_unit = 1, red = one("red"), green = one("green"), blue = one("blue"), opacity = opacity, mixing = step.mixing }
+	return { discriminator = "calculated", frame = step.frame, images = list, px_per_unit = 1, red = one("red"), green = one("green"), blue = one("blue"), opacity = opacity, mixing = step.mixing }
 end
 
 function M.mixed(step)
@@ -67,7 +67,7 @@ function M.mixed(step)
 			local value = color_of(3, channel)
 			if step.mixing == "sRGB" then return value end
 			-- The mask is meant in numbers of sRGB, whatever the pictures are mixed in.
-			return { is = "if less", a = value, b = 0.0031308, then_ = product({ value, 12.92 }), otherwise = sum({ product({ 1.055, { is = "power", base = value, exponent = 1 / 2.4 } }), -0.055 }) }
+			return { discriminator = "if less", a = value, b = 0.0031308, then_ = product({ value, 12.92 }), otherwise = sum({ product({ 1.055, { discriminator = "power", base = value, exponent = 1 / 2.4 } }), -0.055 }) }
 		end
 		share = product({ share, color_of(3, "opacity"), sum({ product({ 0.2126, stored("red") }), product({ 0.7152, stored("green") }), product({ 0.0722, stored("blue") }) }) })
 	end
@@ -88,7 +88,7 @@ function M.laid(step)
 		if channel then below, above = product({ below, color_of(1, channel) }), product({ above, color_of(2, channel) }) end
 		if blend == "normal" then return sum({ above, product({ below, without(opacity_above) }) })
 		elseif blend == "add" then return sum({ above, below })
-		elseif blend == "screen" or not channel then return { is = "difference", a = sum({ above, below }), b = product({ above, below }) }
+		elseif blend == "screen" or not channel then return { discriminator = "difference", a = sum({ above, below }), b = product({ above, below }) }
 		else return sum({ product({ above, below }), product({ above, without(opacity_below) }), product({ below, without(opacity_above) }) }) end
 	end)
 end

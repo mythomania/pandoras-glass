@@ -4,39 +4,39 @@ local results = require("results")
 local watching = require("watching")
 
 --: Place = OneOf("About.title", "Action.result", "Choice.description", "Choice.text", "Delegates.task", "Notice.text", "OtherDoing.given", "Part.new_text", "Part.old_text", "Question.text", "Request.refuse", "Request.why", "Runs.command", "Talk.send_text", "Text.text", "Thought.text", "Unknown.text", "Writing.piece", "Written.content")
---: Written = { is = "written", path = String, content = watching.Content }
+--: Written = { discriminator = "written", path = String, content = watching.Content }
 --: Part = { old_text = watching.Content, new_text = watching.Content }
---: FileEdited = { is = "edited", path = String, parts = List(Part) }
+--: FileEdited = { discriminator = "edited", path = String, parts = List(Part) }
 --: FileChange = OneOf(Written, FileEdited, session.FileRemoved, session.FileMoved)
---: Runs = { is = "runs", command = watching.Content, directory = Optional(String) }
---: Changes = { is = "changes", files = List(FileChange) }
---: Delegates = { is = "delegates", task = watching.Content, session = Optional(Session) }
---: OtherDoing = { is = "other", name = String, given = watching.Content }
+--: Runs = { discriminator = "runs", command = watching.Content, directory = Optional(String) }
+--: Changes = { discriminator = "changes", files = List(FileChange) }
+--: Delegates = { discriminator = "delegates", task = watching.Content, session = Optional(Session) }
+--: OtherDoing = { discriminator = "other", name = String, given = watching.Content }
 --: Doing = OneOf(Runs, Changes, Delegates, OtherDoing)
---: Text = { is = "text", by = session.Speaker, text = watching.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Thought = { is = "thought", text = watching.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Action = { is = "action", does = Doing, how = session.How, result = Optional(watching.Content), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Notice = { is = "notice", text = watching.Content, is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
---: Unknown = { is = "unknown", called = String, text = watching.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Text = { discriminator = "text", by = session.Speaker, text = watching.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Thought = { discriminator = "thought", text = watching.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Action = { discriminator = "action", does = Doing, how = session.How, result = Optional(watching.Content), at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Notice = { discriminator = "notice", text = watching.Content, is_trouble = Boolean, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
+--: Unknown = { discriminator = "unknown", called = String, text = watching.Content, at_unix_seconds = Optional(Number), can_go_on_from = Boolean, is_same_as = Function({ session.Entry }, { Boolean }) }
 --: Entry = OneOf(Text, Thought, Action, Notice, Unknown)
 --: Choice = { text = watching.Content, description = watching.Content }
 --: Question = { text = watching.Content, choices = List(Choice), can_choose_several = Boolean }
 --: Chosen = {  }
---: WaitForPermission = { is = "permission", does = Doing }
---: WaitForAnswer = { is = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.ResultCallback(results.NoValue) }, { results.Operation })), decline_to_answer = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
+--: WaitForPermission = { discriminator = "permission", does = Doing }
+--: WaitForAnswer = { discriminator = "question", questions = List(Question), answer = Optional(Function({ List(List(session.Chosen)), results.ResultCallback(results.NoValue) }, { results.Operation })), decline_to_answer = Optional(Function({ results.ResultCallback(results.NoValue) }, { results.Operation })) }
 --: Wait = OneOf(WaitForPermission, WaitForAnswer)
---: Waiting = { is = "waiting", waits_for = List(Wait) }
+--: Waiting = { discriminator = "waiting", waits_for = List(Wait) }
 --: State = OneOf(session.Idle, session.Working, Waiting, session.Ended)
---: Added = { is = "added", entry = Entry }
---: EntryChanged = { is = "changed", entry = Entry }
---: Writing = { is = "writing", is_thought = Boolean, piece = watching.Content }
---: StateChanged = { is = "state", state = State }
+--: Added = { discriminator = "added", entry = Entry }
+--: EntryChanged = { discriminator = "changed", entry = Entry }
+--: Writing = { discriminator = "writing", is_thought = Boolean, piece = watching.Content }
+--: StateChanged = { discriminator = "state", state = State }
 --: Happening = OneOf(Added, EntryChanged, Writing, StateChanged)
 --: About = { program_name = String, title = Optional(watching.Content), directory = Optional(String), model_name = Optional(String), started_at_unix_seconds = Optional(Number), changed_at_unix_seconds = Optional(Number) }
 --: Session = { key = String, about = About, list_entries = Function({ results.ResultCallback(results.ListPage(session.Entry)) }, { results.Operation }), find_usage = Optional(Function({ results.ResultCallback(session.Usage) }, { results.Operation })), follow = Optional(Function({ results.Follower(session.Happening) }, { results.Operation })), talk = Optional(session.Talk) }
 --: Request = { does = Doing, why = Optional(watching.Content), who_asks = Optional(String), is_same_as = Function({ session.Request }, { Boolean }), hears_reason = Boolean, ways_to_allow = List(session.WayToAllow), refuse = Function({ results.Content(String), results.ResultCallback(results.NoValue) }, { results.Operation }) }
---: Asked = { is = "asked", request = Request }
---: Settled = { is = "settled", request = Request }
+--: Asked = { discriminator = "asked", request = Request }
+--: Settled = { discriminator = "settled", request = Request }
 --: Asking = OneOf(Asked, Settled)
 --: Started = { session = Session, permissions = session.Permissions }
 --: WaitForAnswer_answer = { does = "session.WaitForAnswer.answer", on = WaitForAnswer, given = List(List(Chosen)), result = Optional(results.Result(results.NoValue)) }
@@ -98,7 +98,7 @@ function kinds.Written(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Written)
 		--: returns(Written)
-		local own = { is = "written", path = value.path, content = watching.content(keeps(watcher, "Written.content")).create_observed_value(value.content) } --: is(own, Written)
+		local own = { discriminator = "written", path = value.path, content = watching.content(keeps(watcher, "Written.content")).create_observed_value(value.content) } --: is(own, Written)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -132,7 +132,7 @@ function kinds.FileEdited(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.FileEdited)
 		--: returns(FileEdited)
-		local own = { is = "edited", path = value.path, parts = watching.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, FileEdited)
+		local own = { discriminator = "edited", path = value.path, parts = watching.list(kinds.Part(watcher)).create_observed_value(value.parts) } --: is(own, FileEdited)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -171,9 +171,9 @@ function kinds.FileChange(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.FileChange)
 		--: returns(FileChange)
-		if value.is == "written" then return kinds.Written(watcher).create_observed_value(value)
-		elseif value.is == "edited" then return kinds.FileEdited(watcher).create_observed_value(value)
-		elseif value.is == "removed" then return kinds.FileRemoved(watcher).create_observed_value(value)
+		if value.discriminator == "written" then return kinds.Written(watcher).create_observed_value(value)
+		elseif value.discriminator == "edited" then return kinds.FileEdited(watcher).create_observed_value(value)
+		elseif value.discriminator == "removed" then return kinds.FileRemoved(watcher).create_observed_value(value)
 		else return kinds.FileMoved(watcher).create_observed_value(value) end
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -181,9 +181,9 @@ end
 function texts.FileChange(value)
 	--: is(value, FileChange)
 	--: returns(String)
-		if value.is == "written" then return texts.Written(value)
-		elseif value.is == "edited" then return texts.FileEdited(value)
-		elseif value.is == "removed" then return texts.FileRemoved(value)
+		if value.discriminator == "written" then return texts.Written(value)
+		elseif value.discriminator == "edited" then return texts.FileEdited(value)
+		elseif value.discriminator == "removed" then return texts.FileRemoved(value)
 		else return texts.FileMoved(value) end
 end
 
@@ -193,7 +193,7 @@ function kinds.Runs(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Runs)
 		--: returns(Runs)
-		local own = { is = "runs", command = watching.content(keeps(watcher, "Runs.command")).create_observed_value(value.command), directory = value.directory } --: is(own, Runs)
+		local own = { discriminator = "runs", command = watching.content(keeps(watcher, "Runs.command")).create_observed_value(value.command), directory = value.directory } --: is(own, Runs)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -210,7 +210,7 @@ function kinds.Changes(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Changes)
 		--: returns(Changes)
-		local own = { is = "changes", files = watching.list(kinds.FileChange(watcher)).create_observed_value(value.files) } --: is(own, Changes)
+		local own = { discriminator = "changes", files = watching.list(kinds.FileChange(watcher)).create_observed_value(value.files) } --: is(own, Changes)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -227,19 +227,19 @@ function kinds.Delegates(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Delegates)
 		--: returns(Delegates)
-		local own = { is = "delegates", task = watching.content(keeps(watcher, "Delegates.task")).create_observed_value(value.task), session = watching.optional(kinds.Session(watcher)).create_observed_value(value.session) } --: is(own, Delegates)
+		local own = { discriminator = "delegates", task = watching.content(keeps(watcher, "Delegates.task")).create_observed_value(value.task), session = watching.optional(kinds.Session(watcher)).create_observed_value(value.session) } --: is(own, Delegates)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Delegates)
 		--: returns(session.Delegates)
-		return { is = "delegates", task = value.task, session = watching.optional(kinds.Session(watcher)).unwrap(value.session) }
+		return { discriminator = "delegates", task = value.task, session = watching.optional(kinds.Session(watcher)).unwrap(value.session) }
 	end
 	local function wrap(value)
 		--: is(value, session.Delegates)
 		--: returns(session.Delegates)
 		return {
-			is = "delegates",
+			discriminator = "delegates",
 			task = value.task,
 			session = watching.optional(kinds.Session(watcher)).wrap(value.session),
 		}
@@ -264,7 +264,7 @@ function kinds.OtherDoing(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.OtherDoing)
 		--: returns(OtherDoing)
-		local own = { is = "other", name = value.name, given = watching.content(keeps(watcher, "OtherDoing.given")).create_observed_value(value.given) } --: is(own, OtherDoing)
+		local own = { discriminator = "other", name = value.name, given = watching.content(keeps(watcher, "OtherDoing.given")).create_observed_value(value.given) } --: is(own, OtherDoing)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -281,25 +281,25 @@ function kinds.Doing(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Doing)
 		--: returns(Doing)
-		if value.is == "runs" then return kinds.Runs(watcher).create_observed_value(value)
-		elseif value.is == "changes" then return kinds.Changes(watcher).create_observed_value(value)
-		elseif value.is == "delegates" then return kinds.Delegates(watcher).create_observed_value(value)
+		if value.discriminator == "runs" then return kinds.Runs(watcher).create_observed_value(value)
+		elseif value.discriminator == "changes" then return kinds.Changes(watcher).create_observed_value(value)
+		elseif value.discriminator == "delegates" then return kinds.Delegates(watcher).create_observed_value(value)
 		else return kinds.OtherDoing(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Doing)
 		--: returns(session.Doing)
-		if value.is == "runs" then return kinds.Runs(watcher).unwrap(value)
-		elseif value.is == "changes" then return kinds.Changes(watcher).unwrap(value)
-		elseif value.is == "delegates" then return kinds.Delegates(watcher).unwrap(value)
+		if value.discriminator == "runs" then return kinds.Runs(watcher).unwrap(value)
+		elseif value.discriminator == "changes" then return kinds.Changes(watcher).unwrap(value)
+		elseif value.discriminator == "delegates" then return kinds.Delegates(watcher).unwrap(value)
 		else return kinds.OtherDoing(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Doing)
 		--: returns(session.Doing)
-		if value.is == "runs" then return kinds.Runs(watcher).wrap(value)
-		elseif value.is == "changes" then return kinds.Changes(watcher).wrap(value)
-		elseif value.is == "delegates" then return kinds.Delegates(watcher).wrap(value)
+		if value.discriminator == "runs" then return kinds.Runs(watcher).wrap(value)
+		elseif value.discriminator == "changes" then return kinds.Changes(watcher).wrap(value)
+		elseif value.discriminator == "delegates" then return kinds.Delegates(watcher).wrap(value)
 		else return kinds.OtherDoing(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -307,18 +307,18 @@ end
 function texts.Doing(value)
 	--: is(value, Doing)
 	--: returns(String)
-		if value.is == "runs" then return texts.Runs(value)
-		elseif value.is == "changes" then return texts.Changes(value)
-		elseif value.is == "delegates" then return texts.Delegates(value)
+		if value.discriminator == "runs" then return texts.Runs(value)
+		elseif value.discriminator == "changes" then return texts.Changes(value)
+		elseif value.discriminator == "delegates" then return texts.Delegates(value)
 		else return texts.OtherDoing(value) end
 end
 function walks.Doing(value, visitor)
 	--: is(value, Doing)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "runs" then return
-		elseif value.is == "changes" then return
-		elseif value.is == "delegates" then walks.Delegates(value, visitor)
+		if value.discriminator == "runs" then return
+		elseif value.discriminator == "changes" then return
+		elseif value.discriminator == "delegates" then walks.Delegates(value, visitor)
 		else return end
 end
 
@@ -350,7 +350,7 @@ function kinds.Text(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Text)
 		--: returns(Text)
-		local own = { is = "text", by = value.by, text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Text)
+		local own = { discriminator = "text", by = value.by, text = watching.content(keeps(watcher, "Text.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Text)
 		if keeps(watcher, "Text.text") then Text_whole[own] = value end
 		return own
 	end
@@ -365,7 +365,7 @@ function kinds.Text(watcher)
 		local kept = {} --: is(kept, List(session.Text))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "text",
+			discriminator = "text",
 			by = value.by,
 			text = value.text,
 			at_unix_seconds = value.at_unix_seconds,
@@ -397,7 +397,7 @@ function kinds.Thought(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Thought)
 		--: returns(Thought)
-		local own = { is = "thought", text = watching.content(keeps(watcher, "Thought.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Thought)
+		local own = { discriminator = "thought", text = watching.content(keeps(watcher, "Thought.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Thought)
 		if keeps(watcher, "Thought.text") then Thought_whole[own] = value end
 		return own
 	end
@@ -412,7 +412,7 @@ function kinds.Thought(watcher)
 		local kept = {} --: is(kept, List(session.Thought))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "thought",
+			discriminator = "thought",
 			text = value.text,
 			at_unix_seconds = value.at_unix_seconds,
 			can_go_on_from = value.can_go_on_from,
@@ -443,7 +443,7 @@ function kinds.Action(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Action)
 		--: returns(Action)
-		local own = { is = "action", does = kinds.Doing(watcher).create_observed_value(value.does), how = value.how, result = watching.optional(watching.content(keeps(watcher, "Action.result"))).create_observed_value(value.result), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Action)
+		local own = { discriminator = "action", does = kinds.Doing(watcher).create_observed_value(value.does), how = value.how, result = watching.optional(watching.content(keeps(watcher, "Action.result"))).create_observed_value(value.result), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Action)
 		if keeps(watcher, "About.title") and keeps(watcher, "Action.result") and keeps(watcher, "Delegates.task") and keeps(watcher, "OtherDoing.given") and keeps(watcher, "Part.new_text") and keeps(watcher, "Part.old_text") and keeps(watcher, "Runs.command") and keeps(watcher, "Written.content") then Action_whole[own] = value end
 		return own
 	end
@@ -458,7 +458,7 @@ function kinds.Action(watcher)
 		local kept = {} --: is(kept, List(session.Action))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "action",
+			discriminator = "action",
 			does = kinds.Doing(watcher).wrap(value.does),
 			how = value.how,
 			result = value.result,
@@ -492,7 +492,7 @@ function kinds.Notice(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Notice)
 		--: returns(Notice)
-		local own = { is = "notice", text = watching.content(keeps(watcher, "Notice.text")).create_observed_value(value.text), is_trouble = value.is_trouble, at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Notice)
+		local own = { discriminator = "notice", text = watching.content(keeps(watcher, "Notice.text")).create_observed_value(value.text), is_trouble = value.is_trouble, at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Notice)
 		if keeps(watcher, "Notice.text") then Notice_whole[own] = value end
 		return own
 	end
@@ -507,7 +507,7 @@ function kinds.Notice(watcher)
 		local kept = {} --: is(kept, List(session.Notice))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "notice",
+			discriminator = "notice",
 			text = value.text,
 			is_trouble = value.is_trouble,
 			at_unix_seconds = value.at_unix_seconds,
@@ -539,7 +539,7 @@ function kinds.Unknown(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Unknown)
 		--: returns(Unknown)
-		local own = { is = "unknown", called = value.called, text = watching.content(keeps(watcher, "Unknown.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Unknown)
+		local own = { discriminator = "unknown", called = value.called, text = watching.content(keeps(watcher, "Unknown.text")).create_observed_value(value.text), at_unix_seconds = value.at_unix_seconds, can_go_on_from = value.can_go_on_from, is_same_as = value.is_same_as } --: is(own, Unknown)
 		if keeps(watcher, "Unknown.text") then Unknown_whole[own] = value end
 		return own
 	end
@@ -554,7 +554,7 @@ function kinds.Unknown(watcher)
 		local kept = {} --: is(kept, List(session.Unknown))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "unknown",
+			discriminator = "unknown",
 			called = value.called,
 			text = value.text,
 			at_unix_seconds = value.at_unix_seconds,
@@ -586,28 +586,28 @@ function kinds.Entry(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Entry)
 		--: returns(Entry)
-		if value.is == "text" then return kinds.Text(watcher).create_observed_value(value)
-		elseif value.is == "thought" then return kinds.Thought(watcher).create_observed_value(value)
-		elseif value.is == "action" then return kinds.Action(watcher).create_observed_value(value)
-		elseif value.is == "notice" then return kinds.Notice(watcher).create_observed_value(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).create_observed_value(value)
+		elseif value.discriminator == "thought" then return kinds.Thought(watcher).create_observed_value(value)
+		elseif value.discriminator == "action" then return kinds.Action(watcher).create_observed_value(value)
+		elseif value.discriminator == "notice" then return kinds.Notice(watcher).create_observed_value(value)
 		else return kinds.Unknown(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Entry)
 		--: returns(session.Entry)
-		if value.is == "text" then return kinds.Text(watcher).unwrap(value)
-		elseif value.is == "thought" then return kinds.Thought(watcher).unwrap(value)
-		elseif value.is == "action" then return kinds.Action(watcher).unwrap(value)
-		elseif value.is == "notice" then return kinds.Notice(watcher).unwrap(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).unwrap(value)
+		elseif value.discriminator == "thought" then return kinds.Thought(watcher).unwrap(value)
+		elseif value.discriminator == "action" then return kinds.Action(watcher).unwrap(value)
+		elseif value.discriminator == "notice" then return kinds.Notice(watcher).unwrap(value)
 		else return kinds.Unknown(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Entry)
 		--: returns(session.Entry)
-		if value.is == "text" then return kinds.Text(watcher).wrap(value)
-		elseif value.is == "thought" then return kinds.Thought(watcher).wrap(value)
-		elseif value.is == "action" then return kinds.Action(watcher).wrap(value)
-		elseif value.is == "notice" then return kinds.Notice(watcher).wrap(value)
+		if value.discriminator == "text" then return kinds.Text(watcher).wrap(value)
+		elseif value.discriminator == "thought" then return kinds.Thought(watcher).wrap(value)
+		elseif value.discriminator == "action" then return kinds.Action(watcher).wrap(value)
+		elseif value.discriminator == "notice" then return kinds.Notice(watcher).wrap(value)
 		else return kinds.Unknown(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -615,20 +615,20 @@ end
 function texts.Entry(value)
 	--: is(value, Entry)
 	--: returns(String)
-		if value.is == "text" then return texts.Text(value)
-		elseif value.is == "thought" then return texts.Thought(value)
-		elseif value.is == "action" then return texts.Action(value)
-		elseif value.is == "notice" then return texts.Notice(value)
+		if value.discriminator == "text" then return texts.Text(value)
+		elseif value.discriminator == "thought" then return texts.Thought(value)
+		elseif value.discriminator == "action" then return texts.Action(value)
+		elseif value.discriminator == "notice" then return texts.Notice(value)
 		else return texts.Unknown(value) end
 end
 function walks.Entry(value, visitor)
 	--: is(value, Entry)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "text" then walks.Text(value, visitor)
-		elseif value.is == "thought" then walks.Thought(value, visitor)
-		elseif value.is == "action" then walks.Action(value, visitor)
-		elseif value.is == "notice" then walks.Notice(value, visitor)
+		if value.discriminator == "text" then walks.Text(value, visitor)
+		elseif value.discriminator == "thought" then walks.Thought(value, visitor)
+		elseif value.discriminator == "action" then walks.Action(value, visitor)
+		elseif value.discriminator == "notice" then walks.Notice(value, visitor)
 		else walks.Unknown(value, visitor) end
 end
 
@@ -689,19 +689,19 @@ function kinds.WaitForPermission(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.WaitForPermission)
 		--: returns(WaitForPermission)
-		local own = { is = "permission", does = kinds.Doing(watcher).create_observed_value(value.does) } --: is(own, WaitForPermission)
+		local own = { discriminator = "permission", does = kinds.Doing(watcher).create_observed_value(value.does) } --: is(own, WaitForPermission)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.WaitForPermission)
 		--: returns(session.WaitForPermission)
-		return { is = "permission", does = kinds.Doing(watcher).unwrap(value.does) }
+		return { discriminator = "permission", does = kinds.Doing(watcher).unwrap(value.does) }
 	end
 	local function wrap(value)
 		--: is(value, session.WaitForPermission)
 		--: returns(session.WaitForPermission)
 		return {
-			is = "permission",
+			discriminator = "permission",
 			does = kinds.Doing(watcher).wrap(value.does),
 		}
 	end
@@ -725,7 +725,7 @@ function kinds.WaitForAnswer(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.WaitForAnswer)
 		--: returns(WaitForAnswer)
-		local own = { is = "question", questions = watching.list(kinds.Question(watcher)).create_observed_value(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
+		local own = { discriminator = "question", questions = watching.list(kinds.Question(watcher)).create_observed_value(value.questions), answer = value.answer, decline_to_answer = value.decline_to_answer } --: is(own, WaitForAnswer)
 		if keeps(watcher, "Choice.description") and keeps(watcher, "Choice.text") and keeps(watcher, "Question.text") then WaitForAnswer_whole[own] = value end
 		return own
 	end
@@ -742,7 +742,7 @@ function kinds.WaitForAnswer(watcher)
 		local kept = {} --: is(kept, List(session.WaitForAnswer))
 		local function on() return create_observed_value(kept[1] or value) end
 		local wrapped = {
-			is = "question",
+			discriminator = "question",
 			questions = value.questions,
 			answer = own_answer and function(given, told)
 			local given_noted = watching.list(watching.list(kinds.Chosen(watcher))).create_observed_value(given)
@@ -781,19 +781,19 @@ function kinds.Wait(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Wait)
 		--: returns(Wait)
-		if value.is == "permission" then return kinds.WaitForPermission(watcher).create_observed_value(value)
+		if value.discriminator == "permission" then return kinds.WaitForPermission(watcher).create_observed_value(value)
 		else return kinds.WaitForAnswer(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Wait)
 		--: returns(session.Wait)
-		if value.is == "permission" then return kinds.WaitForPermission(watcher).unwrap(value)
+		if value.discriminator == "permission" then return kinds.WaitForPermission(watcher).unwrap(value)
 		else return kinds.WaitForAnswer(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Wait)
 		--: returns(session.Wait)
-		if value.is == "permission" then return kinds.WaitForPermission(watcher).wrap(value)
+		if value.discriminator == "permission" then return kinds.WaitForPermission(watcher).wrap(value)
 		else return kinds.WaitForAnswer(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -801,14 +801,14 @@ end
 function texts.Wait(value)
 	--: is(value, Wait)
 	--: returns(String)
-		if value.is == "permission" then return texts.WaitForPermission(value)
+		if value.discriminator == "permission" then return texts.WaitForPermission(value)
 		else return texts.WaitForAnswer(value) end
 end
 function walks.Wait(value, visitor)
 	--: is(value, Wait)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "permission" then walks.WaitForPermission(value, visitor)
+		if value.discriminator == "permission" then walks.WaitForPermission(value, visitor)
 		else walks.WaitForAnswer(value, visitor) end
 end
 
@@ -840,19 +840,19 @@ function kinds.Waiting(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Waiting)
 		--: returns(Waiting)
-		local own = { is = "waiting", waits_for = watching.list(kinds.Wait(watcher)).create_observed_value(value.waits_for) } --: is(own, Waiting)
+		local own = { discriminator = "waiting", waits_for = watching.list(kinds.Wait(watcher)).create_observed_value(value.waits_for) } --: is(own, Waiting)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Waiting)
 		--: returns(session.Waiting)
-		return { is = "waiting", waits_for = watching.list(kinds.Wait(watcher)).unwrap(value.waits_for) }
+		return { discriminator = "waiting", waits_for = watching.list(kinds.Wait(watcher)).unwrap(value.waits_for) }
 	end
 	local function wrap(value)
 		--: is(value, session.Waiting)
 		--: returns(session.Waiting)
 		return {
-			is = "waiting",
+			discriminator = "waiting",
 			waits_for = watching.list(kinds.Wait(watcher)).wrap(value.waits_for),
 		}
 	end
@@ -887,25 +887,25 @@ function kinds.State(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.State)
 		--: returns(State)
-		if value.is == "idle" then return kinds.Idle(watcher).create_observed_value(value)
-		elseif value.is == "working" then return kinds.Working(watcher).create_observed_value(value)
-		elseif value.is == "waiting" then return kinds.Waiting(watcher).create_observed_value(value)
+		if value.discriminator == "idle" then return kinds.Idle(watcher).create_observed_value(value)
+		elseif value.discriminator == "working" then return kinds.Working(watcher).create_observed_value(value)
+		elseif value.discriminator == "waiting" then return kinds.Waiting(watcher).create_observed_value(value)
 		else return kinds.Ended(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.State)
 		--: returns(session.State)
-		if value.is == "idle" then return kinds.Idle(watcher).unwrap(value)
-		elseif value.is == "working" then return kinds.Working(watcher).unwrap(value)
-		elseif value.is == "waiting" then return kinds.Waiting(watcher).unwrap(value)
+		if value.discriminator == "idle" then return kinds.Idle(watcher).unwrap(value)
+		elseif value.discriminator == "working" then return kinds.Working(watcher).unwrap(value)
+		elseif value.discriminator == "waiting" then return kinds.Waiting(watcher).unwrap(value)
 		else return kinds.Ended(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.State)
 		--: returns(session.State)
-		if value.is == "idle" then return kinds.Idle(watcher).wrap(value)
-		elseif value.is == "working" then return kinds.Working(watcher).wrap(value)
-		elseif value.is == "waiting" then return kinds.Waiting(watcher).wrap(value)
+		if value.discriminator == "idle" then return kinds.Idle(watcher).wrap(value)
+		elseif value.discriminator == "working" then return kinds.Working(watcher).wrap(value)
+		elseif value.discriminator == "waiting" then return kinds.Waiting(watcher).wrap(value)
 		else return kinds.Ended(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -913,18 +913,18 @@ end
 function texts.State(value)
 	--: is(value, State)
 	--: returns(String)
-		if value.is == "idle" then return texts.Idle(value)
-		elseif value.is == "working" then return texts.Working(value)
-		elseif value.is == "waiting" then return texts.Waiting(value)
+		if value.discriminator == "idle" then return texts.Idle(value)
+		elseif value.discriminator == "working" then return texts.Working(value)
+		elseif value.discriminator == "waiting" then return texts.Waiting(value)
 		else return texts.Ended(value) end
 end
 function walks.State(value, visitor)
 	--: is(value, State)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "idle" then return
-		elseif value.is == "working" then return
-		elseif value.is == "waiting" then walks.Waiting(value, visitor)
+		if value.discriminator == "idle" then return
+		elseif value.discriminator == "working" then return
+		elseif value.discriminator == "waiting" then walks.Waiting(value, visitor)
 		else return end
 end
 
@@ -934,19 +934,19 @@ function kinds.Added(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Added)
 		--: returns(Added)
-		local own = { is = "added", entry = kinds.Entry(watcher).create_observed_value(value.entry) } --: is(own, Added)
+		local own = { discriminator = "added", entry = kinds.Entry(watcher).create_observed_value(value.entry) } --: is(own, Added)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Added)
 		--: returns(session.Added)
-		return { is = "added", entry = kinds.Entry(watcher).unwrap(value.entry) }
+		return { discriminator = "added", entry = kinds.Entry(watcher).unwrap(value.entry) }
 	end
 	local function wrap(value)
 		--: is(value, session.Added)
 		--: returns(session.Added)
 		return {
-			is = "added",
+			discriminator = "added",
 			entry = kinds.Entry(watcher).wrap(value.entry),
 		}
 	end
@@ -970,19 +970,19 @@ function kinds.EntryChanged(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.EntryChanged)
 		--: returns(EntryChanged)
-		local own = { is = "changed", entry = kinds.Entry(watcher).create_observed_value(value.entry) } --: is(own, EntryChanged)
+		local own = { discriminator = "changed", entry = kinds.Entry(watcher).create_observed_value(value.entry) } --: is(own, EntryChanged)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.EntryChanged)
 		--: returns(session.EntryChanged)
-		return { is = "changed", entry = kinds.Entry(watcher).unwrap(value.entry) }
+		return { discriminator = "changed", entry = kinds.Entry(watcher).unwrap(value.entry) }
 	end
 	local function wrap(value)
 		--: is(value, session.EntryChanged)
 		--: returns(session.EntryChanged)
 		return {
-			is = "changed",
+			discriminator = "changed",
 			entry = kinds.Entry(watcher).wrap(value.entry),
 		}
 	end
@@ -1006,7 +1006,7 @@ function kinds.Writing(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Writing)
 		--: returns(Writing)
-		local own = { is = "writing", is_thought = value.is_thought, piece = watching.content(keeps(watcher, "Writing.piece")).create_observed_value(value.piece) } --: is(own, Writing)
+		local own = { discriminator = "writing", is_thought = value.is_thought, piece = watching.content(keeps(watcher, "Writing.piece")).create_observed_value(value.piece) } --: is(own, Writing)
 		return own
 	end
 	return { wrap = function(value) return value end, unwrap = function(value) return value end, create_observed_value = create_observed_value }
@@ -1023,19 +1023,19 @@ function kinds.StateChanged(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.StateChanged)
 		--: returns(StateChanged)
-		local own = { is = "state", state = kinds.State(watcher).create_observed_value(value.state) } --: is(own, StateChanged)
+		local own = { discriminator = "state", state = kinds.State(watcher).create_observed_value(value.state) } --: is(own, StateChanged)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.StateChanged)
 		--: returns(session.StateChanged)
-		return { is = "state", state = kinds.State(watcher).unwrap(value.state) }
+		return { discriminator = "state", state = kinds.State(watcher).unwrap(value.state) }
 	end
 	local function wrap(value)
 		--: is(value, session.StateChanged)
 		--: returns(session.StateChanged)
 		return {
-			is = "state",
+			discriminator = "state",
 			state = kinds.State(watcher).wrap(value.state),
 		}
 	end
@@ -1059,25 +1059,25 @@ function kinds.Happening(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Happening)
 		--: returns(Happening)
-		if value.is == "added" then return kinds.Added(watcher).create_observed_value(value)
-		elseif value.is == "changed" then return kinds.EntryChanged(watcher).create_observed_value(value)
-		elseif value.is == "writing" then return kinds.Writing(watcher).create_observed_value(value)
+		if value.discriminator == "added" then return kinds.Added(watcher).create_observed_value(value)
+		elseif value.discriminator == "changed" then return kinds.EntryChanged(watcher).create_observed_value(value)
+		elseif value.discriminator == "writing" then return kinds.Writing(watcher).create_observed_value(value)
 		else return kinds.StateChanged(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Happening)
 		--: returns(session.Happening)
-		if value.is == "added" then return kinds.Added(watcher).unwrap(value)
-		elseif value.is == "changed" then return kinds.EntryChanged(watcher).unwrap(value)
-		elseif value.is == "writing" then return kinds.Writing(watcher).unwrap(value)
+		if value.discriminator == "added" then return kinds.Added(watcher).unwrap(value)
+		elseif value.discriminator == "changed" then return kinds.EntryChanged(watcher).unwrap(value)
+		elseif value.discriminator == "writing" then return kinds.Writing(watcher).unwrap(value)
 		else return kinds.StateChanged(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Happening)
 		--: returns(session.Happening)
-		if value.is == "added" then return kinds.Added(watcher).wrap(value)
-		elseif value.is == "changed" then return kinds.EntryChanged(watcher).wrap(value)
-		elseif value.is == "writing" then return kinds.Writing(watcher).wrap(value)
+		if value.discriminator == "added" then return kinds.Added(watcher).wrap(value)
+		elseif value.discriminator == "changed" then return kinds.EntryChanged(watcher).wrap(value)
+		elseif value.discriminator == "writing" then return kinds.Writing(watcher).wrap(value)
 		else return kinds.StateChanged(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -1085,18 +1085,18 @@ end
 function texts.Happening(value)
 	--: is(value, Happening)
 	--: returns(String)
-		if value.is == "added" then return texts.Added(value)
-		elseif value.is == "changed" then return texts.EntryChanged(value)
-		elseif value.is == "writing" then return texts.Writing(value)
+		if value.discriminator == "added" then return texts.Added(value)
+		elseif value.discriminator == "changed" then return texts.EntryChanged(value)
+		elseif value.discriminator == "writing" then return texts.Writing(value)
 		else return texts.StateChanged(value) end
 end
 function walks.Happening(value, visitor)
 	--: is(value, Happening)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "added" then walks.Added(value, visitor)
-		elseif value.is == "changed" then walks.EntryChanged(value, visitor)
-		elseif value.is == "writing" then return
+		if value.discriminator == "added" then walks.Added(value, visitor)
+		elseif value.discriminator == "changed" then walks.EntryChanged(value, visitor)
+		elseif value.discriminator == "writing" then return
 		else walks.StateChanged(value, visitor) end
 end
 
@@ -1345,19 +1345,19 @@ function kinds.Asked(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Asked)
 		--: returns(Asked)
-		local own = { is = "asked", request = kinds.Request(watcher).create_observed_value(value.request) } --: is(own, Asked)
+		local own = { discriminator = "asked", request = kinds.Request(watcher).create_observed_value(value.request) } --: is(own, Asked)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Asked)
 		--: returns(session.Asked)
-		return { is = "asked", request = kinds.Request(watcher).unwrap(value.request) }
+		return { discriminator = "asked", request = kinds.Request(watcher).unwrap(value.request) }
 	end
 	local function wrap(value)
 		--: is(value, session.Asked)
 		--: returns(session.Asked)
 		return {
-			is = "asked",
+			discriminator = "asked",
 			request = kinds.Request(watcher).wrap(value.request),
 		}
 	end
@@ -1381,19 +1381,19 @@ function kinds.Settled(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Settled)
 		--: returns(Settled)
-		local own = { is = "settled", request = kinds.Request(watcher).create_observed_value(value.request) } --: is(own, Settled)
+		local own = { discriminator = "settled", request = kinds.Request(watcher).create_observed_value(value.request) } --: is(own, Settled)
 		return own
 	end
 	local function unwrap(value)
 		--: is(value, session.Settled)
 		--: returns(session.Settled)
-		return { is = "settled", request = kinds.Request(watcher).unwrap(value.request) }
+		return { discriminator = "settled", request = kinds.Request(watcher).unwrap(value.request) }
 	end
 	local function wrap(value)
 		--: is(value, session.Settled)
 		--: returns(session.Settled)
 		return {
-			is = "settled",
+			discriminator = "settled",
 			request = kinds.Request(watcher).wrap(value.request),
 		}
 	end
@@ -1417,19 +1417,19 @@ function kinds.Asking(watcher)
 	local function create_observed_value(value)
 		--: is(value, session.Asking)
 		--: returns(Asking)
-		if value.is == "asked" then return kinds.Asked(watcher).create_observed_value(value)
+		if value.discriminator == "asked" then return kinds.Asked(watcher).create_observed_value(value)
 		else return kinds.Settled(watcher).create_observed_value(value) end
 	end
 	local function unwrap(value)
 		--: is(value, session.Asking)
 		--: returns(session.Asking)
-		if value.is == "asked" then return kinds.Asked(watcher).unwrap(value)
+		if value.discriminator == "asked" then return kinds.Asked(watcher).unwrap(value)
 		else return kinds.Settled(watcher).unwrap(value) end
 	end
 	local function wrap(value)
 		--: is(value, session.Asking)
 		--: returns(session.Asking)
-		if value.is == "asked" then return kinds.Asked(watcher).wrap(value)
+		if value.discriminator == "asked" then return kinds.Asked(watcher).wrap(value)
 		else return kinds.Settled(watcher).wrap(value) end
 	end
 	return { wrap = wrap, unwrap = unwrap, create_observed_value = create_observed_value }
@@ -1437,14 +1437,14 @@ end
 function texts.Asking(value)
 	--: is(value, Asking)
 	--: returns(String)
-		if value.is == "asked" then return texts.Asked(value)
+		if value.discriminator == "asked" then return texts.Asked(value)
 		else return texts.Settled(value) end
 end
 function walks.Asking(value, visitor)
 	--: is(value, Asking)
 	--: is(visitor, Visitor)
 	--: returns()
-		if value.is == "asked" then walks.Asked(value, visitor)
+		if value.discriminator == "asked" then walks.Asked(value, visitor)
 		else walks.Settled(value, visitor) end
 end
 

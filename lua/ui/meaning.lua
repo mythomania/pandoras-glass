@@ -42,7 +42,7 @@ end
 local function is_text(node)
 	--: is(node, tree.Node)
 	--: returns(Boolean)
-	return node.el.kind == "text"
+	return node.el.discriminator == "text"
 end
 
 -- Whether node is an item of a view that has an `is`.
@@ -77,7 +77,7 @@ local function view_of(node)
 	--: is(node, tree.Node)
 	--: returns(Optional(elements.View))
 	local el = node.el
-	if el.kind == "view" and el.is then return el end
+	if el.discriminator == "view" and el.is then return el end
 	return nil
 end
 
@@ -87,9 +87,9 @@ local function is_in(el)
 	--: returns(Optional(controls.ControlProperties))
 	for _ = 1, 10 do
 		if el.is then return el.is end
-		if el.kind == "part" then
+		if el.discriminator == "part" then
 			el = el.make(el.given)
-		elseif el.kind == "group" and #el.children == 1 then
+		elseif el.discriminator == "group" and #el.children == 1 then
 			el = el.children[1] or el
 		else return nil end
 	end
@@ -231,7 +231,7 @@ function Meaning:about(id)
 	local said = node
 	if is_item(node) then said = tree.speaker(node) or node end
 	local el, view = said.el, view_of(said)
-	local is = el.is or { role = "text", name = el.kind == "text" and el.text or nil }
+	local is = el.is or { role = "text", name = el.discriminator == "text" and el.text or nil }
 	--: is(is, controls.ControlProperties)
 	local cells = is.cells
 	if cells then return { is = is, focused = focused, box = box_of(node), many = true, count = (cells.count_rows() or 0) * #(is.columns or {}) } end

@@ -64,7 +64,7 @@ end
 local function field_of(camera)
 	--: is(camera, scenes.Camera)
 	--: returns(Optional(Number), Number)
-	if camera.kind == "perspective" then return camera.vertical_field_of_view, 0 end
+	if camera.discriminator == "perspective" then return camera.vertical_field_of_view, 0 end
 	local half = camera.half_height
 	if half > 0 and half < math.huge then return cameras.FIELD, half end
 	return nil, 0

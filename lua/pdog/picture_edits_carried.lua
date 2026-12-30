@@ -9,7 +9,7 @@ local file_carried = require("files.file_carried")
 local folder_carried = require("folders.folder_carried")
 
 -- Another one if the types are others, so that nothing old is read as something new.
-local VERSION = "6463ca5e"
+local VERSION = "cd3a3635"
 local M = {}
 -- What each thing is that was given out, by its Entry; and in the page, where each came from.
 local PictureEdits_of = weak.create() --: is(PictureEdits_of, weak.WeakTable(carried.Entry, picture_edits.PictureEdits))
