@@ -16,7 +16,7 @@ function CHECKS.brightness(world, own, eq)
 	eq(world.ask(function(told) return light.change_brightness(1.1, told) end).discriminator, "failed")
 	if not light.follow then return end
 	local heard = {}
-	local running = light.follow({ started = function() end, interrupted = error, on_event = function(share) heard[#heard + 1] = share end })
+	local running = light.follow({ on_started = function() end, on_interrupted = error, on_event = function(share) heard[#heard + 1] = share end })
 	world.run(function() return heard[1] end)
 	own.set(40)
 	world.run(function() return math.abs(heard[#heard] - 0.4) < 0.006 end)

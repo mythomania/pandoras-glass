@@ -154,7 +154,7 @@ end
 function CHECKS.tells_what_happens(world, impl, eq)
 	local own = run(world, impl, [[read x; printf '\a'; printf '\033]777;notify;Done;all of it\033\\'; printf '\033]52;c;%s\033\\' "$(printf copied | base64)"; printf '\033]133;D;7\033\\'; echo over; read x]])
 	local heard = {}
-	local following = own.follow({ started = function() end, interrupted = function() end, on_event = function(one) if one.discriminator ~= "seen" then heard[#heard + 1] = one end end })
+	local following = own.follow({ on_started = function() end, on_interrupted = function() end, on_event = function(one) if one.discriminator ~= "seen" then heard[#heard + 1] = one end end })
 	type_text(world, own, "\n")
 	screen_with(world, own, "over")
 	world.run(function() return #heard >= 4 end, function() return "only " .. #heard end)
@@ -213,7 +213,7 @@ end
 
 function CHECKS.lists_names_and_removes(world, impl, eq)
 	local lists = {}
-	local following = impl.terminals.follow_list({ started = function() end, interrupted = function() end, on_event = function(list)
+	local following = impl.terminals.follow_list({ on_started = function() end, on_interrupted = function() end, on_event = function(list)
 		local names = {}
 		for i, one in ipairs(list) do names[i] = one.name end
 		table.sort(names)
@@ -250,7 +250,7 @@ function CHECKS.several_look_at_once(world, impl, eq)
 	local own = run(world, impl, [[for i in 1 2 3; do read x; echo "n$i"; done; read x]])
 	local texts, running = { {}, {} }, {}
 	for i = 1, 2 do
-		running[i] = own.follow({ started = function() end, interrupted = function() end, on_event = function(one) if one.discriminator == "seen" then texts[i] = using.texts(one.screen) end end })
+		running[i] = own.follow({ on_started = function() end, on_interrupted = function() end, on_event = function(one) if one.discriminator == "seen" then texts[i] = using.texts(one.screen) end end })
 	end
 	type_text(world, own, "\n")
 	world.run(function() return table.concat(texts[1]):find("n1") and table.concat(texts[2]):find("n1") end)

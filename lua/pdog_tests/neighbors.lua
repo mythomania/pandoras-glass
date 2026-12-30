@@ -38,10 +38,10 @@ function M.new(support)
 	local dial = require("linux.tcp_client")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms, read_file = function(path) return (support.files.read_file(path)) end, random = random })
 	local world = { tools = tools, c = c, memory = memory, program = require("linux.stdio_stream")({ c = c, memory = memory, socket = sockets, now_ms = processes.now_ms }), sockets = sockets }
 
-	-- What a log has of all that is wrapped with this watcher: the entries of watching.entries, but no content.
+	-- What a log has of all that is wrapped with this watcher: call_observer.CallLogEntry, but no content.
 	world.log = {}
 	local function note(entry) world.log[#world.log + 1] = entry end
-	world.watcher = { began = require("call_observer").entries(tools, note) }
+	world.watcher = { began = require("call_observer").create_call_log_callback(tools, note) }
 	-- All texts in these entries, however deep, for what must not be there.
 	function world.texts_in_log()
 		local found, seen = {}, {}

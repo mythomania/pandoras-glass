@@ -97,7 +97,7 @@ function CHECKS.what_cannot_be_read_is_told(world, own)
 	local found = world.value(function(told) return own.shelf.find_items(property.conditions_from_search_text("whole"), told) end)
 	eq(#found.items, 1)
 	local lost = {}
-	for i, one in ipairs(found.losses) do lost[i] = one.lost_item_description .. ": " .. one.reason end
+	for i, one in ipairs(found.data_losses) do lost[i] = one.lost_item_description .. ": " .. one.reason end
 	eq(table.concat(lost, ", "), own.file_name == "bookmarks.html" and "a bookmark: it has no address" or "line 1: it isn't a valid mark, a property in line 4: it isn't a property")
 	world.value(found.items[1].take_out)
 	assert(own.own.read(own.file_name):find(own.file_name == "bookmarks.html" and "Broken" or "nonsense", 1, true))
@@ -148,8 +148,8 @@ function tests.across_everything()
 	local all = finding.combine_sources(tools, sources)
 	local heard, lost = {}, {}
 	local function hear(part)
-		for _, one in ipairs(part.losses) do lost[#lost + 1] = one.lost_item_description .. ": " .. one.reason end
-		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.discriminator == "found" and one.item or one.result.error_message) end
+		for _, one in ipairs(part.data_losses) do lost[#lost + 1] = one.lost_item_description .. ": " .. one.reason end
+		for _, one in ipairs(part.items) do heard[#heard + 1] = one.source_name .. ": " .. (one.discriminator == "found" and one.item or one.source_error_result.error_message) end
 		return part.list_more
 	end
 	local wanted = property.conditions_from_search_text("red")

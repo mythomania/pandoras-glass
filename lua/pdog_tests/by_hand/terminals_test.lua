@@ -76,7 +76,7 @@ tests.goes_on_after_a_break = with_keeper(function(world, impl, reach)
 	impl.terminals = one.terminals
 	local own = run(world, impl, [=[echo ready; read x; echo "got:$x"; read y]=])
 	local heard, last = {}, nil
-	local following = own.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, interrupted = function() heard[#heard + 1] = "interrupted" end,
+	local following = own.follow({ on_started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, on_interrupted = function() heard[#heard + 1] = "interrupted" end,
 		on_event = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
 	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
 	local result
@@ -99,7 +99,7 @@ tests.says_so_when_what_kept_it_has_ended = with_keeper(function(world, impl, re
 	impl.terminals = one.terminals
 	local own = run(world, impl, [=[echo $PPID; echo ready; read x]=])
 	local last
-	own.follow({ started = function() end, interrupted = function() end, on_event = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
+	own.follow({ on_started = function() end, on_interrupted = function() end, on_event = function(happening) if happening.discriminator == "seen" then last = happening.screen end end })
 	world.run(function() return last and #using.find_text(last, "ready") > 0 end)
 	support.libc.kill(tonumber(using.text_from_row(last.rows[1])), support.libc.SIGKILL)
 	world.run(function() return last.ending end)

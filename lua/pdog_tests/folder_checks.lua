@@ -402,7 +402,7 @@ function CHECKS.hearing_of_changes(world, own, eq)
 	local follow = folder.follow_changes
 	if not follow then return end
 	local heard, is_started = {}, false
-	local running = follow({ started = function() is_started = true end, on_event = function(name) heard[name] = true end, interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.discriminator] = true end })
+	local running = follow({ on_started = function() is_started = true end, on_event = function(name) heard[name] = true end, on_interrupted = function() end, ended = function(trouble) heard["ended: " .. trouble.discriminator] = true end })
 	world.run(function() return is_started end)
 	local file = add(world, folder, "a", "1")
 	world.run(function() return heard.a end)
@@ -439,7 +439,7 @@ function CHECKS.copying(world, own, eq)
 	eq(copied.discriminator, "done", copied.error_message)
 	eq(copied.value.value.file.size_bytes, #content)
 	eq(copied.value.value.file.is_program, copied.value.value.file.set_is_program and true or nil)
-	eq(#copied.value.losses, copied.value.value.file.set_is_program and 0 or 1)
+	eq(#copied.value.data_losses, copied.value.value.file.set_is_program and 0 or 1)
 	eq(read(world, copied.value.value) == content, true)
 	if folder.add_file_in_chunks then eq(progress.completed_count, #content) eq(progress.total, #content) end
 	eq(copy("copy").discriminator, "failed")
@@ -451,11 +451,11 @@ function CHECKS.copying(world, own, eq)
 	for name, leads_to in pairs({ out = "../large", ["far out"] = "/etc" }) do world.value(function(told) return inner.add_link({ name = name, link_target = leads_to }, told) end) end
 	local whole = world.value(function(told) return folders.copy_folder(inner, { folder = folder, name = "whole" }, nil, told) end)
 	if folder.add_link then
-		eq(#whole.losses, 2)
-		for _, loss in ipairs(whole.losses) do eq(loss.lost_item_description:match("out$") and loss.reason, "it points outside of the copied folder") end
+		eq(#whole.data_losses, 2)
+		for _, loss in ipairs(whole.data_losses) do eq(loss.lost_item_description:match("out$") and loss.reason, "it points outside of the copied folder") end
 		eq(names(world, whole.value), "folder deep, link to b")
 	else
-		eq(#whole.losses, 4)
+		eq(#whole.data_losses, 4)
 		eq(names(world, whole.value), "folder deep")
 	end
 	eq(read(world, list(world, list(world, whole.value).deep).b), "2")

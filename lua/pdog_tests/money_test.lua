@@ -47,7 +47,7 @@ end
 
 local function account(world, own)
 	local listed = world.value(own.accounts.list_accounts)
-	eq(#listed.losses, 1)
+	eq(#listed.data_losses, 1)
 	for _, one in ipairs(listed.value) do if one.name == IBAN then return one end end
 	error("the account isn't there", 0)
 end

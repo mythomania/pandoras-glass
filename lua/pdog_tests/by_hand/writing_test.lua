@@ -27,7 +27,7 @@ local function problems_of(world, text)
 			break
 		end
 		local is_time = false
-		world.tools.schedule(function() is_time = true end, world.tools.now_ms() + (told.again_in_ms or 100))
+		world.tools.schedule(function() is_time = true end, world.tools.now_ms() + (told.retry_after_ms or 100))
 		world.run(function() return is_time end)
 	end
 	return assert(problems, "it never said what is wrong")

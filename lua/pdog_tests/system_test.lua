@@ -112,7 +112,7 @@ function T.a_descriptor_that_was_closed_first()
 end
 
 function T.times_in_order()
-	local wakes, times, random = require("scheduled_calls")(), {}, 1
+	local scheduled_calls, times, random = require("scheduled_calls")(), {}, 1
 	local function any(most)
 		random = random * 16807 % 2147483647
 		return random % most + 1
@@ -121,14 +121,14 @@ function T.times_in_order()
 	for i = 1, 50 do list[i] = function() end end
 	for _ = 1, 3000 do
 		local one, time = list[any(50)], any(4) > 1 and any(100) or nil
-		wakes.set(one, time)
+		scheduled_calls.set_time(one, time)
 		times[one] = time
 		local now, first, due = any(100), nil, {}
 		for _, own in pairs(times) do first = math.min(first or own, own) end
-		eq(wakes.first(), first)
-		for _, handler in ipairs(wakes.due(now)) do due[handler] = true end
+		eq(scheduled_calls.get_earliest_time(), first)
+		for _, handler in ipairs(scheduled_calls.list_due_handlers(now)) do due[handler] = true end
 		for _, handler in ipairs(list) do
-			eq(wakes.time_of(handler), times[handler])
+			eq(scheduled_calls.find_time(handler), times[handler])
 			eq(due[handler] == true, times[handler] ~= nil and times[handler] <= now)
 		end
 	end

@@ -533,7 +533,7 @@ function CHECKS.hears_of_changes(world, own, eq)
 	if not book.follow_changes then return end
 	add(world, book, "First", { paragraph("x") })
 	local heard, is_started = {}, false
-	local running = book.follow_changes({ started = function() is_started = true end, interrupted = function(why) error(why) end, on_event = function(one) heard[#heard + 1] = one.discriminator .. " " .. one.note.title end })
+	local running = book.follow_changes({ on_started = function() is_started = true end, on_interrupted = function(why) error(why) end, on_event = function(one) heard[#heard + 1] = one.discriminator .. " " .. one.note.title end })
 	world.run(function() return is_started end, function() return "following" end)
 	own.type("First", "more")
 	world.run(function() return heard[1] end, function() return "the change" end)

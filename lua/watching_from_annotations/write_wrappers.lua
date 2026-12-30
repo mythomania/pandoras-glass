@@ -1,8 +1,8 @@
--- Makes the wrappers of the interfaces (lua/call_observer.lua), next to each: lua/folders/folder_observer.lua from lua/folders/folder.lua.
+-- Generates the wrapper modules of interfaces (lua/call_observer.lua), next to each: lua/folders/folder_observer.lua from lua/folders/folder.lua.
 --
 --   bin/luajit lua/watching_from_annotations/write_wrappers.lua [folders.folder ...]
 --
--- Without a name, all that are there already.
+-- Without names, regenerates all that exist.
 local ROOT = arg[0]:match("^(.*)/lua/watching_from_annotations/[^/]*$") or "."
 local formatted = loadfile(ROOT .. "/lua/pdog/formatted_text.lua")(ROOT)
 local modules = dofile(ROOT .. "/lua/sandbox.lua").modules(ROOT .. "/lua/")

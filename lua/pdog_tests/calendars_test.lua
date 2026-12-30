@@ -40,7 +40,7 @@ end
 local MARCH = { from_unix_seconds = MONDAY - 2 * DAY, before_unix_seconds = MONDAY + 60 * DAY }
 local function list(world, own, period)
 	local all = world.value(function(told) return own.calendar.list_events(period or MARCH, told) end)
-	eq(#all.losses, 0)
+	eq(#all.data_losses, 0)
 	return all.value
 end
 local function add(world, own, event) return world.value(function(told) return own.calendar.add_event(event, told) end) end
@@ -197,7 +197,7 @@ end
 
 function CHECKS.following(world, own)
 	local heard, is_started = {}, false
-	local running = own.calendar.follow_changes({ started = function() is_started = true end, interrupted = function(why) heard[#heard + 1] = "interrupted" end,
+	local running = own.calendar.follow_changes({ on_started = function() is_started = true end, on_interrupted = function(why) heard[#heard + 1] = "interrupted" end,
 		on_event = function(happening) heard[#heard + 1] = happening.discriminator .. " " .. happening.event.title end })
 	world.run(function() return is_started end)
 	local event = add(world, own, calendars.new("A", at(MONDAY)))
@@ -239,8 +239,8 @@ function tests.what_cannot_be_read_is_told()
 	for _, words in ipairs({ "whole", "nothing like it" }) do
 		local found = world.value(function(told) return findable.find_items(property.conditions_from_search_text(words), told) end)
 		eq(#found.items, words == "whole" and 1 or 0)
-		eq(#found.losses, 1)
-		assert(found.losses[1].lost_item_description:find("broken", 1, true), found.losses[1].lost_item_description)
+		eq(#found.data_losses, 1)
+		assert(found.data_losses[1].lost_item_description:find("broken", 1, true), found.data_losses[1].lost_item_description)
 	end
 	-- In one file it can't be known what is missing, and to write it anew would take that away for good.
 	own = IMPLS.in_a_file(world)
@@ -339,8 +339,8 @@ local function inviting_by_mail(watch)
 	eq(table.concat(states, " "), "false true false")
 	local nothing = world.value(function(told) return bob.invitations.read({ attachments = { { name = "a.ics", content_type = "text/calendar", read = function(told) return results.deliver_later(world.tools, told, results.success("nothing")) end }, { name = "b", content_type = "text/plain", read = function() error("nobody has to read this") end } } }, told) end)
 	eq(#nothing.value, 0)
-	eq(#nothing.losses, 1)
-	eq(nothing.losses[1].lost_item_description, "a.ics")
+	eq(#nothing.data_losses, 1)
+	eq(nothing.data_losses[1].lost_item_description, "a.ics")
 	world.close()
 end
 function tests.inviting_by_mail() inviting_by_mail(function(invitations) return invitations end) end

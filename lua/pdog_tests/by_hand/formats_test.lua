@@ -232,7 +232,7 @@ M.what_strangers_put_into_a_tar = on_folder(function(world)
 	-- Out on a disk nothing is outside, and what is left out is told.
 	local copied = world.value(function(told) return folders.copy_folder(folder, { folder = world.root, name = "copy" }, nil, told) end)
 	eq(names(world, list(world, world.root).copy), "file new, file twice, folder both, link near")
-	eq(#copied.losses, 4)
+	eq(#copied.data_losses, 4)
 	-- A size that isn't true, and one that is larger than there is.
 	world.own.write("short.tar", entry("a", "0", "1", nil, 5000))
 	eq(world.ask(world.inside("tar", world.find("short.tar")).folder.list).discriminator, "done")

@@ -99,7 +99,7 @@ end
 function CHECKS.following_a_log(world, own, eq)
 	make(world, own, 9)
 	local heard = {}
-	local running = own.log.follow({ started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, on_event = function(one) heard[#heard + 1] = one.text end, interrupted = function(why) heard[#heard + 1] = "interrupted " .. why end })
+	local running = own.log.follow({ on_started = function(gap) heard[#heard + 1] = "started " .. tostring(gap.can_have_missed_events) end, on_event = function(one) heard[#heard + 1] = one.text end, on_interrupted = function(why) heard[#heard + 1] = "interrupted " .. why end })
 	world.run(function() return heard[1] end)
 	local now = math.floor(world.tools.unix_time())
 	local function entry(text) return { at = now, name = "one", process = 5, priority = 3, text = text } end
@@ -156,7 +156,7 @@ tests.a_file_that_becomes_an_older_one = with(function(world)
 	local entries = make(world, own, 450)
 	local first = world.value(function(told) return own.log.find_entries({}, told) end)
 	local heard = {}
-	local running = own.log.follow({ started = function() heard[#heard + 1] = "started" end, on_event = function(one) heard[#heard + 1] = one.text end, interrupted = function(why) heard[#heard + 1] = why end })
+	local running = own.log.follow({ on_started = function() heard[#heard + 1] = "started" end, on_event = function(one) heard[#heard + 1] = one.text end, on_interrupted = function(why) heard[#heard + 1] = why end })
 	world.run(function() return heard[1] end)
 	local now = math.floor(world.tools.unix_time())
 	local function line(text) return plain({ at = now, name = "one", process = 5, text = text }) .. "\n" end

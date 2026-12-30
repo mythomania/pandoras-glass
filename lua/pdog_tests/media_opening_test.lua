@@ -72,7 +72,7 @@ function OF_PICTURES.other_colors(world, opener)
 	-- Display P3: either they are sRGB's, or it says that they aren't.
 	local both = open(world, opener, support.root .. "/data/tests/picture/p3.avif")
 	local image = paint(world, both.value.picture)
-	if #both.losses == 0 then near(image, 5, 5, { 218, 0, 33 }, 6) else near(image, 5, 5, { 200, 30, 40 }, 4) end
+	if #both.data_losses == 0 then near(image, 5, 5, { 218, 0, 33 }, 6) else near(image, 5, 5, { 200, 30, 40 }, 4) end
 	both.value.close()
 end
 
@@ -118,7 +118,7 @@ local function lines(world, texts, from, to) return world.value(function(told) r
 function OF_FILMS.what_belongs_to_it(world, opener, own)
 	local both = open(world, opener, FOLDER .. "small.mkv")
 	local film = both.value.film
-	eq(#both.losses, 0)
+	eq(#both.data_losses, 0)
 	close_to(film.seconds, 2.002, 1e-6)
 	close_to(film.pictures_per_second, 24000 / 1001, 1e-6)
 	eq(#film.sounds, 1)
@@ -201,7 +201,7 @@ function OF_FILMS.its_subtitles(world, opener)
 	opened.close()
 	local drawn = open(world, opener, FOLDER .. "drawn.mkv")
 	eq(#drawn.value.film.subtitles, 0)
-	eq(#drawn.losses, 2)
+	eq(#drawn.data_losses, 2)
 	drawn.value.close()
 end
 function OF_FILMS.cut_together(world, opener)

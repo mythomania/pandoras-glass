@@ -77,7 +77,7 @@ function CHECKS.pieces_are_one_film_again(world, recorder)
 	near(both.value.seconds, 1.5, 0.06)
 	eq(both.value.count_pieces, 4)
 	near(progress, 1.5, 0.06)
-	if not recorder.has_pictures then eq(both.losses[1].lost_item_description, "the pictures") end
+	if not recorder.has_pictures then eq(both.data_losses[1].lost_item_description, "the pictures") end
 	local own, count = whole(world, folder)
 	eq(count, 4)
 	check(world, recorder, own, 1.5)
@@ -138,7 +138,7 @@ function CHECKS.what_breaks_in_the_middle(world, recorder)
 	local both = world.value(function(told) return recorder.record(wanted(scripted(world, SCRIPT, results.failed("the cable")), folder), told) end)
 	near(both.value.seconds, 1.2, 1e-6)
 	local why
-	for _, loss in ipairs(both.losses) do if loss.lost_item_description:find("^what came after") then why = loss.reason end end
+	for _, loss in ipairs(both.data_losses) do if loss.lost_item_description:find("^what came after") then why = loss.reason end end
 	eq(why, "the cable")
 	near((whole(world, folder)).seconds, 1.2, 0.06)
 	-- What is there already isn't replaced.
