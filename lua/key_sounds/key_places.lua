@@ -1,30 +1,32 @@
--- The keys of a keyboard by where they are, whatever they type: their names in sound packs, the numbers that systems give them, and where they are drawn.
+-- The physical keys of a keyboard, independent of the layout: their codes in sound packs and operating systems, and their positions for drawing.
 --
---   key_places.ALL: each KeyPlace, in the order in which they're read
---   key_places.by_code[code_name], key_places.by_kernel_number[number], key_places.by_hook_number[number] -> the KeyPlace, or nil
---   key_places.of_typed(key_name) -> the KeyPlace on a keyboard with the US layout of what window.window calls a key, for systems that don't say which key it was; nil: none
---   key_places.WIDE, key_places.HIGH: the room that those with a box take, in widths of a letter's key
+--   key_places.ALL_KEYS: list of PhysicalKey, in reading order
+--   key_places.by_w3c_code[w3c_code], key_places.by_linux_code[linux_code], key_places.by_iohook_code[iohook_code] -> PhysicalKey or nil
+--   key_places.find_by_key_name(key_name) -> PhysicalKey or nil. key_name: the `key` of a key event of window.window. Assumes the US layout; for platforms that don't report key codes
+--   key_places.KEYBOARD_WIDTH, key_places.KEYBOARD_HEIGHT: size of all keys that have a position. Unit: width of a letter key
 --
---   KeyPlace: code_name: as W3C's UI Events KeyboardEvent code values have it, and Mechvibes for the buttons of a mouse. cap_text: what is written on it, on a US keyboard
---     box_x, box_y, box_wide, box_high: in widths of a letter's key. nil: most keyboards don't have it
+--   PhysicalKey:
+--     w3c_code: KeyboardEvent.code as defined by the W3C (UI Events KeyboardEvent code Values); for mouse buttons the names that Mechvibes uses
+--     key_legend: the text on the key of a US keyboard
+--     key_x, key_y, key_width, key_height: unit: width of a letter key. key_x and key_y are nil for keys that most keyboards don't have
 --
--- Sources: the kernel's numbers: include/uapi/linux/input-event-codes.h of Linux 6.12. The numbers of the first format of Mechvibes, which are iohook's, and which code each is:
+-- Sources: Linux key codes: include/uapi/linux/input-event-codes.h of Linux 6.12. iohook codes, which the first format of Mechvibes uses, and their W3C codes:
 -- create_iohook_to_web_key_mapping in src/utils/config_converter.rs of https://github.com/hainguyents13/mechvibes at a39e0b8a (MIT).
 local M = {}
 
---: KeyPlace = {
---:   code_name = String,
---:   cap_text = String,
---:   box_x = Optional(Number),
---:   box_y = Optional(Number),
---:   box_wide = Number,
---:   box_high = Number,
+--: PhysicalKey = {
+--:   w3c_code = String,
+--:   key_legend = String,
+--:   key_x = Optional(Number),
+--:   key_y = Optional(Number),
+--:   key_width = Number,
+--:   key_height = Number,
 --: }
 
-M.WIDE, M.HIGH = 22.5, 6.5
+M.KEYBOARD_WIDTH, M.KEYBOARD_HEIGHT = 22.5, 6.5
 
--- Each line: the row's distance from the top, then for each key: code name, text, where it begins, how wide it is, the kernel's number, iohook's numbers.
-local ROWS = {
+-- Each row: its y position, then for each key: W3C code, legend, x position, width, Linux key code, iohook codes, and the height if it isn't 1.
+local KEYBOARD_ROWS = {
 	{ 0, { { "Escape", "Esc", 0, 1, 1, { 1 } }, { "F1", "F1", 2, 1, 59, { 59 } }, { "F2", "F2", 3, 1, 60, { 60 } }, { "F3", "F3", 4, 1, 61, { 61 } }, { "F4", "F4", 5, 1, 62, { 62 } },
 		{ "F5", "F5", 6.5, 1, 63, { 63 } }, { "F6", "F6", 7.5, 1, 64, { 64 } }, { "F7", "F7", 8.5, 1, 65, { 65 } }, { "F8", "F8", 9.5, 1, 66, { 66 } },
 		{ "F9", "F9", 11, 1, 67, { 67 } }, { "F10", "F10", 12, 1, 68, { 68 } }, { "F11", "F11", 13, 1, 87, { 87 } }, { "F12", "F12", 14, 1, 88, { 88 } },
@@ -52,42 +54,42 @@ local ROWS = {
 		{ "ArrowLeft", "←", 15.25, 1, 105, { 57419, 61003 } }, { "ArrowDown", "↓", 16.25, 1, 108, { 57424, 61008 } }, { "ArrowRight", "→", 17.25, 1, 106, { 57421, 61005 } },
 		{ "Numpad0", "0", 18.5, 2, 82, { 82 } }, { "NumpadDecimal", ".", 20.5, 1, 83, { 83 } } } },
 }
---: is(ROWS, List({ Number, List({ String, String, Number, Number, Number, List(Number), Optional(Number) }) }))
+--: is(KEYBOARD_ROWS, List({ Number, List({ String, String, Number, Number, Number, List(Number), Optional(Number) }) }))
 
--- Those without a box: code name, text, how wide, the kernel's number, iohook's numbers. A mouse's buttons have neither number.
-local OTHERS = {
+-- Keys without a position: W3C code, legend, width, Linux key code, iohook codes. Mouse buttons have no codes.
+local KEYS_OUTSIDE_LAYOUT = {
 	{ "IntlBackslash", "< >", 1, 86, { 94, 58470 } }, { "IntlYen", "¥", 1, 124, { 125 } }, { "NumpadEqual", "Num =", 1.5, 117, { 3597 } }, { "NumpadComma", "Num ,", 1.5, 121, { 126 } },
 	{ "F13", "F13", 1, 183, { 91 } }, { "F14", "F14", 1, 184, { 92 } }, { "F15", "F15", 1, 185, { 93 } }, { "F16", "F16", 1, 186, { 99 } }, { "F17", "F17", 1, 187, { 100 } }, { "F18", "F18", 1, 188, { 101 } },
 	{ "F19", "F19", 1, 189, { 102 } }, { "F20", "F20", 1, 190, { 103 } }, { "F21", "F21", 1, 191, { 104 } }, { "F22", "F22", 1, 192, { 105 } }, { "F23", "F23", 1, 193, { 106 } }, { "F24", "F24", 1, 194, { 107 } },
 	{ "MouseLeft", "Left button", 2.5, nil, {} }, { "MouseRight", "Right button", 2.75, nil, {} }, { "MouseMiddle", "Middle button", 3, nil, {} }, { "MouseWheelUp", "Wheel up", 2.25, nil, {} }, { "MouseWheelDown", "Wheel down", 2.5, nil, {} },
 	{ "Mouse4", "Button 4", 2.25, nil, {} }, { "Mouse5", "Button 5", 2.25, nil, {} }, { "Mouse6", "Button 6", 2.25, nil, {} }, { "Mouse7", "Button 7", 2.25, nil, {} }, { "Mouse8", "Button 8", 2.25, nil, {} },
 }
---: is(OTHERS, List({ String, String, Number, Optional(Number), List(Number) }))
+--: is(KEYS_OUTSIDE_LAYOUT, List({ String, String, Number, Optional(Number), List(Number) }))
 
-local all, by_code, by_kernel_number, by_hook_number = {}, {}, {}, {} --: is(all, List(KeyPlace)); is(by_code, Map(String, KeyPlace)); is(by_kernel_number, Map(Number, KeyPlace)); is(by_hook_number, Map(Number, KeyPlace))
-M.ALL, M.by_code, M.by_kernel_number, M.by_hook_number = all, by_code, by_kernel_number, by_hook_number
+local all_keys, keys_by_w3c_code, keys_by_linux_code, keys_by_iohook_code = {}, {}, {}, {} --: is(all_keys, List(PhysicalKey)); is(keys_by_w3c_code, Map(String, PhysicalKey)); is(keys_by_linux_code, Map(Number, PhysicalKey)); is(keys_by_iohook_code, Map(Number, PhysicalKey))
+M.ALL_KEYS, M.by_w3c_code, M.by_linux_code, M.by_iohook_code = all_keys, keys_by_w3c_code, keys_by_linux_code, keys_by_iohook_code
 
-local function add(place, kernel_number, hook_numbers)
-	--: is(place, KeyPlace); is(kernel_number, Optional(Number)); is(hook_numbers, List(Number))
+local function add_key(key, linux_code, iohook_codes)
+	--: is(key, PhysicalKey); is(linux_code, Optional(Number)); is(iohook_codes, List(Number))
 	--: returns()
-	all[#all + 1], by_code[place.code_name] = place, place
-	if kernel_number then by_kernel_number[kernel_number] = place end
-	for _, number in ipairs(hook_numbers) do by_hook_number[number] = place end
+	all_keys[#all_keys + 1], keys_by_w3c_code[key.w3c_code] = key, key
+	if linux_code then keys_by_linux_code[linux_code] = key end
+	for _, iohook_code in ipairs(iohook_codes) do keys_by_iohook_code[iohook_code] = key end
 end
-for _, row in ipairs(ROWS) do
-	for _, one in ipairs(row[2]) do add({ code_name = one[1], cap_text = one[2], box_x = one[3], box_y = row[1], box_wide = one[4], box_high = one[7] or 1 }, one[5], one[6]) end
+for _, row in ipairs(KEYBOARD_ROWS) do
+	for _, key_row in ipairs(row[2]) do add_key({ w3c_code = key_row[1], key_legend = key_row[2], key_x = key_row[3], key_y = row[1], key_width = key_row[4], key_height = key_row[7] or 1 }, key_row[5], key_row[6]) end
 end
-for _, one in ipairs(OTHERS) do add({ code_name = one[1], cap_text = one[2], box_x = nil, box_y = nil, box_wide = one[3], box_high = 1 }, one[4], one[5]) end
+for _, key_row in ipairs(KEYS_OUTSIDE_LAYOUT) do add_key({ w3c_code = key_row[1], key_legend = key_row[2], key_x = nil, key_y = nil, key_width = key_row[3], key_height = 1 }, key_row[4], key_row[5]) end
 
-local TYPED = { tab = "Tab", enter = "Enter", space = "Space", escape = "Escape", backspace = "Backspace", delete = "Delete", insert = "Insert", left = "ArrowLeft", right = "ArrowRight", up = "ArrowUp", down = "ArrowDown",
+local W3C_CODES_BY_KEY_NAME = { tab = "Tab", enter = "Enter", space = "Space", escape = "Escape", backspace = "Backspace", delete = "Delete", insert = "Insert", left = "ArrowLeft", right = "ArrowRight", up = "ArrowUp", down = "ArrowDown",
 	page_up = "PageUp", page_down = "PageDown", home = "Home", ["end"] = "End", menu = "ContextMenu", ["`"] = "Backquote", ["-"] = "Minus", ["="] = "Equal", ["["] = "BracketLeft", ["]"] = "BracketRight",
-	["\\"] = "Backslash", [";"] = "Semicolon", ["'"] = "Quote", [","] = "Comma", ["."] = "Period", ["/"] = "Slash" } --: is(TYPED, Map(String, String))
+	["\\"] = "Backslash", [";"] = "Semicolon", ["'"] = "Quote", [","] = "Comma", ["."] = "Period", ["/"] = "Slash" } --: is(W3C_CODES_BY_KEY_NAME, Map(String, String))
 
-function M.of_typed(key_name)
+function M.find_by_key_name(key_name)
 	--: is(key_name, String)
-	--: returns(Optional(KeyPlace))
-	local code_name = TYPED[key_name] or key_name:find("^%l$") and "Key" .. key_name:upper() or key_name:find("^%d$") and "Digit" .. key_name or key_name:find("^f%d+$") and key_name:upper()
-	return code_name and by_code[code_name] or nil
+	--: returns(Optional(PhysicalKey))
+	local w3c_code = W3C_CODES_BY_KEY_NAME[key_name] or key_name:find("^%l$") and "Key" .. key_name:upper() or key_name:find("^%d$") and "Digit" .. key_name or key_name:find("^f%d+$") and key_name:upper()
+	return w3c_code and keys_by_w3c_code[w3c_code] or nil
 end
 
 return M

@@ -1,4 +1,4 @@
--- key_sounds/: what the config.json of a sound pack says in both formats, what becomes of one that is wrong or hostile, and which recording a key plays.
+-- key_sounds/: parsing config.json in both versions, invalid and malicious sound packs, decoding limits, and the choice of variants.
 local decoded_sounds = require("key_sounds.decoded_sounds")
 local key_places = require("key_sounds.key_places")
 local packs = require("key_sounds.mechvibes_pack")
@@ -10,234 +10,234 @@ local eq = support.eq
 
 local T = {}
 
-local function said(pack) return table.concat(pack.pack_faults, "\n") end
+local function error_text(pack) return table.concat(pack.pack_error_messages, "\n") end
 
-function T.the_first_format_has_a_start_and_a_length()
+function T.version_1_timing_is_start_and_length()
 	local pack = assert(packs.read([=[{"name":"One","key_define_type":"single","sound":"all.wav","defines":{"30":[100,50],"3612":[200,50],"58":null}}]=]))
-	eq(pack.format_number, 1)
-	local own = pack.sounds_of_keys.KeyA
-	eq(own.sound_path, "all.wav")
-	eq(own.key_takes[1].press_span.begins_ms, 100) eq(own.key_takes[1].press_span.ends_at_ms, 150)
-	eq(own.key_takes[1].release_span, nil)
-	assert(pack.sounds_of_keys.NumpadEnter)
-	eq(pack.sounds_of_keys.CapsLock, nil)
-	eq(#pack.pack_faults, 0)
+	eq(pack.format_version, 1)
+	local key_sound = pack.key_sounds_by_code.KeyA
+	eq(key_sound.audio_path, "all.wav")
+	eq(key_sound.sound_variants[1].press_segment.segment_start_ms, 100) eq(key_sound.sound_variants[1].press_segment.segment_end_ms, 150)
+	eq(key_sound.sound_variants[1].release_segment, nil)
+	assert(pack.key_sounds_by_code.NumpadEnter)
+	eq(pack.key_sounds_by_code.CapsLock, nil)
+	eq(#pack.pack_error_messages, 0)
 end
 
-function T.the_first_format_with_a_file_for_each_key()
+function T.version_1_with_one_file_per_key()
 	local pack = assert(packs.read([=[{"name":"One","key_define_type":"multi","defines":{"30":"a.wav","030":"a.wav","31":"","32":"null","999999":"b.wav"}}]=]))
-	eq(pack.sounds_of_keys.KeyA.key_takes[1].press_span.ends_at_ms, nil)
-	assert(pack.sounds_of_keys.KeyA.key_takes[1].release_span)
-	eq(pack.sounds_of_keys.KeyS, nil) eq(pack.sounds_of_keys.KeyD, nil)
-	eq(said(pack), "999999: no key with this number is known here.")
+	eq(pack.key_sounds_by_code.KeyA.sound_variants[1].press_segment.segment_end_ms, nil)
+	assert(pack.key_sounds_by_code.KeyA.sound_variants[1].release_segment)
+	eq(pack.key_sounds_by_code.KeyS, nil) eq(pack.key_sounds_by_code.KeyD, nil)
+	eq(error_text(pack), "999999: unknown key code.")
 end
 
-function T.the_second_format_has_a_start_and_an_end()
+function T.version_2_timing_is_start_and_end()
 	local pack = assert(packs.read([=[{"config_version":"2","name":"Two","author":"Me","definition_method":"single","audio_file":"./all.ogg","options":{"recommended_volume":9,"random_pitch":true},
 		"definitions":{"KeyA":{"timing":[[10,20],[20,45.5]],"variants":[{"timing":[[50,60]]},{"timing":[[9,3]]}]},"KeyB":{"timing":[[1,2],[3,4],[5,6]]}}}]=]))
-	eq(pack.format_number, 2) eq(pack.pack_author, "Me") eq(pack.recommended_volume, 2) eq(pack.varies_pitch, true)
-	local own = pack.sounds_of_keys.KeyA
-	eq(#own.key_takes, 2) eq(own.key_takes[1].release_span.ends_at_ms, 45.5)
-	eq(pack.sounds_of_keys.KeyB, nil)
-	assert(said(pack):find("KeyA: a further recording has wrong times", 1, true))
-	assert(said(pack):find("KeyB: there are more than two times", 1, true))
+	eq(pack.format_version, 2) eq(pack.pack_author, "Me") eq(pack.recommended_volume, 2) eq(pack.has_random_pitch, true)
+	local key_sound = pack.key_sounds_by_code.KeyA
+	eq(#key_sound.sound_variants, 2) eq(key_sound.sound_variants[1].release_segment.segment_end_ms, 45.5)
+	eq(pack.key_sounds_by_code.KeyB, nil)
+	assert(error_text(pack):find("KeyA: variant with invalid timing", 1, true))
+	assert(error_text(pack):find("KeyB: more than 2 timing segments", 1, true))
 end
 
-function T.the_second_format_with_a_file_for_each_key()
+function T.version_2_with_one_file_per_key()
 	local pack = assert(packs.read([=[{"config_version":2,"name":"Two","author":"Me","definition_method":"multi","audio_file":"rest.wav","definitions":{"KeyA":{"audio_file":"a.wav"},"KeyB":{"audio_file":"","timing":[]}}}]=]))
-	eq(pack.sounds_of_keys.KeyA.sound_path, "a.wav") eq(pack.sounds_of_keys.KeyA.key_takes[1].press_span.begins_ms, 0)
-	eq(pack.sounds_of_keys.KeyB.sound_path, "rest.wav")
+	eq(pack.key_sounds_by_code.KeyA.audio_path, "a.wav") eq(pack.key_sounds_by_code.KeyA.sound_variants[1].press_segment.segment_start_ms, 0)
+	eq(pack.key_sounds_by_code.KeyB.audio_path, "rest.wav")
 end
 
-function T.the_first_folder_of_a_zip_is_known_from_its_first_bytes()
+function T.finds_the_first_folder_of_a_zip()
 	local function entry(path, content, flags)
 		return "PK\3\4\20\0" .. string.char(flags) .. "\0\0\0" .. ("\0"):rep(8) .. string.char(#content, 0, 0, 0, #content, 0, 0, 0, #path, 0, 2, 0) .. path .. "xx" .. content
 	end
-	eq(zip_beginning.first_folder(entry("My pack/config.json", "{}", 0)), "My pack")
-	eq(zip_beginning.first_folder(entry("My pack/", "", 8)), "My pack")
-	eq(zip_beginning.first_folder(entry("read me.txt", "hello", 0) .. entry("__MACOSX/x", "y", 0) .. entry("a/b/c", "", 0)), "a")
-	eq(zip_beginning.first_folder(entry("read me.txt", "hello", 0)), nil)
-	eq(zip_beginning.first_folder(entry("read me.txt", "hello", 8) .. entry("a/b", "", 0)), nil)
-	eq(zip_beginning.first_folder(entry("My pack/config.json", "", 0):sub(1, 40)), nil)
-	eq(zip_beginning.first_folder(""), nil)
+	eq(zip_beginning.find_first_folder(entry("My pack/config.json", "{}", 0)), "My pack")
+	eq(zip_beginning.find_first_folder(entry("My pack/", "", 8)), "My pack")
+	eq(zip_beginning.find_first_folder(entry("read me.txt", "hello", 0) .. entry("__MACOSX/x", "y", 0) .. entry("a/b/c", "", 0)), "a")
+	eq(zip_beginning.find_first_folder(entry("read me.txt", "hello", 0)), nil)
+	eq(zip_beginning.find_first_folder(entry("read me.txt", "hello", 8) .. entry("a/b", "", 0)), nil)
+	eq(zip_beginning.find_first_folder(entry("My pack/config.json", "", 0):sub(1, 40)), nil)
+	eq(zip_beginning.find_first_folder(""), nil)
 end
 
-function T.the_config_of_something_else_is_no_pack()
+function T.ignores_other_config_files()
 	for _, text in ipairs({ "", "{}", "[]", [=[{"name":"x","sound":true}]=], [=[{"definitions":{"a":1},"$schema":"x"}]=], [=[{"defines":[1],"sound":"a"}]=], [=["defines sound"]=] }) do
-		local pack, why = packs.read(text)
-		eq(pack, nil) eq(why, nil)
+		local pack, error_message = packs.read(text)
+		eq(pack, nil) eq(error_message, nil)
 	end
 end
 
-function T.what_cannot_be_used_says_why()
-	local _, why = packs.read([=[{"config_version":3,"definitions":{},"definition_method":"single"}]=])
-	assert(why and why:find("format 3", 1, true))
-	_, why = packs.read([=[{"defines":{"30":[1,2]},"sound":]=])
-	assert(why and why:find("can't be read", 1, true))
-	eq(packs.may_be_pack('"defines" "sound"' .. (" "):rep(packs.MOST_BYTES)), false)
+function T.unusable_packs_return_an_error_message()
+	local _, error_message = packs.read([=[{"config_version":3,"definitions":{},"definition_method":"single"}]=])
+	assert(error_message and error_message:find("format 3", 1, true))
+	_, error_message = packs.read([=[{"defines":{"30":[1,2]},"sound":]=])
+	assert(error_message and error_message:find("can't be parsed", 1, true))
+	eq(packs.may_be_pack('"defines" "sound"' .. (" "):rep(packs.MAX_CONFIG_BYTES)), false)
 end
 
-function T.paths_that_lead_out_are_refused()
-	for _, path in ipairs({ "../a.wav", "a/../../b.wav", "/etc/passwd", "a\\..\\b.wav", "C:/a.wav", "a\0b.wav", "", "." }) do eq(packs.path_names(path), nil, path) end
-	eq(table.concat(packs.path_names("./sounds//a.wav"), "|"), "sounds|a.wav")
+function T.rejects_paths_outside_the_pack()
+	for _, path in ipairs({ "../a.wav", "a/../../b.wav", "/etc/passwd", "a\\..\\b.wav", "C:/a.wav", "a\0b.wav", "", "." }) do eq(packs.split_relative_path(path), nil, path) end
+	eq(table.concat(packs.split_relative_path("./sounds//a.wav"), "|"), "sounds|a.wav")
 	local pack = assert(packs.read([=[{"name":"x","key_define_type":"multi","defines":{"30":"../../secret.wav","31":"/etc/passwd"}}]=]))
-	eq(next(pack.sounds_of_keys), nil)
-	assert(said(pack):find("leads out of the pack", 1, true))
+	eq(next(pack.key_sounds_by_code), nil)
+	assert(error_text(pack):find("outside the sound pack", 1, true))
 end
 
-function T.wrong_times_are_left_out()
+function T.skips_invalid_timing()
 	local pack = assert(packs.read([=[{"name":"x","sound":"a.wav","defines":{"30":[-5,10],"31":[5,0],"32":[5,-10],"33":["1",2],"34":[1],"35":{"a":1},"37":[1,2]}}]=]))
 	local names = {}
-	for name in pairs(pack.sounds_of_keys) do names[#names + 1] = name end
+	for name in pairs(pack.key_sounds_by_code) do names[#names + 1] = name end
 	eq(table.concat(names, " "), "KeyK")
 end
 
-function T.each_key_has_one_place()
-	eq(key_places.by_kernel_number[30].code_name, "KeyA") eq(key_places.by_hook_number[57416].code_name, "ArrowUp")
-	eq(key_places.of_typed("page_up").code_name, "PageUp") eq(key_places.of_typed("7").code_name, "Digit7") eq(key_places.of_typed("ä"), nil)
-	local boxes = {}
-	for _, one in ipairs(key_places.ALL) do
-		if one.box_x then
-			assert(one.box_x + one.box_wide <= key_places.WIDE and one.box_y + one.box_high <= key_places.HIGH, one.code_name)
-			for _, other in ipairs(boxes) do
-				assert(one.box_x >= other.box_x + other.box_wide or other.box_x >= one.box_x + one.box_wide or one.box_y >= other.box_y + other.box_high or other.box_y >= one.box_y + one.box_high, one.code_name .. " lies on " .. other.code_name)
+function T.key_positions_do_not_overlap()
+	eq(key_places.by_linux_code[30].w3c_code, "KeyA") eq(key_places.by_iohook_code[57416].w3c_code, "ArrowUp")
+	eq(key_places.find_by_key_name("page_up").w3c_code, "PageUp") eq(key_places.find_by_key_name("7").w3c_code, "Digit7") eq(key_places.find_by_key_name("ä"), nil)
+	local positioned_keys = {}
+	for _, key in ipairs(key_places.ALL_KEYS) do
+		if key.key_x then
+			assert(key.key_x + key.key_width <= key_places.KEYBOARD_WIDTH and key.key_y + key.key_height <= key_places.KEYBOARD_HEIGHT, key.w3c_code)
+			for _, other_key in ipairs(positioned_keys) do
+				assert(key.key_x >= other_key.key_x + other_key.key_width or other_key.key_x >= key.key_x + key.key_width or key.key_y >= other_key.key_y + other_key.key_height or other_key.key_y >= key.key_y + key.key_height, key.w3c_code .. " overlaps " .. other_key.w3c_code)
 			end
-			boxes[#boxes + 1] = one
+			positioned_keys[#positioned_keys + 1] = key
 		end
 	end
 end
 
--- Floats as far as decoding needs them: how many there are.
+-- A fake of memories.Floats that only knows its size.
 local function floats(count)
-	local own = { size = function() return count end, get = function() return 0.5 end, set = function() end, copy = function() end }
-	function own.part(_, _, many) return floats(many) end
-	return own
+	local fake = { size = function() return count end, get = function() return 0.5 end, set = function() end, copy = function() end }
+	function fake.part(_, _, part_count) return floats(part_count) end
+	return fake
 end
--- A decoder of made-up files: a table for one that can be opened, a text for why it can't, nil for one that never answers.
-local function decoded(pack, files)
-	local asked, timers, closed = {}, {}, 0
-	local tools = { sound_decoder = { new_floats = floats, open_sound_file = function(from, told)
-		local file = files[from.bytes]
-		if type(file) ~= "table" then return file and told(nil, file) end
-		told({ sounds = file.tracks or { file }, sound = function(_, _, from_sample, count, done)
-			asked[#asked + 1] = from_sample .. "+" .. count
-			done(floats(count * file.channels))
+-- Decodes with a fake decoder. files: by name: a table for a file that can be opened, a string for the error message of one that can't, nil for one that never calls back.
+local function decode(pack, files)
+	local requested, timers, closed = {}, {}, 0
+	local tools = { sound_decoder = { allocate_floats = floats, open_sound_file = function(source, callback)
+		local file = files[source.bytes]
+		if type(file) ~= "table" then return file and callback(nil, file) end
+		callback({ sounds = file.tracks or { file }, sound = function(_, _, from_sample, count, callback_samples)
+			requested[#requested + 1] = from_sample .. "+" .. count
+			callback_samples(floats(count * file.channels))
 		end, close = function() closed = closed + 1 end })
-	end }, read_pack_file = function(names, told) told(results.done(names[#names])) end, call_after = function(ms, run)
-		local one = { ms = ms, run = run }
-		timers[one] = true
-		return function() timers[one] = nil end
+	end }, read_pack_file = function(names, callback) callback(results.done(names[#names])) end, start_timer = function(delay_ms, on_timeout)
+		local timer = { delay_ms = delay_ms, on_timeout = on_timeout }
+		timers[timer] = true
+		return function() timers[timer] = nil end
 	end }
-	local own = decoded_sounds.decode(tools, pack, function() end)
-	return own, { asked = asked, timers = timers, closed = function() return closed end }
+	local decoded_pack = decoded_sounds.decode(tools, pack, function() end)
+	return decoded_pack, { requested = requested, timers = timers, closed = function() return closed end }
 end
 local function pack_of(defines) return assert(packs.read([=[{"name":"x","key_define_type":"multi","defines":]=] .. defines .. "}")) end
 
-function T.only_what_keys_use_is_decoded_and_once()
+function T.decodes_each_used_segment_once()
 	local pack = assert(packs.read([=[{"name":"x","sound":"a","defines":{"30":[100,50],"31":[100,50],"32":[0,10],"33":[5000,10],"34":[990,100]}}]=]))
-	local own, seen = decoded(pack, { a = { rate = 1000, channels = 1, length = 1, is_measured = true } })
-	eq(own.has_decoded_all(), true)
-	eq(table.concat(seen.asked, " "), "0+10 100+50 990+10")
-	eq(own.samples_bytes(), 280)
-	eq(table.concat(own.decoding_faults()), "“a”: 1 sound begins after its end.")
-	eq(seen.closed(), 1) eq(next(seen.timers), nil)
+	local decoded_pack, calls = decode(pack, { a = { rate = 1000, channels = 1, length = 1, is_measured = true } })
+	eq(decoded_pack.has_decoded_all(), true)
+	eq(table.concat(calls.requested, " "), "0+10 100+50 990+10")
+	eq(decoded_pack.sample_memory_bytes(), 280)
+	eq(table.concat(decoded_pack.decoding_error_messages()), "“a”: 1 sound starts after the end of the file.")
+	eq(calls.closed(), 1) eq(next(calls.timers), nil)
 end
 
-function T.times_beyond_all_bounds_do_no_harm()
+function T.handles_extremely_large_times()
 	local pack = assert(packs.read([=[{"name":"x","sound":"a","defines":{"30":[1e308,1e308],"31":[0,1e308],"32":[1e300,1e300]}}]=]))
-	local own, seen = decoded(pack, { a = { rate = 1000, channels = 1, length = 1, is_measured = true } })
-	eq(own.has_decoded_all(), true)
-	eq(table.concat(seen.asked, " "), "0+1000")
+	local decoded_pack, calls = decode(pack, { a = { rate = 1000, channels = 1, length = 1, is_measured = true } })
+	eq(decoded_pack.has_decoded_all(), true)
+	eq(table.concat(calls.requested, " "), "0+1000")
 end
 
-function T.files_that_are_broken_or_huge_do_no_harm()
-	local own = decoded(pack_of([=[{"30":"broken","31":"film","32":"odd","33":"long","34":"good"}]=]), { broken = "it's broken", film = { tracks = {}, channels = 1 }, odd = { rate = 48000, channels = 77 },
+function T.handles_broken_and_huge_files()
+	local decoded_pack = decode(pack_of([=[{"30":"broken","31":"film","32":"odd","33":"long","34":"good"}]=]), { broken = "it's broken", film = { tracks = {}, channels = 1 }, odd = { rate = 48000, channels = 77 },
 		long = { rate = 48000, channels = 2, length = 1e9 }, good = { rate = 48000, channels = 2, length = 0.1, is_measured = true } })
-	eq(own.has_decoded_all(), true)
-	local text = table.concat(own.decoding_faults(), "\n")
-	for _, part in ipairs({ "“broken”: it's broken.", "“film”: there is no sound in it.", "77 channels", "“long”: 1 sound is longer than 10 seconds" }) do assert(text:find(part, 1, true), part .. " in " .. text) end
-	assert(own.sound_of("good", { begins_ms = 0 }))
-	eq(own.sound_of("long", { begins_ms = 0 }).sample_count, 480000)
+	eq(decoded_pack.has_decoded_all(), true)
+	local text = table.concat(decoded_pack.decoding_error_messages(), "\n")
+	for _, part in ipairs({ "“broken”: it's broken.", "“film”: no audio track.", "77 channels", "“long”: 1 sound longer than 10 seconds truncated" }) do assert(text:find(part, 1, true), part .. " in " .. text) end
+	assert(decoded_pack.find_sound("good", { segment_start_ms = 0 }))
+	eq(decoded_pack.find_sound("long", { segment_start_ms = 0 }).sample_count, 480000)
 end
 
-function T.memory_has_a_limit()
+function T.limits_sample_memory()
 	local defines, files = {}, {}
 	local number = 0
-	for hook_number in pairs(key_places.by_hook_number) do
+	for iohook_code in pairs(key_places.by_iohook_code) do
 		number = number + 1
-		defines[number], files["f" .. number] = ('"%d":"f%d"'):format(hook_number, number), { rate = 192000, channels = 8, length = 100 }
+		defines[number], files["f" .. number] = ('"%d":"f%d"'):format(iohook_code, number), { rate = 192000, channels = 8, length = 100 }
 	end
-	local own = decoded(pack_of("{" .. table.concat(defines, ",") .. "}"), files)
-	eq(own.has_decoded_all(), true)
-	assert(own.samples_bytes() <= decoded_sounds.MOST_KEPT_BYTES, own.samples_bytes())
-	assert(#own.decoding_faults() > 0)
+	local decoded_pack = decode(pack_of("{" .. table.concat(defines, ",") .. "}"), files)
+	eq(decoded_pack.has_decoded_all(), true)
+	assert(decoded_pack.sample_memory_bytes() <= decoded_sounds.MAX_SAMPLE_MEMORY_BYTES, decoded_pack.sample_memory_bytes())
+	assert(#decoded_pack.decoding_error_messages() > 0)
 end
 
-function T.a_file_that_never_answers_is_given_up()
-	local own, seen = decoded(pack_of([=[{"30":"never","31":"good"}]=]), { good = "x", never = nil })
-	local function run_shortest()
+function T.decoding_times_out()
+	local decoded_pack, calls = decode(pack_of([=[{"30":"never","31":"good"}]=]), { good = "x", never = nil })
+	local function run_next_timer()
 		local first
-		for one in pairs(seen.timers) do if not first or one.ms < first.ms then first = one end end
-		seen.timers[first] = nil
-		first.run()
+		for timer in pairs(calls.timers) do if not first or timer.delay_ms < first.delay_ms then first = timer end end
+		calls.timers[first] = nil
+		first.on_timeout()
 	end
-	-- Files are in the order of their names.
-	eq(own.has_decoded_all(), false)
-	run_shortest()
-	eq(own.has_decoded_all(), true)
-	assert(table.concat(own.decoding_faults()):find("“never”: decoding it took too long", 1, true))
+	-- Files are decoded in alphabetical order.
+	eq(decoded_pack.has_decoded_all(), false)
+	run_next_timer()
+	eq(decoded_pack.has_decoded_all(), true)
+	assert(table.concat(decoded_pack.decoding_error_messages()):find("“never”: decoding timed out", 1, true))
 end
 
-local function typing(pack, draw)
+local function new_player(pack, random_integer)
 	local played, stopped = {}, {}
 	local output = { play = function(_, sound)
-		local one = { is_over = false, number = #played + 1 }
-		function one.stop() one.is_over = true stopped[#stopped + 1] = one.number end
+		local playing_sound = { is_over = false, number = #played + 1 }
+		function playing_sound.stop() playing_sound.is_over = true stopped[#stopped + 1] = playing_sound.number end
 		played[#played + 1] = sound.rate
-		return one
+		return playing_sound
 	end }
-	-- The rate says which sound it is.
-	local sounds = { sound_of = function(_, span) return { sample_rate = span.begins_ms, channel_count = 1, sample_count = 1, all_samples = floats(1) } end }
-	return typed_sounds.new(output, pack, sounds, draw or function() return 1 end), played, stopped
+	-- The sample rate identifies the sound.
+	local decoded_pack = { find_sound = function(_, segment) return { sample_rate = segment.segment_start_ms, channel_count = 1, sample_count = 1, interleaved_samples = floats(1) } end }
+	return typed_sounds.new(output, pack, decoded_pack, random_integer or function() return 1 end), played, stopped
 end
 
-function T.a_held_key_sounds_once_and_again_when_let_go()
+function T.plays_once_on_press_and_once_on_release()
 	local pack = assert(packs.read([=[{"config_version":2,"name":"x","author":"y","definition_method":"single","audio_file":"a","definitions":{"KeyA":{"timing":[[1,2],[2,3]]}}}]=]))
-	local keys, played = typing(pack)
-	eq(keys.press_key("KeyA"), true) eq(keys.press_key("KeyA"), false) eq(keys.is_key_down("KeyA"), true)
-	keys.release_key("KeyA")
-	keys.release_key("KeyA")
+	local player, played = new_player(pack)
+	eq(player.press_key("KeyA"), true) eq(player.press_key("KeyA"), false) eq(player.is_key_down("KeyA"), true)
+	player.release_key("KeyA")
+	player.release_key("KeyA")
 	eq(table.concat(played, " "), "1 2")
-	keys.press_key("KeyA")
-	keys.forget_keys()
-	eq(keys.is_key_down("KeyA"), false) eq(#played, 3)
+	player.press_key("KeyA")
+	player.release_keys_silently()
+	eq(player.is_key_down("KeyA"), false) eq(#played, 3)
 end
 
-function T.no_recording_is_heard_twice_in_a_row()
+function T.does_not_repeat_recent_variants()
 	local variants = {}
 	for i = 2, 5 do variants[i - 1] = ('{"timing":[[%d,%d],[%d,%d]]}'):format(i, i + 1, i + 100, i + 101) end
 	local pack = assert(packs.read([=[{"config_version":2,"name":"x","author":"y","definition_method":"single","audio_file":"a","definitions":{"KeyA":{"timing":[[1,2],[101,102]],"variants":[]=] .. table.concat(variants, ",") .. "]}}}"))
-	eq(#pack.sounds_of_keys.KeyA.key_takes, 5)
+	eq(#pack.key_sounds_by_code.KeyA.sound_variants, 5)
 	local seed = 7
-	local keys, played = typing(pack, function(count)
+	local player, played = new_player(pack, function(count)
 		seed = (seed * 1103515245 + 12345) % 2 ^ 31
 		return math.floor(seed / 65536) % count + 1
 	end)
-	for _ = 1, 300 do keys.press_key("KeyA") keys.release_key("KeyA") end
+	for _ = 1, 300 do player.press_key("KeyA") player.release_key("KeyA") end
 	local seen = {}
 	for i = 1, #played, 2 do
 		seen[played[i]] = true
-		eq(played[i + 1], played[i] + 100, "the end belongs to the recording")
+		eq(played[i + 1], played[i] + 100, "the release sound belongs to the same variant")
 		if i > 4 then assert(played[i] ~= played[i - 2] and played[i] ~= played[i - 4]) end
 	end
 	eq(#seen, 5)
 end
 
-function T.many_sounds_at_once_have_a_limit()
+function T.limits_simultaneous_sounds()
 	local pack = pack_of([=[{"30":"a"}]=])
-	local keys, played, stopped = typing(pack)
-	for _ = 1, typed_sounds.MOST_AT_ONCE + 3 do keys.press_key("KeyA") keys.release_key("KeyA") end
-	eq(#played, typed_sounds.MOST_AT_ONCE + 3)
+	local player, played, stopped = new_player(pack)
+	for _ = 1, typed_sounds.MAX_SIMULTANEOUS_SOUNDS + 3 do player.press_key("KeyA") player.release_key("KeyA") end
+	eq(#played, typed_sounds.MAX_SIMULTANEOUS_SOUNDS + 3)
 	eq(table.concat(stopped, " "), "1 2 3")
 end
 

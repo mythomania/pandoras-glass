@@ -1,12 +1,15 @@
--- Shows a sound pack for Mechvibes (docs/key_sounds.md) as a page with a keyboard: a key that is pressed in its window, or clicked there, sounds. A pack is a folder with a config.json that is one of a
--- pack, or a ZIP with that at its top or in the only folder there. It has no ending of its own, so that file is looked for in each folder and each ZIP that is opened, and read if it isn't too long.
+-- Viewer for Mechvibes sound packs (docs/key_sounds.md): a page with a keyboard that plays the sounds when keys are pressed or clicked. A sound pack is a folder that contains its config.json, or a ZIP with
+-- that file at the top level or in the only top-level folder. Sound packs have no file extension, so every folder and every ZIP that is opened is checked for a config.json.
 --
---   sound_pack.new(here) -> { pack_folders_way, pack_files_way, folder_view }
---     here: SoundPacksHere: sound_output: a sounds.sound_output.SoundOutput. pack_decoder: a decoded_sounds.SoundDecoder. read_pack_icon(bytes, side, told): told(the picture, at most `side` pixels), or
---       told(nil). draw_bytes(count). folder_way: pdog.ways.folder's Way
---     pack_folders_way, pack_files_way: two Ways. folder_view: the pdog.ways.also Other that shows the folder as any other
+--   sound_pack.new(dependencies) -> { pack_folder_viewer, pack_file_viewer, alternative_folder_view }
+--     dependencies: SoundPackDependencies:
+--       sound_output: sounds.sound_output.SoundOutput. pack_sound_decoder: decoded_sounds.SoundDecoder
+--       decode_pack_icon(bytes, max_size_px, callback): calls back with the image, or nil if it can't be decoded
+--       generate_random_bytes(count). default_folder_viewer: the Way of pdog.ways.folder
+--     pack_folder_viewer, pack_file_viewer: Ways for folders and for ZIP files
+--     alternative_folder_view: pdog.ways.also Other that shows the pack as an ordinary folder
 --
--- What a pack names is only looked up among the entries of the folder, which never lead out of it (pdog.reach). Links aren't followed.
+-- Paths from the pack are only resolved among the entries of its folder, so they can't lead outside it (pdog.reach). Links aren't followed.
 local also = require("pdog.ways.also")
 local changes = require("things.changes")
 local decoded_sounds = require("key_sounds.decoded_sounds")
@@ -28,413 +31,394 @@ local zip_beginning = require("key_sounds.zip_beginning")
 
 local M = {}
 
---: local KeyPlace = key_places.KeyPlace
---: SoundPacksHere = {
+--: local PhysicalKey = key_places.PhysicalKey
+--: SoundPackDependencies = {
 --:   sound_output = sound_outputs.SoundOutput,
---:   pack_decoder = decoded_sounds.SoundDecoder,
---:   read_pack_icon = Function({ String, Number, Function({ Optional(paints.Image) }, {}) }, {}),
---:   draw_bytes = Function({ Number }, { String }),
---:   folder_way = way.Way,
+--:   pack_sound_decoder = decoded_sounds.SoundDecoder,
+--:   decode_pack_icon = Function({ String, Number, Function({ Optional(paints.Image) }, {}) }, {}),
+--:   generate_random_bytes = Function({ Number }, { String }),
+--:   default_folder_viewer = way.Way,
 --: }
---: SoundPackWays = {
---:   pack_folders_way = way.Way,
---:   pack_files_way = way.Way,
---:   folder_view = also.Other,
+--: SoundPackViewers = {
+--:   pack_folder_viewer = way.Way,
+--:   pack_file_viewer = way.Way,
+--:   alternative_folder_view = also.Other,
 --: }
---: PackRules = {
---:   rules_of = seens.Document,
+--: PackStyles = {
+--:   styled_document = seens.Document,
 --:   pack_sheet = looks.Sheet,
 --: }
--- A key as it's drawn. drawn_at: in units of the plane.
+-- key_bounds: in units of the plane.
 --: DrawnKey = {
---:   key_place = KeyPlace,
---:   drawn_at = planes.Area,
+--:   physical_key = PhysicalKey,
+--:   key_bounds = planes.Area,
 --: }
 
-local FOLDER, FILE, CONFIG = "folders.folder.Folder", "files.file.File", "config.json"
--- Units of the plane: how wide a letter's key is, with the space around it; that space; between the keyboard and the keys below it; above and below all of them.
-local UNIT, GAP, BELOW, EDGE = 40, 4, 16, 8
--- Pixels, and bytes.
-local ICON_SIDE, MOST_ICON_BYTES = 128, 8 * 2 ^ 20
-local ZIP = "PK\3\4"
+local FOLDER_TYPE, FILE_TYPE, CONFIG_NAME = "folders.folder.Folder", "files.file.File", "config.json"
+-- In units of the plane. KEY_UNIT: width of a letter key including KEY_GAP. EXTRA_KEYS_MARGIN: between the keyboard and the additional keys below it.
+local KEY_UNIT, KEY_GAP, EXTRA_KEYS_MARGIN, VERTICAL_MARGIN = 40, 4, 16, 8
+local MAX_ICON_SIZE_PX, MAX_ICON_BYTES = 128, 8 * 2 ^ 20
+local ZIP_SIGNATURE = "PK\3\4"
 
--- told(the content of the file that the names lead to from the folder).
-local function read_inside(around, folder_at, names, most_bytes, told)
-	--: is(around, way.Around); is(folder_at, String); is(names, List(String)); is(most_bytes, Number); is(told, results.Told(String))
+-- path_names: the path relative to the folder. The result is the content of the file.
+local function read_file_in_folder(context, folder_address, path_names, max_bytes, callback)
+	--: is(context, way.Around); is(folder_address, String); is(path_names, List(String)); is(max_bytes, Number); is(callback, results.Told(String))
 	--: returns()
-	local at = folder_at
-	for _, name in ipairs(names) do at = thing.in_folder(around.reach, at, name) end
-	around.reach.find(at, function(found)
-		if found.is ~= "done" then return told(results.failed("it isn't in the pack")) end
-		local one = thing.read(around.types, found.value.type, found.value.value)
-		local file = one and thing.part(around.types, one, FILE)
-		if not file then return told(results.failed("it isn't a file")) end
-		local size = file.value.size_bytes
-		local too_large = results.failed("it's larger than " .. most_bytes / 2 ^ 20 .. " MB")
-		if type(size) == "number" and size > most_bytes then return told(too_large) end
-		around.reach.call(file.seen, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = most_bytes + 1 } }, function(got)
-			local bytes = got.is == "done" and got.value.value or nil
-			if type(bytes) ~= "string" then return told(results.failed("it can't be read")) end
-			if #bytes > most_bytes then return told(too_large) end
-			told(results.done(bytes))
+	local address = folder_address
+	for _, name in ipairs(path_names) do address = thing.in_folder(context.reach, address, name) end
+	context.reach.find(address, function(result)
+		if result.is ~= "done" then return callback(results.failed("file not found")) end
+		local item = thing.read(context.types, result.value.type, result.value.value)
+		local file = item and thing.part(context.types, item, FILE_TYPE)
+		if not file then return callback(results.failed("not a file")) end
+		local size_bytes = file.value.size_bytes
+		local too_large_result = results.failed("larger than " .. max_bytes / 2 ^ 20 .. " MiB")
+		if type(size_bytes) == "number" and size_bytes > max_bytes then return callback(too_large_result) end
+		context.reach.call(file.seen, "read_part", { is = "object", fields = { from_byte = 0, count_bytes = max_bytes + 1 } }, function(read_result)
+			local bytes = read_result.is == "done" and read_result.value.value or nil
+			if type(bytes) ~= "string" then return callback(results.failed("can't be read")) end
+			if #bytes > max_bytes then return callback(too_large_result) end
+			callback(results.done(bytes))
 		end)
 	end)
 end
 
--- told(the address of the only folder at the top of a ZIP), if the config.json of a pack is in it, or told(nil). The one that macOS adds doesn't count, as in Mechvibes (is_archive_noise in soundpack_validator.rs).
--- The archive is only listed once there is such a file, as that takes long for one with many entries.
-local function find_pack_folder(around, archive_at, begins, told)
-	--: is(around, way.Around); is(archive_at, String); is(begins, String); is(told, Function({ Optional(String) }, {}))
+-- Calls back with the address of the only top-level folder of a ZIP if that folder contains the config.json of a sound pack, otherwise with nil. __MACOSX is ignored, like in Mechvibes (is_archive_noise in soundpack_validator.rs).
+-- Listing an archive with many entries is slow, so config.json is checked first.
+local function find_pack_folder(context, archive_address, first_bytes, callback)
+	--: is(context, way.Around); is(archive_address, String); is(first_bytes, String); is(callback, Function({ Optional(String) }, {}))
 	--: returns()
-	local first = zip_beginning.first_folder(begins)
-	if not first then return told(nil) end
-	read_inside(around, archive_at, { first, CONFIG }, mechvibes_pack.MOST_BYTES, function(got)
-		if got.is ~= "done" or not mechvibes_pack.may_be_pack(got.value) then return told(nil) end
-		around.reach.call(archive_at, "list", nil, function(listed)
-			local fields = listed.is == "done" and values.fields(listed.value.value) or nil
-			if not fields or fields.more then return told(nil) end
-			for _, one in ipairs(values.items(fields.items)) do
-				local entry = values.fields(one)
-				if entry.is == "folder" and entry.name ~= first and entry.name ~= "__MACOSX" then return told(nil) end
+	local folder_name = zip_beginning.find_first_folder(first_bytes)
+	if not folder_name then return callback(nil) end
+	read_file_in_folder(context, archive_address, { folder_name, CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
+		if result.is ~= "done" or not mechvibes_pack.may_be_pack(result.value) then return callback(nil) end
+		context.reach.call(archive_address, "list", nil, function(list_result)
+			local listing_fields = list_result.is == "done" and values.fields(list_result.value.value) or nil
+			if not listing_fields or listing_fields.more then return callback(nil) end
+			for _, json_value in ipairs(values.items(listing_fields.items)) do
+				local entry_fields = values.fields(json_value)
+				if entry_fields.is == "folder" and entry_fields.name ~= folder_name and entry_fields.name ~= "__MACOSX" then return callback(nil) end
 			end
-			told(thing.in_folder(around.reach, archive_at, first))
+			callback(thing.in_folder(context.reach, archive_address, folder_name))
 		end)
 	end)
 end
 
-local function thin(color, share)
-	--: is(color, Number); is(share, Number)
+local function with_opacity(color, opacity)
+	--: is(color, Number); is(opacity, Number)
 	--: returns(Number)
 	local alpha = math.floor(color / 0x1000000)
-	return color - alpha * 0x1000000 + math.floor(alpha * share + 0.5) * 0x1000000
+	return color - alpha * 0x1000000 + math.floor(alpha * opacity + 0.5) * 0x1000000
 end
 
-local function draw_places(pack)
+local function layout_keys(pack)
 	--: is(pack, mechvibes_pack.KeySoundPack)
 	--: returns(List(DrawnKey), Number)
-	local out, x, y, has_more = {}, 0, EDGE + key_places.HIGH * UNIT + BELOW, false --: is(out, List(DrawnKey))
-	for _, place in ipairs(key_places.ALL) do
-		local box_x, box_y = place.box_x, place.box_y
-		local wide, high = place.box_wide * UNIT, place.box_high * UNIT
-		if box_x and box_y then out[#out + 1] = { key_place = place, drawn_at = { x = box_x * UNIT, y = EDGE + box_y * UNIT, w = wide - GAP, h = high - GAP } }
-		-- Most keyboards don't have these, so they're only there if the pack does something with them.
-		elseif pack.sounds_of_keys[place.code_name] then
-			if x + wide > key_places.WIDE * UNIT then x, y = 0, y + UNIT end
-			out[#out + 1] = { key_place = place, drawn_at = { x = x, y = y, w = wide - GAP, h = high - GAP } }
-			x, has_more = x + wide, true
+	local drawn_keys, x, y, has_extra_keys = {}, 0, VERTICAL_MARGIN + key_places.KEYBOARD_HEIGHT * KEY_UNIT + EXTRA_KEYS_MARGIN, false --: is(drawn_keys, List(DrawnKey))
+	for _, key in ipairs(key_places.ALL_KEYS) do
+		local key_x, key_y = key.key_x, key.key_y
+		local width, height = key.key_width * KEY_UNIT, key.key_height * KEY_UNIT
+		if key_x and key_y then drawn_keys[#drawn_keys + 1] = { physical_key = key, key_bounds = { x = key_x * KEY_UNIT, y = VERTICAL_MARGIN + key_y * KEY_UNIT, w = width - KEY_GAP, h = height - KEY_GAP } }
+		-- Most keyboards don't have these keys, so they are only drawn if the pack has a sound for them.
+		elseif pack.key_sounds_by_code[key.w3c_code] then
+			if x + width > key_places.KEYBOARD_WIDTH * KEY_UNIT then x, y = 0, y + KEY_UNIT end
+			drawn_keys[#drawn_keys + 1] = { physical_key = key, key_bounds = { x = x, y = y, w = width - KEY_GAP, h = height - KEY_GAP } }
+			x, has_extra_keys = x + width, true
 		end
 	end
-	return out, (has_more and y + UNIT or EDGE + key_places.HIGH * UNIT) + EDGE
+	return drawn_keys, (has_extra_keys and y + KEY_UNIT or VERTICAL_MARGIN + key_places.KEYBOARD_HEIGHT * KEY_UNIT) + VERTICAL_MARGIN
 end
 
-function M.new(here)
-	--: is(here, SoundPacksHere)
-	--: returns(SoundPackWays)
-	local output, open_count = here.sound_output, 0
-	local function draw(count)
+function M.new(dependencies)
+	--: is(dependencies, SoundPackDependencies)
+	--: returns(SoundPackViewers)
+	local sound_output, open_view_count = dependencies.sound_output, 0
+	local function random_integer(count)
 		--: is(count, Number)
 		--: returns(Number)
-		local bytes = here.draw_bytes(4)
+		local bytes = dependencies.generate_random_bytes(4)
 		return ((bytes:byte(1) or 0) * 65536 + (bytes:byte(2) or 0) * 256 + (bytes:byte(3) or 0)) % count + 1
 	end
 
-	-- files_action: the id of the action that shows the files. told(nil): it isn't a pack.
-	local function show(around, folder_at, files_action, told)
-		--: is(around, way.Around); is(folder_at, String); is(files_action, String); is(told, Function({ Optional(way.View) }, {}))
+	-- show_files_action: the id of the action that shows the files. Calls back with nil if the folder isn't a sound pack.
+	local function show(context, folder_address, show_files_action, callback)
+		--: is(context, way.Around); is(folder_address, String); is(show_files_action, String); is(callback, Function({ Optional(way.View) }, {}))
 		--: returns()
-		local noted, is_closed, load_count = changes.new(), false, 0
-		local plane = around.kept:plane("keyboard")
-		local pack, why_not, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(why_not, Optional(String)); is(icon, Optional(paints.Image))
-		local decoded, typed = nil, nil --: is(decoded, Optional(decoded_sounds.DecodedSounds)); is(typed, Optional(typed_sounds.TypedSounds))
-		local drawn, high = {}, 0 --: is(drawn, List(DrawnKey))
-		-- In a part of another thing's window, key_moved is told of that thing's view instead.
-		local how_to_hear = around.starts_still and "Click a key to hear it." or "Press a key, or click one, to hear it."
-		local clicked, rules = nil, nil --: is(clicked, Optional(String)); is(rules, Optional(PackRules))
-		local function changed()
+		local change_log, is_closed, load_count = changes.new(), false, 0
+		local plane = context.kept:plane("keyboard")
+		local pack, open_error_message, icon = nil, nil, nil --: is(pack, Optional(mechvibes_pack.KeySoundPack)); is(open_error_message, Optional(String)); is(icon, Optional(paints.Image))
+		local decoded_pack, player = nil, nil --: is(decoded_pack, Optional(decoded_sounds.DecodedSounds)); is(player, Optional(typed_sounds.KeySoundPlayer))
+		local drawn_keys, plane_height = {}, 0 --: is(drawn_keys, List(DrawnKey))
+		-- As part of another thing's window: key_moved is then called on the view of that thing instead.
+		local instructions = context.starts_still and "Click a key to play its sound." or "Press or click a key to play its sound."
+		local clicked_key, cached_styles = nil, nil --: is(clicked_key, Optional(String)); is(cached_styles, Optional(PackStyles))
+		local function notify_change()
 			--: returns()
-			if not is_closed then noted:wrote("") end
+			if not is_closed then change_log:wrote("") end
 		end
-		local function stop()
+		local function stop_sounds()
 			--: returns()
-			local sounds, keys = decoded, typed
-			if sounds then sounds.stop_decoding() end
-			if keys then keys.silence() end
-			decoded, typed, clicked = nil, nil, nil
+			local current_decoded_pack, current_player = decoded_pack, player
+			if current_decoded_pack then current_decoded_pack.stop_decoding() end
+			if current_player then current_player.stop_all_sounds() end
+			decoded_pack, player, clicked_key = nil, nil, nil
 		end
-		-- done(whether it's a pack).
-		local function load(done)
-			--: is(done, Function({ Boolean }, {}))
+		-- on_loaded(is_pack)
+		local function load(on_loaded)
+			--: is(on_loaded, Function({ Boolean }, {}))
 			--: returns()
 			load_count = load_count + 1
-			local own_load = load_count
-			read_inside(around, folder_at, { CONFIG }, mechvibes_pack.MOST_BYTES, function(got)
-				if is_closed or own_load ~= load_count then return end
-				if got.is ~= "done" then return done(false) end
-				local read, why = mechvibes_pack.read(got.value)
-				if not read and not why then return done(false) end
-				stop()
-				pack, why_not, icon = read, why, nil
-				if read then
-					drawn, high = draw_places(read)
-					local tools = { sound_decoder = here.pack_decoder, read_pack_file = function(names, hear) read_inside(around, folder_at, names, decoded_sounds.MOST_FILE_BYTES, hear) end, call_after = function(ms, run)
-						local timer = around.timers:after(ms, run)
-						return function() around.timers:stop(timer) end
+			local this_load = load_count
+			read_file_in_folder(context, folder_address, { CONFIG_NAME }, mechvibes_pack.MAX_CONFIG_BYTES, function(result)
+				if is_closed or this_load ~= load_count then return end
+				if result.is ~= "done" then return on_loaded(false) end
+				local new_pack, error_message = mechvibes_pack.read(result.value)
+				if not new_pack and not error_message then return on_loaded(false) end
+				stop_sounds()
+				pack, open_error_message, icon = new_pack, error_message, nil
+				if new_pack then
+					drawn_keys, plane_height = layout_keys(new_pack)
+					local tools = { sound_decoder = dependencies.pack_sound_decoder, read_pack_file = function(path_names, read_callback) read_file_in_folder(context, folder_address, path_names, decoded_sounds.MAX_FILE_BYTES, read_callback) end, start_timer = function(ms, on_timeout)
+						local timer = context.timers:after(ms, on_timeout)
+						return function() context.timers:stop(timer) end
 					end } --: is(tools, decoded_sounds.DecodingTools)
-					local sounds = decoded_sounds.decode(tools, read, changed)
-					decoded, typed = sounds, typed_sounds.new(output, read, sounds, draw)
-					local names = read.icon_path and mechvibes_pack.path_names(read.icon_path)
-					if names then
-						read_inside(around, folder_at, names, MOST_ICON_BYTES, function(image)
-							if image.is ~= "done" or is_closed or own_load ~= load_count then return end
-							here.read_pack_icon(image.value, ICON_SIDE, function(picture)
-								if is_closed or own_load ~= load_count then return end
-								icon = picture
-								changed()
+					local new_decoded_pack = decoded_sounds.decode(tools, new_pack, notify_change)
+					decoded_pack, player = new_decoded_pack, typed_sounds.new(sound_output, new_pack, new_decoded_pack, random_integer)
+					local icon_path_names = new_pack.icon_path and mechvibes_pack.split_relative_path(new_pack.icon_path)
+					if icon_path_names then
+						read_file_in_folder(context, folder_address, icon_path_names, MAX_ICON_BYTES, function(icon_result)
+							if icon_result.is ~= "done" or is_closed or this_load ~= load_count then return end
+							dependencies.decode_pack_icon(icon_result.value, MAX_ICON_SIZE_PX, function(decoded_icon)
+								if is_closed or this_load ~= load_count then return end
+								icon = decoded_icon
+								notify_change()
 							end)
 						end)
 					end
 				end
-				changed()
-				done(true)
+				notify_change()
+				on_loaded(true)
 			end)
 		end
 
-		local function has_sound(code_name)
-			--: is(code_name, String)
+		local function find_playable_sounds(w3c_code)
+			--: is(w3c_code, String)
 			--: returns(Boolean, Boolean)
-			local own, sounds = pack and pack.sounds_of_keys[code_name], decoded
-			if not own or not sounds then return false, false end
-			local presses, releases = false, false
-			for _, take in ipairs(own.key_takes) do
-				local press, release = take.press_span, take.release_span
-				-- Until all are decoded, what the pack says counts.
-				presses = presses or press ~= nil and (not sounds.has_decoded_all() or sounds.sound_of(own.sound_path, press) ~= nil)
-				releases = releases or release ~= nil and (not sounds.has_decoded_all() or sounds.sound_of(own.sound_path, release) ~= nil)
+			local key_sound, current_decoded_pack = pack and pack.key_sounds_by_code[w3c_code], decoded_pack
+			if not key_sound or not current_decoded_pack then return false, false end
+			local has_press_sound, has_release_sound = false, false
+			for _, variant in ipairs(key_sound.sound_variants) do
+				local press_segment, release_segment = variant.press_segment, variant.release_segment
+				-- Until decoding has finished, every sound that the pack defines counts as playable.
+				has_press_sound = has_press_sound or press_segment ~= nil and (not current_decoded_pack.has_decoded_all() or current_decoded_pack.find_sound(key_sound.audio_path, press_segment) ~= nil)
+				has_release_sound = has_release_sound or release_segment ~= nil and (not current_decoded_pack.has_decoded_all() or current_decoded_pack.find_sound(key_sound.audio_path, release_segment) ~= nil)
 			end
-			return presses, releases
+			return has_press_sound, has_release_sound
 		end
-		local function press(code_name)
-			--: is(code_name, String)
+		local function press_key(w3c_code)
+			--: is(w3c_code, String)
 			--: returns()
-			local keys = typed
-			if keys then keys.press_key(code_name) end
-			changed()
+			local current_player = player
+			if current_player then current_player.press_key(w3c_code) end
+			notify_change()
 		end
-		local function release(code_name)
-			--: is(code_name, String)
+		local function release_key(w3c_code)
+			--: is(w3c_code, String)
 			--: returns()
-			local keys = typed
-			if keys then keys.release_key(code_name) end
-			changed()
+			local current_player = player
+			if current_player then current_player.release_key(w3c_code) end
+			notify_change()
 		end
 		local function key_at(x, y)
 			--: is(x, Number); is(y, Number)
 			--: returns(Optional(String))
-			for _, one in ipairs(drawn) do
-				local box = one.drawn_at
-				if x >= box.x and y >= box.y and x < box.x + box.w and y < box.y + box.h then return one.key_place.code_name end
+			for _, drawn_key in ipairs(drawn_keys) do
+				local bounds = drawn_key.key_bounds
+				if x >= bounds.x and y >= bounds.y and x < bounds.x + bounds.w and y < bounds.y + bounds.h then return drawn_key.physical_key.w3c_code end
 			end
 			return nil
 		end
-		local function let_go()
+		local function release_clicked_key()
 			--: returns()
-			local code_name = clicked
-			clicked = nil
-			if code_name then release(code_name) end
+			local w3c_code = clicked_key
+			clicked_key = nil
+			if w3c_code then release_key(w3c_code) end
 		end
-		local hand = { begin = function(at)
-			local code_name, keys = key_at(at.x, at.y), typed
-			let_go()
-			-- One that is held on the keyboard goes on as it is.
-			if not code_name or not keys or keys.is_key_down(code_name) then return end
-			clicked = code_name
-			press(code_name)
-		end, move = function() end, done = let_go, cancel = function()
-			local was = clicked ~= nil
-			let_go()
-			return was
-		end, cursor = function() return nil end } --: is(hand, planes.Hand)
+		local pointer_handler = { begin = function(pointer_position)
+			local w3c_code, current_player = key_at(pointer_position.x, pointer_position.y), player
+			release_clicked_key()
+			-- Ignore clicks on a key that is held down on the keyboard.
+			if not w3c_code or not current_player or current_player.is_key_down(w3c_code) then return end
+			clicked_key = w3c_code
+			press_key(w3c_code)
+		end, move = function() end, done = release_clicked_key, cancel = function()
+			local was_pressed = clicked_key ~= nil
+			release_clicked_key()
+			return was_pressed
+		end, cursor = function() return nil end } --: is(pointer_handler, planes.Hand)
 
-		local function rules_now()
+		local function current_styles()
 			--: returns(looks.Sheet, seens.Document)
-			local document, known = around.seen("sound_pack", around.thing).document, rules
-			if known and known.rules_of == document then return known.pack_sheet, document end
-			local ink, pale = looks.color("pack-ink", document.ink), looks.color("pack-pale", document.pale)
-			local sheet = looks.sheet({
-				pack_key = { of = "mark", size = 0.75, color = ink, align = "center", top = 0.8 },
-				pack_key_silent = { of = "mark", size = 0.75, color = pale, align = "center", top = 0.8, solid = 0.6 },
+			local document, styles = context.seen("sound_pack", context.thing).document, cached_styles
+			if styles and styles.styled_document == document then return styles.pack_sheet, document end
+			local text_color, secondary_text_color = looks.color("pack-ink", document.ink), looks.color("pack-pale", document.pale)
+			local style_sheet = looks.sheet({
+				pack_key = { of = "mark", size = 0.75, color = text_color, align = "center", top = 0.8 },
+				pack_key_silent = { of = "mark", size = 0.75, color = secondary_text_color, align = "center", top = 0.8, solid = 0.6 },
 				pack_top = { of = "group", lay = { kind = "down", gap = 0.375 }, top = 0.75 },
 				pack_head = { of = "group", lay = { kind = "across", gap = 0.75 } },
 				pack_said = { of = "group", lay = { kind = "down", gap = 0.125 } },
 				pack_icon = { of = "picture", most_w = 4, most_h = 4 },
-				pack_note = { of = "text", size = 0.875, color = pale },
-				-- All that can be long is in this one, so that a pack can't push the keyboard out of the window.
+				pack_note = { of = "text", size = 0.875, color = secondary_text_color },
+				-- Contains everything of variable length and has a maximum height, so that the keyboard always stays visible.
 				pack_details = { of = "group", lay = { kind = "down", gap = 0.125 }, most_h = 4.5 },
 				pack_keyboard = { of = "plane" },
 			})
-			rules = { rules_of = document, pack_sheet = sheet }
-			return sheet, document
+			cached_styles = { styled_document = document, pack_sheet = style_sheet }
+			return style_sheet, document
 		end
-		local over = { version = 0, draw = function(list_, w)
-			local _, document = rules_now()
-			local scale, keys = w / (key_places.WIDE * UNIT), typed
-			for _, one in ipairs(drawn) do
-				local code_name, box = one.key_place.code_name, one.drawn_at
-				local presses, releases = has_sound(code_name)
-				local is_down = keys ~= nil and keys.is_key_down(code_name)
-				local fill = is_down and thin(document.accent, 0.5) or (presses or releases) and document.raised or nil
-				local line = is_down and document.accent or thin(document.line, (presses or releases) and 1 or 0.4)
-				list_:round_rect(box.x * scale, box.y * scale, box.w * scale, box.h * scale, 5 * scale, fill, math.max(1, scale), line)
+		local key_background_layer = { version = 0, draw = function(display_list, plane_width)
+			local _, document = current_styles()
+			local scale, current_player = plane_width / (key_places.KEYBOARD_WIDTH * KEY_UNIT), player
+			for _, drawn_key in ipairs(drawn_keys) do
+				local w3c_code, bounds = drawn_key.physical_key.w3c_code, drawn_key.key_bounds
+				local has_press_sound, has_release_sound = find_playable_sounds(w3c_code)
+				local is_down = current_player ~= nil and current_player.is_key_down(w3c_code)
+				local fill_color = is_down and with_opacity(document.accent, 0.5) or (has_press_sound or has_release_sound) and document.raised or nil
+				local border_color = is_down and document.accent or with_opacity(document.line, (has_press_sound or has_release_sound) and 1 or 0.4)
+				display_list:round_rect(bounds.x * scale, bounds.y * scale, bounds.w * scale, bounds.h * scale, 5 * scale, fill_color, math.max(1, scale), border_color)
 			end
-		end } --: is(over, planes.Over)
+		end } --: is(key_background_layer, planes.Over)
 
-		local function said_of(own)
-			--: is(own, mechvibes_pack.KeySoundPack)
-			--: returns(String)
-			local boxes, with_press, with_release, others = 0, 0, 0, 0
-			for _, one in ipairs(drawn) do
-				local presses, releases = has_sound(one.key_place.code_name)
-				if one.key_place.box_x then
-					boxes = boxes + 1
-					if presses or releases then with_press = with_press + 1 end
-					if releases then with_release = with_release + 1 end
-				elseif presses or releases then others = others + 1 end
-			end
-			local out = with_press .. " of " .. boxes .. " keys have a sound"
-			if with_release > 0 then out = out .. ", " .. with_release .. " of them also when let go" end
-			if others > 0 then out = out .. ". " .. others .. (with_press == 0 and "" or " more") .. " below the keyboard" end
-			return out .. "."
-		end
-		local function page()
+		local function build_page()
 			--: returns(things.Page)
-			noted:read("")
-			local sheet, document = rules_now()
-			if plane.hand ~= hand then
-				plane:use(hand)
+			change_log:read("")
+			local style_sheet, document = current_styles()
+			if plane.hand ~= pointer_handler then
+				plane:use(pointer_handler)
 				plane:fit("whole")
 				plane:ask()
 			end
-			local own, sounds, keys = pack, decoded, typed
-			local name = own and own.pack_title or around.thing.name
-			local said = { { kind = "heading", key = "name", text = name } } --: is(said, List(things.Thing))
-			local function note(key, text)
+			local current_pack, current_decoded_pack, current_player = pack, decoded_pack, player
+			local title = current_pack and current_pack.pack_title or context.thing.name
+			local heading_elements = { { kind = "heading", key = "name", text = title } } --: is(heading_elements, List(things.Thing))
+			local function add_note(key, text)
 				--: is(key, String); is(text, String)
 				--: returns()
-				said[#said + 1] = { kind = "text", key = key, look = sheet.pack_note, text = text }
+				heading_elements[#heading_elements + 1] = { kind = "text", key = key, look = style_sheet.pack_note, text = text }
 			end
-			if own then
-				note("author", own.pack_author and "By " .. own.pack_author or "It doesn't say who made it")
-				note("format", "Sound pack for Mechvibes, format " .. own.format_number .. (own.pack_version and ". Version " .. own.pack_version or ""))
+			if current_pack then
+				if current_pack.pack_author then add_note("author", "By " .. current_pack.pack_author) end
+				add_note("format", "Mechvibes sound pack, format " .. current_pack.format_version .. (current_pack.pack_version and ". Version " .. current_pack.pack_version or ""))
 			end
-			local head = {} --: is(head, List(things.Thing))
-			if icon then head[1] = { kind = "picture", key = "icon", look = sheet.pack_icon, picture = "icon", label = "" } end
-			head[#head + 1] = { kind = "group", key = "said", look = sheet.pack_said, children = said }
-			local top = { { kind = "group", key = "head", look = sheet.pack_head, children = head } } --: is(top, List(things.Thing))
-			local about, details = own and own.pack_about, {} --: is(details, List(things.Thing))
-			if own and sounds then
-				top[#top + 1] = { kind = "text", key = "covers", text = said_of(own) }
-				top[#top + 1] = { kind = "text", key = "state", live = "status", look = sheet.pack_note, text = sounds.has_decoded_all() and how_to_hear or "Reading the sounds…" }
+			local header_elements = {} --: is(header_elements, List(things.Thing))
+			if icon then header_elements[1] = { kind = "picture", key = "icon", look = style_sheet.pack_icon, picture = "icon", label = "" } end
+			header_elements[#header_elements + 1] = { kind = "group", key = "said", look = style_sheet.pack_said, children = heading_elements }
+			local page_elements = { { kind = "group", key = "head", look = style_sheet.pack_head, children = header_elements } } --: is(page_elements, List(things.Thing))
+			local description, detail_elements = current_pack and current_pack.pack_description, {} --: is(detail_elements, List(things.Thing))
+			if current_pack and current_decoded_pack then
+				page_elements[#page_elements + 1] = { kind = "text", key = "state", live = "status", look = style_sheet.pack_note, text = current_decoded_pack.has_decoded_all() and instructions or "Loading sounds…" }
 			end
-			local function fault(text)
-				--: is(text, String)
+			local function add_error(error_message)
+				--: is(error_message, String)
 				--: returns()
-				details[#details + 1] = { kind = "text", key = "fault " .. #details, text = text }
+				detail_elements[#detail_elements + 1] = { kind = "text", key = "fault " .. #detail_elements, text = error_message }
 			end
-			local silent = keys and keys.why_silent()
-			if why_not then fault("Can't use this pack: " .. (why_not:gsub("%.$", "")) .. ".") end
-			if silent then fault("Nothing can be heard: " .. (silent:gsub("%.$", "")) .. ".") end
-			for _, one in ipairs(own and own.pack_faults or {}) do fault(one) end
-			for _, one in ipairs(sounds and sounds.decoding_faults() or {}) do fault(one) end
-			if own and own.varies_pitch then fault("The pack asks for a slightly different pitch each time, which isn't done here.") end
-			if about then details[#details + 1] = { kind = "text", key = "about", text = about } end
-			if #details > 0 then top[#top + 1] = { kind = "group", key = "details", label = "Details", look = sheet.pack_details, children = details } end
-			top[#top + 1] = { kind = "group", key = "buttons", look = document.sheet.both, children = { { kind = "button", key = "files", look = document.sheet.choice, text = "Show files", press = function() around.run(files_action, { around.thing }) end } } }
-			local above = { { kind = "group", key = "", look = sheet.pack_top, children = top } } --: is(above, List(things.Thing))
-			if not own then return { title = name, look = document.sheet, top = above, main = { kind = "text", key = "none", text = "" } } end
-			local marks = {} --: is(marks, List(planes.Mark))
-			for i, one in ipairs(drawn) do
-				local presses, releases = has_sound(one.key_place.code_name)
-				local box = one.drawn_at
-				marks[i] = { key = one.key_place.code_name, look = (presses or releases) and sheet.pack_key or sheet.pack_key_silent, x = box.x, y = box.y, w = box.w, h = box.h, text = one.key_place.cap_text }
+			local output_error_message = current_player and current_player.output_error_message()
+			if open_error_message then add_error("Can't open sound pack: " .. (open_error_message:gsub("%.$", "")) .. ".") end
+			if output_error_message then add_error("No sound output: " .. (output_error_message:gsub("%.$", "")) .. ".") end
+			for _, error_message in ipairs(current_pack and current_pack.pack_error_messages or {}) do add_error(error_message) end
+			for _, error_message in ipairs(current_decoded_pack and current_decoded_pack.decoding_error_messages() or {}) do add_error(error_message) end
+			if current_pack and current_pack.has_random_pitch then add_error("Random pitch isn't supported.") end
+			if description then detail_elements[#detail_elements + 1] = { kind = "text", key = "about", text = description } end
+			if #detail_elements > 0 then page_elements[#page_elements + 1] = { kind = "group", key = "details", label = "Details", look = style_sheet.pack_details, children = detail_elements } end
+			page_elements[#page_elements + 1] = { kind = "group", key = "buttons", look = document.sheet.both, children = { { kind = "button", key = "files", look = document.sheet.choice, text = "Show files", press = function() context.run(show_files_action, { context.thing }) end } } }
+			local elements_above_keyboard = { { kind = "group", key = "", look = style_sheet.pack_top, children = page_elements } } --: is(elements_above_keyboard, List(things.Thing))
+			if not current_pack then return { title = title, look = document.sheet, top = elements_above_keyboard, main = { kind = "text", key = "none", text = "" } } end
+			local key_marks = {} --: is(key_marks, List(planes.Mark))
+			for i, drawn_key in ipairs(drawn_keys) do
+				local has_press_sound, has_release_sound = find_playable_sounds(drawn_key.physical_key.w3c_code)
+				local bounds = drawn_key.key_bounds
+				key_marks[i] = { key = drawn_key.physical_key.w3c_code, look = (has_press_sound or has_release_sound) and style_sheet.pack_key or style_sheet.pack_key_silent, x = bounds.x, y = bounds.y, w = bounds.w, h = bounds.h, text = drawn_key.physical_key.key_legend }
 			end
-			over.version = over.version + 1
-			return { title = name, look = document.sheet, top = above, main = { kind = "plane", key = "keyboard", look = sheet.pack_keyboard, label = "Keyboard. " .. how_to_hear, w = key_places.WIDE * UNIT, h = high, plane = plane, over = over, marks = marks } }
+			key_background_layer.version = key_background_layer.version + 1
+			return { title = title, look = document.sheet, top = elements_above_keyboard, main = { kind = "plane", key = "keyboard", look = style_sheet.pack_keyboard, label = "Keyboard. " .. instructions, w = key_places.KEYBOARD_WIDTH * KEY_UNIT, h = plane_height, plane = plane, over = key_background_layer, marks = key_marks } }
 		end
 
 		load(function(is_pack)
 			if not is_pack then
 				is_closed = true
-				return told(nil)
+				return callback(nil)
 			end
-			open_count = open_count + 1
-			output:keep_ready(true)
-			local view = { page = page, pictures = function(name)
-				noted:read("")
-				return name == "icon" and icon or nil
-			end, size = function(w, h) return math.min(w or 960, 960), math.min(h or 560, 560) end, zoom = function(by) if by then plane:by(by) else plane:be_original() end end, out = function() return nil end, actions = way.no_actions, looked = way.nothing, reload = function(done)
-				load(function(is_pack_now) done(not is_pack_now and "It's no longer a sound pack." or nil) end)
-			end, key_moved = function(kernel_number, is_down)
-				local keys = typed
-				if not kernel_number then
-					clicked = nil
-					if keys then
-						keys.forget_keys()
-						keys.silence()
+			open_view_count = open_view_count + 1
+			sound_output:keep_ready(true)
+			local view = { page = build_page, pictures = function(picture_name)
+				change_log:read("")
+				return picture_name == "icon" and icon or nil
+			end, size = function(available_width, available_height) return math.min(available_width or 960, 960), math.min(available_height or 560, 560) end, zoom = function(factor) if factor then plane:by(factor) else plane:be_original() end end, out = function() return nil end, actions = way.no_actions, looked = way.nothing, reload = function(reload_callback)
+				load(function(is_pack_now) reload_callback(not is_pack_now and "No longer a sound pack." or nil) end)
+			end, key_moved = function(linux_code, is_down)
+				local current_player = player
+				if not linux_code then
+					clicked_key = nil
+					if current_player then
+						current_player.release_keys_silently()
+						current_player.stop_all_sounds()
 					end
-					return changed()
+					return notify_change()
 				end
-				local place = key_places.by_kernel_number[kernel_number]
-				if not place then return end
-				if is_down then press(place.code_name) else release(place.code_name) end
-			end, uses_key = function(key, tells_moved)
-				local name = key.key
-				-- What leads away from here, opens the menu or closes something keeps its meaning.
-				if key.ctrl or key.alt or key.super or name == "tab" or name == "escape" or name == "menu" or name == "f10" and key.shift then return false end
-				local place = not tells_moved and not key.again and name and key_places.of_typed(name)
-				if place then
-					press(place.code_name)
-					-- Nobody says here when it's let go.
-					if typed then typed.forget_keys() end
+				local key = key_places.by_linux_code[linux_code]
+				if not key then return end
+				if is_down then press_key(key.w3c_code) else release_key(key.w3c_code) end
+			end, uses_key = function(key_event, has_key_events)
+				local key_name = key_event.key
+				-- Keys for navigation, the menu and closing keep their function.
+				if key_event.ctrl or key_event.alt or key_event.super or key_name == "tab" or key_name == "escape" or key_name == "menu" or key_name == "f10" and key_event.shift then return false end
+				local pressed_key = not has_key_events and not key_event.again and key_name and key_places.find_by_key_name(key_name)
+				if pressed_key then
+					press_key(pressed_key.w3c_code)
+					-- This platform reports no key releases.
+					if player then player.release_keys_silently() end
 				end
-				local focus = around.kept:focus()
-				return not (focus and focus.path:find("files", 1, true) and (name == "enter" or name == "space"))
-			end, close = function(done)
+				local focused_element = context.kept:focus()
+				return not (focused_element and focused_element.path:find("files", 1, true) and (key_name == "enter" or key_name == "space"))
+			end, close = function(close_callback)
 				if not is_closed then
 					is_closed = true
-					stop()
-					open_count = open_count - 1
-					output:keep_ready(open_count > 0)
+					stop_sounds()
+					open_view_count = open_view_count - 1
+					sound_output:keep_ready(open_view_count > 0)
 				end
-				done()
+				close_callback()
 			end } --: is(view, way.View)
-			told(view)
+			callback(view)
 		end)
 	end
 
-	local pack_folders_way = { id = "sound_pack", shows = FOLDER, open = function(around, told)
-		show(around, thing.place(around.part.at), "as_folder", function(view)
-			-- A folder has no first bytes, which pdog.ways.also asks for. This table was made for this call alone.
-			if view then around.begins = function(hear) hear(results.done("")) end end
-			told(view)
+	local pack_folder_viewer = { id = "sound_pack", shows = FOLDER_TYPE, open = function(context, callback)
+		show(context, thing.place(context.part.at), "as_folder", function(view)
+			-- pdog.ways.also reads the first bytes, which a folder doesn't have. `context` was created for this call only, so it can be changed.
+			if view then context.begins = function(begins_callback) begins_callback(results.done("")) end end
+			callback(view)
 		end)
-	end } --: is(pack_folders_way, way.Way)
-	local pack_files_way = { id = "sound_pack_file", shows = FILE, open = function(around, told)
-		around.begins(function(begins)
-			local folder_at = begins.is == "done" and begins.value:sub(1, #ZIP) == ZIP and disk.inside_at_of(around.reach, thing.place(around.thing.at)) or nil
-			if not folder_at then return told(nil) end
-			show(around, folder_at, "as_archive", function(view)
-				if view then return told(view) end
-				find_pack_folder(around, folder_at, begins.is == "done" and begins.value or "", function(inner_at)
-					if inner_at then show(around, inner_at, "as_archive", told) else told(nil) end
+	end } --: is(pack_folder_viewer, way.Way)
+	local pack_file_viewer = { id = "sound_pack_file", shows = FILE_TYPE, open = function(context, callback)
+		context.begins(function(result)
+			local archive_address = result.is == "done" and result.value:sub(1, #ZIP_SIGNATURE) == ZIP_SIGNATURE and disk.inside_at_of(context.reach, thing.place(context.thing.at)) or nil
+			if not archive_address then return callback(nil) end
+			show(context, archive_address, "as_archive", function(view)
+				if view then return callback(view) end
+				find_pack_folder(context, archive_address, result.is == "done" and result.value or "", function(inner_folder_address)
+					if inner_folder_address then show(context, inner_folder_address, "as_archive", callback) else callback(nil) end
 				end)
 			end)
 		end)
-	end } --: is(pack_files_way, way.Way)
-	local folder_view = { as = "folder", action = "as_folder", open = function(around, told)
-		around.saved, around.kept = also.saved_of(around, "folder"), around.kept:under("folder")
-		here.folder_way.open(around, told)
-	end, offers = function(_, _, hear) hear(true) end, shares = false, blocked = "", cant = "The folder can't be read.", first = nil, kind = nil } --: is(folder_view, also.Other)
-	return { pack_folders_way = pack_folders_way, pack_files_way = pack_files_way, folder_view = folder_view }
+	end } --: is(pack_file_viewer, way.Way)
+	local alternative_folder_view = { as = "folder", action = "as_folder", open = function(context, callback)
+		context.saved, context.kept = also.saved_of(context, "folder"), context.kept:under("folder")
+		dependencies.default_folder_viewer.open(context, callback)
+	end, offers = function(_, _, offers_callback) offers_callback(true) end, shares = false, blocked = "", cant = "The folder can't be read.", first = nil, kind = nil } --: is(alternative_folder_view, also.Other)
+	return { pack_folder_viewer = pack_folder_viewer, pack_file_viewer = pack_file_viewer, alternative_folder_view = alternative_folder_view }
 end
 
 return M

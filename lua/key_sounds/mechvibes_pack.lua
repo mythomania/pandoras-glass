@@ -1,93 +1,95 @@
--- What the config.json of a sound pack for Mechvibes says, in either of its two formats. A pack comes from a stranger: whatever isn't as it should be is said in `pack_faults`, and the rest still counts.
+-- Parses the config.json of a Mechvibes sound pack, in both versions of the format. Sound packs are untrusted: invalid entries are skipped and listed in `pack_error_messages`.
 --
---   mechvibes_pack.may_be_pack(text) -> whether this is worth reading as one. Cheap, as each folder with a config.json is asked
---   mechvibes_pack.read(text) -> a KeySoundPack; or nil and why it can't be used; or nil alone if it's the config.json of something else
---   mechvibes_pack.path_names(path) -> the names that lead to a file in the pack, or nil if the path isn't one inside it
---   mechvibes_pack.MOST_BYTES: a longer config.json is none of a pack
+--   mechvibes_pack.may_be_pack(config_text) -> whether this can be the config.json of a sound pack. Fast, as it's called for every folder with a config.json
+--   mechvibes_pack.read(config_text) -> KeySoundPack; nil and an error message if it's an unusable sound pack; only nil if it isn't a sound pack
+--   mechvibes_pack.split_relative_path(path) -> list of names, or nil if the path leads outside the sound pack
+--   mechvibes_pack.MAX_CONFIG_BYTES: a larger config.json isn't read
 --
 --   KeySoundPack:
---     format_number: 1 or 2. pack_title, pack_author, pack_about, pack_version, icon_path: as it says; nil: it doesn't
---     recommended_volume: from 0 to 2. varies_pitch: it asks for a slightly different pitch each time
---     sounds_of_keys: by the code_name of a key_places.KeyPlace. pack_faults: a sentence each
---   KeyTakes: sound_path: the file. key_takes: the recordings, of which each press plays one
---   KeyTake: press_span, release_span: what is heard when the key goes down and when it's let go; nil: nothing then
---   SoundSpan: begins_ms, ends_at_ms, in the file; ends_at_ms nil: up to its end
+--     format_version: 1 or 2
+--     pack_title, pack_author, pack_description, pack_version, icon_path: nil if missing
+--     recommended_volume: from 0 to 2
+--     has_random_pitch: whether the pitch should vary slightly with each press
+--     key_sounds_by_code: by the w3c_code of a key_places.PhysicalKey
+--     pack_error_messages: list of sentences
+--   KeySound: sound_variants: one of them is played for each press
+--   SoundVariant: press_segment, release_segment: what is played when the key is pressed and released; nil: no sound
+--   AudioSegment: a part of the audio file. segment_end_ms is nil if it lasts until the end of the file
 --
--- Sources, all in https://github.com/hainguyents13/mechvibes at a39e0b8a (MIT); docs/key_sounds.md has what they say:
---   the second format: docs/soundpack-config-v2.md, src/state/soundpack.rs, src/utils/soundpack_validator.rs; what is played of it: src/libs/audio/key_playback.rs, soundpack_loader.rs
---   the first: convert_v1_to_v2 in src/utils/config_converter.rs, as nothing there describes it
+-- Sources, all in https://github.com/hainguyents13/mechvibes at a39e0b8a (MIT); summarized in docs/key_sounds.md:
+--   version 2: docs/soundpack-config-v2.md, src/state/soundpack.rs, src/utils/soundpack_validator.rs; playback: src/libs/audio/key_playback.rs, soundpack_loader.rs
+--   version 1: convert_v1_to_v2 in src/utils/config_converter.rs, as it isn't documented there
 local json = require("web.json")
 local key_places = require("key_sounds.key_places")
 
 local M = {}
 
 --: local Json = json.Json
---: SoundSpan = {
---:   begins_ms = Number,
---:   ends_at_ms = Optional(Number),
+--: AudioSegment = {
+--:   segment_start_ms = Number,
+--:   segment_end_ms = Optional(Number),
 --: }
---: KeyTake = {
---:   press_span = Optional(SoundSpan),
---:   release_span = Optional(SoundSpan),
+--: SoundVariant = {
+--:   press_segment = Optional(AudioSegment),
+--:   release_segment = Optional(AudioSegment),
 --: }
---: KeyTakes = {
---:   sound_path = String,
---:   key_takes = List(KeyTake),
+--: KeySound = {
+--:   audio_path = String,
+--:   sound_variants = List(SoundVariant),
 --: }
 --: KeySoundPack = {
---:   format_number = Number,
+--:   format_version = Number,
 --:   pack_title = Optional(String),
 --:   pack_author = Optional(String),
---:   pack_about = Optional(String),
+--:   pack_description = Optional(String),
 --:   pack_version = Optional(String),
 --:   icon_path = Optional(String),
 --:   recommended_volume = Number,
---:   varies_pitch = Boolean,
---:   sounds_of_keys = Map(String, KeyTakes),
---:   pack_faults = List(String),
+--:   has_random_pitch = Boolean,
+--:   key_sounds_by_code = Map(String, KeySound),
+--:   pack_error_messages = List(String),
 --: }
--- The keys with one fault, as they are named in the file.
---: FaultyKeys = {
---:   fault_text = String,
---:   blamed_keys = List(String),
+-- All keys with the same error, by their names in config.json.
+--: KeysWithError = {
+--:   key_error_message = String,
+--:   affected_key_names = List(String),
 --: }
 
--- As soundpack_validator.rs has it (MAX_CONFIG_BYTES).
-M.MOST_BYTES = 2 ^ 20
--- Bytes of a text that is shown, and of one that has to fit into a line; recordings of one key; keys that are named in one sentence.
-local LONGEST, LONGEST_IN_LINE, MOST_TAKES, MOST_NAMED = 300, 50, 32, 4
-local WHOLE = { begins_ms = 0, ends_at_ms = nil } --: is(WHOLE, SoundSpan)
-local PLAYS_WHOLE = { press_span = WHOLE, release_span = nil } --: is(PLAYS_WHOLE, KeyTake)
+-- The value of MAX_CONFIG_BYTES in soundpack_validator.rs.
+M.MAX_CONFIG_BYTES = 2 ^ 20
+local MAX_DESCRIPTION_BYTES, MAX_LINE_BYTES, MAX_VARIANTS, MAX_LISTED_KEYS = 300, 50, 32, 4
+local WHOLE_FILE = { segment_start_ms = 0, segment_end_ms = nil } --: is(WHOLE_FILE, AudioSegment)
+local WHOLE_FILE_VARIANT = { press_segment = WHOLE_FILE, release_segment = nil } --: is(WHOLE_FILE_VARIANT, SoundVariant)
 
-local function fields_of(value)
-	--: is(value, Optional(Json))
+local function fields_from_json(json_value)
+	--: is(json_value, Optional(Json))
 	--: returns(Optional(Map(String, Json)))
-	return type(value) == "table" and value.is == "object" and value.fields or nil
+	return type(json_value) == "table" and json_value.is == "object" and json_value.fields or nil
 end
-local function items_of(value)
-	--: is(value, Optional(Json))
+local function items_from_json(json_value)
+	--: is(json_value, Optional(Json))
 	--: returns(Optional(List(Json)))
-	return type(value) == "table" and value.is == "list" and value.items or nil
+	return type(json_value) == "table" and json_value.is == "list" and json_value.items or nil
 end
-local function text_of(value, most_bytes)
-	--: is(value, Optional(Json)); is(most_bytes, Number)
+local function line_from_json(json_value, max_bytes)
+	--: is(json_value, Optional(Json)); is(max_bytes, Number)
 	--: returns(Optional(String))
-	if type(value) ~= "string" then return nil end
-	local line = value:gsub("%c+", " "):match("^%s*(.-)%s*$") or ""
+	if type(json_value) ~= "string" then return nil end
+	local line = json_value:gsub("%c+", " "):match("^%s*(.-)%s*$") or ""
 	if line == "" then return nil end
-	if #line <= most_bytes then return line end
-	-- Not within a character: the bytes after its first are 0x80 to 0xBF.
-	local ends = most_bytes
-	while ends > 0 and line:find("^[\128-\191]", ends + 1) do ends = ends - 1 end
-	return line:sub(1, ends) .. "…"
+	if #line <= max_bytes then return line end
+	-- Don't split a UTF-8 character: its continuation bytes are 0x80 to 0xBF.
+	local end_position = max_bytes
+	while end_position > 0 and line:find("^[\128-\191]", end_position + 1) do end_position = end_position - 1 end
+	return line:sub(1, end_position) .. "…"
 end
-local function path_of(value)
-	--: is(value, Optional(Json))
+local function path_from_json(json_value)
+	--: is(json_value, Optional(Json))
 	--: returns(Optional(String))
-	return type(value) == "string" and value:find("%S") and value or nil
+	return type(json_value) == "string" and json_value:find("%S") and json_value or nil
 end
 
-function M.path_names(path)
+function M.split_relative_path(path)
 	--: is(path, String)
 	--: returns(Optional(List(String)))
 	local names = {} --: is(names, List(String))
@@ -99,167 +101,167 @@ function M.path_names(path)
 	return names[1] and names or nil
 end
 
--- In both formats the names of these fields are together in no other file that is known here.
-function M.may_be_pack(text)
-	--: is(text, String)
+-- The combination of these field names identifies both formats: no other kind of config.json is known to contain it.
+function M.may_be_pack(config_text)
+	--: is(config_text, String)
 	--: returns(Boolean)
-	if #text > M.MOST_BYTES then return false end
-	local function has(name)
-		--: is(name, String)
+	if #config_text > M.MAX_CONFIG_BYTES then return false end
+	local function has_field(field_name)
+		--: is(field_name, String)
 		--: returns(Boolean)
-		return text:find('"' .. name .. '"', 1, true) ~= nil
+		return config_text:find('"' .. field_name .. '"', 1, true) ~= nil
 	end
-	return has("defines") and (has("sound") or has("key_define_type")) or (has("definitions") or has("defs")) and (has("timing") or has("definition_method"))
+	return has_field("defines") and (has_field("sound") or has_field("key_define_type")) or (has_field("definitions") or has_field("defs")) and (has_field("timing") or has_field("definition_method"))
 end
 
-function M.read(text)
-	--: is(text, String)
+function M.read(config_text)
+	--: is(config_text, String)
 	--: returns(Optional(KeySoundPack), Optional(String))
-	if not M.may_be_pack(text) then return nil end
-	if not json.is_utf8(text) then return nil, "config.json isn't UTF-8" end
-	local parsed, why = json.read(text)
-	if parsed == nil then return nil, "config.json can't be read: " .. (why or "it isn't JSON") end
-	local fields = fields_of(parsed)
+	if not M.may_be_pack(config_text) then return nil end
+	if not json.is_utf8(config_text) then return nil, "config.json isn't UTF-8" end
+	local config, error_message = json.read(config_text)
+	if config == nil then return nil, "config.json can't be parsed: " .. (error_message or "invalid JSON") end
+	local fields = fields_from_json(config)
 	if not fields then return nil end
-	local defines, definitions = fields_of(fields.defines), fields_of(fields.definitions or fields.defs)
-	local version = tonumber(type(fields.config_version) == "string" and fields.config_version:match("^%s*%+?(%d+)%s*$") or type(fields.config_version) == "number" and fields.config_version or nil)
-	if version and version > 2 then return nil, "It's in format " .. version .. " of Mechvibes' packs, and only 1 and 2 are known here" end
-	local is_first = defines ~= nil and version ~= 2 and definitions == nil
-	if not is_first and not definitions then return nil end
+	local defines, definitions = fields_from_json(fields.defines), fields_from_json(fields.definitions or fields.defs)
+	local config_version = tonumber(type(fields.config_version) == "string" and fields.config_version:match("^%s*%+?(%d+)%s*$") or type(fields.config_version) == "number" and fields.config_version or nil)
+	if config_version and config_version > 2 then return nil, "unsupported format " .. config_version .. " (supported: 1 and 2)" end
+	local is_version_1 = defines ~= nil and config_version ~= 2 and definitions == nil
+	if not is_version_1 and not definitions then return nil end
 
-	local faults, faulty, order = {}, {}, {} --: is(faults, List(String)); is(faulty, Map(String, FaultyKeys)); is(order, List(FaultyKeys))
-	-- One sentence for all keys with the same fault.
-	local function blame(key_name, fault_text)
-		--: is(key_name, String); is(fault_text, String)
+	local error_messages, keys_by_error, errors_in_order = {}, {}, {} --: is(error_messages, List(String)); is(keys_by_error, Map(String, KeysWithError)); is(errors_in_order, List(KeysWithError))
+	-- Keys with the same error are combined into one message.
+	local function add_key_error(key_name, key_error_message)
+		--: is(key_name, String); is(key_error_message, String)
 		--: returns()
-		local one = faulty[fault_text]
-		local blamed = one and one.blamed_keys or {} --: is(blamed, List(String))
-		blamed[#blamed + 1] = text_of(key_name, LONGEST_IN_LINE) or "?"
-		if one then return end
-		local new = { fault_text = fault_text, blamed_keys = blamed } --: is(new, FaultyKeys)
-		faulty[fault_text], order[#order + 1] = new, new
+		local keys_with_error = keys_by_error[key_error_message]
+		local key_names = keys_with_error and keys_with_error.affected_key_names or {} --: is(key_names, List(String))
+		key_names[#key_names + 1] = line_from_json(key_name, MAX_LINE_BYTES) or "?"
+		if keys_with_error then return end
+		local new_keys_with_error = { key_error_message = key_error_message, affected_key_names = key_names } --: is(new_keys_with_error, KeysWithError)
+		keys_by_error[key_error_message], errors_in_order[#errors_in_order + 1] = new_keys_with_error, new_keys_with_error
 	end
-	local sounds = {} --: is(sounds, Map(String, KeyTakes))
-	local shared_path = path_of(is_first and fields.sound or fields.audio_file)
-	local names = {} --: is(names, List(String))
-	for name in pairs(is_first and defines or definitions or {}) do names[#names + 1] = name end
-	table.sort(names)
+	local key_sounds = {} --: is(key_sounds, Map(String, KeySound))
+	local default_audio_path = path_from_json(is_version_1 and fields.sound or fields.audio_file)
+	local key_names = {} --: is(key_names, List(String))
+	for key_name in pairs(is_version_1 and defines or definitions or {}) do key_names[#key_names + 1] = key_name end
+	table.sort(key_names)
 
-	local function span_of(value, has_length)
-		--: is(value, Json); is(has_length, Boolean)
-		--: returns(Optional(SoundSpan))
-		local pair = items_of(value)
-		local from, second = pair and pair[1], pair and pair[2]
-		if not pair or #pair < 2 or not has_length and #pair > 2 or type(from) ~= "number" or type(second) ~= "number" then return nil end
-		local to = has_length and from + second or second
-		if from < 0 or to <= from then return nil end
-		return { begins_ms = from, ends_at_ms = to }
+	local function segment_from_json(json_value, is_start_and_length)
+		--: is(json_value, Json); is(is_start_and_length, Boolean)
+		--: returns(Optional(AudioSegment))
+		local pair = items_from_json(json_value)
+		local start_ms, second_number = pair and pair[1], pair and pair[2]
+		if not pair or #pair < 2 or not is_start_and_length and #pair > 2 or type(start_ms) ~= "number" or type(second_number) ~= "number" then return nil end
+		local end_ms = is_start_and_length and start_ms + second_number or second_number
+		if start_ms < 0 or end_ms <= start_ms then return nil end
+		return { segment_start_ms = start_ms, segment_end_ms = end_ms }
 	end
 	local function is_usable(key_name, path)
 		--: is(key_name, String); is(path, Optional(String))
 		--: returns(Boolean)
-		if not path then blame(key_name, "no sound file is named") elseif not M.path_names(path) then blame(key_name, "the path of the sound file leads out of the pack") else return true end
+		if not path then add_key_error(key_name, "no audio file") elseif not M.split_relative_path(path) then add_key_error(key_name, "audio path outside the sound pack") else return true end
 		return false
 	end
 
-	if is_first then
+	if is_version_1 then
 		local is_multi = fields.key_define_type == "multi"
-		-- Keys before the codes of the number pad without Num Lock, which stand for the same ones.
-		table.sort(names, function(one, other)
-			local a, b = tonumber(one) or 0, tonumber(other) or 0
-			if a ~= b then return a < b end
-			return #one < #other
+		-- Lower codes first: the number pad has additional, higher codes for the same keys when Num Lock is off, and the first definition of a key is used.
+		table.sort(key_names, function(first_name, second_name)
+			local first_code, second_code = tonumber(first_name) or 0, tonumber(second_name) or 0
+			if first_code ~= second_code then return first_code < second_code end
+			return #first_name < #second_name
 		end)
-		for _, name in ipairs(names) do
-			local value = defines and defines[name]
-			local number = name:find("^%d+$") and tonumber(name) or nil
-			local place = number and key_places.by_hook_number[number]
-			-- With a zero before it, it's what is heard when the key is let go.
-			local is_release = #name > 1 and name:sub(1, 1) == "0"
-			local is_silent = value == nil or value == "" or value == "null" or type(value) == "table" and value.is == "null"
+		for _, key_name in ipairs(key_names) do
+			local definition = defines and defines[key_name]
+			local iohook_code = key_name:find("^%d+$") and tonumber(key_name) or nil
+			local key = iohook_code and key_places.by_iohook_code[iohook_code]
+			-- A leading zero marks the sound for releasing the key.
+			local is_release = #key_name > 1 and key_name:sub(1, 1) == "0"
+			local is_silent = definition == nil or definition == "" or definition == "null" or type(definition) == "table" and definition.is == "null"
 			if is_silent then continue end
-			if not place then
-				blame(name, "no key with this number is known here")
+			if not key then
+				add_key_error(key_name, "unknown key code")
 				continue
 			end
-			local code_name = place.code_name
-			local known = sounds[code_name]
-			local path = is_multi and path_of(value) or not is_multi and shared_path or nil
-			local span = is_multi and WHOLE or not is_multi and value ~= nil and span_of(value, true) or nil
-			if not span then blame(name, "the times aren't a start and a length")
-			elseif is_usable(name, path) and path then
+			local w3c_code = key.w3c_code
+			local existing_sound = key_sounds[w3c_code]
+			local audio_path = is_multi and path_from_json(definition) or not is_multi and default_audio_path or nil
+			local segment = is_multi and WHOLE_FILE or not is_multi and definition ~= nil and segment_from_json(definition, true) or nil
+			if not segment then add_key_error(key_name, "invalid timing: expected start and length")
+			elseif is_usable(key_name, audio_path) and audio_path then
 				if is_release and is_multi then
-					local take = known and known.key_takes[1]
-					if take and known and known.sound_path == path then take.release_span = span elseif not known then sounds[code_name] = { sound_path = path, key_takes = { { press_span = nil, release_span = span } } } else blame(name, "the sound for letting go is in another file than the one for pressing, which isn't played here") end
-				elseif not known then sounds[code_name] = { sound_path = path, key_takes = { { press_span = span, release_span = nil } } } end
+					local variant = existing_sound and existing_sound.sound_variants[1]
+					if variant and existing_sound and existing_sound.audio_path == audio_path then variant.release_segment = segment elseif not existing_sound then key_sounds[w3c_code] = { audio_path = audio_path, sound_variants = { { press_segment = nil, release_segment = segment } } } else add_key_error(key_name, "release sound is in a different file, which isn't supported") end
+				elseif not existing_sound then key_sounds[w3c_code] = { audio_path = audio_path, sound_variants = { { press_segment = segment, release_segment = nil } } } end
 			end
 		end
 	else
 		local is_multi = fields.definition_method == "multi"
-		local method = text_of(fields.definition_method, LONGEST_IN_LINE)
-		if not is_multi and fields.definition_method ~= "single" then faults[#faults + 1] = method and "“" .. method .. "” isn't a definition_method that is known here. It's read as “single”." or "It doesn't say its definition_method. It's read as “single”." end
-		local function take_of(value)
-			--: is(value, Optional(Json))
-			--: returns(Optional(KeyTake))
-			local spans = items_of(value)
-			if not spans or #spans < 1 or #spans > 2 then return nil end
-			local first, second = spans[1], spans[2]
-			local press, release = first and span_of(first, false), second and span_of(second, false) or nil
-			if not press or second and not release then return nil end
-			return { press_span = press, release_span = release }
+		local method = line_from_json(fields.definition_method, MAX_LINE_BYTES)
+		if not is_multi and fields.definition_method ~= "single" then error_messages[#error_messages + 1] = method and "Unknown definition_method “" .. method .. "”: read as “single”." or "No definition_method: read as “single”." end
+		local function variant_from_json(json_value)
+			--: is(json_value, Optional(Json))
+			--: returns(Optional(SoundVariant))
+			local segments = items_from_json(json_value)
+			if not segments or #segments < 1 or #segments > 2 then return nil end
+			local first_segment, second_segment = segments[1], segments[2]
+			local press_segment, release_segment = first_segment and segment_from_json(first_segment, false), second_segment and segment_from_json(second_segment, false) or nil
+			if not press_segment or second_segment and not release_segment then return nil end
+			return { press_segment = press_segment, release_segment = release_segment }
 		end
-		for _, name in ipairs(names) do
-			local value = definitions and definitions[name]
-			local own = fields_of(value)
-			local place = key_places.by_code[name]
-			if not place then
-				blame(name, "no key with this name is known here")
+		for _, w3c_code in ipairs(key_names) do
+			local definition = definitions and definitions[w3c_code]
+			local definition_fields = fields_from_json(definition)
+			local key = key_places.by_w3c_code[w3c_code]
+			if not key then
+				add_key_error(w3c_code, "unknown key name")
 				continue
 			end
-			-- The validator also takes the times without an object around them.
-			local timing = own and own.timing or not own and value or nil
-			local path = is_multi and own and path_of(own.audio_file) or shared_path
-			local spans, take = items_of(timing), take_of(timing)
-			local plays_all = is_multi and own ~= nil and (own.timing == nil or spans ~= nil and #spans == 0)
-			if plays_all then take = PLAYS_WHOLE end
-			if not take then
-				blame(name, spans and #spans > 2 and "there are more than two times, and Mechvibes plays none then" or "the times aren't pairs of a start and an end")
-			elseif is_usable(name, path) and path then
-				local takes = { take } --: is(takes, List(KeyTake))
-				local variants = not is_multi and name:sub(1, 5) ~= "Mouse" and own and items_of(own.variants) or {}
-				for i, variant in ipairs(variants) do
-					local more = fields_of(variant)
-					local other = more and take_of(more.timing)
-					if #takes >= MOST_TAKES then
-						blame(name, "there are more than " .. MOST_TAKES .. " recordings, and only so many are played here")
+			-- The validator in Mechvibes also accepts the timing directly, without an object.
+			local timing = definition_fields and definition_fields.timing or not definition_fields and definition or nil
+			local audio_path = is_multi and definition_fields and path_from_json(definition_fields.audio_file) or default_audio_path
+			local segments, base_variant = items_from_json(timing), variant_from_json(timing)
+			local is_whole_file = is_multi and definition_fields ~= nil and (definition_fields.timing == nil or segments ~= nil and #segments == 0)
+			if is_whole_file then base_variant = WHOLE_FILE_VARIANT end
+			if not base_variant then
+				add_key_error(w3c_code, segments and #segments > 2 and "more than 2 timing segments, which Mechvibes doesn't play" or "invalid timing: expected [start, end] pairs")
+			elseif is_usable(w3c_code, audio_path) and audio_path then
+				local sound_variants = { base_variant } --: is(sound_variants, List(SoundVariant))
+				local variants = not is_multi and w3c_code:sub(1, 5) ~= "Mouse" and definition_fields and items_from_json(definition_fields.variants) or {}
+				for i, variant_json in ipairs(variants) do
+					local variant_fields = fields_from_json(variant_json)
+					local additional_variant = variant_fields and variant_from_json(variant_fields.timing)
+					if #sound_variants >= MAX_VARIANTS then
+						add_key_error(w3c_code, "only the first " .. MAX_VARIANTS .. " variants are used")
 						break
 					end
-					if other then takes[#takes + 1] = other else blame(name, "a further recording has wrong times") end
-					if i > 10 * MOST_TAKES then break end
+					if additional_variant then sound_variants[#sound_variants + 1] = additional_variant else add_key_error(w3c_code, "variant with invalid timing") end
+					if i > 10 * MAX_VARIANTS then break end
 				end
-				sounds[name] = { sound_path = path, key_takes = takes }
+				key_sounds[w3c_code] = { audio_path = audio_path, sound_variants = sound_variants }
 			end
 		end
 	end
 
-	for _, one in ipairs(order) do
-		-- A key can have the same fault several times.
-		local said, seen, count = {}, {}, 0 --: is(said, List(String)); is(seen, Set(String))
-		for _, name in ipairs(one.blamed_keys) do
-			if not seen[name] then
-				seen[name], count = true, count + 1
-				if count <= MOST_NAMED then said[#said + 1] = name end
+	for _, keys_with_error in ipairs(errors_in_order) do
+		-- A key can have the same error several times.
+		local listed_names, seen, count = {}, {}, 0 --: is(listed_names, List(String)); is(seen, Set(String))
+		for _, key_name in ipairs(keys_with_error.affected_key_names) do
+			if not seen[key_name] then
+				seen[key_name], count = true, count + 1
+				if count <= MAX_LISTED_KEYS then listed_names[#listed_names + 1] = key_name end
 			end
 		end
-		faults[#faults + 1] = table.concat(said, ", ") .. (count > MOST_NAMED and " and " .. count - MOST_NAMED .. " more" or "") .. ": " .. one.fault_text .. "."
+		error_messages[#error_messages + 1] = table.concat(listed_names, ", ") .. (count > MAX_LISTED_KEYS and " and " .. count - MAX_LISTED_KEYS .. " more" or "") .. ": " .. keys_with_error.key_error_message .. "."
 	end
-	if #names == 0 then faults[#faults + 1] = "It has no sounds for any key." end
-	local title = text_of(fields.name, LONGEST_IN_LINE)
-	if not title then faults[#faults + 1] = "It has no name, without which Mechvibes doesn't take it." end
-	local options = fields_of(fields.options) or {} --: is(options, Map(String, Json))
-	local volume = options.recommended_volume
-	local pack = { format_number = is_first and 1 or 2, pack_title = title, pack_author = text_of(fields.author, LONGEST_IN_LINE) or text_of(fields.m_author, LONGEST_IN_LINE), pack_about = text_of(fields.description, LONGEST), pack_version = text_of(fields.version, LONGEST_IN_LINE), icon_path = path_of(fields.icon),
-		recommended_volume = type(volume) == "number" and math.max(0, math.min(2, volume)) or 1, varies_pitch = options.random_pitch == true, sounds_of_keys = sounds, pack_faults = faults } --: is(pack, KeySoundPack)
+	if #key_names == 0 then error_messages[#error_messages + 1] = "No key sounds." end
+	local title = line_from_json(fields.name, MAX_LINE_BYTES)
+	if not title then error_messages[#error_messages + 1] = "The pack has no name, which Mechvibes requires." end
+	local options = fields_from_json(fields.options) or {} --: is(options, Map(String, Json))
+	local volume_json = options.recommended_volume
+	local pack = { format_version = is_version_1 and 1 or 2, pack_title = title, pack_author = line_from_json(fields.author, MAX_LINE_BYTES) or line_from_json(fields.m_author, MAX_LINE_BYTES), pack_description = line_from_json(fields.description, MAX_DESCRIPTION_BYTES), pack_version = line_from_json(fields.version, MAX_LINE_BYTES), icon_path = path_from_json(fields.icon),
+		recommended_volume = type(volume_json) == "number" and math.max(0, math.min(2, volume_json)) or 1, has_random_pitch = options.random_pitch == true, key_sounds_by_code = key_sounds, pack_error_messages = error_messages } --: is(pack, KeySoundPack)
 	return pack
 end
 

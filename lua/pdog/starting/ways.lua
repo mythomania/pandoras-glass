@@ -318,13 +318,13 @@ return function(o)
 		return require("files.kinds").ending(around.thing.name) == "svg" and SVG or nil
 	end
 	local font_folder = sys.font_folder
-	local sound_packs = require("pdog.ways.sound_pack").new({ sound_output = sys.sound, pack_decoder = { open_sound_file = sys.open_film, new_floats = sys.memory.Floats }, draw_bytes = sys.random, folder_way = folder_way, read_pack_icon = function(bytes, side, told)
+	local sound_packs = require("pdog.ways.sound_pack").new({ sound_output = sys.sound, pack_sound_decoder = { open_sound_file = sys.open_film, allocate_floats = sys.memory.Floats }, generate_random_bytes = sys.random, default_folder_viewer = folder_way, decode_pack_icon = function(bytes, side, told)
 		sys.read_picture({ bytes = bytes }, { fit = { width = side, height = side } }, function(image) told(image) end)
 	end })
 	local extension_views = extension_ways.new(o.shown_extensions, document_way, require("pdog.starting.extensions").AT)
 	local ways = {
 		-- A folder that is a sound pack is still a folder as well.
-		also.new(sound_packs.pack_folders_way, { others = { sound_packs.folder_view }, back = "as_sound_pack" }),
+		also.new(sound_packs.pack_folder_viewer, { others = { sound_packs.alternative_folder_view }, back = "as_sound_pack" }),
 		folder_way,
 		also.new(require("pdog.ways.picture")({ checkers = checkers_of, opener = require("pdog.opening_pictures")({ open = open_picture, read = sys.read_picture, png = require("draw.png_file")(sys.memory), reading = metadata, cropping = cropping, pixels = pixels_of, memory = sys.memory, home = home, unreadable = backgrounds.check }), draw = { palette = shipped.palette, new_id = function() return require("boards.ids")(sys.random) end } }), { others = { also.text(text_way, svg_of, function(around) return svg_of(around) ~= nil and view_of("svg") == "text" end), card, contents }, back = "as_picture" }),
 		require("pdog.ways.pdf").new(require("pdog.opening_pdf")({ pdf = sys.pdf, path_of = on_disk.path_of, network = sys.network, saving = o.saving, tools = { now_ms = sys.now_ms, wake = sys.wake, memory = sys.memory }, screen = function() return { w = 1920, h = 1080, density = 1 } end,
@@ -381,7 +381,7 @@ return function(o)
 		require("pdog.ways.unknown")(),
 	}
 	-- After the Way for texts, so that a text isn't looked through for an archive each time it opens.
-	table.insert(ways, #ways, also.new(sound_packs.pack_files_way, { others = { archive_way.other(function() return true end, nil, nil) }, back = "as_sound_pack" }))
+	table.insert(ways, #ways, also.new(sound_packs.pack_file_viewer, { others = { archive_way.other(function() return true end, nil, nil) }, back = "as_sound_pack" }))
 	table.insert(ways, #ways, archive_way.way)
 	-- After the Way for archives: a program that unpacks itself opens as what is in it.
 	table.insert(ways, #ways, executable_ways.shown)
