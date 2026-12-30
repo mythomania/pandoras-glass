@@ -335,6 +335,8 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
     `FileName` is one as well, but doesn't promise that a folder takes it, as that "depends on fs": the folder says so when saving.
     The assistant's, not confirmed: giving a type a name makes it a type of its own, `SongName = Name` (the checker refuses that today), and `extends(SongName, Name)` makes it count as one.
     Without that line, as for `Moment = Number`, it's only stored as one. That would be the two kinds above.
+  - Settled later on December 30, after "why do we have aliases at all": if a type gets a name, it's a type of its own, also a `String`, a `Number`, a `OneOf` or a type of another module.
+    `--: local Foo = module.Foo` is only a short name in its file for the same type ("oh. yeah."). Such a name is `Foo` or `ModuleFoo`, the two cases that the user named.
   - Operators have signatures, for example `is_operator(Moment, "-", Moment, Duration)`. One without a signature is a type error, so there
     is no `Moment + Moment` and no `-Moment`. An operator or a function can have several signatures if one body fits all of them; it can't
     do something different for each, as the types are gone at runtime.
