@@ -77,6 +77,11 @@ ticket, and the answer is the status, a newline and what to print (`linux/answer
 that came with a start is still done before the windows of the last run return. If no instance runs, `do` starts one that doesn't end with the caller (`setsid`),
 and waits for it.
 
+**When the app ends before the caller has connected** (`quit` does that, as it's carried out at once): before the app stops listening, it answers everybody who is connected, and leaves the
+result of every other action that it took as `asked/TICKET.result`. An action without a result by then gets status 3. Once the file with its action is gone, a caller therefore looks once:
+the app either still listens or has left the result, and with neither it was killed (status 3). Nobody waits for the other side, so a killed caller holds nothing up; a result that nobody
+fetched is removed by a start a day later. An app that is ending takes only `quit`. Every other action stays for the next instance, which its caller starts.
+
 As built (step 2): `show` and `ask` are in `general_actions` (`pdog/program.lua`), and the open asks are in `pdog/asks.lua`, by the thing's path. The caller's side is
 `pdog/starting/calling.lua`.
 

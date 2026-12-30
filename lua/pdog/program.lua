@@ -2648,7 +2648,7 @@ function M.new(o)
 
 	-- Paths to open that arrive while the windows of the last run are being restored. They're opened afterwards, so that they're in front.
 	local to_open, by_token = {}, nil --: is(to_open, List(String)); is(by_token, Optional(String))
-	local function look_for_one() if not is_starting and opening == 0 and #all == 0 and #to_open == 0 and not finder and not finding then find(nil) end end
+	local function look_for_one() if not is_ending and not is_starting and opening == 0 and #all == 0 and #to_open == 0 and not finder and not finding then find(nil) end end
 	-- What was handed over before everything was open again.
 	local dropped = {} --: is(dropped, List({ given = selections.Given, spot = Optional(presentations.Spot) }))
 	open_new = function(at, name, said)
@@ -2723,6 +2723,8 @@ function M.new(o)
 			--: is(i, Number)
 			--: returns()
 			local one, is_on = left[i], false
+			-- What isn't open yet stays in `waiting`, and so for the next start.
+			if is_ending then return end
 			if not one then
 				is_starting = false
 				is_started = true
@@ -2767,6 +2769,7 @@ function M.new(o)
 		end
 		is_starting = true
 		go_on(1)
+		if is_ending then return end
 		local words = finding
 		finding = nil
 		if words then open_finder(nil, "all", words, function() end, nil) else look_for_one() end

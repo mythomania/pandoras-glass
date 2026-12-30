@@ -6,8 +6,7 @@
 --     source: where the program's files are, for starting it. exit(status), environment(name), execute(line): os.exit, os.getenv and os.execute. read_input(): all of the standard input. write(text): to the standard output
 local earlier_name = require("files.earlier_name")
 local libc = require("c.libc")
-local memories
- = require("bind.memory")
+local memories = require("bind.memory")
 local asks = require("pdog.asked")
 local json = require("web.json")
 
@@ -55,15 +54,20 @@ return function(o)
 		local place = require("linux.own_places")(c, memory, files, o.environment, nil).state_place_for(known_as)
 		local folder = place.place_path
 		-- Where the one that runs listens: it can have chosen its folder when that could be written to, or when it couldn't. turn: after a socket at which nobody is, the next one is tried.
-		local function socket_at(turn)
-			--: is(turn, Number)
-			--: returns(String)
-			local there, own = {}, folder .. "/asked/answer.socket" --: is(there, List(String))
+		local function sockets_there()
+			--: returns(List(String))
+			local there = {} --: is(there, List(String))
 			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
 				local path = one .. "/asked/answer.socket"
 				if on_disk.kind(path) then there[#there + 1] = path end
 			end
-			return there[turn % math.max(#there, 1) + 1] or own
+			return there
+		end
+		local function socket_at(turn)
+			--: is(turn, Number)
+			--: returns(String)
+			local there = sockets_there()
+			return there[turn % math.max(#there, 1) + 1] or folder .. "/asked/answer.socket"
 		end
 		local token = o.environment("XDG_ACTIVATION_TOKEN")
 		if token == "" then token = nil end
@@ -103,6 +107,28 @@ return function(o)
 			--: is(text, String)
 			return "'" .. text:gsub("'", "'\\''") .. "'"
 		end
+		-- The result that the app left before it ended (pdog.starting.answers).
+		local function left_result()
+			--: returns(Optional(String))
+			for _, one in ipairs({ folder, unpack(place.other_paths()) }) do
+				local path = asks.result_path(one .. "/asked", ticket)
+				local result = on_disk.read_file(path)
+				if result then
+					on_disk.remove(path)
+					return result
+				end
+			end
+			return nil
+		end
+		-- For an action that was taken: whoever has it either listens or has left the result, and nobody else will do it. It isn't called again, as a call without a file is for the search window.
+		local function result_of_taken()
+			--: returns(Optional(String))
+			for _, path in ipairs(sockets_there()) do
+				local result = await(path, ticket, 0)
+				if result then return result end
+			end
+			return left_result()
+		end
 		local turn = 0
 		while ok and carried do
 			local runs = false
@@ -116,13 +142,17 @@ return function(o)
 			end
 			-- One that runs listens already, unless it is ending: then it has taken nothing, and the next one is to.
 			local within = runs and not is_started and math.min(left, ENDS_WITHIN_MS) or left
-			answer, trouble = await(socket_at(turn), ticket, within)
-			turn = turn + 1
-			if not answer and trouble == "nobody is there" then left = left - within end
-			if not on_disk.kind(carried) or left <= 0 then break end
-			answer = nil
-			socket.wait(AGAIN_MS)
-			left = left - AGAIN_MS
+			repeat
+				answer, trouble = await(socket_at(turn), ticket, 0)
+				turn = turn + 1
+				local is_waiting = not answer and on_disk.kind(carried) ~= nil
+				if is_waiting then
+					socket.wait(AGAIN_MS)
+					left, within = left - AGAIN_MS, within - AGAIN_MS
+				end
+			until not is_waiting or trouble ~= "nobody is there" or within <= 0
+			if not answer and not on_disk.kind(carried) then answer, trouble = result_of_taken(), "the app ended first" end
+			if answer or not on_disk.kind(carried) or left <= 0 then break end
 		end
 		local said, text = (answer or ""):match("^(%d+)\n(.*)$")
 		local status = said and tonumber(said)
@@ -134,7 +164,7 @@ return function(o)
 			return o.exit(asks.EXIT.unreachable)
 		end
 		-- What went wrong is for people; a result is for whoever called.
-		if status == asks.EXIT.wrong then log(text) else o.write(text) end
+		if status == asks.EXIT.wrong then log(text) elseif status == asks.EXIT.unreachable then log("No answer: the app ended first") else o.write(text) end
 		o.exit(status)
 	end
 end

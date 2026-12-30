@@ -254,4 +254,18 @@ function T.who_has_the_focus_when_a_window_opens()
 	assert(focus(asks, true) == "/map/all", "who asks")
 end
 
+function T.a_window_that_comes_after_all_were_closed_does_not_open()
+	--: returns()
+	local comp, opened = support.compositor.new({ globals = { wl_seat = 8 } }), 0
+	local system = { now_ms = function() return comp.now end, open_window = function()
+		opened = opened + 1
+		return comp:open({ width = 300, height = 200 }), nil
+	end } --: is(system, shows.System)
+	local shown = shows.new(system)
+	shown:close_all()
+	local ok, why = shown:open({ title = "Late", person = persons.new(support.style(16).fonts, 1, false), kept = keeping.new(nil),
+		root = function() return { kind = "drawing", draw = box, args = {}, w = 0, h = 0 } end, frame = frame, paused = function() end, closed = function() end, log = function(message) error(message, 0) end })
+	assert(not ok and why == "the app is ending" and opened == 0 and not shown:is_open())
+end
+
 return T
