@@ -30,7 +30,7 @@ local HERE = {
 	imap = function() return R("net.imap").speaker(own("imap.abnf") .. own("imap.added.abnf")).about end,
 	ipp = function() return (R("net.ipp").describe(R("net.ipp").read(own("ipp.txt")), nil)) end,
 	irc = function() return R("net.irc").read(own("irc.txt") .. own("irc.added.txt")).about end,
-	sftp = function() return R("net.sftp").service(own("sftp.packets")).about end,
+	sftp = function() return R("net.sftp").service(own("sftp.packets")).service_description end,
 }
 local FILES = {
 	openapi = function(path) return assert(R("net.openapi").read(document(path))).about end,
