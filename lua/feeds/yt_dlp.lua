@@ -56,7 +56,8 @@ return function(options)
 		--: is(output, List(String))
 		return run(arguments, function(bytes) output[#output + 1] = bytes end, function(result)
 			if result.is ~= "done" then return told(result) end
-			local value = attempt(function() return json.read(table.concat(output)) end)
+			local worked, value = pcall(function() return json.read(table.concat(output)) end)
+			if not worked then value = nil end
 			local fields = value ~= nil and schema.fields(value) or nil
 			if fields then told(results.done(fields)) else told(results.failed("yt-dlp said nothing that can be understood")) end
 		end)

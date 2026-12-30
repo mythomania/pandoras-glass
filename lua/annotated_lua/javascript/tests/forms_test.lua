@@ -52,7 +52,7 @@ local function files_of(left_out)
 	end
 	local calls = {}
 	file(HERE, 'local two = require("two")\nlocal M = {}\n', "", function(one)
-		calls[#calls + 1] = ("\tsay(\"%d\")\n\tif not attempt(function() M.p%d(say) return true end) then say(\"error\") end\n"):format(one.index, one.index)
+		calls[#calls + 1] = ("\tsay(\"%d\")\n\tif not pcall(function() M.p%d(say) end) then say(\"error\") end\n"):format(one.index, one.index)
 		return ("function M.p%d(call)\n--: is(call, Function({ String }, {}))\n%s\nend\n"):format(one.index, one.here)
 	end)
 	files[HERE] = files[HERE] .. "function M.run(say)\n--: is(say, Function({ String }, {}))\n\tsay(two.name)\n" .. table.concat(calls) .. "end\nreturn M\n"

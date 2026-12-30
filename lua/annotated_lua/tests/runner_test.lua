@@ -11,7 +11,7 @@ local CRASHES = {
 	"local x = ('a'):gsub('a', nil)", "local x = ('a'):gsub('a', function() return {} end)", "local x = tostring()",
 	"local x = math.max()", "local x = bit.bor('x')", "table.insert({}, 1, 2, 3)", "table.insert({})", "table.insert({}, 'a', 1)",
 	"table.sort({ 1, 'a' })", "table.sort({ {}, {} })", "table.sort({ 1 }, 1)", "local x = (5):x()", "local x = ('a').x.y",
-	"attempt(function() return nil + 1 end)", "attempt(function() for i = 1, nil do end end)",
+	"pcall(function() return nil + 1 end)", "pcall(function() for i = 1, nil do end end)",
 	"local x = 1 --: is(x, String)", "local x = '1' --: is(x, Number)", "local x = nil --: is(x, Number)",
 	"local x = { 1, 'a' } --: is(x, List(Number))", "local x = { a = 1 } --: is(x, Map(String, String))",
 	"--: T = { a = Number }\nlocal x = { a = 'b' } --: is(x, T)", "--: T = { a = Number }\nlocal x = {} --: is(x, Optional(T))",
@@ -22,10 +22,10 @@ local CRASHES = {
 }
 local RUNS = {
 	"error('a')", "error('attempt to call')", "error('attempt to call', 0)", "error({})", "error()", "assert(false)", "assert(nil, 'bad argument')",
-	"local function f() error('attempt to', 2) end f()", "attempt(function() error('attempt to index') end)",
+	"local function f() error('attempt to', 2) end f()", "pcall(function() error('attempt to index') end)",
 	"local x = ('a'):find('[')", "local x = string.char(300)", "table.sort({ 1, nil, 2 })", "while true do end",
 	"local function f() return f() + 1 end f()", "local t = {} t[0 / 0] = 1", "local x = ('a'):gsub('a', '%2')",
-	"local function f(n) attempt(function() return f(n + 1) end) return f(n + 1) end f(1)",
+	"local function f(n) pcall(function() return f(n + 1) end) return f(n + 1) end f(1)",
 	"local x = nil --: is(x, Optional(Number))", "local x = 0 / 0 --: is(x, Number)", "local x = {} --: is(x, List(String))",
 	"--: T = { a = Optional(Number) }\nlocal x = {} --: is(x, T)", "local x = 'b' --: is(x, OneOf(\"a\", \"b\"))",
 }

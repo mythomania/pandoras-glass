@@ -166,12 +166,11 @@ function Telling:turn()
 		local message = not one.is_over and one.wire.next() or nil
 		if message then
 			more, one.heard_at = true, now
-			local ok, why = attempt(function()
+			local ok, why = pcall(function()
 				deal(one, message)
-				return true
 			end)
 			if not ok then
-				self.log("a page sent an unknown message: " .. (why or "unknown error"))
+				self.log("a page sent an unknown message: " .. why)
 				finish(one, WRONG)
 			end
 		end

@@ -152,6 +152,9 @@ return function(state, types, library, hashes)
 			add_library(entry.get)
 		end
 	end
+	for _, type in in_order(types.provided) do
+		add_library(type)
+	end
 	add_file("", once, EMPTY, nil)
 
 	-- The units of a list that `pack` has made, from what it knows of it: -> { unit_keys, firsts, root, units }, and

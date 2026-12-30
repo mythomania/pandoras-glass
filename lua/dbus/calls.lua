@@ -41,9 +41,9 @@ local function take(got, signature, read)
 	--: is(signature, String)
 	local sent = got.message.signature
 	if sent ~= signature then return nil, problems.new("unfit", ("it sent %q, but its description says %q"):format(sent, signature)) end
-	local result, why = attempt(function() return read(got.body) end)
-	if result == nil then return nil, problems.new("unfit", why or "") end
-	return result, nil
+	local worked, result_or_why = pcall(function() return read(got.body) end)
+	if not worked then return nil, problems.new("unfit", result_or_why) end
+	return result_or_why, nil
 end
 
 function M.call(object, ask, returns, read, done)

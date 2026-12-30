@@ -367,7 +367,10 @@ function M.connect(tools, reach, speech, who)
 		local problems = services.checked(speech.about, name, arguments)
 		local text, why = nil, nil
 		--: is(text, Optional(String)); is(why, Optional(String))
-		if not problems then text, why = attempt(function() return M.command(speech, name, arguments) end) end
+		if not problems then
+			local worked, text_or_why = pcall(function() return M.command(speech, name, arguments) end)
+			if worked then text = text_or_why else why = text_or_why end
+		end
 		local own_text = text
 		if problems or not own_text then
 			tools.wake(function() ended({ is = "wrong", problems = problems or { why or "" } }) end, tools.now_ms())

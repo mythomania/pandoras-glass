@@ -156,7 +156,9 @@ end
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Element), Optional(String))
-	return attempt(function() return read(text) end)
+	local worked, value_or_why = pcall(function() return read(text) end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 local ESCAPES = { ["<"] = "&lt;", [">"] = "&gt;", ["&"] = "&amp;", ['"'] = "&quot;", ["\r"] = "&#13;", ["\n"] = "&#10;", ["\t"] = "&#9;" }

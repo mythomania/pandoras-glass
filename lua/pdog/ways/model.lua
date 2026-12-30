@@ -99,7 +99,7 @@ M.opens = opens
 local function view_of(saved, size)
 	--: is(saved, Optional(Json)); is(size, Number)
 	--: returns(Optional(cameras.View))
-	local stored = attempt(function()
+	local worked, stored = pcall(function()
 		local f = values.fields(saved)
 		local target = { values.number(f.x), values.number(f.y), values.number(f.z) }
 		local yaw, pitch, distance, field = values.number(f.yaw), values.number(f.pitch), values.number(f.distance), values.number(f.field)
@@ -113,6 +113,7 @@ local function view_of(saved, size)
 		--: is(view, cameras.View)
 		return view
 	end)
+	if not worked then stored = nil end
 	return stored
 end
 

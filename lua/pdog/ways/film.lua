@@ -128,13 +128,14 @@ end
 local function kept_of(saved)
 	--: is(saved, Optional(Json))
 	--: returns(Optional(Kept))
-	local kept = attempt(function()
+	local worked, kept = pcall(function()
 		local f = values.fields(saved)
 		local text = f.text
 		local out = { at = values.number(f.at), volume = values.number(f.volume), is_muted = values.boolean(f.is_muted), speed = values.number(f.speed), sound = values.number(f.sound), text = type(text) == "string" and text or nil } --: is(out, Kept)
 		if not (out.at >= 0 and out.volume >= 0 and out.volume <= 1 and out.speed >= 0.25 and out.speed <= 4 and out.sound >= 0 and out.sound % 1 == 0) then return nil end
 		return out
 	end)
+	if not worked then kept = nil end
 	return kept
 end
 
@@ -162,7 +163,10 @@ return function(o)
 			local state = last_kept or { at = 0, volume = volumes and volumes.first() or 1, is_muted = false, speed = 1, sound = 0, text = nil } --: is(state, Kept)
 			local plays = last_kept == nil and not around.starts_still
 			-- It played in the window that it was moved here from.
-			if around.goes_on and attempt(function() return values.fields(around.saved).is_playing == true end) then plays = true end
+			if around.goes_on then
+				local worked, was_playing = pcall(function() return values.fields(around.saved).is_playing == true end)
+				if worked and was_playing then plays = true end
+			end
 			local stage = o.stage
 			local handed = stage and not around.starts_still and stage.hand(around.at()) or nil
 			if handed then

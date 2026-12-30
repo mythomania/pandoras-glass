@@ -22,7 +22,8 @@ local M = {}
 local function read(text)
 	--: is(text, String)
 	--: returns(Optional(Fields))
-	local value = attempt(function() return json.read(text) end)
+	local worked, value = pcall(function() return json.read(text) end)
+	if not worked then value = nil end
 	return value ~= nil and schema.fields(value) or nil
 end
 

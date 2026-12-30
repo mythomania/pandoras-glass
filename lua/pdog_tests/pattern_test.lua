@@ -9,7 +9,7 @@ local T = {}
 -- All matches, as texts of the original, separated by "|".
 local function all(source, text, ignores_case)
 	local one, why = pattern.new(source, ignores_case or false)
-	assert(one, why)
+	assert(one, why or "")
 	local seen, out, at = pattern.seen(text, ignores_case or false), {}, 0
 	while at <= #text do
 		local match = one.find(seen, at)
@@ -45,12 +45,12 @@ function T.capitals()
 end
 
 function T.groups()
-	local match = assert((assert(pattern.new("(\\w+)=(\\d+)|(x)", false)).find("a b=12", 0)))
+	local match = assert((assert((pattern.new("(\\w+)=(\\d+)|(x)", false))).find("a b=12", 0)))
 	local name, number = assert(match.groups[1]), assert(match.groups[2])
 	eq(match.from, 2) eq(name.to, 3) eq(number.from, 4) eq(match.groups[3] == nil, true)
 	-- What a branch saved that led nowhere isn't there afterwards.
-	eq(assert((assert(pattern.new("(?:(a)b|ac)", false)).find("ac", 0))).groups[1] == nil, true)
-	eq(assert(pattern.new("hel+o wor", false)).needs, "o wor") eq(assert(pattern.new("a|b", false)).needs, nil)
+	eq(assert((assert((pattern.new("(?:(a)b|ac)", false))).find("ac", 0))).groups[1] == nil, true)
+	eq(assert((pattern.new("hel+o wor", false))).needs, "o wor") eq(assert((pattern.new("a|b", false))).needs, nil)
 end
 
 function T.what_is_wrong()
@@ -63,7 +63,7 @@ end
 -- With backtracking alone these would take years.
 function T.never_long()
 	eq(all("(a*)*b", ("a"):rep(20000)), "") eq(all("(a|a)*b", ("a"):rep(20000)), "") eq(all("(x+x+)+y", ("x"):rep(20000)), "")
-	eq(assert((assert(pattern.new("(a*)*", false)).find("aab", 0))).to, 2)
+	eq(assert((assert((pattern.new("(a*)*", false))).find("aab", 0))).to, 2)
 end
 
 return T

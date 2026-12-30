@@ -117,6 +117,9 @@ return function(state)
 	local IS_NIL = { kind = "nil" }
 	local PLAIN = { Number = NUMBER, String = STRING, Boolean = BOOLEAN }
 
+	-- { [name] = type }: those that lua_library.lua declares, which every file can name
+	types.provided = {}
+
 	local literals = {}
 	function types.literal(value)
 		if type(value) == "number" then

@@ -51,11 +51,10 @@ function T.codes_are_those_that_another_program_writes()
 		eq(hash.hex(hash.sha256(table.concat(code.cells))), one.hash, one.bytes .. " bytes")
 	end
 	eq(qr.encode(TEXT:sub(1, 321)).size, 61)
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		qr.encode(TEXT:sub(1, 322))
-		return true
 	end)
-	eq(ok == true, false) eq(why, "too long for a QR code: 322 bytes")
+	eq(ok, false) eq(why, "too long for a QR code: 322 bytes")
 end
 
 local FIREFOX = "Mozilla/5.0 (Android 16; Mobile; rv:160.0) Gecko/160.0 Firefox/160.0"
@@ -114,7 +113,7 @@ function T.a_link_is_there_until_it_was_used_or_is_too_old()
 	t:need("heading", "No devices connected") t:need("img", "QR code of the link")
 	t:press("button", "Copy link") t:need("button", "Copied")
 	local first, picture = copied[1] or "", one.picture()
-	assert(first:find("^https://songs%.example/#%x+$"))
+	assert((first:find("^https://songs%.example/#%x+$")))
 	-- A press takes a second.
 	eq(handing:left(first), 299000)
 	-- Too old: another one, and another picture.
@@ -143,7 +142,7 @@ function T.a_link_for_this_computer_only_says_so()
 	local t = one.trial
 	eq(t:find("img", "QR code of the link"), nil) eq(one.picture(), nil)
 	t:press("button", "Copy link")
-	assert((one.copied[1] or ""):find("^http://localhost:8443/#%x+$"))
+	assert(((one.copied[1] or ""):find("^http://localhost:8443/#%x+$")))
 	-- The next one, too.
 	t:wait(300000) t:need("button", "Copy link") eq(t:find("img", "QR code of the link"), nil) eq(one.picture(), nil)
 end

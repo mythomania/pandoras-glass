@@ -352,14 +352,13 @@ local function ask(self, entry)
 		line.log("a question failed: " .. (why or "unknown error"))
 		finished('["failed","ask",' .. json.number(q) .. "]")
 	end
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		call(function(write)
 			--: is(write, Function({}, { String }))
 			if not is_open or self.over then return end
-			local text, reason = attempt(write)
-			if text then finished('["answer",' .. json.number(q) .. "," .. text .. "]") else failed(reason) end
+			local worked, text = pcall(write)
+			if worked then finished('["answer",' .. json.number(q) .. "," .. text .. "]") else failed(text) end
 		end)
-		return true
 	end)
 	if not ok then failed(why) end
 end
@@ -411,12 +410,11 @@ local function change(self, entry)
 	if trouble then
 		ended(trouble)
 	else
-		local result, why = attempt(function()
+		local result, why = pcall(function()
 			call(ended)
-			return true
 		end)
 		if not result then
-			line.log("a change failed: " .. (why or "unknown error"))
+			line.log("a change failed: " .. why)
 			ended("")
 		end
 	end
@@ -449,9 +447,8 @@ local KINDS = { hello = { parts = 5, deal = hello }, read = { parts = 5, deal = 
 local function strictly(self, f)
 	--: is(self, Connection)
 	--: is(f, Function({}, {}))
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		f()
-		return true
 	end)
 	if ok or self.over then return end
 	self.line.log("a page was refused: " .. (why or "unknown error"))

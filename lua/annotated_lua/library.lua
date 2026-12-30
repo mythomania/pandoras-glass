@@ -15,7 +15,7 @@ return {
 		["table.concat"] = { is_exact = true },
 		["table.insert"] = { is_exact = true },
 		["table.remove"] = { gives = 0 },
-		attempt = { gives = 1 },
+		pcall = { gives = 1 },
 		["string.byte"] = { gives = 0 },
 		["string.find"] = { pattern = "find", gives = 1 },
 		["string.match"] = { pattern = "match", gives = 1 },
@@ -23,6 +23,6 @@ return {
 		["string.gsub"] = { pattern = "gsub" },
 		["string.format"] = { format = true },
 	},
-	instead = { pcall = "'attempt'", xpcall = "'attempt'", rawget = "'t[k]'", rawset = "'t[k] = v'", rawequal = "'=='",
+	instead = { xpcall = "'pcall'", rawget = "'t[k]'", rawset = "'t[k] = v'", rawequal = "'=='",
 		select = "a list" },
 }

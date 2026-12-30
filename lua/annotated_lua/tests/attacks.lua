@@ -390,14 +390,14 @@ local M = { limit = 1 }
 local function f(m) m.limit = "a" end
 f(M)
 return M.limit + 1]] },
-{ "attempt gives nil", "refused", "return attempt(function() error('x') return 1 end) + 1" },
-{ "attempt undoes nothing", "refused", [[
+{ "pcall gives nil", "refused", "local _, x = pcall(function() error('x') return 1 end) return x + 1" },
+{ "pcall undoes nothing", "refused", [[
 local x = { y = 1 }
-attempt(function() x.y = nil error("a") end)
+pcall(function() x.y = nil error("a") end)
 return x.y + 1]] },
-{ "assigned in attempt", "refused", [[
+{ "assigned in pcall", "refused", [[
 local x = 1
-attempt(function() x = nil error("a") end)
+pcall(function() x = nil error("a") end)
 return x + 1]] },
 { "a definition in a branch", "refused", [[
 local f
@@ -460,7 +460,7 @@ end
 return make(true)()]] },
 { "the same by an error", "refused", [[
 local kept
-attempt(function()
+pcall(function()
 	local t = {}
 	kept = function() return t.x + 1 end
 	if #"a" == 1 then error("a") end
@@ -470,7 +470,7 @@ end)
 if kept then return kept() end]] },
 { "the same by an error of the library", "refused", [[
 local kept
-attempt(function()
+pcall(function()
 	local t = {}
 	kept = function() return t.x + 1 end
 	local s = ("a"):find("[")
@@ -2025,7 +2025,7 @@ end
 local s = { album = { title = "a" }, n = 1 }
 --: is(s, Song)
 return M.f(s, s, { "a" }, { a = "b" })]] },
-{ "9 cleared by the function of attempt", "refused", [[
+{ "9 cleared by the function of pcall", "refused", [[
 local M = {}
 --: Album = { title = String, next = Optional(Album) }; Song = { album = Optional(Album), other = Optional(Album), n = Number }
 local function clear(song) --: is(song, Song)
@@ -2033,7 +2033,7 @@ local function clear(song) --: is(song, Song)
 end
 function M.f(song, more, list, names) --: is(song, Song); is(more, Song); is(list, List(String)); is(names, Map(String, String))
 if song.album then
-	attempt(function() song.album = nil return 1 end)
+	pcall(function() song.album = nil return 1 end)
 	return song.album.title
 end
 end
@@ -5122,10 +5122,10 @@ local function f(x) --: is(x, OneOf(Number, String))
 	return x + 1, x:upper()
 end
 return f(1)]] },
-{ "21 attempt of what isn't known to be a function", "refused", [[
+{ "21 pcall of what isn't known to be a function", "refused", [[
 local function f(run, t) --: is(t, { x = Optional(Number) })
 	if t.x then
-		attempt(run)
+		pcall(run)
 		return t.x + 1
 	end
 end
@@ -6602,7 +6602,7 @@ string.find()]] },
 for k in (''):gmatch(function(...) return ... end) do return k .. v end]] },
 { "31 found by a search, 9", "refused", [[
 local M = {}
-attempt(function() function M.a() end end) x = M.a
+pcall(function() function M.a() end end) x = M.a
 function M.y() end]] },
 { "31 found by a search, 10", "refused", [[
 local kept, hook function make()
@@ -9183,24 +9183,24 @@ return M]] } },
 { "60 the first result of a type is always there", "passes", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 return use({ make = |n| -> n, two = function(n) if n > 1 then return n end return nil, "why" end }, 1)]] } },
 { "60 a function of a type that gives nothing on one path", "refused", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 return use({ make = function(n) if n > 1 then return n end end, two = function(n) return n, "a" end }, 1)]] } },
 { "60 the same by way of another function", "refused", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 local function inner(n) if n > 1 then return n end end
@@ -9208,8 +9208,8 @@ return use({ make = function(n) return inner(n) end, two = function(n) return n,
 { "60 the same by way of a function that is handed in", "refused", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 local function call(f, n) return f(n) end
@@ -9217,8 +9217,8 @@ return use({ make = function(n) return call(function(m) if m > 1 then return m e
 { "60 a circle that ends with nothing", "refused", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 local function down(n) --: is(n, Number)
@@ -9228,8 +9228,8 @@ return use({ make = down, two = function(n) return n, "a" end }, 1)]] } },
 { "60 a circle that ends with nil", "passes", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 local function down(n) --: is(n, Number)
@@ -9240,8 +9240,8 @@ return use({ make = down, two = function(n) return n, "a" end }, 1)]] } },
 { "60 one that hands its arguments on", "refused", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 local function all(...) return ... end
@@ -9271,8 +9271,8 @@ return tostring(find("b")) .. tostring(number("b"))]] } },
 { "60 one that never returns", "passes", { main = [[
 --: Lib = { make = Function({ Number }, { Optional(Number) }), two = Function({ Number }, { Optional(Number), Optional(String) }) }
 local function use(lib, n) --: is(lib, Lib); is(n, Number)
-	local a = attempt(function() return assert(lib.make(n)) end)
-	local b = attempt(function() return assert(lib.two(n)) end)
+	local _, a = pcall(function() return assert(lib.make(n)) end)
+	local _, b = pcall(function() return assert((lib.two(n))) end)
 	return tostring(lib.make(n)) .. tostring(lib.two(n)) .. tostring(a) .. tostring(b)
 end
 return use({ make = function(n) if n > 1 then return n end error("no") end, two = function(n) while true do if n > 0 then return n, "a" end end end }, 2)]] } },
@@ -9324,7 +9324,7 @@ return f(1)]] } },
 --: Many = Function({ Number }, { Optional(Number), Rest(Number) })
 --: One = Function({ Number }, { Optional(Number) })
 local function use(f) --: is(f, One)
-	return attempt(function() return tostring(f(1)) end)
+	return pcall(function() return tostring(f(1)) end)
 end
 return tostring((use(function(n) error("no") end)))]] } },
 { "63 the same by way of another function", "passes", { main = [[
@@ -9333,7 +9333,7 @@ return tostring((use(function(n) error("no") end)))]] } },
 --: One = Function({ Number }, { Optional(Number) })
 local function fail(n) error("no") end
 local function use(f) --: is(f, One)
-	return attempt(function() return tostring(f(1)) end)
+	return pcall(function() return tostring(f(1)) end)
 end
 return tostring((use(function(n) if n > 5 then return n end return fail(n) end)))]] } },
 { "63 nothing, where more may follow the first", "refused", { main = [[
@@ -9743,7 +9743,7 @@ local function clear(song) --: is(song, Song)
 end
 local function f(song, list) --: is(song, Song); is(list, List(Song))
 	if song.album then
-		local n = attempt(function() clear(song) return 1 end)
+		local _, n = pcall(function() clear(song) return 1 end)
 		return song.album:upper()
 	end
 	return ""
@@ -10992,7 +10992,7 @@ end
 end
 end
 end
-local v46 attempt(function()
+local v46 pcall(function()
 if p44 then
 end
 end)
@@ -11208,13 +11208,13 @@ end : (nil)), nil
 end --
 if nil then
 if (false and true) then
-if (make33() and nil) then why169 = attempt(function() i170 = 0, 4 do
+if (make33() and nil) then why169 = pcall(function() i170 = 0, 4 do
 if nil then
 end
 end
 if "" then error( 0) end
 end)
-local v198 attempt(function()
+local v198 pcall(function()
 if nil then
 end
 end)
@@ -11573,7 +11573,7 @@ return M]] } },
 t?.n += clear()]] } },
 { "82 found by a search, 67", "refused", { main = [[
 if (false and true) then
-local v8 attempt(function()
+local v8 pcall(function()
 end)
 if (v7 or true) then i18 = 3 % 4 do
 do
@@ -11588,7 +11588,7 @@ end
 if nil then
 if v53 == "" then
 if false then
-local v54 attempt(function()
+local v54 pcall(function()
 f56 = function()
 if v57 then
 table(log, function()
@@ -11641,7 +11641,7 @@ return function()
 if v76 then
 while i77 < 3 do
 end
-local v78 attempt(function()
+local v78 pcall(function()
 end)
 end
 end, { false }
@@ -11778,8 +11778,8 @@ end
 end
 end
 if v229 ~= nil then
-local v230 = attempt(function()
-local v232 = attempt(function()
+local v230 = pcall(function()
+local v232 = pcall(function()
 local v234 = ( function()
 end) - is( Optional(Function({  }, { Boolean })))
 end)
@@ -11986,10 +11986,10 @@ assert(one())
 assert(tonumber('1'))
 return assert(#'a', 'b')]] },
 { "85 assert with the results of a function that is passed", "passes", [[
-local function f(g) --: is(g, Function({}, { Optional(Number), Optional(String) }))
+local function f(g) --: is(g, Function({}, { Optional(Number), String }))
 	return assert(g())
 end
-return f(function() return 1, nil end)]] },
+return f(function() return 1, "" end)]] },
 { "85 assert with a call that returns any number", "refused", [[
 local function any(...) return ... end
 assert(any())
@@ -12003,7 +12003,7 @@ return 1]] },
 { "85 assert with string.byte", "refused", [[
 return assert((""):byte(1))]] },
 { "85 assert with a value and any further ones", "passes", [[
-local function f(...) return assert(1, ...) end
+local function f(...) return assert(1, "", ...) end
 return f()]] },
 { "86 a map with numbers as keys that another file gets", "passes", { main = [[
 local m = require("m")
@@ -12273,7 +12273,7 @@ if v35 then
 do
 end
 end
-until n34 function f52() attempt(function()
+until n34 function f52() pcall(function()
 return (assert((false)))
 end) function f68()
 end
@@ -12385,7 +12385,7 @@ set() id()]] } },
 { "88 found by a search, 12", "refused", { main = [[
 local C34 = {}
 function C34m1() --
-local v39 attempt(function()
+local v39 pcall(function()
 if nil then
 if "" then
 if nil then
@@ -12404,7 +12404,7 @@ end
 end --
 local v73 = ((new35)) --: is(v73, C34)
 Main = function() --
-local v76 attempt(function()
+local v76 pcall(function()
 if nil then
 if "" then
 v73:m3() do
@@ -12438,7 +12438,7 @@ end
 end
 end
 end
-local why182 attempt(function()
+local why182 pcall(function()
 end)(m2(m2(nil, { }) ( ({ })))) do
 if v135 ~ nil then
 repeat
@@ -12675,7 +12675,7 @@ for i19 in ipairs do
 log[ 1] = g_pick(((p8)), log[ i19])
 end
 end
-local v20 attempt(function()
+local v20 pcall(function()
 do
 if (v18) then
 repeat
@@ -12686,7 +12686,7 @@ end)
 end
 end
 end                                                                      
-function C6:m2() attempt(function()
+function C6:m2() pcall(function()
 end)
 self:m1({  }, { })
 end]] } },
@@ -12918,7 +12918,7 @@ if ( ( nil)) then v66(function()
 repeat
 until v64
 end)
-end attempt(function()gmatch(log[ true]) do i92 = 3 do
+end pcall(function()gmatch(log[ true]) do i92 = 3 do
 end
 end
 end)
@@ -13159,14 +13159,14 @@ end
 end
 end
 end why54(function()
-local v55 attempt(function()
+local v55 pcall(function()
 end)
 end)
 if (v3 > p52) then
 do
 end
 end
-local v66 attempt(function()
+local v66 pcall(function()
 if nil then
 end
 end)
@@ -13248,7 +13248,7 @@ end --
 function is(p10, Number)
 if nil then
 if v14 == "" then i16 = 3, 4, 1 do
-local v18 attempt(function()
+local v18 pcall(function()
 while i20 < 3 do
 end
 end)
@@ -13347,7 +13347,7 @@ end
 end
 end --
 end
-end why102 = attempt() (p100("", function()
+end why102 = pcall() (p100("", function()
 end)), nil
 end]] } },
 { "89 a number for a format, from a function in a table", "passes", [[
@@ -18527,4 +18527,81 @@ local function read()
 	return nil, 5
 end
 return use(read)]] },
+{ "101 the results of pcall, linked", "passes", [[
+local worked, text = pcall(function() return 5 end)
+if worked then return text + 1 end
+return text:upper()]] },
+{ "101 the result of pcall without a test", "refused", [[
+local worked, number = pcall(function() return 5 end)
+return number + 1]] },
+{ "101 the message of pcall as a result", "refused", [[
+local worked, number = pcall(function() if #"a" == 1 then error("a", 0) end return 5 end)
+if not worked then return number + 1 end
+return number]] },
+{ "101 the first result of pcall in a local that is assigned again", "refused", [[
+local worked, number = pcall(function() if #"a" == 1 then error("a", 0) end return 5 end)
+worked = true
+if worked then return number + 1 end
+return 1]] },
+{ "101 the results of two calls of pcall", "refused", [[
+local worked, number = pcall(function() return 5 end)
+local other, text = pcall(function() if #"a" == 1 then error("a", 0) end return 5 end)
+if worked then return number + text end
+return other]] },
+{ "101 pcall of a function that can give nil", "refused", [[
+local worked, text = pcall(function() if #"a" == 1 then return nil end return "a" end)
+if worked then return text:upper() end
+return 1]] },
+{ "101 pcall handed on", "passes", [[
+local function try(f) --: is(f, Function({}, { Number }))
+	--: returns(True, Number); returns(False, LuaErrorMessage)
+	return pcall(f)
+end
+local worked, number = try(function() return 5 end)
+if worked then return number + 1 end
+return number:upper()]] },
+{ "101 a String as the message of an error", "refused", [[
+local function log(message) --: is(message, LuaErrorMessage)
+end
+log("a")]] },
+{ "101 the message of an error as a String", "passes", [[
+local worked, why = pcall(function() error("a", 0) end)
+if not worked then error(why, 0) end
+return why]] },
+{ "101 an error that isn't a text", "refused", [[
+local worked, why = pcall(function() error({ why = "a" }) end)
+if not worked then return why:upper() end
+return 1]] },
+{ "101 an error without a message", "refused", [[
+local worked, why = pcall(function() error() end)
+if not worked then return why:upper() end
+return 1]] },
+{ "101 assert with a message that can be nil", "refused", [[
+local why = nil --: is(why, Optional(String))
+local worked, message = pcall(function() assert(#"a" == 2, why) end)
+if not worked then return message:upper() end
+return 1]] },
+{ "101 assert with a message from a call that can be nil", "refused", [[
+local function f() return nil, nil end
+local worked, message = pcall(function() assert(f()) end)
+if not worked then return message:upper() end
+return 1]] },
+{ "101 assert with a table as its message", "refused", [[
+local worked, message = pcall(function() assert(#"a" == 2, {}) end)
+if not worked then return message:upper() end
+return 1]] },
+{ "101 assert with a Number as its message", "passes", [[
+local worked, message = pcall(function() assert(#"a" == 2, 5) end)
+if not worked then return message:upper() end
+return 1]] },
+{ "101 True and False", "refused", [[
+local function f(x) --: is(x, True)
+end
+f(true)
+f(false)]] },
+{ "101 a Boolean where it has to be True", "refused", [[
+local function f(x, y) --: is(x, True); is(y, Boolean)
+	f(y, y)
+end
+f(true, true)]] },
 }

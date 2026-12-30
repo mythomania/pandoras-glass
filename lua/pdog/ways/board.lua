@@ -140,7 +140,8 @@ function M.new(o)
 		local pending, base, is_saving, kept = {}, nil, false, nil --: is(pending, List(List(Edit))); is(base, Optional(boards.Board)); is(is_saving, Boolean); is(kept, Optional(json.Json))
 		-- late: the edits that are being written down in slices, from late_at on; nil: none. kept_before: what out() gives meanwhile. is_closing: nothing may be late any more.
 		local late, late_at, kept_before, is_closing = nil, 1, nil, false --: is(late, Optional(List(Edit))); is(kept_before, Optional(json.Json)); is(is_closing, Boolean)
-		local from_before = attempt(function() return edits_of(before.edits) end)
+		local worked, from_before = pcall(function() return edits_of(before.edits) end)
+		if not worked then from_before = nil end
 		if before.edits and from_before then pending[#pending + 1] = from_before end
 		local function unsaved()
 			--: returns(List(Edit))

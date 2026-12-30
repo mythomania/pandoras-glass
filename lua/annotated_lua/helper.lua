@@ -111,15 +111,15 @@ return function(outside, options)
 		end
 		slice_start, pause_now = clock(), job.pause
 		local is_done
-		local _, why = attempt(function()
+		local worked, why = pcall(function()
 			is_done = job.go_on()
 		end)
 		pause_now = nil
-		if why and why:find("cannot read", 1, true) and not job.has_looked then
+		if not worked and why:find("cannot read", 1, true) and not job.has_looked then
 			-- Somebody removed the file, and nobody said so yet.
 			job.has_looked = true
 			texts.was_changed()
-		elseif why or is_done then
+		elseif not worked or is_done then
 			table.remove(queue, 1)
 			for level = PROBLEMS, USES do
 				if #queues[level] == 0 then
@@ -128,7 +128,7 @@ return function(outside, options)
 				end
 			end
 			job.is_over = true
-			job.told(why and results.failed(why) or job.result)
+			job.told(not worked and results.failed(why) or job.result)
 		end
 		wake()
 	end

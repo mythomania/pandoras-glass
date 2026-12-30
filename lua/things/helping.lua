@@ -29,7 +29,7 @@ function M.serve(options)
 	--: is(options, Options)
 	local opened, why = kept_things.open({ library = options.library, memory = options.memory, path = options.path, random = options.random, clock = options.clock,
 		now_ms = options.now_ms, is_helped = true })
-	if not opened then error(why, 0) end
+	if not opened then error(why or "", 0) end
 	local kept, now_ms = opened, options.now_ms
 	local more, settling, stored, erasing = true, 0, now_ms(), true
 	local taking = {}

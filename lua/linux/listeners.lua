@@ -192,13 +192,12 @@ return function(c, memory, socket, log)
 					if not set then log(message("setsockopt", problem)) end
 				end
 				local one = connection(new)
-				local ok, trouble = attempt(function()
+				local ok, trouble = pcall(function()
 					self.on_connection(one)
-					return true
 				end)
 				if not ok then
 					one:close()
-					log(trouble or "")
+					log(trouble)
 				end
 			elseif reason == c.EAGAIN then
 				return

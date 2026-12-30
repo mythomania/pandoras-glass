@@ -625,7 +625,7 @@ local function perform(scope, doing, says, f, ended)
 		--: is(is_again, Boolean)
 		--: is(ms, Number)
 		--: returns(Optional(String), Optional(String))
-		local result, why = attempt(function()
+		local worked, result_or_why = pcall(function()
 			local is_done
 			if is_begun then
 				writing[kept] = scope.author
@@ -641,7 +641,8 @@ local function perform(scope, doing, says, f, ended)
 		end)
 		writing[kept] = nil
 		shared.lists:leave()
-		return result, why
+		if not worked then return nil, result_or_why end
+		return result_or_why, nil
 	end
 	-- What is under way already is for `work`.
 	if not kept.going and do_waiting(shared, true, AMOUNTS.change_ms) then

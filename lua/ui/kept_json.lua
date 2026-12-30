@@ -182,12 +182,12 @@ local function each(value, name, read)
 	--: is(read, Function({ Fields }, { T }))
 	--: returns(Map(String, T))
 	local out = {} --: is(out, Map(String, T))
-	attempt(function()
+	pcall(function()
 		for key, one in pairs(values.fields(values.fields(value)[name])) do
-			local own = attempt(function() return read(values.fields(one)) end)
+			local worked, own = pcall(function() return read(values.fields(one)) end)
+			if not worked then own = nil end
 			if own ~= nil then out[key] = own end
 		end
-		return true
 	end)
 	return out
 end

@@ -150,11 +150,13 @@ end
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Value), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local value, after = read_value(text, 1)
 		if skip(text, after) <= #text then error("more after the value", 0) end
 		return value
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 return M

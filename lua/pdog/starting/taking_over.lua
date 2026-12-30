@@ -321,12 +321,11 @@ function M.take(o, folder, stand_in, places)
 	local earlier = files.kind(stand_in .. "/" .. ADDED) and files.read_file(stand_in .. "/" .. ADDED)
 	local is_whole = false
 	if earlier then
-		attempt(function()
+		pcall(function()
 			local f = values.fields(json.read_any(earlier))
 			for path, mark in pairs(values.fields(f.added)) do added[path] = values.text(mark) end
 			for i, one in ipairs(values.items(f.tells)) do tells[i] = values.text(one) end
 			planned = values.text(f.planned)
-			return true
 		end)
 		for _, name in ipairs({ SESSION, NEWER_SESSION }) do is_whole = is_whole or planned ~= "" and files.read_file(there(name)) == planned end
 	end
@@ -335,13 +334,12 @@ function M.take(o, folder, stand_in, places)
 		return tells
 	end
 	take_back()
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		must(files.make_private(folder))
 		take_files()
 		take_stores()
 		-- Last: after it, the folder has more than the stand-in, so nothing may go wrong that would make the program go on there.
 		take_session()
-		return true
 	end)
 	if not ok then
 		take_back()

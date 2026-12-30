@@ -47,7 +47,7 @@ end
 local function read_frame(s, is_any)
 	--: is(s, String); is(is_any, Boolean)
 	--: returns(Optional(Jpeg))
-	local jpeg = attempt(function()
+	local worked, jpeg = pcall(function()
 		if s:sub(1, 2) ~= "\255\216" then return nil end
 		local all, frame, scans, tables = in_jpeg.segments(s), nil, 0, {}
 		--: is(frame, Optional(in_jpeg.Segment)); is(tables, Map(Number, String))
@@ -88,6 +88,7 @@ local function read_frame(s, is_any)
 		--: is(out, Jpeg)
 		return out
 	end)
+	if not worked then jpeg = nil end
 	return jpeg
 end
 

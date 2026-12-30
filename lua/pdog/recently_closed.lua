@@ -32,20 +32,18 @@ function M.new(o)
 		--: returns(Boolean)
 		return o.unix_time() - one.closed_at > DAYS * 86400
 	end
-	attempt(function()
+	pcall(function()
 		for _, one in ipairs(values.items(o.saved)) do
-			attempt(function()
+			pcall(function()
 				local fields = values.fields(one)
 				local state, by = fields.state, fields.as
 				local as = nil --: is(as, Optional(String))
 				if type(by) == "string" then as = by end
-				if state == nil then return true end
+				if state == nil then return end
 				local entry = { at = values.text(fields.at), name = values.text(fields.name), as = as, closed_at = values.number(fields.closed_at), state = state } --: is(entry, Entry)
 				if not is_old(entry) then entries[#entries + 1] = entry end
-				return true
 			end)
 		end
-		return true
 	end)
 	local function drop(is_it)
 		--: is(is_it, Function({ Entry }, { Boolean }))

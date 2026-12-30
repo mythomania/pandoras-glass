@@ -16,7 +16,7 @@ return function(o)
 	local sys, root = o.sys, o.root
 	local lettered, choices, persons = {}, require("text.font_choice"), require("ui.person")
 	-- For what the system has no font for, or if it's chosen.
-	local shipped_face = assert(sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf"))
+	local shipped_face = assert((sys.fonts.face(root .. "/data/fonts/MPLUS1p-Regular.ttf")))
 	-- The fonts for each choice that was made, false for those that there would be anyway.
 	local chosen_fonts = {}
 	local function fonts_for(choice, letters)

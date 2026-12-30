@@ -925,12 +925,13 @@ function M.reader(tools)
 				local function finish()
 					local language, none = language_of(), {}
 					--: is(none, List(results.Loss))
-					local ok, reading, why = attempt(function()
+					local worked, read_or_why = pcall(function()
 						local own, trouble = language.read(parts)
 						return { reading = own, why = trouble }
 					end)
-					local got = ok and ok.reading
-					if not got then return told(results.failed("it isn't a readable Word document: " .. (ok and ok.why or reading or ""))) end
+					if not worked then return told(results.failed("it isn't a readable Word document: " .. read_or_why)) end
+					local got = read_or_why.reading
+					if not got then return told(results.failed("it isn't a readable Word document: " .. (read_or_why.why or ""))) end
 					local function packing(of)
 						--: is(of, archives.Archive)
 						--: returns(source.Pack)

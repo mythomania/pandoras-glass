@@ -50,8 +50,9 @@ local function read(got, signature, f)
 	--: is(got, Got)
 	--: is(signature, String)
 	if got.message.signature ~= signature then return nil, problems.new("unfit", ("%q came, not %q"):format(got.message.signature, signature)) end
-	local result, why = attempt(function() return f(got.body) end)
-	return result, result == nil and problems.new("unfit", why or "") or nil
+	local worked, result_or_why = pcall(function() return f(got.body) end)
+	if not worked then return nil, problems.new("unfit", result_or_why) end
+	return result_or_why, nil
 end
 
 -- old with what comes next in `from`.

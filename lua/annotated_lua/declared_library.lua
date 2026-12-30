@@ -1,6 +1,7 @@
 -- Reads lua_library.lua, which nobody runs.
 --
--- read(source) -> { [index] = declaration }, in the order of the file. declaration: { path, name, type, text, func?, params? }
+-- read(source) -> { [index] = declaration }, in the order of the file. declaration: { path, name, type, text, func?, params?, is_type? }
+--   is_type: it is a type that every file can name, and `path` its name. parent?: the type that `extends` says of it, a node
 --   text: as it is written, with the comment above it
 --   path: "string.rep", or "type". name: the node that declares it. type: a node of syntax.lua, as if its type was written as one: a call of `Function` for a function
 --   func: the FunctionDecl. params: { name, type, is_rest }[]
@@ -71,8 +72,20 @@ return function(source)
 			declaration.text = text_of(source, node)
 			declarations[#declarations + 1] = declaration
 		else
+			for _, statement in ipairs(node.type == "Annotation" and node.statements or {}) do
+				if statement.type == "Assign" then
+					local name = statement.targets[1]
+					declarations[#declarations + 1] = { path = name.name, name = name, type = statement.values[1], text = text_of(source, node), is_type = true }
+				end
+			end
 			for _, one in ipairs(calls_in(node)) do
-				declarations[#declarations + 1] = { path = path_of(one.args[1]), name = one.args[1], type = one.args[2], text = "--: " .. source:sub(one.from, one.to) }
+				if one.callee.name == "extends" then
+					local extended = declarations[#declarations]
+					assert(extended.is_type and extended.path == one.args[1].name, "in lua_library.lua, 'extends' belongs behind the declaration of its type")
+					extended.parent = one.args[2]
+				else
+					declarations[#declarations + 1] = { path = path_of(one.args[1]), name = one.args[1], type = one.args[2], text = "--: " .. source:sub(one.from, one.to) }
+				end
 			end
 		end
 	end

@@ -102,19 +102,17 @@ function M.kept(read, w, h, way)
 	for _, one in ipairs(read.found.blocks) do
 		local why = nil --: is(why, Optional(String))
 		if one.kind == "exif" then
-			local new, trouble = attempt(function() return exif_edits.cropped(one.bytes, read.found.format == "TIFF", w, h, way or 1, leave) end)
-			why = trouble
-			if new then add("exif", "", new) end
+			local worked, new = pcall(function() return exif_edits.cropped(one.bytes, read.found.format == "TIFF", w, h, way or 1, leave) end)
+			if not worked then why = new elseif new then add("exif", "", new) end
 		elseif one.kind == "xmp" then
 			if one.name == "Extended XMP" then leave("large XMP data") else
-				local new, trouble = attempt(function() return xmps.cropped(one.bytes, w, h, leave) end)
-				why = trouble
-				if new then add("xmp", "", new) end
+				local worked, new = pcall(function() return xmps.cropped(one.bytes, w, h, leave) end)
+				if not worked then why = new elseif new then add("xmp", "", new) end
 			end
 		elseif one.kind == "iptc" then
-			local new, trouble = attempt(function() return iptc.without_pictures(one.bytes, leave) end)
-			why = trouble
-			if new and new ~= "" then
+			local worked, new = pcall(function() return iptc.without_pictures(one.bytes, leave) end)
+			if not worked then why = new
+			elseif new and new ~= "" then
 				add("iptc", "", "8BIM\4\4\0\0" .. bytes_.write(#new, 4, false) .. new .. (#new % 2 == 1 and "\0" or ""))
 			end
 		elseif one.kind == "text" then add_text(one.name, one.bytes)

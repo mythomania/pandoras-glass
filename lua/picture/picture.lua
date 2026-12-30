@@ -185,9 +185,8 @@ local function look(self, process, fit, done)
 		if wants < 0 or wants > (drawings and drawings.limits.file or 0) or finest < FINEST or finest > 0 then return done("the decoder returned invalid data", 0) end
 		local room = self.pool.opts.memory.Bytes(size + more + wants)
 		if not process:read(0, room) then return done("the decoder returned invalid data", 0) end
-		local ok, wrong = attempt(function()
+		local ok, wrong = pcall(function()
 			read_about(self, room:text(0, size), more > 0 and room:text(size, more) or nil)
-			return true
 		end)
 		local by = self.from.enlarged
 		if ok and by and finest < 0 then
@@ -574,14 +573,13 @@ local function read(self, options, done)
 	add(self, { request = request, fit = fit or { width = 2 ^ 30, height = 2 ^ 30 }, failed = function(why) done(nil, why) end, run = function(process, finish)
 		--: is(process, processes.Process)
 		--: is(finish, Function({}, {}))
-		local ok, trouble = attempt(function()
+		local ok, trouble = pcall(function()
 			read_with(self, process, options, request, function(image, why)
 				--: is(image, Optional(Image))
 				--: is(why, Optional(String))
 				finish()
 				if not request.is_cancelled then done(image, why) end
 			end)
-			return true
 		end)
 		if ok then return end
 		finish()

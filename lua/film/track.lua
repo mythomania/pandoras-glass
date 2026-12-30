@@ -93,7 +93,8 @@ function M.new(sys)
 	local function sane(read, otherwise)
 		--: is(read, Function({}, { Number }))
 		--: is(otherwise, Number)
-		local value = attempt(read)
+		local worked, value = pcall(read)
+		if not worked then value = nil end
 		return value and math.abs(value) <= message.MOST and value or otherwise
 	end
 

@@ -56,11 +56,10 @@ function M.new(saved)
 	local back, forth = {}, {} --: is(back, List(Entry)); is(forth, List(Entry))
 	if saved ~= nil then
 		local given = saved
-		attempt(function()
+		pcall(function()
 			local fields = values.fields(given)
 			local behind, ahead = fields.back, fields.forth
 			if behind ~= nil and ahead ~= nil then back, forth = read(behind), read(ahead) end
-			return true
 		end)
 	end
 	local function add(list, entry)

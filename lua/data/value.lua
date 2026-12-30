@@ -64,7 +64,9 @@ function M.read(spoken, text)
 	local top = doc.inside(language.WHOLE, "").entry(1)
 	if not top then return {}, nil end
 	if top.kind ~= "record" then return nil, "it isn't a table" end
-	return attempt(function() return fields_at(top.value_from, top.key) end)
+	local worked, value_or_why = pcall(function() return fields_at(top.value_from, top.key) end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 return M

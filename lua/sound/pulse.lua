@@ -271,11 +271,10 @@ function M.connection(opts)
 	local self = setmetatable({ opts = opts, socket = opts.socket, input = "", out = out, first = 1, last = 0, tag = 0, waiting = waiting,
 		is_full = false, is_in = false, dead = nil, on_ready = function() end }, Connection)
 	function self.on_ready()
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			receive(self)
-			return true
 		end)
-		if not ok then lose(self, "the sound server sends nonsense: " .. (why or "")) end
+		if not ok then lose(self, "the sound server sends nonsense: " .. why) end
 		flush(self)
 	end
 	local fd = opts.socket.fd

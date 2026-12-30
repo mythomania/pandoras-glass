@@ -3,7 +3,7 @@
 -- program runs, and generated modules (dbus.made) for those that are known before.
 --
 --   wire.reader(memory, data, is_little, fds) -> a Reader; data starts at a multiple of 8 in its message. What doesn't fit is an
---     error, for `attempt`
+--     error, for `pcall`
 --   wire.writer(memory) -> a Writer. What D-Bus doesn't allow is an error, as the bus would end the connection over it
 --
 -- The methods of both are named after the letters of the types. The rest:

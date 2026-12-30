@@ -33,13 +33,13 @@ local function parts_of(s, failed)
 			if size == 0 then return from end
 		end
 	end
-	local _, why = attempt(function()
+	local worked, why = pcall(function()
 		while true do
 			local kind = number(s, at, 1, true)
 			if kind == TRAILER then
 				out[#out + 1] = { kind = 0, at = at, data = at, to = at }
 				at = at + 1
-				return true
+				return
 			elseif kind == EXTENSION then
 				local to = after_blocks(at + 2)
 				out[#out + 1] = { kind = number(s, at + 1, 1, true), at = at, data = at + 2, to = to - 1 }
@@ -52,7 +52,7 @@ local function parts_of(s, failed)
 			else error("there is something unknown in it", 0) end
 		end
 	end)
-	if why then
+	if not worked then
 		if not failed then error(why, 0) end
 		failed(why)
 		at = #s + 1

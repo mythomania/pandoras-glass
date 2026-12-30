@@ -261,10 +261,10 @@ local function send(output)
 		for playing in pairs(output.playing) do all[#all + 1] = playing end
 		for _, playing in ipairs(all) do
 			if playing.is_on_line and not playing.ends_at and not playing.is_over then
-				local is_ready, why = attempt(function() return add(playing, out, frames, line.samples_per_second) end)
-				if why then
-					playing.problem = why
-					output.options.log("a sound can't be read: " .. why)
+				local worked, is_ready = pcall(function() return add(playing, out, frames, line.samples_per_second) end)
+				if not worked then
+					playing.problem = is_ready
+					output.options.log("a sound can't be read: " .. is_ready)
 					finish(playing)
 				elseif not is_ready then
 					-- Where it goes on later than it would have.

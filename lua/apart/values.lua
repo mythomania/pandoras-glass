@@ -204,8 +204,9 @@ function values.reader()
 				if size > MOST then return nil, "it sent nonsense" end
 				need = 4 + size
 				if #all - at + 1 < need then break end
-				local message, why = attempt(function() return read_message(all:sub(at + 4, at + 3 + size)) end)
-				if not message then return nil, why end
+				local worked, message_or_why = pcall(function() return read_message(all:sub(at + 4, at + 3 + size)) end)
+				if not worked then return nil, message_or_why end
+				local message = message_or_why
 				messages[#messages + 1] = message
 				at = at + need
 				need = 4

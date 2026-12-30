@@ -229,7 +229,7 @@ return function(c)
 		return method(list, "sort", c.order(args[2]))
 	end
 
-	calls.attempt = function(_, args, mode)
+	calls.pcall = function(_, args, mode)
 		local given = value(args[1])
 		if not c.gives_one(args[1]) then
 			local list = c.proven(args[1])
@@ -241,7 +241,7 @@ return function(c)
 			-- Only the first is given on.
 			given = { k = "arrow", params = {}, value = { k = "index", object = { k = "call", f = given, args = {} }, key = { k = "number", value = 0 } } }
 		end
-		local call = { k = "call", f = c.helper("attempt"), args = { given } }
+		local call = { k = "call", f = c.helper("pcall"), args = { given } }
 		return mode == "all" and call or { k = "index", object = call, key = { k = "number", value = 0 } }
 	end
 	calls.error = function(node, args, mode)

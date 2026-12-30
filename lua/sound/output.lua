@@ -219,10 +219,10 @@ local function feed(self)
 	while not (count and self.sent >= count) do
 		local n = min(self.wanted, floor(pulse.BLOCK / self.frame), count and count - self.sent or self.wanted)
 		if n <= 0 then return end
-		local samples, why = attempt(function() return prepared(self, self.sent, n) end)
-		if why then
-			self.problem = why
-			output.opts.log("a sound can't be read: " .. why)
+		local worked, samples = pcall(function() return prepared(self, self.sent, n) end)
+		if not worked then
+			self.problem = samples
+			output.opts.log("a sound can't be read: " .. samples)
 			return finish(self)
 		end
 		if not samples then

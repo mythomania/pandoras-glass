@@ -551,12 +551,12 @@ function M.connect(tools, reach, registry, options, done)
 		--: is(arguments, services.Arguments)
 		--: is(hearing, services.Hearing)
 		--: returns(services.Call)
-		local text, why = attempt(function() return M.request(registry, number, options, arguments) end)
-		if not text then
-			tools.wake(function() hearing.ended({ is = "wrong", problems = { why or "" } }) end, tools.now_ms())
+		local worked, text_or_why = pcall(function() return M.request(registry, number, options, arguments) end)
+		if not worked then
+			tools.wake(function() hearing.ended({ is = "wrong", problems = { text_or_why } }) end, tools.now_ms())
 			return { stop = function() end }
 		end
-		return below.call("ask", { body = text }, { progress = hearing.progress, ended = function(outcome)
+		return below.call("ask", { body = text_or_why }, { progress = hearing.progress, ended = function(outcome)
 			if outcome.is ~= "answer" then return hearing.ended(outcome) end
 			local body = outcome.value
 			local status, groups = M.parse(registry, type(body) == "string" and body or "")

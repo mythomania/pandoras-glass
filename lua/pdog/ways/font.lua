@@ -63,11 +63,12 @@ end
 local function numbers_of(value)
 	--: is(value, Optional(Json))
 	--: returns(Map(String, Number))
-	return attempt(function()
+	local worked, value = pcall(function()
 		local out = {} --: is(out, Map(String, Number))
 		for tag, one in pairs(values.fields(value)) do out[tag] = values.number(one) end
 		return out
-	end) or {}
+	end)
+	return worked and value or {}
 end
 local function json_of(numbers)
 	--: is(numbers, Map(String, Number))

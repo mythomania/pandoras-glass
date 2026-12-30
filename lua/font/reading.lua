@@ -91,11 +91,10 @@ local function new_font(o, process, file, count)
 			--: is(answer, Optional(message.Message)); is(why, Optional(String))
 			if is_closed then return end
 			if not answer then return lost(why or "it can't be read") end
-			local ok, trouble = attempt(function()
+			local ok, trouble = pcall(function()
 				take(answer.numbers)
-				return true
 			end)
-			if not ok then lost(trouble or WRONG) end
+			if not ok then lost(trouble) end
 		end)
 	end
 	local function tell_only(numbers, text)

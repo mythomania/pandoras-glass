@@ -195,7 +195,7 @@ return function(sys)
 				["no track"] = function() f.AVFormatContext_streams(film, 1000) end,
 				["a wrong width"] = function() f.AVFrame_set_width(frame, 0) end,
 			}) do
-				if attempt(function() try() return true end) then passed[#passed + 1] = name end
+				if pcall(function() try() end) then passed[#passed + 1] = name end
 			end
 			return {}, table.concat(passed, ", ")
 		end

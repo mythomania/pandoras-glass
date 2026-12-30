@@ -509,9 +509,9 @@ return function(opts)
 		local bytes = opened.bytes
 		if not bytes then
 			local size, err = opened.file:size()
-			if not size then error(err) end
+			if not size then error(err or "") end
 			local read, why = opened.file:bytes(0, size)
-			if not read then error(why) end
+			if not read then error(why or "") end
 			bytes = read
 			opened.bytes = read
 		end
@@ -541,8 +541,9 @@ return function(opts)
 		if not opened then return nil, err end
 		local known = opened.made[index]
 		if known then return known end
-		local face, why = attempt(function() return make_face(path_, opened, index) end)
-		if not face then return nil, path_ .. ": " .. tostring(why) end
+		local worked, face_or_why = pcall(function() return make_face(path_, opened, index) end)
+		if not worked then return nil, path_ .. ": " .. face_or_why end
+		local face = face_or_why
 		opened.made[index] = face
 		-- Nothing more is read of it then.
 		if #opened.faces < 2 and not face.split then opened.file:close() end

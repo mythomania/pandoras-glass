@@ -86,13 +86,13 @@ local floor = math.floor
 --   starts: the functions that have to be called before all others, and weren't yet. forever: keeps what C never lets go of
 -- failed: whether a callback raised an error, with message. given: the cells that C may use. anchors: values to keep
 -- alive
---: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(Address) }
+--: Running = { library = Optional(Loaded), given = List(Cell), anchors = Optional(Address), failed = Boolean, message = Optional(String) }
 --: Shown = { given = List(Cell), list = List(ShownCell) }
 --: Region = { memory = Memory, is_written = Boolean, reads = Map(String, Boolean) }
 --: File = { digest = String, bytes = Function({}, { String }), close = Function({}, {}), load = Function({}, { Address }) }
 --: Functions = { begin = Function({ Loaded, Address, List(Cell), List(Handle), List(Memory) }, { Running }),
 --:     finish = Function({ Running }, {}), enter = Function({}, { Optional(Running), Optional(Shown) }),
---:     leave = Function({ Running, Shown, Boolean, Address }, {}), separate = Function({ String, List(Region) }, {}),
+--:     leave = Function({ Running, Shown, Boolean, String }, {}), separate = Function({ String, List(Region) }, {}),
 --:     put_handle = Function({ String, Memory, Number, Link, Optional(Handle), Loaded }, {}),
 --:     put_memory = Function({ String, Memory, Number, Link, Optional(Memory), Loaded }, {}),
 --:     put_text = Function({ String, Memory, Number, Link, Optional(String) }, {}),
@@ -688,7 +688,7 @@ return function(outside)
 		local call = failed
 		failed = nil
 		if call then
-			error(call.message, 0)
+			error(call.message or "", 0)
 		end
 	end
 
@@ -775,7 +775,7 @@ return function(outside)
 		return call, shown
 	end
 	local function leave(call, shown, has_failed, message)
-		--: is(call, Running); is(shown, Shown); is(has_failed, Boolean); is(message, Address)
+		--: is(call, Running); is(shown, Shown); is(has_failed, Boolean); is(message, String)
 		cells.hide(shown.list)
 		if has_failed then
 			call.failed, call.message = true, message

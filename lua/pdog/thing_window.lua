@@ -1054,7 +1054,8 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 			if filling.is_nine(now_mode) then add("nine_patch_edges", function(context)
 				ask_line(people.nine_patch_edges and people.nine_patch_edges.asks or "", table.concat(seen_now().insets or {}, " "), function(text)
 					local all = {} --: is(all, List(Number))
-					local given = attempt(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end) --: is(given, Optional(Json))
+					local worked, given = pcall(function() return json.read_any("[" .. (text:match("^%s*(.-)%s*$") or ""):gsub("[%s,]+", ",") .. "]") end)
+					if not worked then given = nil end --: is(given, Optional(Json))
 					local items = type(given) == "table" and given.is == "list" and given.items or nil
 					for _, size in ipairs(items or {}) do if type(size) == "number" and size >= 0 and size <= declared_settings.MOST_EDGE and size % 1 == 0 then all[#all + 1] = size end end
 					if not items or #all ~= #items or #all ~= 0 and #all ~= 1 and #all ~= 4 then return say("Enter 1 or 4 whole numbers: top, right, bottom, left") end
@@ -1082,7 +1083,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end)
 		add("marking_opacity", function(context)
 			ask_line(people.marking_opacity and people.marking_opacity.asks or "", tostring(math.floor(seen_now().marking_opacity * 1000 + 0.5) / 10), function(text)
-				local part = attempt(function() return json.read_any((text:gsub("[%s%%]+$", ""))) end)
+				local part = json.read_any((text:gsub("[%s%%]+$", "")))
 				if type(part) == "number" and part >= 0 and part <= 100 then
 					local step, why = changes.change_all(function(layer) return { layer.opacity.marking_menu.to(part / 100) } end)
 					did(step and look_change("“" .. (people.marking_opacity and people.marking_opacity.label or ""):gsub("…$", "") .. "”", step) or nil, why)
@@ -2334,7 +2335,7 @@ function M.open(program, first, saved, told, as, spot, inside, into, wanted)
 		end
 		local function again(name, list)
 			--: is(name, String); is(list, List(Change))
-			attempt(function()
+			pcall(function()
 				for _, one in ipairs(values.items(own_fields[name])) do
 					local step = program.look.changes.again_from(one)
 				local change = step and look_change(text_of(one), step) or program.doing.again(one) or new.again and new.again(one)

@@ -458,7 +458,7 @@ local function check(kind, steps)
 	want, steps = in_window(steps)
 	local bun, browser = programs(kind)
 	local directory = support.directory()
-	local done, why = attempt(function()
+	local done, why = pcall(function()
 		write_page(directory)
 		directory.write("steps", steps)
 		local ok, printed = support.run(60, bun, support.root .. "/data/tests/page/plane.mjs", kind, browser, directory.path, ("%d"):format(W), ("%d"):format(H), ("%d"):format(BAR))
@@ -520,11 +520,10 @@ local function check(kind, steps)
 		end
 		if n ~= #want then wrong[#wrong + 1] = ("%s did %d of %d steps"):format(kind, n, #want) end
 		if #wrong > 0 then error(table.concat(wrong, "\n\n"), 0) end
-		return true
 	end)
 	local keep = not done and support.setting("KEEP", 0) ~= 0
 	if not keep then directory.remove() end
-	if not done then error((why or "") .. (keep and "\nThe page is in " .. directory.path or ""), 0) end
+	if not done then error(why .. (keep and "\nThe page is in " .. directory.path or ""), 0) end
 end
 
 local drawn = 1

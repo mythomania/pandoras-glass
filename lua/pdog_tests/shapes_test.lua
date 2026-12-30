@@ -242,8 +242,8 @@ end
 function T.multiplying()
 	local s = drawn(group({ blend = "multiply" }, function(l) l:fill(0, 0, 30, 50, 0xff804020) end), 0xffff8040)
 	eq(bit.tohex(s.px:get(0)), "ff802008") eq(bit.tohex(s.px:get(40)), "ffff8040")
-	local _, why = attempt(function() group({ blend = "melt" })(list.new()) end)
-	assert(why:find("melt"))
+	local worked, why = pcall(function() group({ blend = "melt" })(list.new()) end)
+	assert(not worked and (why:find("melt")))
 end
 
 -- One of each, some within others.

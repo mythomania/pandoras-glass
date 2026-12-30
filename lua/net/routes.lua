@@ -424,8 +424,9 @@ function M.connect(tools, reach, about, list, options)
 		local route = list[name]
 		local problems = services.checked(about, name, arguments)
 		if problems or not route then return later({ is = "wrong", problems = problems or { "there is no " .. name } }) end
-		local request, why = attempt(function() return M.request(route, arguments, names, options.base) end)
-		if not request then return later({ is = "wrong", problems = { why or "" } }) end
+		local worked, request_or_why = pcall(function() return M.request(route, arguments, names, options.base) end)
+		if not worked then return later({ is = "wrong", problems = { request_or_why } }) end
+		local request = request_or_why
 		request.silent_ms = options.silent_ms
 		for _, header in ipairs(options.headers) do request.headers[#request.headers + 1] = header end
 		local has_accept = false
@@ -441,8 +442,9 @@ function M.connect(tools, reach, about, list, options)
 			request.headers[#request.headers + 1] = accept
 		end
 		if options.sign then
-			request, why = options.sign(request, route.keys)
-			if not request then return later({ is = "wrong", problems = { why or "it can't be signed" } }) end
+			local signed, why = options.sign(request, route.keys)
+			if not signed then return later({ is = "wrong", problems = { why or "it can't be signed" } }) end
+			request = signed
 		end
 		local head, parts, size, items, collected = nil, {}, 0, nil, {}
 		--: is(head, Optional(http.Head)); is(parts, List(String)); is(items, Optional(Function({ String }, {}))); is(collected, List(Json))

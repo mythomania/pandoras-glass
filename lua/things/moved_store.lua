@@ -17,9 +17,8 @@ local function moved_store(library, files, from, to, coming)
 		--: returns(Optional(String))
 		local database, why = rows.open(library, path)
 		if not database then return why or "it can't be opened" end
-		local is_done, trouble = attempt(function()
+		local is_done, trouble = pcall(function()
 			database:run(sql)
-			return true
 		end)
 		database:close()
 		return not is_done and (trouble or "it can't be read") or nil

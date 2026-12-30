@@ -378,8 +378,8 @@ function M.new(o)
 		return { is = "object", fields = fields }
 	end
 	local saved = o.journal:load()
-	attempt(function()
-		if saved == nil then return true end
+	pcall(function()
+		if saved == nil then return end
 		local f = values.fields(saved)
 		if f.windows ~= nil then left = values.items(f.windows) end
 		if f.finding ~= nil then finding = values.text(f.finding) end
@@ -436,7 +436,6 @@ function M.new(o)
 			end
 		end
 		if f.settings ~= nil then o.settings.restore(f.settings) end
-		return true
 	end)
 
 	local save_soon = nil --: is(save_soon, Optional(Function({}, {})))
@@ -769,7 +768,8 @@ function M.new(o)
 	local function through_of(saved)
 		--: is(saved, Json)
 		--: returns(Optional(String))
-		local path = attempt(function() return values.text(values.fields(saved).through) end)
+		local worked, path = pcall(function() return values.text(values.fields(saved).through) end)
+		if not worked then path = nil end
 		return path
 	end
 	-- spot: where a new window should be. is_again: also if there's a window with it. Those of the last run are opened as they were, so with `before` it's the same.
@@ -957,7 +957,8 @@ function M.new(o)
 		local function kept_state()
 			--: returns(Optional(Json), Boolean)
 			for _, one in ipairs(not_shown) do
-				local there = attempt(function() return values.text(values.fields(one).at) end)
+				local worked, there = pcall(function() return values.text(values.fields(one).at) end)
+				if not worked then there = nil end
 				if path and there and values.fields(one).as == as and values.fields(one).against == nil and disk.path_of(kept.at(there)) == path then return one, false end
 			end
 			if as then return nil, false end
@@ -2713,11 +2714,10 @@ function M.new(o)
 				go_on(i + 1)
 			end
 			local at, name, as = nil, "", nil --: is(at, Optional(String)); is(as, Optional(String))
-			attempt(function()
+			pcall(function()
 				local fields = values.fields(one)
 				at = at_now(values.text(fields.at))
 				as = type(fields.as) == "string" and fields.as or nil
-				return true
 			end)
 			local there = at
 			if there then

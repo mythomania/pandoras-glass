@@ -114,9 +114,9 @@ return function(sys)
 			if not colors then return end
 			f.AVFrame_set_color_range(frame, colors.is_full and f.AVCOL_RANGE_JPEG or f.AVCOL_RANGE_MPEG)
 			-- Numbers that nobody knows are refused, and 2 is no answer. Then what the bytes say stays.
-			if colors.primaries ~= 2 then attempt(function() f.AVFrame_set_color_primaries(frame, colors.primaries) end) end
-			if colors.trc ~= 2 then attempt(function() f.AVFrame_set_color_trc(frame, colors.trc) end) end
-			if colors.matrix ~= 2 then attempt(function() f.AVFrame_set_colorspace(frame, colors.matrix) end) end
+			if colors.primaries ~= 2 then pcall(function() f.AVFrame_set_color_primaries(frame, colors.primaries) end) end
+			if colors.trc ~= 2 then pcall(function() f.AVFrame_set_color_trc(frame, colors.trc) end) end
+			if colors.matrix ~= 2 then pcall(function() f.AVFrame_set_colorspace(frame, colors.matrix) end) end
 		end
 
 		-- What of it is shown.
@@ -663,7 +663,11 @@ return function(sys)
 			--: returns(Optional(List(Number)))
 			local wide, high = numbers[1] or 0, numbers[2] or 0
 			local is_small = numbers[3] == 1
-			local film = is_small and attempt(function() return opener.open(true) end) or not is_small and opener.open(true) or nil
+			local film = nil
+			if is_small then
+				local worked, opened = pcall(function() return opener.open(true) end)
+				film = worked and opened or nil
+			else film = opener.open(true) end
 			if not film then return { 0, 0, 1 } end
 			local source, alpha_source, format = choose(film)
 			local track, tiles = source.track, source.tiles

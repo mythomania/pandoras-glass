@@ -278,12 +278,11 @@ local function next_message(self)
 	--: is(pong, Optional(String))
 	while self.state == "line" do
 		local got, why = nil, nil
-		local ok, reason = attempt(function()
+		local ok, reason = pcall(function()
 			got = reader:next()
-			return true
 		end)
 		--: is(got, Optional(frames.Got))
-		if not ok then why = reason or "nonsense" end
+		if not ok then why = reason end
 		if why then
 			self.log("a page was refused: " .. why)
 			local line = self.line
@@ -669,12 +668,11 @@ local function take(self, request)
 	--: is(self, Visitor)
 	--: is(request, http.Request)
 	self.text, self.coming = "", nil
-	local done, mistake = attempt(function()
+	local done, mistake = pcall(function()
 		respond(self, request)
-		return true
 	end)
 	if not done then
-		self.log("a request failed: " .. (mistake or "unknown error"))
+		self.log("a request failed: " .. mistake)
 		close(self)
 	end
 end
@@ -714,16 +712,15 @@ function Visitor:ready()
 		self.text = self.text .. got
 		local request, missing, reason = nil, nil, nil
 		--: is(missing, Optional(Number))
-		local ok, problem = attempt(function()
+		local ok, problem = pcall(function()
 			-- Nobody else can make us keep that much.
 			request, missing = http.read(self.text, function(asked)
 				local device, _, path = device_of(self, asked)
 				return device and asked.method == "POST" and path:find("^/to/") and MOST_SENT or 0
 			end)
-			return true
 		end)
 		--: is(request, Optional(http.Request))
-		if not ok then reason = problem or "nonsense" end
+		if not ok then reason = problem end
 		if reason then return plain(self, 400, "Invalid request.") end
 		local whole = request
 		if whole and missing and missing > 0 then

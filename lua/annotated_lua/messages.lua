@@ -356,7 +356,7 @@ end
 
 -- value: a string or a boolean, the only one that a type has
 function messages.literal(value)
-	return type(value) == "string" and '"' .. value .. '"' or tostring(value)
+	return type(value) == "string" and '"' .. value .. '"' or value and "True" or "False"
 end
 -- Lua: attempt to compare number with string
 function messages.compare(first, second)

@@ -274,7 +274,8 @@ return function(opts)
 		if not f then return {} end
 		local out = {}
 		for i, tables in ipairs(font_file.faces(f)) do
-			out[#out + 1] = attempt(function() return describe_face(tables, i - 1) end) or nil
+			local worked, face = pcall(function() return describe_face(tables, i - 1) end)
+			if worked then out[#out + 1] = face end
 		end
 		f:close()
 		return out
@@ -337,7 +338,8 @@ return function(opts)
 	local function load_cache()
 		local text = opts.cache and opts.cache.read()
 		if not text then return {} end
-		return attempt(function() return deserialize(text) end) or {}
+		local worked, value = pcall(function() return deserialize(text) end)
+		return worked and value or {}
 	end
 
 	local database = nil

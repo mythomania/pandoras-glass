@@ -164,7 +164,7 @@ end
 local function take_back(self, saved)
 	--: is(self, Grid); is(saved, json.Json)
 	--: returns()
-	attempt(function()
+	pcall(function()
 		local f = values.fields(saved)
 		local order, conditions = {}, {}
 		--: is(order, List(tables.Order)); is(conditions, List(property.Condition))
@@ -182,7 +182,6 @@ local function take_back(self, saved)
 		local top, active = f.top, f.active
 		local from_saved = { top = type(top) == "string" and top or nil, below = number_or(f.below, 0), active_key = type(active) == "string" and active or nil, active_column = max(1, floor(number_or(f.column, 1))) } --: is(from_saved, Saved)
 		self.from_saved = from_saved
-		return true
 	end)
 end
 

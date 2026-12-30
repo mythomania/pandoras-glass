@@ -147,9 +147,9 @@ function M.new(tools)
 				--: returns()
 				local path = format.about[i]
 				if not path then
-					local facts, trouble = attempt(function() return format.read_facts(texts) end)
-					if not facts then return told(nil, trouble) end
-					return told({ format = format, facts = facts }, nil)
+					local worked, facts_or_why = pcall(function() return format.read_facts(texts) end)
+					if not worked then return told(nil, facts_or_why) end
+					return told({ format = format, facts = facts_or_why }, nil)
 				end
 				local entry = archive.files[path]
 				if not entry then return read_from(i + 1) end

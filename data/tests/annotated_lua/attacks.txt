@@ -192,13 +192,12 @@
 == a file's table changed in a function of another type
 2: parameter 'm' needs a type
    help: write what it is after the parameters, as in --: M = { limit = ... }; is(m, M)
-== attempt gives nil
-1: 'attempt(function() error('x') return 1 end)' is possibly nil
-   help: put it in a local and test that, as in: local value = attempt(function() error('x') return 1 end)
-== attempt undoes nothing
+== pcall gives nil
+1: '+' needs a Number, but 'x' is a LuaErrorMessage
+== pcall undoes nothing
 3: 'x.y' is possibly nil
    help: test it first, as in: if x.y then
-== assigned in attempt
+== assigned in pcall
 3: 'x' is possibly nil
    help: test it first, as in: if x then
 == a definition in a branch
@@ -672,8 +671,8 @@
 == 9 sort without a function
 9: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local album = song.album
-== 9 cleared by the function of attempt
-9: 'song.album' is possibly nil again after 'attempt(function() song.album = nil return 1 end)'
+== 9 cleared by the function of pcall
+9: 'song.album' is possibly nil again after 'pcall(function() song.album = nil return 1 end)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 9 cleared by an iterator
 10: 'song.album' is possibly nil again: a test before a loop doesn't count in it or after it
@@ -1122,11 +1121,9 @@
    help: use 't[k] = v' instead
 3: 'rawequal' is not supported
    help: use '==' instead
-4: 'pcall' is not supported
-   help: use 'attempt' instead
 4: 'print' is not declared
 5: 'xpcall' is not supported
-   help: use 'attempt' instead
+   help: use 'pcall' instead
 6: 'select' is not supported
    help: use a list instead
 == 17 a type that is only fitting with a method
@@ -1394,6 +1391,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 6: 'string.find' returns a Number, but 'use2' needs it to return a String
 12: 'string.find' may return more values than its type says
 == 18 assert handed on
+3: 'assert' returns a Number, but 'use' needs it to return a String
 6: 'assert' returns a String, but 'use2' needs it to return a Number
 == 18 table.move with other items in its source
 2: 'a' contains a String, but 'table.move' needs a List(Optional(Number))
@@ -1750,17 +1748,15 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 5: 'a' is possibly nil
    help: test it first, as in: if a then
 == 21 assert of a call
-5: 'b' is possibly nil
-   help: test it first, as in: if b then
+5: 'upper' needs a String, but 'b' is a Number
 5: '+' needs a Number, but 'b' is a String
 == 21 assert of a method
-2: 'b' is possibly nil
-   help: test it first, as in: if b then
-2: 'b' is a Number, which has no method 'upper'
+2: '+' needs a Number, but 'b' is a String
+2: 'upper' needs a String, but 'b' is a Number
 == 21 assert of a comparison
 3: 'x' is a Number, which has no method 'upper'
-== 21 attempt of what isn't known to be a function
-4: 't.x' is possibly nil again after 'attempt(run)'
+== 21 pcall of what isn't known to be a function
+4: 't.x' is possibly nil again after 'pcall(run)'
    help: test a local instead, which nothing else can change: local x = t.x
 == 21 gsub with a table, a text and a function
 6: 't.x' is possibly nil again, as the checker doesn't follow what a call changes
@@ -2346,8 +2342,7 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 2: 'a' is possibly nil
    help: test it first, as in: if a then
 == 28 pcall gives the results of the function, then used
-1: 'pcall' is not supported
-   help: use 'attempt' instead
+2: 'a' is a Number, which has no method 'upper'
 == 28 an item before a use as a list, of another kind
 4: 'upper' needs a String, but 'x' is a Number
 == 28 a safe call of a method that isn't there
@@ -3093,8 +3088,8 @@ b.lua:3: '+' needs a Number, but 'M.y' is a String
 8: 'add' needs a Number as argument #2, which is missing
 == 41 a set with a wrong key and wrong values
 2: a key of 'seen' needs a String, but 1 is a Number
-3: 'seen.a' needs true or nil, but this is false
-4: 'seen.b' needs true or nil, but this is "b"
+3: 'seen.a' needs a True or nil, but 'false' is a False
+4: 'seen.b' needs a True or nil, but this is "b"
 5: 'seen.a' is a Boolean, which has no field 'b'
 7: this table contains a Number, but 'f' needs a Set(String)
 8: this table has a key that is a Number, but 'f' needs a Set(String)
@@ -3440,7 +3435,7 @@ b.lua:2: 'm.v' needs a Number, but "a" is a String
 8: 'song.album' is possibly nil again, as the checker doesn't follow what a call changes
    help: test a local instead, which nothing else can change: local album = song.album
 == 69 a call of the library with a function
-8: 'song.album' is possibly nil again after 'attempt(function() clear(song) return 1 end)'
+8: 'song.album' is possibly nil again after 'pcall(function() clear(song) return 1 end)'
    help: test a local instead, which nothing else can change: local album = song.album
 == 69 an assignment after a call
 10: 'song.album' is possibly nil again after '(list[1] or song).album'
@@ -3915,6 +3910,7 @@ c.lua:1: 'm' is not a module that this file can require
 35: 'make33' is not declared
 35: 'why169' is not declared
 35: 'i170' is not declared
+39: 'error' needs a String, but 0 is a Number
 45: 'is' is not declared for code: only annotations have it
 45: 'f197' is not declared
 45: 'Map' is not declared for code: only annotations have it
@@ -4262,6 +4258,7 @@ m.lua:9: no field '1' on type Animal
 == 84 assert with a condition that isn't known
 1: '...' may give no value, but 'assert' needs one
    help: write (...) in parentheses, which gives nil then
+1: 'assert' needs a String or a Number as argument #2, which is missing
 == 84 more arguments than table.insert takes, from a call
 3: expected 3 arguments to 'table.insert', but got 4
 == 84 table.insert with any number of arguments
@@ -4277,12 +4274,14 @@ m.lua:9: no field '1' on type Animal
 == 85 assert with any number of arguments, called with none
 1: '...' may give no value, but 'assert' needs one
    help: write (...) in parentheses, which gives nil then
+1: 'assert' needs a String or a Number as argument #2, which is missing
 == 85 assert with what may be nothing
 2: 'none()' may give no value, but 'assert' needs one
    help: write (none()) in parentheses, which gives nil then
 == 85 assert with a call that returns any number
 2: 'any()' may give no value, but 'assert' needs one
    help: write (any()) in parentheses, which gives nil then
+2: 'assert' needs a String or a Number as argument #2, which is missing
 == 85 assert without arguments
 1: argument #1 to 'assert' is missing
 == 85 assert with string.byte
@@ -4431,7 +4430,7 @@ m1.lua:8: 'f20' is not declared
 4: 'd33' is not declared
 4: 'f123' is not declared
 5: 'f125' is not declared
-11: this value is possibly nil
+11: cannot call this: it is a Boolean, not a function
 12: 'm2' is not declared
 13: 'v135' is not declared
 13: '~' needs a Number, but this is nil
@@ -4468,6 +4467,7 @@ m2.lua:22: 'make110' is not declared
 19: 'why88' is not declared
 20: 'v86' is possibly nil
    help: test it first, as in: if v86 then
+20: 'error' needs a String as argument #1, which is missing
 == 88 found by a search, 16
 m1.lua:3: 'f16' is not declared
 m1.lua:4: 'three' is not declared
@@ -4587,6 +4587,7 @@ m1.lua:16: 'Function' is not declared for code: only annotations have it
 15: 'p68' is not declared
 15: '~' needs a Number, but this is nil
 15: 'v94' is not declared
+17: 'error' needs a String as argument #1, which is missing
 19: 'v96' is not declared
 19: '~' needs a Number, but this is nil
 20: 'v97' is not declared
@@ -4780,6 +4781,7 @@ a.lua:2: 'y' is not declared
 1: 'v111' is not declared
 2: cannot call 'string': it is the library string, not a function
 3: 'why115' is not declared
+4: 'error' needs a String as argument #1, which is missing
 6: 'n110' is not declared
 7: 'v105' is not declared
 == 88 found by a search, 58
@@ -4894,7 +4896,7 @@ m2.lua:8: 'v69' is not declared
 m2.lua:8: '~' needs a Number, but this is nil
 m2.lua:8: 'v71' is not declared
 m2.lua:14: 'why102' is not declared
-m2.lua:14: 'attempt' needs a function as argument #1, which is missing
+m2.lua:14: 'pcall' needs a function as argument #1, which is missing
 m2.lua:14: 'p100' is not declared
 1: 'make112' is not declared
 5: 'f120' is not declared
@@ -6205,3 +6207,32 @@ c.lua:7: 'b' needs a B, but 'x' is an A, which isn't declared as one
 == 100 a function whose type isn't known yet
 4: 'why' is possibly nil
    help: test it first, as in: if why then
+== 101 the result of pcall without a test
+2: '+' needs a Number, but 'number' is a LuaErrorMessage
+== 101 the message of pcall as a result
+2: '+' needs a Number, but 'number' is a LuaErrorMessage
+== 101 the first result of pcall in a local that is assigned again
+3: '+' needs a Number, but 'number' is a LuaErrorMessage
+== 101 the results of two calls of pcall
+3: '+' needs a Number, but 'text' is a LuaErrorMessage
+== 101 pcall of a function that can give nil
+2: 'text' is possibly nil
+   help: test it first, as in: if text then
+== 101 a String as the message of an error
+3: 'log' needs a LuaErrorMessage, but "a" is a String
+== 101 an error that isn't a text
+1: 'error' needs a String, but this is a table
+== 101 an error without a message
+1: 'error' needs a String as argument #1, which is missing
+== 101 assert with a message that can be nil
+2: 'assert' needs a String or a Number, but 'why' is possibly nil
+   help: test it first, as in: if why then
+== 101 assert with a message from a call that can be nil
+2: 'assert' needs a String or a Number, but 'f()' is possibly nil
+   help: put it in a local and test that, as in: local value = f()
+== 101 assert with a table as its message
+1: 'assert' needs a String or a Number, but this is a table
+== 101 True and False
+4: 'f' needs a True, but 'false' is a False
+== 101 a Boolean where it has to be True
+2: 'f' needs a True, but 'y' is a Boolean

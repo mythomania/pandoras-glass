@@ -12,7 +12,7 @@ local function replaced(sought, how, content, by)
 	--: is(sought, String); is(how, Set(String)); is(content, String); is(by, String)
 	--: returns(String)
 	local one, why = matching.new({ text = sought, is_case = how.case == true, is_word = how.word == true, is_pattern = how.pattern == true })
-	assert(one, why)
+	assert(one, why or "")
 	local out, at = {}, 0
 	for _, match in ipairs((one.find(content, 100))) do
 		out[#out + 1], out[#out + 2] = content:sub(at + 1, match.from), one.replaced(content, match, by)

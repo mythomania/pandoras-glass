@@ -145,10 +145,11 @@ return function(c, memory, watch, share)
 	-- C says so with an error.
 	local function takes_writes(fd)
 		--: is(fd, Descriptor)
-		return attempt(function()
+		local worked, value = pcall(function()
 			c.write(fd, memory.view(""))
 			return true
-		end) or false
+		end)
+		return worked and value or false
 	end
 
 	-- Writes data to fd, a pipe or a socket, and closes it; done(ok)

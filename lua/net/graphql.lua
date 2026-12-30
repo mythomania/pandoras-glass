@@ -320,7 +320,7 @@ function M.parse(source)
 	--: is(roots, Map(String, String))
 	local KINDS = { type = "OBJECT", interface = "INTERFACE", input = "INPUT_OBJECT", enum = "ENUM", union = "UNION", scalar = "SCALAR" }
 	--: is(KINDS, Map(String, String))
-	local result, why = attempt(function()
+	local result, why = pcall(function()
 		advance()
 		while kind ~= "end" do
 			local said = about()
@@ -386,9 +386,8 @@ function M.parse(source)
 				end
 			end
 		end
-		return true
 	end)
-	if not result then return nil, "line " .. line .. ": " .. (why or "") end
+	if not result then return nil, "line " .. line .. ": " .. why end
 	for _, name in ipairs({ "String", "ID", "Boolean", "Float", "Int" }) do
 		if not all[name] then
 			order[#order + 1] = name

@@ -583,7 +583,7 @@ return function(path, chunk, names, about)
 				add(about.library.path, place)
 			end
 		end
-		if kind == "global" and not occurrence.in_annotation then
+		if kind == "global" then
 			add_of_library(declarations[node])
 		elseif kind == "local" or kind == "type" then
 			local declaration = node.type == "Id" and node or declarations[node]

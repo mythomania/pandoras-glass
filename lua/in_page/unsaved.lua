@@ -25,11 +25,10 @@ function M.new(o)
 		local fields = {} --: is(fields, Map(String, Json))
 		for name, text in pairs(texts) do fields[name] = text end
 		local value = { is = "object", fields = { out = out, texts = { is = "object", fields = fields } } } --: is(value, Json)
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			storage.setItem(key(at), json.write_any(value))
-			return true
 		end)
-		if not ok then o.log("Can't keep what isn't saved. " .. (why or "")) end
+		if not ok then o.log("Can't keep what isn't saved. " .. why) end
 		return ok == true
 	end, drop = function(at) storage.removeItem(key(at)) end, move = function(at, to)
 		local text = storage.getItem(key(at))

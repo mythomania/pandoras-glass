@@ -280,10 +280,9 @@ function M.new(o)
 		again = again, applied = applied, flush = flush, changed = function(f) changed = f end, out = function()
 			return held and object({ held = held, base = base }) or nil
 		end, restore = function(kept)
-			attempt(function()
+			pcall(function()
 				local f = values.fields(kept)
 				held, base, given = values.text(f.held), values.text(f.base), nil
-				return true
 			end)
 			again()
 			is_restored = held ~= nil

@@ -256,7 +256,7 @@ function M.open(options)
 	local database, why = rows.open(options.library, options.path)
 	if not database then return nil, why end
 	local db, version = database, 0
-	local ok, reason = attempt(function()
+	local ok, reason = pcall(function()
 		db:wait(OPENING_MS)
 		db:run(OVERWRITING)
 		local asked = db:query("pragma user_version")
@@ -292,12 +292,13 @@ function M.open(options)
 			if not is_done then error("another process is writing", 0) end
 		end
 		db:wait(WAIT_MS)
-		return true
 	end)
-	if ok and version ~= VERSION then ok, reason = nil, "made by a newer version" end
 	if not ok then
 		db:close()
-		return nil, "cannot open " .. options.path .. ": " .. (reason or "")
+		return nil, "cannot open " .. options.path .. ": " .. reason
+	elseif version ~= VERSION then
+		db:close()
+		return nil, "cannot open " .. options.path .. ": made by a newer version"
 	end
 	local records, waiting, before, ids, numbers, names, texts, orders, queries, unmade, wished = {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
 	local changed_at, items, written, makers = {}, {}, {}, {}
@@ -378,10 +379,10 @@ end
 -- Everything until now survives a power cut from here on. False: another process is writing, and nothing was done.
 function Kept:settle()
 	self.database:run("pragma synchronous = full")
-	local done, why = attempt(function() return self.database:change(function() self:query("settle"):run({}) end) and "done" or "locked" end)
+	local worked, is_done = pcall(function() return self.database:change(function() self:query("settle"):run({}) end) end)
 	self.database:run("pragma synchronous = normal")
-	if not done then error(why or "", 0) end
-	return done == "done"
+	if not worked then error(is_done, 0) end
+	return is_done
 end
 
 -- Brings the log into the file and waits for the disk -> how many pages the log has, and whether all of it was. For who helps others:
@@ -941,10 +942,10 @@ local function at_once(self, f)
 	--: is(self, Kept)
 	--: is(f, Function({}, {}))
 	self.database:wait(0)
-	local done, why = attempt(function() return self.database:change(f) and "done" or "locked" end)
+	local worked, is_done = pcall(function() return self.database:change(f) end)
 	self.database:wait(WAIT_MS)
-	if not done then error(why or "", 0) end
-	return done == "done"
+	if not worked then error(is_done, 0) end
+	return is_done
 end
 
 -- Has the things of a kind sorted by a field from now on, which `tidy` does. If another process is writing, `has_orders` does it later.
@@ -1230,7 +1231,7 @@ local function step_aside(self, going)
 	--: is(self, Kept)
 	--: is(going, Going)
 	local own, spare = side_of(self), self.spare
-	local ready = attempt(function()
+	local worked, ready = pcall(function()
 		if spare then
 			use(self, spare)
 		else
@@ -1250,6 +1251,7 @@ local function step_aside(self, going)
 		read_orders(self)
 		return true
 	end)
+	if not worked then ready = nil end
 	if ready then
 		self.spare, going.side = nil, own
 	else
@@ -1310,12 +1312,10 @@ function Kept:change(making, f, is_again, ms)
 	if self.current then error("a change inside of a change", 0) end
 	-- This process is the one that writes.
 	if self.going then return false end
-	local wrote, n, done, why = "", 0, nil, nil
-	--: is(done, Optional(String))
-	--: is(why, Optional(String))
+	local wrote, n, is_done, why = "", 0, false, nil --: is(why, Optional(String))
 	local database = self.database
 	local function run()
-		done, why = attempt(function()
+		local worked, is_done_or_why = pcall(function()
 			return database:change(function()
 				-- Nobody else can write any more, so what f reads is what there is.
 				self:notice()
@@ -1339,22 +1339,23 @@ function Kept:change(making, f, is_again, ms)
 				self:query("add_change"):run({ n, self.place, n, self.clock(), making.program == "" and 0 or self:add_name(making.program),
 					self:add_name(making.version), rows.bytes(making.says), doing or rows.NOTHING, rows.bytes(wrote), current.undoes })
 				self:query("advance"):run({ n })
-			end) and "done" or "locked"
+			end)
 		end)
+		if worked then is_done = is_done_or_why else why = is_done_or_why end
 	end
 	local function finish()
 		--: returns(Boolean)
 		self.current = nil
 		if is_again then database:wait(WAIT_MS) end
-		if done == "locked" then return false end
-		if not done or wrote == "" then
+		if not is_done and not why then return false end
+		if why or wrote == "" then
 			-- What was read or made meanwhile may be of what isn't there now.
 			drop_waiting(self)
 			forget(self)
 			read_orders(self)
 			self.folded = nil
 		end
-		if not done then error(why or "", 0) end
+		if why then error(why, 0) end
 		if wrote == "" then return true end
 		if self.is_helped then shorten_log(self) end
 		self.seen = n

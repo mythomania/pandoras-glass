@@ -108,7 +108,9 @@ end
 
 function M.read(text)
 	--: is(text, String)
-	return attempt(function() return read(text) end)
+	local worked, value_or_why = pcall(function() return read(text) end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 return M

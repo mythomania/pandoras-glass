@@ -149,12 +149,11 @@ local function finish(self, worker, question, answer, why)
 	table.remove(worker.questions, 1)
 	worker.is_busy = false
 	-- Before the next question, which writes over what this one had written. The next one is asked even if `answered` fails.
-	local ok, trouble = attempt(function()
+	local ok, trouble = pcall(function()
 		if not question.request.is_cancelled then question.answered(answer, why) end
-		return true
 	end)
 	go_on(self, worker)
-	if not ok then error(trouble or "", 0) end
+	if not ok then error(trouble, 0) end
 end
 
 local function heard(self, worker, question, answer, why)
@@ -850,10 +849,9 @@ local function films(opts)
 					local is_right = size >= 0 and size <= MOST_TEXT
 					local room = memory.Bytes(is_right and size or 0)
 					is_right = is_right and process:read(0, room)
-					local ok, wrong = attempt(function()
+					local ok, wrong = pcall(function()
 						if not is_right then error("the decoder returned invalid data", 0) end
 						read_about(self, room:text(0, size))
-						return true
 					end)
 					local worker = self.looking
 					if ok and worker then

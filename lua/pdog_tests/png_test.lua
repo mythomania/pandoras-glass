@@ -56,7 +56,7 @@ end
 
 local function decoded(data)
 	local img, err = png.decode(data)
-	assert(img, err)
+	assert(img, err or "")
 	return img
 end
 

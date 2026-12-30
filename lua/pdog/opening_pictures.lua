@@ -42,10 +42,12 @@ local way = require("pdog.way")
 local function is_still_png(bytes)
 	--: is(bytes, String)
 	--: returns(Boolean)
-	return bytes:sub(1, 8) == in_png.BEGINS and not attempt(function()
+	if bytes:sub(1, 8) ~= in_png.BEGINS then return false end
+	local worked, is_animated = pcall(function()
 		for _, one in ipairs((in_png.chunks(bytes, 9, function() end))) do if one.kind == "acTL" then return true end end
 		return false
 	end)
+	return not (worked and is_animated)
 end
 
 -- Alpha (of 255) below which a pixel counts as transparent, so that antialiased edges alone don't.

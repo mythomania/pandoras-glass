@@ -1227,6 +1227,9 @@ return function(state, types, annotations, library)
 				end
 				local others = { unpack(node.args, 2) }
 				local results = pack_of(others)
+				if others[1] then
+					types.constrain(at(results, 1), types.form(func, #node.args).params[2], site("argument", others[1], { callee = "assert", position = 2 }))
+				end
 				table.insert(results, 1, (types.split(type, TRUTHY, site("value", node))))
 				is_dead = is_dead or yes.is_dead or false
 				return results, true

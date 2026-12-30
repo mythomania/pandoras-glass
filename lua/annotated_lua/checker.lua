@@ -43,7 +43,7 @@ local syntax = require("annotated_lua.syntax")
 local find_uses = require("annotated_lua.uses")
 local signatures_below = require("annotated_lua.signatures_below")
 
--- The library as types: globals = { [name] = type }, with a table for each library.
+-- The library as types: globals = { [name] = type }, with a table for each library. Its declared types go into types.provided.
 -- declared: of declared_library.lua
 local function read_library(state, types, annotations, declared)
 	local letters, own = nil, { Iteration = state.iteration, Written = state.written }
@@ -112,10 +112,17 @@ local function read_library(state, types, annotations, declared)
 	local paths, forms_of = {}, {}
 	for _, declaration in ipairs(declared) do
 		local path = declaration.path
-		if not forms_of[path] then
+		if declaration.is_type then
+			local type = resolve(declaration.type)
+			assert(type.kind == "prim" and declaration.parent, "in lua_library.lua: " .. path .. " isn't a plain type that extends another")
+			types.provided[path] = { kind = "prim", name = path, plain = type.plain, declared = true, file = "" }
+			types.extend(types.provided[path], resolve(declaration.parent), "")
+		elseif not forms_of[path] then
 			forms_of[path], paths[#paths + 1] = {}, path
 		end
-		table.insert(forms_of[path], declaration)
+		if not declaration.is_type then
+			table.insert(forms_of[path], declaration)
+		end
 	end
 	local globals = {}
 	for _, path in ipairs(paths) do

@@ -421,7 +421,7 @@ exactly one type, is compared under the condition that it gets changeable.
 What Lua and `lua/sandbox.lua` provide is declared in `lua/annotated_lua/lua_library.lua`, as our own functions are, with empty bodies. Only the checker reads that file, nobody runs it.
 Hover and "go to definition" lead there.
 
-```lua
+```
 function string.rep(text, count, separator)
 	--: is(text, String); is(count, Number); is(separator, Optional(String))
 	--: returns(String)
@@ -431,13 +431,24 @@ end
 A function with several signatures is declared several times, each with another number of parameters. What no signature can say, such as that `error` never returns or that the pattern
 in a call decides what `string.match` gives, is in `lua/annotated_lua/library.lua` with the reason. `tests/library_test.lua` calls LuaJIT's own functions and compares what they take and give with the declarations.
 
+`pcall(f)` takes a function without parameters and gives its first result. Its two ways to return are linked as those of any function:
+
+```lua
+local worked, number_or_why = pcall(function() return 5 end)
+if not worked then error(number_or_why, 0) end
+return number_or_why + 1
+```
+
+Its declaration says `returns(True, T); returns(False, LuaErrorMessage)`. `True` and `False` are the types of `true` and `false`. A `LuaErrorMessage` can be used as a `String`.
+So that it is always a text, `error` only takes a `String`, and the message of `assert` has to be a `String` or a `Number`, neither of them `nil`.
+
 ## Unsupported Lua
 
 | | Instead |
 |---|---|
 | `goto` | `break`, `continue`, a function with `return` |
 | metamethods, except `__index = C` in a class | a named function |
-| `pcall`, `xpcall` | `attempt(f)`, which returns the first result of `f`, or `nil` and the message |
+| `xpcall` | `pcall(f)` |
 | `rawget`, `rawset`, `rawequal` | `t[k]`, `t[k] = v`, `==` |
 | `select` | a list |
 | coroutines | `in_pieces(f)` |
@@ -446,7 +457,7 @@ in a call decides what `string.match` gives, is in `lua/annotated_lua/library.lu
 | generic classes | a function that returns a table of functions, annotated with a generic type |
 | `ffi` | not available in checked files |
 
-`attempt`, `in_pieces` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
+`in_pieces` and `weak_map` are defined in `lua/sandbox.lua`. It also replaces `table.sort` with a stable merge sort that raises an error if the list
 has a gap and tolerates an inconsistent comparison function.
 
 ## Known limitations

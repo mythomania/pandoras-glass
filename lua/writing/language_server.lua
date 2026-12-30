@@ -441,11 +441,10 @@ function M.serve(tools, helper, folder, options)
 	peer = own_peer
 	return lsp_texts.framed(function(message)
 		if state == "over" then return end
-		local _, why = attempt(function()
+		local worked, why = pcall(function()
 			own_peer.got(message)
-			return true
 		end)
-		if why then finish(false, why) end
+		if not worked then finish(false, why) end
 	end, function() finish(false, "a message without its length") end)
 end
 

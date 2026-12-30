@@ -40,7 +40,7 @@ input 580ffd3eaed13f4d lua/bind/cells.lua
 input 0950cdbcc0663eb7 lua/bind/checks.lua
 input 1a5b9106ad9c86c5 lua/bind/claims.lua
 input 029f2c68b1063028 lua/bind/comments.lua
-input 4c068b144fbf63d5 lua/bind/core.lua
+input 281f23bd8f13d714 lua/bind/core.lua
 input e701529fda738b07 lua/bind/declarations.lua
 input 95d973bd4b965380 lua/bind/derive.lua
 input 877cde0703faa24d lua/bind/deriving.lua
@@ -55,7 +55,7 @@ input 63ed7a5e17b559ca lua/bind/passing.lua
 input e9141a179317e178 lua/bind/plan.lua
 input b3514b0a0a12f657 lua/bind/platforms.lua
 input 6df88e030483017e lua/bind/preprocess.lua
-input 25feab60723adefb lua/bind/raw.lua
+input 07d639fc8eb8f389 lua/bind/raw.lua
 input c90a6e62bbafdabf lua/bind/raw_linux.lua
 input ada7660794d933a6 lua/bind/raw_windows.lua
 input d968475cf77694c1 lua/bind/records.lua

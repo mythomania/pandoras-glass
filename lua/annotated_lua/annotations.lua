@@ -20,7 +20,8 @@ local show = require("annotated_lua.errors").show
 local readonly = require("annotated_lua.readonly")
 
 return function(types)
-	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Nil = types.NIL, Top = types.TOP }
+	local constants = { Number = types.NUMBER, String = types.STRING, Boolean = types.BOOLEAN, Nil = types.NIL, Top = types.TOP,
+		True = types.literal(true), False = types.literal(false) }
 	local lines = new_lines(types)
 
 	-- place(node, context) -> the label of readonly.lua for a place that isn't `Mutable`; nil for the library
@@ -272,7 +273,7 @@ return function(types)
 				if named(node, true) and constructors[node.name] then
 					return wrong_arguments(node, node.name)
 				end
-				return named(node, true) and constants[node.name] or viewed(node, whole(node, named(node)), is_raw)
+				return named(node, true) and (constants[node.name] or types.provided[node.name]) or viewed(node, whole(node, named(node)), is_raw)
 			elseif node.type == "Index" then
 				return viewed(node, whole(node, named(node)), is_raw)
 			elseif node.type ~= "Call" or node.callee.type ~= "Name" and node.callee.type ~= "Index" then

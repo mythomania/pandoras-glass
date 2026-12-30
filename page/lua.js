@@ -1,16 +1,16 @@
 // What Lua has and JavaScript hasn't, for the output of lua/annotated_lua/javascript.
 
 /**
- * Runs f. Gives its result, or undefined and why it failed.
+ * Runs f. Gives whether it ended well, and its result or why it failed.
  * @template T
  * @param {() => T} f
- * @returns {[T | undefined, string | undefined]}
+ * @returns {[true, T] | [false, string]}
  */
-export function attempt(f) {
+export function pcall(f) {
 	try {
-		return [f(), undefined];
+		return [true, f()];
 	} catch (error) {
-		return [undefined, error instanceof Error ? error.message : String(error)];
+		return [false, error instanceof Error ? error.message : String(error)];
 	}
 }
 

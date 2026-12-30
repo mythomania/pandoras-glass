@@ -70,11 +70,11 @@ function T.json_from_strangers()
 	end
 	eq(json.read('"\\u0041\\ud83d\\ude00\\n"'), "A😀\n") eq(json.read(" -1.5e2 "), -150) eq(json.read("false"), false)
 	eq(1 / (json.read("-0") == 0 and 0 or 1) > 0, true)
-	assert(json.read(("["):rep(32) .. ("]"):rep(32)))
+	assert((json.read(("["):rep(32) .. ("]"):rep(32))))
 	eq(json.text('a"\\\0\n'), '"a\\"\\\\\\u0000\\u000a"') eq(json.number(0.1), "0.1") eq(json.number(2 ^ 52), "4503599627370496")
 	for _, s in ipairs({ "\255", "\192\128", "\224\128\128", "\237\160\128", "\244\144\128\128", "a\195", "\128" }) do eq(json.is_utf8(s), false) end
 	for _, s in ipairs({ "", "abc", "é日😀x", "\237\159\191", "\244\143\191\191" }) do eq(json.is_utf8(s), true) end
-	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq(attempt(function() return json.number(n) end), nil) end
+	for _, n in ipairs({ 0 / 0, 1 / 0, -1 / 0 }) do eq((pcall(function() return json.number(n) end)), false) end
 end
 
 function T.values_from_strangers()
@@ -83,10 +83,9 @@ function T.values_from_strangers()
 		--: is(text, String)
 		--: is(how, Function({ json.Json }, {}))
 		--: returns(Boolean)
-		return attempt(function()
+		return (pcall(function()
 			how(json.read(text) or error("not JSON"))
-			return true
-		end) == true
+		end))
 	end
 	local every = { '"a"', "1", "true", "null", "[1,null]", '{"a":1}' }
 	for right, how in ipairs({ function(v) values.text(v) end, function(v) values.number(v) end, function(v) values.boolean(v) end,
@@ -94,7 +93,7 @@ function T.values_from_strangers()
 		for i, text in ipairs(every) do eq(reads(text, how), i == right, text .. " for " .. (every[right] or "")) end
 	end
 	eq(reads('{"a":1,"b":2}', function(v) values.only(values.fields(v), { a = true }) end), false) eq(reads("[1]", function(v) values.count(values.items(v), 2) end), false)
-	eq(values.is_nil(nil), true) eq(attempt(function() return values.text(nil) end), nil)
+	eq(values.is_nil(nil), true) eq((pcall(function() return values.text(nil) end)), false)
 end
 
 -- Songs as they'd be handed out -------------------------------------------------------------------------
@@ -270,8 +269,8 @@ function T.each_device_is_handed_its_own()
 	eq(line:first("d1", { '["songs","get",["a"]]' }), '[["songs","get",["a"],"Blue"]]') eq(table.concat(named, " "), "d1 d2 d1")
 	for text, why in pairs({ ['["songs","rename",["a","b"]]'] = "not a reading", ['["songs","none",[]]'] = "nothing of this name is handed out",
 		['["songs","get",[1]]'] = "not what was expected" }) do
-		local ok, said = attempt(function() return line:first("d1", { text }) end)
-		eq(ok, nil) has(said, why)
+		local ok, said = pcall(function() line:first("d1", { text }) end)
+		assert(not ok) has(said, why)
 	end
 end
 
@@ -403,7 +402,7 @@ function T.a_change_that_takes_very_long()
 	for i = 10, 11 do
 		desk.clock.now = i * 30000 say(desk, one, "[]")
 	end
-	assert(table.concat(one.got):find('["refused",1,"The connection timed out', 1, true)) eq(#desk.songs.done, 2)
+	assert((table.concat(one.got):find('["refused",1,"The connection timed out', 1, true))) eq(#desk.songs.done, 2)
 end
 
 -- Many of them don't fill the memory while the first one takes long.
@@ -786,7 +785,7 @@ function T.getting_in_and_being_ended()
 	eq(#house.handing.devices:list(), 1) has(fetch(house, request("GET", at(cookie, "/"), cookie)), "HTTP/1.1 403 ")
 	local after
 	_, after = open(house, cookie) eq(after, frames.close(4001))
-	house.handing:stop() eq(attempt(function() return connect(house.handing.port) end) == nil, true) eq(#house.log, 0)
+	house.handing:stop() eq((pcall(function() return connect(house.handing.port) end)), false) eq(#house.log, 0)
 end
 
 -- A browser sends the key wherever that path is asked for, also to another port. So it is as secret as the key.

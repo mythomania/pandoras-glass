@@ -297,7 +297,7 @@ end
 function M.read(bytes, brotli, memory)
 	--: is(bytes, View); is(brotli, brotli_of.brotli); is(memory, memories.Memory)
 	--: returns(Optional(String), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local all = reader(bytes, 0, bytes:size())
 		all:long()
 		local flavor = all:text(4)
@@ -383,6 +383,8 @@ function M.read(bytes, brotli, memory)
 		if flavor == "ttcf" or not first then return font_file.collect(fonts) end
 		return font_file.join(first)
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 
 return M

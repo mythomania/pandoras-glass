@@ -207,9 +207,9 @@ return function(browser, parts)
 	local no_effects = {} --: is(no_effects, List(json.Json))
 	local look = looking.new(declared.applied(shipped.look, { { names = { "default", "backdrop_effects", "default" }, value = { is = "list", items = no_effects } } }))
 	local own_look = first.look
-	local read, why = attempt(function() return own_look and values.fields(json.read(own_look)) or {} end)
-	if not read then log("Can't read the settings, so the usual appearance is shown. " .. (why or "")) end
-	local computer = read or {} --: is(computer, declared.Fields)
+	local worked, read = pcall(function() return own_look and values.fields(json.read(own_look)) or {} end)
+	if not worked then log("Can't read the settings, so the usual appearance is shown. " .. read) end
+	local computer = worked and read or {} --: is(computer, declared.Fields)
 	local settings = declared.read(declared_settings.read, { computer }, {}, nil, nil) --: is(settings, declared_settings.Settings)
 	-- All browsers can.
 	look.blurs(true)

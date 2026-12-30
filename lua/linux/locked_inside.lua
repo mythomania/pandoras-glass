@@ -67,7 +67,8 @@ local function inside(sys, parent, limits, paths)
 		c.clock_gettime(c.CLOCK_MONOTONIC, time)
 		return time:get_tv_sec(0) * 1000 + time:get_tv_nsec(0) / 1e6
 	end, begin = function()
-		assert(socket:send(message.write("p", {}, ""), { place }))
+		local is_sent, why = socket:send(message.write("p", {}, ""), { place })
+		if not is_sent then error(why or "", 0) end
 	end, lock = function() return lock(c, sys.architecture, limits) end, say = function(written)
 		local bytes, sent = memory.view(written), 0
 		while sent < #written do

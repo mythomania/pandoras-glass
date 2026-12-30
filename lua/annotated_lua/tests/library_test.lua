@@ -83,16 +83,16 @@ table.sort(functions, function(a, b) return a.path .. #a.params < b.path .. #b.p
 -- Uses of each function that are right, with and without all that is optional, and what each result certainly is. n, s:
 -- a Number and a String; ns, ss: lists of them; m: a Map(String, Number)
 local RIGHT = {
-	"s = _VERSION", "n = assert(n)", "local a, b = assert(n, s) n = a s = b", "attempt(|| -> error(s))", "attempt(|| -> error(ns, 2))",
-	"attempt(|| -> error(nil))", "s = tostring(nil)", "s = tostring(n)", "s = type(nil)", "s = type(ns)", "n = tonumber(s) ?? 1", "n = tonumber(n) ?? 1",
+	"s = _VERSION", "n = assert(n)", "local a, b = assert(n, s) n = a s = b", "assert(n, n)", "pcall(|| -> error(s))", "pcall(|| -> error(s, 2))",
+	"s = tostring(nil)", "s = tostring(n)", "s = type(nil)", "s = type(ns)", "n = tonumber(s) ?? 1", "n = tonumber(n) ?? 1",
 	"n = tonumber(ns) ?? 1", "n = tonumber(s, 16) ?? 1", "n = tonumber(n, 16) ?? 1", "n = tonumber(s, nil) ?? 1", "s = tostring(tonumber(s))",
 	"local k, v = next(m) if k then s = k end if v then n = v end", "local k, v = next(m, s) if k then s = k end if v then n = v end",
 	"local k, v = next(ns, nil) if k then n = k end if v then n = v end", "s = tostring(next(m))", "for k, v in pairs(m) do s = k n = v end",
 	"for i, x in ipairs(ss) do n = i s = x end", "local f, state, at = pairs(m) local k = f(state, nil) if k then s = k end",
 	"local f, state, at = ipairs(ss) local k, x = f(state, 0) if k and x then n = k s = x end", "for k, x in next, m do s = k n = x end",
 	"local a, b = unpack(ns) if a and b then n = a + b end", "local a = unpack(ns, 1) if a then n = a end", "local a = unpack(ns, 1, 2) if a then n = a end",
-	"local x = attempt(|| -> n) if x then n = x end", "local _, why = attempt(function() end) if why then s = why end",
-	"s = tostring(attempt(function() end))", "local w = weak_map() --: is(w, Map(List(Number), Number))\nw[ns] = n",
+	"local worked, x = pcall(|| -> n) if worked then n = x else s = x end", "local worked, why = pcall(function() end) if not worked then s = why end",
+	"s = tostring(pcall(function() end))", "local w = weak_map() --: is(w, Map(List(Number), Number))\nw[ns] = n",
 	"local go_on = in_pieces(function(pause) pause() n = 1 end) if go_on() then n = 2 end",
 	"local a = s:byte() if a then n = a end", "local a = s:byte(1) if a then n = a end", "local a = s:byte(nil) if a then n = a end",
 	"local a, b = s:byte(1, 2) if a and b then n = a + b end", "local a, b = s:byte(nil, nil) if a and b then n = a + b end",
@@ -127,7 +127,8 @@ local WRONG = {
 	"local f, state = ipairs(ss) local k = f(state, nil) n = k", "local f, state = ipairs(ss) local k, v = f(state, nil) s = v",
 	"local f, state = pairs(m) local k = f(state, ns)", "local f, state = ipairs(ss) local k = f(state, s)",
 	"local f, state = ipairs(ss) s = tostring(f(state, 0))", "n = unpack(ns)", "local x = unpack(m)", "local x = unpack(ns, s)", "local x = unpack(ns, 1, s)",
-	"local a, b = unpack(ns) n = b", "n = attempt(|| -> n)", "local x, why = attempt(|| -> n) s = why", "local x, why = attempt(|| -> n) if why then n = why end", "attempt(n)",
+	"local a, b = unpack(ns) n = b", "n = pcall(|| -> n)", "local worked, why = pcall(|| -> n) s = why", "local worked, x = pcall(|| -> n) n = x", "pcall(n)",
+	"pcall(|| -> error(ns, 2))", "pcall(|| -> error(nil))", "pcall(|| -> error())", "assert(n, ns)", "assert(n, nil)", "local a, b = assert(n, s) n = b",
 	"n = s:byte()", "n = s:byte(1)", "n = s:byte(1, 1)", "local a = s:byte(s)", "local a = s:byte(1, s)", "local a = s:byte(1, 1) if a then s = a end",
 	"local a = s:byte(1) if a then s = a end", "local a = s:byte() if a then s = a end", "s = tostring(s:byte())", "s = tostring(s:byte(1))",
 	"s = tostring(s:byte(1, 1))", "s = string.char(s)", "s = string.char(1, 2, s)", "n = string.char(1)", "local a = s:find(n)", "local a = s:find(s, s)", "local a = s:find(s, 1, n)",
@@ -187,7 +188,7 @@ end
 local FITS = { Number = 1, String = "a", Written = "a", Function = function() end }
 -- Here nil has to be a mistake: a value that isn't there, and an order for which the items need no type,
 -- and a metatable, which nothing but a class can be.
-local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["attempt 1"] = true, ["setmetatable 2"] = true }
+local REFUSED = { ["table.insert 3"] = true, ["table.sort 2"] = true, ["pcall 1"] = true, ["setmetatable 2"] = true, ["assert 2"] = true }
 local PROBES = { false, 1, "a", {}, true, function() end }
 local forms, inside = {}, outside.globals()
 for _, one in ipairs(functions) do
@@ -217,10 +218,9 @@ for path, form in pairs(forms) do
 		if at then
 			args[at] = value
 		end
-		return attempt(function()
+		return (pcall(function()
 			func(unpack(args, 1, length))
-			return true
-		end) == true
+		end))
 	end
 	local last = params[#params]
 	for at = #params + 1, last and last.is_rest and 0 or #params + 3 do
@@ -326,7 +326,7 @@ for from = 1, count, BATCH do
 	local lines, calls = {}, {}
 	for index = 1, math.min(BATCH, count - from + 1) do
 		calls[index] = call(functions[(seed + from + index) % #functions + 1])
-		lines[index] = "attempt(function() local _ = " .. calls[index] .. " end)"
+		lines[index] = "pcall(function() local _ = " .. calls[index] .. " end)"
 		calls[lines[index]] = calls[index]
 	end
 	tried = tried + #lines
@@ -336,7 +336,7 @@ for from = 1, count, BATCH do
 		for index, question in ipairs(QUESTIONS) do
 			local code, type = question:match("^(.-) %-%-: (.*)$")
 			code = (code or question):gsub("%%s", function() return calls[line] end)
-			asked[index] = "attempt(function() " .. code .. (type and " --: " .. type .. "\n" or "") .. " end)"
+			asked[index] = "pcall(function() " .. code .. (type and " --: " .. type .. "\n" or "") .. " end)"
 		end
 		asked = accepted(asked)
 		local outcome = run({ main = START .. table.concat(asked, "\n") })
@@ -344,7 +344,7 @@ for from = 1, count, BATCH do
 			for _, one in ipairs(asked) do
 				local alone = run({ main = START .. one })
 				if #alone.errors == 0 and (alone.broken or alone.crash) then
-					fail(one:match("^attempt%(function%(%) (.*) end%)$"), alone)
+					fail(one:match("^pcall%(function%(%) (.*) end%)$"), alone)
 					break
 				end
 			end

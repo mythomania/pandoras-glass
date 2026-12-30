@@ -237,14 +237,13 @@ return function(options)
 			for _, message in ipairs(read(data)) do
 				if is_over then return end
 				-- Only something else than ours could say what isn't understood.
-				local ok, trouble = attempt(function()
+				local ok, trouble = pcall(function()
 					heard(message)
-					return true
 				end)
 				if not ok then
 					local out = answer(0)
 					out:text("interrupted")
-					out:text(trouble or "")
+					out:text(trouble)
 					say(out)
 					return finish()
 				end

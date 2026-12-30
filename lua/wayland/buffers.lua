@@ -89,7 +89,7 @@ end
 
 function Pool:add(w, h)
 	local shared, err = self.shared_memory(w * h * 4)
-	if not shared then error(err, 0) end
+	if not shared then error(err or "", 0) end
 	local px = shared:map()
 	if not px then error("cannot map shared memory", 0) end
 	local conn = self.conn

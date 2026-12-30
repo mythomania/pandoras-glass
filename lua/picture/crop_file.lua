@@ -109,11 +109,10 @@ function M.new(o)
 		local go_on = in_pieces(f)
 		local function some()
 			local until_, is_over = o.now_ms() + SLICE, false
-			local ok, why = attempt(function()
+			local ok, why = pcall(function()
 				repeat is_over = go_on() until is_over or o.now_ms() >= until_
-				return true
 			end)
-			if not ok then return told(why or "") end
+			if not ok then return told(why) end
 			if is_over then told(nil) else o.wake(some, 0) end
 		end
 		some()
@@ -150,11 +149,12 @@ function M.new(o)
 		--: returns(Boolean)
 		local jpeg, bytes = wanted.jpeg, wanted.bytes
 		if jpeg then return #jpeg.components == 4 end
-		local kind = attempt(function()
+		local worked, kind = pcall(function()
 			local tiff = tiffs.open(bytes, true)
 			local tag = tiffs.find(tiff, "Image", PHOTOMETRIC)
 			return tag and tiffs.numbers(tiff, tag)[1] or 0
 		end)
+		if not worked then kind = nil end
 		return kind == SEPARATED
 	end
 	-- What says how the values of the pixels are meant.

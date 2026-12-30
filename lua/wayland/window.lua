@@ -356,10 +356,10 @@ function M.open(system, opts, where)
 		conn:close()
 		return nil, problem
 	end
-	local self, why = attempt(function() return setup(conn, system, opts, there) end)
-	if self and not conn.dead then return self end
+	local worked, self_or_why = pcall(function() return setup(conn, system, opts, there) end)
+	if worked and not conn.dead then return self_or_why end
 	conn:close()
-	return nil, conn.dead or why
+	return nil, conn.dead or not worked and self_or_why or nil
 end
 
 -- Position ----------------------------------------------------------------------

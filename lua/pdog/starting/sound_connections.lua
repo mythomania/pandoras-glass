@@ -67,15 +67,13 @@ local function kept(saving, path, log)
 		local all = {} --: is(all, List(Remembered))
 		local text = saving.read(path)
 		local read = text and json.read_any(text)
-		attempt(function()
+		pcall(function()
 			for _, one in ipairs(values.items(values.fields(read).remembered)) do
-				attempt(function()
+				pcall(function()
 					local f = values.fields(one)
 					all[#all + 1] = { from = identity_in(f.from), to = identity_in(f.to) }
-					return true
 				end)
 			end
-			return true
 		end)
 		return all
 	end, function(all)

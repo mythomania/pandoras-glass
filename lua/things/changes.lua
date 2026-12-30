@@ -55,19 +55,21 @@ function M.reading(reader, f)
 	reader.changed = false
 	local before = current
 	current = reader
-	local result, why = attempt(f)
+	local worked, result_or_why = pcall(f)
 	current = before
-	return result, why
+	if not worked then return nil, result_or_why end
+	return result_or_why, nil
 end
 
 -- Runs f so that nobody depends on what it reads.
 function M.aside(f)
 	local before = current
 	current = nil
-	local result, why = attempt(f)
+	local worked, result_or_why = pcall(f)
 	current = before
-	if result == nil then error(why or "nothing was returned", 0) end
-	return result
+	if not worked then error(result_or_why, 0) end
+	if result_or_why == nil then error("nothing was returned", 0) end
+	return result_or_why
 end
 
 function Changes:read(key)

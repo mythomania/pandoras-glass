@@ -238,10 +238,11 @@ function M.follow(side, at, name, kind, follower)
 	return follow(at, name, function(heard)
 		if heard.is == "started" then return follower.started({ can_have_missed_some = heard.can_have_missed_some }) end
 		if heard.is == "interrupted" then return follower.interrupted(heard.why) end
-		local ok = attempt(function()
+		local worked, ok = pcall(function()
 			follower.heard(kind.read(heard.value))
 			return true
 		end)
+		if not worked then ok = nil end
 		if not ok then follower.interrupted("This page can't read the computer's response. Reload the page.") end
 	end)
 end
@@ -259,9 +260,8 @@ function M.ask(side, at, name, does, given, kind, told)
 	return side.ask({ at = at, name = name, does = does, given = given, version = kind.version }, function(heard)
 		if heard.is ~= "done" then return told(heard) end
 		local result = results.failed("Unexpected response from the computer.") --: is(result, results.Result(T))
-		attempt(function()
+		pcall(function()
 			result = results.done(kind.read(heard.value))
-			return true
 		end)
 		told(result)
 	end)

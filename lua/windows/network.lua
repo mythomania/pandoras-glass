@@ -178,13 +178,12 @@ return function(opts)
 			came = nil
 			if not new then return end
 			local one = stream(new)
-			local ok, trouble = attempt(function()
+			local ok, trouble = pcall(function()
 				on_connection(one)
-				return true
 			end)
 			if not ok then
 				one:close()
-				opts.log(trouble or "")
+				opts.log(trouble)
 			end
 		end)
 		return self, nil

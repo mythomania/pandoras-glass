@@ -146,9 +146,8 @@ local function go_on(self, work)
 	local inside, round = {}, self.round
 	--: is(inside, List(Question))
 	self.inside = inside
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		work()
-		return true
 	end)
 	self.inside = nil
 	if round == self.round then
@@ -158,14 +157,14 @@ local function go_on(self, work)
 		for _, question in ipairs(self.due) do all[#all + 1] = question end
 		self.due, self.waits = all, false
 	end
-	if not ok then error(why or "an answer failed", 0) end
+	if not ok then error(why, 0) end
 end
 
 function Asking:answer()
 	--: returns()
 	if self.is_answering then return end
 	self.is_answering = true
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		while not self.waits do
 			local question = table.remove(self.due, 1)
 			if not question then break end
@@ -179,13 +178,12 @@ function Asking:answer()
 				if not self.is_answering then self:answer() end
 			end)
 		end
-		return true
 	end)
 	self.is_answering = false
 	if not self.waits then become(self, false) end
 	if not ok then
 		self:let_go()
-		error(why or "a question failed", 0)
+		error(why, 0)
 	end
 end
 

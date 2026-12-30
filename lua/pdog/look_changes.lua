@@ -278,7 +278,7 @@ function M.new(o)
 			if #all == 0 then return nil end
 			return o.write(all)
 		end, again_from = function(kept)
-			return (attempt(function()
+			local worked, value = pcall(function()
 				local f = values.fields(kept)
 				if values.text(f.is) ~= "settings" then return nil end
 				local parts = {} --: is(parts, List(Part))
@@ -288,7 +288,8 @@ function M.new(o)
 					parts[i] = { names = names, before = p.before, after = p.after }
 				end
 				return stepped(parts)
-			end))
+			end)
+			return worked and value or nil
 		end }
 end
 

@@ -94,7 +94,9 @@ function M.new(o)
 	return { name = o.name, keeps_press = o.keeps_press, popups_above = o.popups_above, popups_over_windows = o.popups_over_windows, set_hidden = set_hidden, look = function(told)
 		ask("look", {}, function(answer)
 			--: is(answer, Optional(Json))
-			told(answer ~= nil and attempt(function() return seen_of(answer) end) or nil)
+			if answer == nil then return told(nil) end
+			local worked, seen = pcall(function() return seen_of(answer) end)
+			told(worked and seen or nil)
 		end)
 	end, put = function(own, to, done)
 		local box, on = to.box, to.on

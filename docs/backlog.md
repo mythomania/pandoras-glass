@@ -352,11 +352,10 @@ update, the result is compared with the unchanged LuaJIT on random programs, as 
 - **What is there from the start is declared like anything else.** "built into checker is very worrying"; what the checker does itself "can be
   intrinsics/builtins". One file in our notation with `String`, `List`, `is`, `tostring`, `math`, so that hover and "go to definition" find them. In the
   way: `OneOf` takes no `T`, and nothing can say that an argument is a type (`is`, `is_function`, `extends`).
-  - December 30, the assistant's order: after the signatures, before the newtypes. The library's types are texts in a table today (`lua/annotated_lua/library.lua`). `io`, `os` and `ffi` stay out of
-    what our files see, as ours is sandboxed; their types go in a file that only the one file gets that may use them.
-  - "pcall is fine no? error not fine": `attempt` goes, as it was only there because the checker couldn't say what `pcall` returns. Now it can: `returns(True, T)` and `returns(False, LuaErrorMessage)`,
-    where `LuaErrorMessage = String` is a newtype ("neat"). Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
-    Missing: a way to say several kinds of results for what has no body, such as `pcall` and `io.open`.
+  - Done for Lua's own library: `lua/annotated_lua/lua_library.lua`. Missing: `String`, `List`, `is` and so on, and `io`, `os` and `ffi`, which stay out of what our files see, as ours is sandboxed;
+    their types go in a file that only the one file gets that may use them.
+  - "pcall is fine no? error not fine": `pcall` is there, with `returns(True, T)` and `returns(False, LuaErrorMessage)`, where `LuaErrorMessage = String` is a newtype ("neat"), and `attempt` is gone.
+    Without `error`, `pcall` only catches Lua's own errors. Failures of ours are returned, and whoever called deals with them right there.
 
 ## Not planned yet
 

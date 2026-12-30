@@ -631,11 +631,14 @@ local function things_of(type, describe, problem)
 	-- What run gives, or nil after a problem.
 	local function trying(way, run)
 		refused = nil
-		local result, why = attempt(run)
-		if not result then
-			problem(way, refused and refused.why or error(why, 0), refused.help)
+		local worked, result_or_why = pcall(run)
+		if worked then
+			return result_or_why
+		elseif not refused then
+			error(result_or_why, 0)
 		end
-		return result
+		problem(way, refused.why, refused.help)
+		return nil
 	end
 	local function add(record, thing_path)
 		local functions = {}

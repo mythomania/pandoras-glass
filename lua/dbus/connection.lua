@@ -70,11 +70,10 @@ return function(opts)
 	local function run(what, f)
 		--: is(what, String)
 		--: is(f, Function({}, {}))
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			f()
-			return true
 		end)
-		if not ok then opts.log(what .. ": " .. (why or "")) end
+		if not ok then opts.log(what .. ": " .. why) end
 	end
 
 	-- Runs f from the wait of the program.
@@ -157,15 +156,15 @@ return function(opts)
 		--: returns(Optional(Number), Optional(String))
 		local body = wire.writer(memory)
 		local serial = self.serial + 1
-		local bytes, why = attempt(function()
+		local worked, bytes_or_why = pcall(function()
 			write(body)
 			return message.write(head, body, serial)
 		end)
-		if bytes and #body.fds > 0 and self.passes_fds == false then bytes, why = nil, "this bus passes no file descriptors on" end
-		if not bytes then
+		if not worked or #body.fds > 0 and self.passes_fds == false then
 			for _, fd in ipairs(body.fds) do opts.close(fd) end
-			return nil, why
+			return nil, worked and "this bus passes no file descriptors on" or bytes_or_why
 		end
+		local bytes = bytes_or_why
 		self.serial = serial
 		local one = { bytes = bytes, fds = body.fds }
 		--: is(one, Sending)
@@ -457,12 +456,11 @@ return function(opts)
 		--: is(call, Call)
 		local serve = self.serve
 		if not serve then return call.refuse(BUS .. ".Error.UnknownObject", "nothing is offered here") end
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			serve(call)
-			return true
 		end)
 		if not ok then
-			opts.log("answering a call: " .. (why or ""))
+			opts.log("answering a call: " .. why)
 			call.refuse(BUS .. ".Error.Failed", "it failed")
 		end
 	end
@@ -511,16 +509,16 @@ return function(opts)
 			if not size or #input - at + 1 < size then return at, size end
 			local own = {}
 			--: is(own, List(Descriptor))
-			local got, why = attempt(function()
+			local worked, got = pcall(function()
 				return message.read(input:sub(at, at + size - 1), function(count)
 					for _ = 1, count do own[#own + 1] = table.remove(self.fds, 1) end
 					return own
 				end)
 			end)
 			at = at + size
-			if got then handle(self, got) else opts.log("a message that can't be read: " .. (why or "")) end
+			if worked then handle(self, got) else opts.log("a message that can't be read: " .. got) end
 			for place, fd in ipairs(own) do
-				if not (got and got.body.fds.taken[place]) then opts.close(fd) end
+				if not (worked and got.body.fds.taken[place]) then opts.close(fd) end
 			end
 			if self.phase == "lost" then return at, nil end
 		end
@@ -641,11 +639,10 @@ return function(opts)
 		function self.go_on()
 			if self.phase == "open" and self.sending[1] then flush(self) end
 			if self.phase ~= "lost" then
-				local ok, trouble = attempt(function()
+				local ok, trouble = pcall(function()
 					receive(self)
-					return true
 				end)
-				if not ok then lose(self, trouble or "") end
+				if not ok then lose(self, trouble) end
 			end
 		end
 		if not socket then

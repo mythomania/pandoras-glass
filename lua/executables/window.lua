@@ -36,8 +36,8 @@ function M.run(size, need, body, fail)
 		--: returns()
 		local own = go_on
 		if is_over or not own then return end
-		local _, why = attempt(function() return own() end)
-		if why and not is_over then
+		local worked, why = pcall(function() own() end)
+		if not worked and not is_over then
 			is_over = true
 			fail(why)
 		end

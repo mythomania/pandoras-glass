@@ -450,13 +450,16 @@ local function answer(self, message)
 		sender = sender }
 	--: is(call, Call)
 	local said, why = nil, "nothing is served here"
-	if server then said, why = attempt(function() return server(call) end) end
+	if server then
+		local worked, answer_or_why = pcall(function() return server(call) end)
+		if worked then said, why = answer_or_why, "" else why = answer_or_why end
+	end
 	if message.silent or not sender then return end
 	local fields = { [DESTINATION] = sender, [REPLY_SERIAL] = tostring(message.id) }
 	--: is(fields, Map(Number, String))
 	if not said then
 		fields[ERROR_NAME] = BUS .. (server and ".Error.Failed" or ".Error.UnknownObject")
-		send(self, ERROR, NO_REPLY_EXPECTED, fields, "s", { value.text(why or "") })
+		send(self, ERROR, NO_REPLY_EXPECTED, fields, "s", { value.text(why) })
 	else
 		fields[ERROR_NAME] = said.error
 		send(self, said.error and ERROR or METHOD_RETURN, NO_REPLY_EXPECTED, fields, said.signature, said.body)
@@ -517,7 +520,8 @@ end
 
 function Conn:dispatch(bytes)
 	--: is(bytes, String)
-	local message = attempt(function() return read_message(self.opts.memory, bytes) end)
+	local worked, message = pcall(function() return read_message(self.opts.memory, bytes) end)
+	if not worked then message = nil end
 	-- One that can't be read is passed over: the next starts where it ends.
 	if not message then return end
 	local kind, serial = message.kind, message.serial

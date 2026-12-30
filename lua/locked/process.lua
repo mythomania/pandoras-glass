@@ -61,11 +61,10 @@ local function tell(self, done, answer, why)
 	--: is(done, Done)
 	--: is(answer, Optional(message.Message))
 	--: is(why, Optional(String))
-	local ok, trouble = attempt(function()
+	local ok, trouble = pcall(function()
 		done(answer, why)
-		return true
 	end)
-	if not ok then self.opts.log(trouble or "") end
+	if not ok then self.opts.log(trouble) end
 end
 
 -- From now on it has most_ms for what it does next.

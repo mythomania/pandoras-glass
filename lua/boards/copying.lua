@@ -36,7 +36,8 @@ end
 function M.read(text)
 	--: is(text, String)
 	--: returns(Optional(Board))
-	local board = attempt(function() return kind.read(json.read(text)) end)
+	local worked, board = pcall(function() return kind.read(json.read(text)) end)
+	if not worked then board = nil end
 	return board
 end
 

@@ -47,9 +47,10 @@ return function(o)
 				told({ faces = first.faces, names = function(hear) hear(first.names) end, face = function(index, hear)
 					if index ~= 1 then return hear(nil, ONLY_FIRST) end
 					local text = first.face
-					local face, why = attempt(function() return faces.read(type(text) == "string" and text or "") end)
-					if face then shown:show(face, first.sections) end
-					hear(face, why)
+					local worked, face_or_why = pcall(function() return faces.read(type(text) == "string" and text or "") end)
+					if not worked then return hear(nil, face_or_why) end
+					shown:show(face_or_why, first.sections)
+					hear(face_or_why, nil)
 				end, shown = shown, close = function()
 					is_closed = true
 					shown:close()

@@ -959,9 +959,8 @@ local function work(disk, memory, random, now_ms)
 		local own = copying[id]
 		if not own then return nil, "it's no longer being copied" end
 		local is_done, error_of = false, nil
-		local ran, wrong = attempt(function()
+		local ran, wrong = pcall(function()
 			is_done = own.go_on()
-			return true
 		end)
 		if not ran then
 			is_done, error_of = true, wrong

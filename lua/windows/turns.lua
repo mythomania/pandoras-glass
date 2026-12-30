@@ -29,9 +29,8 @@ return function(c, log)
 	local function serve(handler)
 		--: is(handler, Function({}, {}))
 		in_handler = true
-		local ok, err = attempt(function()
+		local ok, err = pcall(function()
 			handler()
-			return true
 		end)
 		in_handler = false
 		return not ok and (err or "a handler failed") or nil

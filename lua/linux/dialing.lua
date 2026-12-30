@@ -134,9 +134,8 @@ return function(opts)
 			ask(server, true)
 			socket.wake(ask_next, now_ms() + ASK_MS)
 		end
-		local fine, trouble = attempt(function()
+		local fine, trouble = pcall(function()
 			ask_next()
-			return true
 		end)
 		if not fine then finish(trouble) end
 		return function()

@@ -1235,7 +1235,7 @@ function M.parse(text)
 	local tokens, unreadable = lex(text)
 	if not tokens then return nil, unreadable end
 	refused = nil
-	local keymap, mistake = attempt(function()
+	local worked, keymap_or_why = pcall(function()
 		local sections = setmetatable({ kinds = tokens.kinds, texts = tokens.texts, i = 1 }, P):file()
 		local mods = new_mods()
 		local codes = compile_keycodes(sections.xkb_keycodes or {})
@@ -1247,9 +1247,9 @@ function M.parse(text)
 		derive(km, interprets, types.list)
 		return km
 	end)
-	if keymap then return keymap end
+	if worked then return keymap_or_why end
 	if refused then return nil, "xkb keymap: " .. refused end
-	error(mistake, 0)
+	error(keymap_or_why, 0)
 end
 
 return M

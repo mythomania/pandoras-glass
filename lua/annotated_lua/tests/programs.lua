@@ -979,18 +979,21 @@ return function(random)
 		return "local function " .. name .. "(" .. table.concat(names, ", ") .. ")" .. head .. body .. "end" .. type_note
 	end
 
-	function makers.attempt(ctx, depth)
-		local value, name, why = random_type(0, true), fresh("v"), fresh("why")
-		use("attempt")
+	function makers.pcall(ctx, depth)
+		local value, name, worked = random_type(0, true), fresh("v"), fresh("worked")
+		use("pcall")
 		local inner = { scope = { unpack(ctx.scope) }, loops = 0, depth = ctx.depth + 1, results = { value } }
 		local body = block(inner, random(0, 2))
 		if chance(0.6) then
 			use("error")
 			body = body .. "if " .. condition(inner, 1).text .. ' then error("' .. pick({ "a", "b" }) .. '", 0) end\n'
 		end
-		local line = "local " .. name .. ", " .. why .. " = attempt(function()\n" .. body .. "return ("
-			.. expression(inner, value, 1) .. ")\nend)\nlog[#log + 1] = " .. why .. ' and "failed" or "good"'
-		declare(ctx, name, O(value))
+		-- In the branch where it failed, the second result is the text of the error, and behind it what the function gives, or nil.
+		local is_replaced = chance(0.5)
+		local line = "local " .. worked .. ", " .. name .. " = pcall(function()\n" .. body .. "return ("
+			.. expression(inner, value, 1) .. ")\nend)\nif not " .. worked .. " then\nlog[#log + 1] = #" .. name .. ' > 0 and "failed" or "empty"\n'
+			.. name .. " = " .. (is_replaced and expression(inner, value, 1) or "nil") .. "\nend"
+		declare(ctx, name, is_replaced and value or O(value))
 		return line
 	end
 
@@ -1198,7 +1201,7 @@ return function(random)
 			end
 		end
 		about = nil
-		misused("(attempt(function() return 1 end))", N, "attempt")
+		misused("(function() local _, x = pcall(function() return 1 end) return x end)()", N, "pcall")
 		add("a key after `?.` that clears the local", "local bad = { 1 } --: is(bad, Optional(List(Number)))\nlocal function clear() bad = nil return 1 end\nlocal worse = bad?.[clear()]")
 		add("a result left out", "local function bad(x) --: is(x, Boolean)\nif x then return 1 end\nend\nlocal worse = bad(true) + 1")
 		add("a result too many", "local bad = function()\n\t--: returns(Number)\n\treturn 1, 2\nend")
@@ -1255,7 +1258,7 @@ return function(random)
 
 	local weights = {
 		"cases", "rounds", "weak_map", "move", "safe_call", "declaration", "declaration", "declaration", "assignment", "assignment", "assignment", "if", "if", "if", "while", "for", "for",
-		"function", "function", "attempt", "call", "call", "log", "do", "copied", "copied", "order",
+		"function", "function", "pcall", "call", "call", "log", "do", "copied", "copied", "order",
 	}
 
 	function statements(ctx, count)

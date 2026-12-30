@@ -74,7 +74,7 @@ return function(outside, start)
 		--: is(which, own_places.OwnFolder)
 		--: returns(own_places.OwnPlace)
 		local own = sys.own_places
-		return own and own.own_place(which) or own_places.here(sys.files, assert(sys.own_path(which)))
+		return own and own.own_place(which) or own_places.here(sys.files, assert((sys.own_path(which))))
 	end
 	local function place_named(path)
 		--: is(path, String)
@@ -283,7 +283,7 @@ return function(outside, start)
 		if not ok then return nil, "Can't create " .. path .. ": " .. tostring(trouble) end
 		return path
 	end
-	local function own() return made(assert(sys.own_path("data")) .. "/things") end
+	local function own() return made(assert((sys.own_path("data"))) .. "/things") end
 
 	local function clock_now()
 		local now = sys.unix_time()
@@ -328,7 +328,7 @@ return function(outside, start)
 	--
 	-- One file for the person to read and change (docs/settings.md). It's made when they first change something, or open it. Only this part opens it.
 	local own_settings, declared_settings = require("pdog.settings"), require("pdog.declared_settings")
-	local settings_at = assert(sys.own_path("settings"))
+	local settings_at = assert((sys.own_path("settings")))
 	local settings_path = settings_at .. "/" .. own_settings.NAME
 	-- early: what was wrong with the file before there were windows to say it in.
 	local early = nil --: is(early, Optional(String))

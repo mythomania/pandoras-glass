@@ -33,7 +33,8 @@ local TELL_MS = 200
 local function read_record(text)
 	--: is(text, String)
 	--: returns(Optional(Record))
-	local value = attempt(function() return json.read(text) end)
+	local worked, value = pcall(function() return json.read(text) end)
+	if not worked then value = nil end
 	local own = value ~= nil and schema.fields(value) or nil
 	local address, name = own and schema.text(own.address), own and schema.text(own.name)
 	if not own or not address or not name then return nil end

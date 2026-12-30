@@ -189,8 +189,9 @@ local function colors(profile, memory)
 	--: is(profile, String)
 	--: is(memory, memories.Memory)
 	--: returns(Optional(Change), Optional(String))
-	local map, why = attempt(function() return read(profile, memory) end)
-	if not map then return nil, why end
+	local worked, map_or_why = pcall(function() return read(profile, memory) end)
+	if not worked then return nil, map_or_why end
+	local map = map_or_why
 	if changes_nothing(map) then return nil end
 	return map
 end

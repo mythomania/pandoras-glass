@@ -82,24 +82,26 @@ return function(o)
 				local function part_of(value)
 					--: is(value, Optional(Json))
 					--: returns(pictures.Part)
-					local part = attempt(function()
+					local worked, part = pcall(function()
 						local f = values.fields(value)
 						local x, y, w, h = math.floor(values.number(f.x)), math.floor(values.number(f.y)), math.floor(values.number(f.width)), math.floor(values.number(f.height))
 						if x < 0 or y < 0 or w < 1 or h < 1 or x + w > whole.width or y + h > whole.height then return whole end
 						local out = { x = x, y = y, width = w, height = h } --: is(out, pictures.Part)
 						return out
 					end)
+					if not worked then part = nil end
 					return part or whole
 				end
 				local function step_of(value)
 					--: is(value, Optional(Json))
 					--: returns(Optional(Json))
-					local step = attempt(function()
+					local worked, step = pcall(function()
 						local f = values.fields(value)
 						-- The file has a different picture now.
 						if values.number(f.of_width) ~= whole.width or values.number(f.of_height) ~= whole.height then return nil end
 						return values.items(f.steps)[1]
 					end)
+					if not worked then step = nil end
 					-- Earlier versions of the program stored the part directly.
 					return step == nil and value or step
 				end
@@ -114,10 +116,11 @@ return function(o)
 				local function measure(text, size) return painter.measure(text, size) end
 				--: is(measure, drawings.Measure)
 				-- What is drawn over it (drawings.drawing).
-				local shapes = attempt(function()
+				local is_read, saved_shapes = pcall(function()
 					local f = values.fields(around.saved)
 					return f.items and drawings.items_of(f.items) or drawings.of_shapes(f.shapes, measure)
-				end) or {} --: is(shapes, List(boards.Item))
+				end)
+				local shapes = is_read and saved_shapes or {} --: is(shapes, List(boards.Item))
 				local crop_to = nil --: is(crop_to, Optional(Function({ planes.Area }, {})))
 				--: is(part, pictures.Part); is(showing, Optional(Showing)); is(is_cropping, Boolean)
 				local solid_number, is_closed = 0, false
@@ -393,6 +396,8 @@ return function(o)
 					plane:fit("all")
 				end
 				local tools, ask, draw = { crops }, around.ask_text, o.draw --: is(tools, List(way.Tool))
+				local worked, drawn = pcall(function() return values.fields(around.saved).drawing end)
+				if not worked then drawn = nil end
 				local drawing = draw and on_picture.new({ palette = draw.palette, new_id = draw.new_id, style = style, plane = plane, origin = function()
 					local now = visible()
 					return now.x, now.y
@@ -401,7 +406,7 @@ return function(o)
 				end, drag_of = function(input) return around.drag_of(input, DRAGS) end, now_ms = around.now_ms, size = drawings.size_for(whole.width, whole.height), say = around.say, ask = function(label, text, area, got)
 					local scale = plane:shows()
 					if ask then ask(label, text, area and { x = plane.left + area.x * scale, y = plane.top + area.y * scale, w = area.w * scale, h = area.h * scale } or nil, got) end
-				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = attempt(function() return values.fields(around.saved).drawing end) }) or nil --: is(drawing, Optional(drawings.Drawing))
+				end, color_dialog = around.color_dialog, pick_color = around.pick_color, copy = around.copy, copied = around.copied, saved = drawn }) or nil --: is(drawing, Optional(drawings.Drawing))
 				for _, one in ipairs(drawing and drawing.tools or {}) do tools[#tools + 1] = one end
 				local function is_drawing()
 					--: returns(Boolean)

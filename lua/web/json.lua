@@ -207,12 +207,13 @@ local function read(text, deepest, how)
 	--: is(deepest, Optional(Number))
 	--: is(how, How)
 	--: returns(Optional(Json), Optional(String))
-	return attempt(function()
+	local worked, value_or_why = pcall(function()
 		local value, after = read_value(text, 1, DEEPEST - (deepest or DEEPEST), how)
 		if skip(text, after) <= #text then error("more after the value", 0) end
-		-- attempt takes false for a result like any other.
 		return value
 	end)
+	if not worked then return nil, value_or_why end
+	return value_or_why, nil
 end
 function M.read(text, deepest, pause)
 	--: is(text, String); is(deepest, Optional(Number)); is(pause, Optional(Function({}, {})))
@@ -223,13 +224,13 @@ function M.read_at(text, at, deepest)
 	--: is(text, String); is(at, Number); is(deepest, Optional(Number))
 	--: returns(Optional(Json), Number, Optional(String))
 	local after = at
-	local value, why = attempt(function()
+	local worked, value_or_why = pcall(function()
 		local own, stop = read_value(text, at, DEEPEST - (deepest or DEEPEST), USUAL)
 		after = stop
 		return own
 	end)
-	if value == nil then return nil, after, why end
-	return value, after, nil
+	if not worked then return nil, after, value_or_why end
+	return value_or_why, after, nil
 end
 function M.read_any(text)
 	--: is(text, String)

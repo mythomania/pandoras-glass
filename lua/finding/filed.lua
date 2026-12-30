@@ -124,13 +124,13 @@ function M.open(options)
 	end, names = function() return opened and opened:all_names() or {} end, now_ms = options.now_ms })
 	local self = setmetatable({ database = database, queries = queries, values = values }, File)
 	opened = self
-	local ok, trouble = attempt(function()
+	local ok, trouble = pcall(function()
 		local has = database:query("select count(*) from sqlite_master where name = 'about'")
 		has:one({})
 		local is_there = has:number(1) == 1
 		if options.is_only_read then
 			if not is_there or self:said("version") ~= tostring(VERSION) then error("it isn't ready", 0) end
-			return true
+			return
 		end
 		if is_there and self:said("version") ~= tostring(VERSION) then
 			-- Dropping the fts5 table also drops the tables that belong to it.
@@ -147,7 +147,6 @@ function M.open(options)
 		database:run(OPENING)
 		-- Waiting for another writer is fine, because this process has nothing else to do.
 		database:wait(2000)
-		return true
 	end)
 	if not ok then
 		database:close()

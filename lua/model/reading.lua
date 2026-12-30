@@ -191,9 +191,9 @@ return function(opts)
 			local function go()
 				if is_over then return end
 				late_at = now_ms() + SLICE
-				local state, trouble = attempt(function() return go_on() and "done" or "more" end)
+				local worked, state = pcall(function() return go_on() and "done" or "more" end)
 				local found = scene
-				if not state then return fail_process("the reader process sent invalid data: " .. (trouble or "")) end
+				if not worked then return fail_process("the reader process sent invalid data: " .. state) end
 				if state == "more" or not found then return later(go) end
 				leave()
 				done(new_model(file, found), nil)

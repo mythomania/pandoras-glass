@@ -78,7 +78,7 @@ end
 local function row(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Node)
-	if #nodes == 1 then return nodes[1] or error() end
+	if #nodes == 1 then return nodes[1] or error("a node is missing", 0) end
 	-- (["+" / "-"] "FLAGS") SP flag-list: brackets around a part of a row change nothing.
 	local flat = {}
 	--: is(flat, List(Node))
@@ -90,7 +90,7 @@ end
 local function one_of(nodes)
 	--: is(nodes, List(Node))
 	--: returns(Node)
-	if #nodes == 1 then return nodes[1] or error() end
+	if #nodes == 1 then return nodes[1] or error("a node is missing", 0) end
 	return { is = "one of", nodes = nodes }
 end
 local function again(node, least, most)
@@ -244,8 +244,8 @@ function M.read(text)
 		local name = name
 		if not name then return end
 		local key = name:lower()
-		local own, why = attempt(function() return parse(table.concat(body, "\n")) end)
-		if not own then problems[#problems + 1] = name .. ": " .. (why or "")
+		local worked, own = pcall(function() return parse(table.concat(body, "\n")) end)
+		if not worked then problems[#problems + 1] = name .. ": " .. own
 		else
 			local before = rules[key]
 			-- "SP = <Defined in RFC 5234>"

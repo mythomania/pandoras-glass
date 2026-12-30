@@ -296,7 +296,7 @@ local function ask(self, at, name, given, change_way, hear)
 		if call.does == "reads" then way = ways.way_of(entry.at, name, given) end
 		local own_way = way
 		if not own_way then return fail(results.failed("This device can only read.")) end
-		local ok, why = attempt(function()
+		local ok, why = pcall(function()
 			local thing = entry.at:match("^[^#]*") or ""
 			local running = call.call(given, own_way, function(told)
 				local is_over = told.is == "done" and (name == "finish" or name == "give_up")
@@ -306,10 +306,9 @@ local function ask(self, at, name, given, change_way, hear)
 			local follow = running.follow_progress
 			if follow then follow(steps.tell_progress) end
 			steps.now(running)
-			return true
 		end)
 		if not ok then
-			self.log("something that was asked for failed: " .. (why or "unknown error"))
+			self.log("something that was asked for failed: " .. why)
 			fail(results.failed("Invalid request."))
 		end
 	end

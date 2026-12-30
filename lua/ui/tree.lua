@@ -2512,14 +2512,14 @@ function UI:missed()
 	--: is(found, List(String))
 	for _, node in pairs(self.hub.by_path) do
 		local el, child = node.el, node.nodes[1]
-		local what, why = attempt(function()
+		local worked, what = pcall(function()
 			return changes.aside(function()
 				if el.kind == "part" and child then return differs(child, el.make(el.given)) or "" end
 				if el.kind == "view" then return view_differs(node, el) or "" end
 				return ""
 			end)
 		end)
-		if why then found[#found + 1] = node.path .. ": " .. why elseif what and what ~= "" then found[#found + 1] = what end
+		if not worked then found[#found + 1] = node.path .. ": " .. what elseif what ~= "" then found[#found + 1] = what end
 	end
 	return found
 end

@@ -114,14 +114,15 @@ function M.read(from)
 	--: returns(Optional(Place))
 	if from == nil then return nil end
 	local given = from
-	return (attempt(function()
+	local worked, value = pcall(function()
 		local f = values.fields(given)
 		local workspace, desktop = f.workspace, f.desktop
 		local place = { screen = values.text(f.screen), about = values.text(f.about), screen_w = values.number(f.screen_w), screen_h = values.number(f.screen_h), x = values.number(f.x), y = values.number(f.y),
 			w = values.number(f.w), h = values.number(f.h), shows = values.number(f.shows), workspace = type(workspace) == "string" and workspace or nil, floats = values.boolean(f.floats), is_sticky = values.boolean(f.is_sticky), desktop = type(desktop) == "string" and desktop or nil }
 		--: is(place, Place)
 		return place
-	end))
+	end)
+	return worked and value or nil
 end
 
 return M

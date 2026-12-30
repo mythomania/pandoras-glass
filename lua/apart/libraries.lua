@@ -131,11 +131,10 @@ M.limits = limits
 -- Runs a function of the program in the middle of other work, which goes on if that fails.
 local function tell(self, f)
 	--: is(self, Library); is(f, Function({}, {}))
-	local ok, why = attempt(function()
+	local ok, why = pcall(function()
 		f()
-		return true
 	end)
-	if not ok then self.opts.log(why or "") end
+	if not ok then self.opts.log(why) end
 end
 
 local function change(self, state, why)

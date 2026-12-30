@@ -56,7 +56,7 @@ return function(options)
 		if not db then return results.failed(why or "it can't be opened") end
 		local result = results.failed("nothing was read")
 		--: is(result, results.Result(T))
-		local ok, trouble = attempt(function()
+		local ok, trouble = pcall(function()
 			local all = { sessions = "session", columns = {} } --: is(all, Tables)
 			if db:query("select 1 from sqlite_master where type = 'table' and name = 'session_v2'"):one({}) then all.sessions = "session_v2" end
 			local columns = db:query("select name from pragma_table_info(?)")
@@ -65,10 +65,9 @@ return function(options)
 				return false
 			end)
 			result = results.done(f(db, all))
-			return true
 		end)
 		db:close()
-		if not ok then return results.failed(tostring(trouble)) end
+		if not ok then return results.failed(trouble) end
 		return result
 	end
 

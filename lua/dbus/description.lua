@@ -168,11 +168,10 @@ function M.read(text)
 	-- What can't be understood is left out, and the rest stays.
 	local function keep(f)
 		--: is(f, Function({}, {}))
-		local ok, trouble = attempt(function()
+		local ok, trouble = pcall(function()
 			f()
-			return true
 		end)
-		if not ok then problems[#problems + 1] = trouble or "" end
+		if not ok then problems[#problems + 1] = trouble end
 	end
 
 	for _, element in ipairs(root.children) do

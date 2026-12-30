@@ -356,7 +356,7 @@ return function(c)
 				return false
 			elseif one.type == "Call" or one.type == "MethodCall" then
 				local name = c.called_name(one)
-				found = found or not name or name == "attempt" or name:find("^table%.") ~= nil or name == "error"
+				found = found or not name or name == "pcall" or name:find("^table%.") ~= nil or name == "error"
 				for _, given in ipairs(one.args) do
 					found = found or c.kinds_of(given)["function"] or false
 				end
@@ -602,7 +602,7 @@ return function(c)
 			return 1
 		end
 		local name = c.called_name(node)
-		if name == "attempt" or name == "string.gsub" or name == "string.find" then
+		if name == "pcall" or name == "string.gsub" or name == "string.find" then
 			return 2
 		elseif name == "string.match" then
 			return math.max(1, c.captures_of(node))
@@ -741,7 +741,7 @@ return function(c)
 		each(body, function(one)
 			if one.type == "Call" or one.type == "MethodCall" then
 				local name = c.called_name(one)
-				is_good = is_good and name ~= nil and not name:find("^table%.[imrs]") and name ~= "attempt"
+				is_good = is_good and name ~= nil and not name:find("^table%.[imrs]") and name ~= "pcall"
 			elseif one.type == "Assign" or one.type == "CompoundAssign" then
 				for _, target in ipairs(one.targets or { one.target }) do
 					target = strip(target)

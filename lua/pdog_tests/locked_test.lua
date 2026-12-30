@@ -89,7 +89,7 @@ T.messages = function()
 		end
 	end
 	for _, wrong in ipairs({ 0.5, 0 / 0, math.huge, 2 ^ 53 }) do
-		assert(not attempt(function() return message.write("a", { wrong }, "") end))
+		assert(not pcall(function() return message.write("a", { wrong }, "") end))
 	end
 end
 

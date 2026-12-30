@@ -12,16 +12,25 @@
 --
 -- What a signature can't say is in library.lua, with the reason.
 
+-- The text of an error that `pcall` caught. Every file can name this type.
+--: LuaErrorMessage = String; extends(LuaErrorMessage, String)
+
 --: is(_VERSION, String)
 --: is(math.huge, Number); is(math.pi, Number)
 
-function assert(value, ...)
-	--: is(value, Optional(T)); is(..., U)
-	--: returns(T, Rest(U))
+function assert(value)
+	--: is(value, Optional(T))
+	--: returns(T)
+end
+-- What a function gives can be handed over whole. message: never nil, as the error would be nil then; of a Number it makes a text.
+function assert(value, message, ...)
+	--: is(value, Optional(T)); is(message, OneOf(String, Number)); is(..., U)
+	--: returns(T, OneOf(String, Number), Rest(U))
 end
 
+-- Only a text, as `pcall` would hand on anything else as it is.
 function error(message, level)
-	--: is(message, Optional(Top)); is(level, Optional(Number))
+	--: is(message, String); is(level, Optional(Number))
 	--: returns()
 end
 
@@ -71,9 +80,11 @@ function setmetatable(table, metatable)
 	--: returns(Top)
 end
 
-function attempt(body)
+-- body: only its first result is given on.
+function pcall(body)
 	--: is(body, Function({}, { T }))
-	--: returns(Optional(T), Optional(String))
+	--: returns(True, T)
+	--: returns(False, LuaErrorMessage)
 end
 
 function weak_map()

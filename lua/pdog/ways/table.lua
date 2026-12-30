@@ -137,7 +137,7 @@ local function choices_from(saved)
 	local out = {}
 	--: is(out, Map(String, Choice))
 	if saved == nil then return out end
-	attempt(function()
+	pcall(function()
 		for name, one in pairs(values.fields(saved)) do
 			local f = values.fields(one)
 			local has_names, choice = f.has_names, { has_names = nil, reads = {} }
@@ -146,7 +146,6 @@ local function choices_from(saved)
 			for id, as in pairs(values.fields(f.reads)) do choice.reads[id] = values.text(as) end
 			out[name] = choice
 		end
-		return true
 	end)
 	return out
 end

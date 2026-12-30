@@ -146,7 +146,8 @@ return function(o)
 	-- The stamp that an index has of the file with this mark of a listing, if it's as it is now; "": the mark isn't a file's status on a disk, or the file is too new for a stamp.
 	local function stamp_of(mark, unix_seconds)
 		--: is(mark, String); is(unix_seconds, Number)
-		local status = attempt(function() return (disk_work.from_text(mark)) end)
+		local worked, status = pcall(function() return (disk_work.from_text(mark)) end)
+		if not worked then status = nil end
 		if not status or status.kind ~= "file" then return "" end
 		return changes.stamp_of(status.mtime + status.mtime_ns / 1e9, status.size, disk_work.version_of(status), unix_seconds)
 	end

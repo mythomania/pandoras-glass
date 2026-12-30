@@ -76,9 +76,8 @@ function M.serve(options)
 		if locks[path] then return end
 		local own, why = rows.open(options.library, path .. M.LOCK)
 		if not own then error(why or "", 0) end
-		if not attempt(function()
+		if not pcall(function()
 			own:run("begin exclusive")
-			return true
 		end) then
 			own:close()
 			error("another copy of the program is updating this index", 0)
@@ -217,18 +216,18 @@ function M.serve(options)
 	local function reply(question)
 		--: is(question, List(String))
 		--: returns(List(String))
-		local out, why = attempt(function() return answer(question) end)
-		if not out and is_damaged(why or "") then
+		local worked, out_or_why = pcall(function() return answer(question) end)
+		if worked then return out_or_why end
+		if is_damaged(out_or_why) then
 			-- It's made anew when the next pass begins.
 			local path = question[1] or ""
-			attempt(function()
+			pcall(function()
 				drop(path)
 				if not options.is_only_read then options.remove(path) end
-				return true
 			end)
-			why = AGAIN
+			return { "again", AGAIN }
 		end
-		return out or { why == AGAIN and "again" or "failed", why or "" }
+		return { out_or_why == AGAIN and "again" or "failed", out_or_why }
 	end
 	local make, wake = options.keeping, options.wake
 	if make and wake then
@@ -253,9 +252,8 @@ function M.serve(options)
 		if #asked == 0 and not (keeping and keeping.is_working()) then
 			for path in pairs(dirty) do
 				local file = files[path]
-				if file then attempt(function()
+				if file then pcall(function()
 					file:tidy()
-					return true
 				end) end
 			end
 			dirty = {}

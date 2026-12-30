@@ -198,10 +198,11 @@ local function connect(tools, reach, wants_powers, hearing)
 			input = input:sub(size + 1)
 			local handler = handlers[object]
 			if handler then
-				local ok = attempt(function()
+				local worked, ok = pcall(function()
 					handler(both % 65536, content)
 					return true
 				end)
+				if not worked then ok = nil end
 				if not ok then return finish("the desktop sends nonsense", true) end
 			end
 		end

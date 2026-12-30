@@ -148,16 +148,15 @@ function Database:change(f)
 		error(why(self) .. ": begin immediate", 0)
 	end
 	self.changing = true
-	local ok, trouble = attempt(function()
+	local ok, trouble = pcall(function()
 		f()
 		self:run("commit")
-		return true
 	end)
 	self.changing = false
 	if not ok then
 		-- After some errors, such as a full disk, SQLite has already done it, and this fails.
 		self.library.sqlite3_exec(self.db, "rollback")
-		error(trouble or "", 0)
+		error(trouble, 0)
 	end
 	return true
 end
@@ -270,13 +269,12 @@ function Query:each(values, f)
 	if not ask(self, values) then return end
 	local database = self.database
 	self.reading, database.reading = true, database.reading + 1
-	local ok, reason = attempt(function()
+	local ok, reason = pcall(function()
 		while not f() and step(self) do end
-		return true
 	end)
 	self.reading, database.reading = false, database.reading - 1
 	if self.is_live then stop(self, true) end
-	if not ok then error(reason or "", 0) end
+	if not ok then error(reason, 0) end
 end
 
 function Query:text(i)

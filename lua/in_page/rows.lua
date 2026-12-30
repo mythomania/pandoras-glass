@@ -117,7 +117,7 @@ local function show(self, group, at)
 		return found
 	end)
 	--: is(ids, Optional(Ids))
-	if not ids then error(wrong, 0) end
+	if not ids then error(wrong or "", 0) end
 	-- Until all are here, those that were there stay.
 	if not ids.is_here then return end
 	if not group.lines then
@@ -134,7 +134,7 @@ local function show(self, group, at)
 		if not line or line.reader.changed or line.is_unseen and group.is_near or line.index ~= index or line.made ~= el.row or line.look ~= el.row_look then
 			local reader, is_unseen = line and line.reader or changes.reader(self.soon), not group.is_near
 			local wanted, why = changes.reading(reader, function() return self.make(id, index, is_unseen) end)
-			if not wanted then error(why, 0) end
+			if not wanted then error(why or "", 0) end
 			local new = { id = id, index = index, is_unseen = is_unseen, made = el.row, look = el.row_look, reader = reader, wanted = wanted } --: is(new, Line)
 			line = new
 			self.lines[id] = new

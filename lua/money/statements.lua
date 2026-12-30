@@ -283,15 +283,15 @@ function M.read(content, tables)
 	local text = content:gsub("^\239\187\191", "")
 	-- Banks that don't write UTF-8 write this.
 	if not text:find("^%s*<%?xml") and text:find("[\128-\255]") and not text:find("[\194-\244][\128-\191]") then text = message.to_utf8(text, "windows-1252") end
-	local own, why = attempt(function()
+	local worked, own_or_why = pcall(function()
 		for _, one in ipairs(tables) do if text:sub(1, 4000):find(one.starts_with, 1, true) then return from_table(text, one) end end
 		if text:find("<BkToCstmr") or text:find("<[%w]+:BkToCstmr") then return camt(text) end
 		if text:find("<OFX>", 1, true) then return ofx(text) end
 		if ("\n" .. text):find("\n:20:", 1, true) and text:find("\n:25:", 1, true) then return mt940(text) end
 		error("it's no statement that is known here", 0)
 	end)
-	if not own then return nil, why end
-	return own, nil
+	if not worked then return nil, own_or_why end
+	return own_or_why, nil
 end
 
 return M

@@ -284,7 +284,7 @@ T.one_picture_after_the_other = function()
 	eq(player.is_playing, false)
 	see(player, 25)
 	close(player, film)
-	assert(not attempt(function() player:go(0) return true end))
+	assert(not pcall(function() player:go(0) end))
 end
 
 T.what_comes_next_is_known_before = function()
@@ -339,7 +339,7 @@ T.other_speeds = function()
 	hear(1000)
 	_, at = player:now()
 	assert(near(at, 1.0625, 1e-9))
-	assert(not attempt(function() player:set_speed(0) return true end))
+	assert(not pcall(function() player:set_speed(0) end))
 	close(player, film)
 
 	-- The pitch stays: as many waves, and no jumps.
@@ -397,7 +397,7 @@ T.films_without_a_sound_or_without_pictures = function()
 	local shown, at = player:now()
 	eq(shown, nil)
 	eq(at, 1.5)
-	assert(not attempt(function() player:step(1) return true end))
+	assert(not pcall(function() player:step(1) end))
 	close(player, film)
 
 	-- Without one that it has.

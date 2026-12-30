@@ -99,12 +99,12 @@ return function(options)
 	end
 	-- run(), or nil after a problem that says that the compiler failed.
 	local function safely(path, run)
-		local result, why = attempt(run)
-		if not result then
-			local message, help = refusals.inner(why)
-			result = { failed = { file = path, from = 1, to = 1, message = message, help = help, is_of_compiler = true } }
+		local worked, result_or_why = pcall(run)
+		if not worked then
+			local message, help = refusals.inner(result_or_why)
+			return { failed = { file = path, from = 1, to = 1, message = message, help = help, is_of_compiler = true } }
 		end
-		return result
+		return result_or_why
 	end
 	local check, count_marked = options.new_check(), 0
 	-- Checks a file and all that it requires, which happens only once. Returns whether there is no error.

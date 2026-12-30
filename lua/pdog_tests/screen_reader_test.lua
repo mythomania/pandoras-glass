@@ -53,7 +53,7 @@ local function loop()
 			return 0
 		end })
 	local conn, why = bus.connect("unix:path=/loop", 1000)
-	if not conn then error(why) end
+	if not conn then error(why or "") end
 	far:recv(65536, 0)
 	return { conn = conn, far = far }
 end
